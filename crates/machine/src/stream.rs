@@ -82,6 +82,135 @@ pub fn is_ok(line: &str) -> bool {
     line == "ok" || line.starts_with("ok\r")
 }
 
+/// Why the machine is not ready for a job.
+#[derive(Debug)]
+pub enum PrepareError {
+    /// The machine is in alarm and would refuse all G-code with `error:9`. This is the
+    /// status line. Unlocking (`$X`) skips the machine's own lock, so it takes `unlock`.
+    Alarm(String),
+    /// The machine is in the door state and ignores every line. Only a soft reset gets
+    /// it out of it, which takes `unlock` as well. This is the status line.
+    Door(String),
+    /// The machine is busy or in another state. This is the status line.
+    NotIdle(String),
+    /// The expected answer to this step did not come. `received` is what the machine
+    /// sent instead, if anything.
+    NoAnswer {
+        step: &'static str,
+        received: String,
+        error: io::Error,
+    },
+    /// Writing to the port failed.
+    Io(io::Error),
+}
+
+impl fmt::Display for PrepareError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            PrepareError::Alarm(status) => write!(
+                f,
+                "the machine is in alarm ({status}) and would refuse the job with error:9"
+            ),
+            PrepareError::Door(status) => write!(
+                f,
+                "the machine is in the door state ({status}) and ignores every command"
+            ),
+            PrepareError::NotIdle(status) => write!(f, "the machine is not idle ({status})"),
+            PrepareError::NoAnswer {
+                step,
+                received,
+                error,
+            } => write!(
+                f,
+                "no answer to the {step} ({error}), received instead: {received:?}"
+            ),
+            PrepareError::Io(e) => write!(f, "the port failed: {e}"),
+        }
+    }
+}
+
+impl std::error::Error for PrepareError {}
+
+impl From<io::Error> for PrepareError {
+    fn from(e: io::Error) -> Self {
+        PrepareError::Io(e)
+    }
+}
+
+/// How long `prepare` waits for one answer in total, however many bytes arrive meanwhile.
+const ANSWER_TIME: Duration = Duration::from_secs(10);
+
+/// Reads until the text read so far contains `needle`, or gives up and says what came.
+fn wait_for<P: Read>(
+    port: &mut P,
+    needle: &str,
+    step: &'static str,
+) -> Result<String, PrepareError> {
+    let started = Instant::now();
+    let mut seen = String::new();
+    let mut byte = [0u8];
+    while !seen.contains(needle) {
+        let result = if started.elapsed() > ANSWER_TIME {
+            Err(ErrorKind::TimedOut.into())
+        } else {
+            port.read_exact(&mut byte)
+        };
+        if let Err(error) = result {
+            return Err(PrepareError::NoAnswer {
+                step,
+                received: seen,
+                error,
+            });
+        }
+        seen.push(byte[0] as char);
+    }
+    Ok(seen)
+}
+
+/// Asks for the status. `?` is answered in every state, even when lines are ignored.
+fn ask_status<P: Read + Write>(port: &mut P) -> Result<String, PrepareError> {
+    port.write_all(b"?")?;
+    Ok(wait_for(port, ">", "status request")?.trim().to_string())
+}
+
+/// Checks that the machine is idle and returns its status line.
+///
+/// A machine in alarm or in the door state refuses the job, so it is left alone unless
+/// `unlock` is set. Then an alarm is cleared with `$X`, and the door state, which
+/// ignores every line, with a soft reset (what a Stop button sends). Both skip a lock
+/// of the machine, so the caller must have been told to do so.
+pub fn prepare<P: Read + Write>(port: &mut P, unlock: bool) -> Result<String, PrepareError> {
+    let mut status = ask_status(port)?;
+    // The laser goes alarm, door, idle. A few rounds are enough, then give up.
+    for _ in 0..3 {
+        let alarm = status.contains("<Alarm");
+        let door = status.contains("<Door");
+        if !alarm && !door {
+            break;
+        }
+        if !unlock {
+            return Err(if alarm {
+                PrepareError::Alarm(status)
+            } else {
+                PrepareError::Door(status)
+            });
+        }
+        if alarm {
+            port.write_all(b"$X\n")?;
+            wait_for(port, "ok", "unlock")?;
+        } else {
+            port.write_all(&[0x18])?;
+            wait_for(port, "Grbl", "soft reset")?;
+        }
+        status = ask_status(port)?;
+    }
+    if status.contains("<Idle") {
+        Ok(status)
+    } else {
+        Err(PrepareError::NotIdle(status))
+    }
+}
+
 /// Accumulates how long the device had how many bytes waiting.
 struct Tally {
     last: Instant,

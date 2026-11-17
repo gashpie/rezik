@@ -1,5 +1,5 @@
 use machine::fake::{FakeGrbl, FakePort, FakeStats, Faults, Profile};
-use machine::stream::{StreamError, Window, raster_job, stream};
+use machine::stream::{PrepareError, StreamError, Window, prepare, raster_job, stream};
 use std::io::{Cursor, ErrorKind, Read, Write};
 use std::time::Duration;
 
@@ -180,4 +180,134 @@ fn reply_with_debug_output_glued_to_it_still_counts() {
     let report = stream(&mut port, &lines, Window::Counting(128)).unwrap();
 
     assert_eq!(report.oks, 2);
+}
+
+fn locked() -> Faults {
+    Faults {
+        alarm: true,
+        ..Faults::default()
+    }
+}
+
+#[test]
+fn locked_machine_refuses_the_job_with_error_9() {
+    let job = raster_job(50, 0.5, 3000, 0);
+    let (mut port, _) = spawn(Profile::laser(), locked());
+
+    match stream(&mut port, &job, Window::Counting(128)) {
+        Err(StreamError::Device { line, reply }) => {
+            assert_eq!(line, 1);
+            assert_eq!(reply, "error:9");
+        }
+        other => panic!("unexpected {other:?}"),
+    }
+}
+
+#[test]
+fn prepare_stops_at_an_alarm_unless_told_to_unlock() {
+    let (mut port, _) = spawn(Profile::laser(), locked());
+
+    match prepare(&mut port, false) {
+        Err(PrepareError::Alarm(status)) => assert!(status.contains("<Alarm")),
+        other => panic!("unexpected {other:?}"),
+    }
+}
+
+#[test]
+fn prepare_can_unlock_and_the_job_then_runs() {
+    let job = raster_job(50, 0.5, 3000, 0);
+    let (mut port, stats) = spawn(Profile::laser(), locked());
+
+    let status = prepare(&mut port, true).unwrap();
+    let report = stream(&mut port, &job, Window::Counting(128)).unwrap();
+
+    assert!(status.contains("<Idle"), "{status}");
+    assert_eq!(report.oks, job.len());
+    assert!(!stats.snapshot().overflowed);
+}
+
+#[test]
+fn prepare_leaves_a_healthy_machine_alone() {
+    let (mut port, _) = spawn(Profile::laser(), Faults::default());
+
+    let status = prepare(&mut port, false).unwrap();
+
+    assert!(status.contains("<Idle"), "{status}");
+}
+
+#[test]
+fn prepare_reports_what_a_machine_sent_instead_of_ok() {
+    // A device that only babbles, then goes silent.
+    let mut port = Scripted(Cursor::new(b"YYYY\r\nYYYY\r\n".to_vec()));
+
+    match prepare(&mut port, false) {
+        Err(PrepareError::NoAnswer { step, received, .. }) => {
+            assert_eq!(step, "status request");
+            assert!(received.contains("YYYY"), "{received:?}");
+        }
+        other => panic!("unexpected {other:?}"),
+    }
+}
+
+/// Like the real laser: it starts in alarm, `$X` ends in the door state, which ignores
+/// every line until a soft reset, and the reset leaves it idle.
+fn laser_like() -> Faults {
+    Faults {
+        alarm: true,
+        door_on_unlock: true,
+        ..Faults::default()
+    }
+}
+
+#[test]
+fn prepare_stops_in_the_door_state_unless_told_to_reset() {
+    let faults = Faults {
+        door: true,
+        ..Faults::default()
+    };
+    let (mut port, _) = spawn(Profile::laser(), faults);
+
+    match prepare(&mut port, false) {
+        Err(PrepareError::Door(status)) => assert!(status.contains("<Door"), "{status}"),
+        other => panic!("unexpected {other:?}"),
+    }
+}
+
+#[test]
+fn prepare_resets_a_machine_stuck_in_the_door_state() {
+    let job = raster_job(50, 0.5, 3000, 0);
+    let faults = Faults {
+        door: true,
+        ..Faults::default()
+    };
+    let (mut port, _) = spawn(Profile::laser(), faults);
+
+    let status = prepare(&mut port, true).unwrap();
+    let report = stream(&mut port, &job, Window::Counting(128)).unwrap();
+
+    assert!(status.contains("<Idle"), "{status}");
+    assert_eq!(report.oks, job.len());
+}
+
+#[test]
+fn prepare_goes_from_alarm_through_the_door_state_to_idle() {
+    let job = raster_job(50, 0.5, 3000, 0);
+    let (mut port, _) = spawn(Profile::laser(), laser_like());
+
+    let status = prepare(&mut port, true).unwrap();
+    let report = stream(&mut port, &job, Window::Counting(128)).unwrap();
+
+    assert!(status.contains("<Idle"), "{status}");
+    assert_eq!(report.oks, job.len());
+}
+
+#[test]
+fn prepare_does_not_touch_the_laser_like_machine_without_permission() {
+    let (mut port, stats) = spawn(Profile::laser(), laser_like());
+
+    assert!(matches!(
+        prepare(&mut port, false),
+        Err(PrepareError::Alarm(_))
+    ));
+    assert_eq!(stats.snapshot().lines, 0);
 }

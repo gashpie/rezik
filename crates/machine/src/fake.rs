@@ -60,6 +60,15 @@ pub struct Faults {
     pub drop_after_lines: Option<usize>,
     /// Extra delay before each reply is sent.
     pub reply_delay: Duration,
+    /// Start locked, as GRBL does after a reset when homing is enabled (`$22=1`): G-code
+    /// is refused with `error:9` and the status is `Alarm` until `$X` unlocks it.
+    pub alarm: bool,
+    /// Start in the door state: every line is ignored without a reply, only `?` and the
+    /// soft reset get through, and the reset leaves the machine idle.
+    pub door: bool,
+    /// Like the real laser: `$X` ends in the door state. Together with `alarm` the
+    /// machine goes alarm, `$X`, door, soft reset, idle.
+    pub door_on_unlock: bool,
     /// Time the planner needs per G-code line. The receive buffer drains at this pace.
     pub line_time: Duration,
 }
@@ -149,6 +158,8 @@ impl FakeGrbl {
         let (host_tx, device_rx) = mpsc::channel();
         let (device_tx, host_rx) = mpsc::channel();
         let stats = Arc::new(Mutex::new(Stats::default()));
+        let locked = faults.alarm;
+        let door = faults.door;
         let device = Device {
             profile,
             faults,
@@ -162,6 +173,8 @@ impl FakeGrbl {
             replies: VecDeque::new(),
             received: 0,
             answered: 0,
+            locked,
+            door,
         };
         thread::spawn(move || device.run(device_rx));
         let port = FakePort {
@@ -200,6 +213,10 @@ struct Device {
     replies: VecDeque<(Instant, Vec<u8>)>,
     received: usize,
     answered: usize,
+    /// In alarm: G-code is refused until `$X`.
+    locked: bool,
+    /// In the door state: lines are ignored until a soft reset.
+    door: bool,
 }
 
 impl Device {
@@ -259,6 +276,8 @@ impl Device {
                 self.rx_used = 0;
                 self.queue.clear();
                 self.replies.clear();
+                self.door = false;
+                self.locked = self.faults.alarm && !self.faults.door_on_unlock;
                 self.send_banner()
             }
             _ => {
@@ -269,12 +288,23 @@ impl Device {
     }
 
     fn status(&self) -> String {
-        let state = if self.queue.is_empty() { "Idle" } else { "Run" };
+        let state = if self.door {
+            "Door:0"
+        } else if self.locked {
+            "Alarm"
+        } else if self.queue.is_empty() {
+            "Idle"
+        } else {
+            "Run"
+        };
         format!("<{state}|MPos:0.000,0.000,0.000|FS:0,0>\r\n")
     }
 
     /// A byte that goes into the receive buffer.
     fn on_data(&mut self, byte: u8) {
+        if self.door {
+            return;
+        }
         self.rx_used += 1;
         self.line_len += 1;
         {
@@ -299,6 +329,14 @@ impl Device {
             (Some((n, code)), _) if n == self.received => format!("error:{code}\r\n"),
             (_, "$I") => Self::with_ok(self.profile.info),
             (_, "$$") => Self::with_ok(self.profile.settings),
+            (_, "$X") => {
+                self.locked = false;
+                self.door = self.faults.door_on_unlock;
+                "[MSG:Caution: Unlocked]\r\nok\r\n".to_string()
+            }
+            (_, t) if self.locked && !t.is_empty() && !t.starts_with('$') => {
+                "error:9\r\n".to_string()
+            }
             _ => "ok\r\n".to_string(),
         };
         // System commands are answered without the planner, but still in order.
