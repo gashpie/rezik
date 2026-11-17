@@ -14,7 +14,7 @@ stands on. No real job is cut in this milestone.
 
 ## First step (maintainer, on real hardware)
 
-- [ ] Run `$I` and `$$` on the laser and on the mill. Save the exact GRBL version
+- [x] Run `$I` and `$$` on the laser and on the mill. Save the exact GRBL version
       and the settings of both machines to `docs/machines/`.
 
 The fake device and the streaming experiment are built from these values, so
