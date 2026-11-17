@@ -1,0 +1,146 @@
+# Vojeto: architecture and decisions
+
+This file holds what cannot be read from the code: decisions already made,
+constraints of the target machines and the order of work. Milestone details
+live in `docs/milestones/`.
+
+"Vojeto" is Esperanto for "small path", from *vojo* (way). It refers to the toolpath.
+
+## What it is
+
+An application for preparing and sending jobs to three kinds of machines:
+
+- a cutting and drawing plotter,
+- a diode laser engraver,
+- a CNC mill.
+
+It contains an editor with layers, 2D CAM for all three machine types, nesting,
+a material library, and a server that sits next to the machine. 3D CAM may come
+later; the toolpath format already carries a Z axis for that reason.
+
+## Client and server
+
+The client does the editing and the CAM and produces a finished toolpath. The
+server converts the toolpath for one concrete machine and streams it over a
+serial line. A job therefore keeps running when the client disconnects.
+
+```
+client (editor, CAM, nesting)
+   -> toolpath (common format, over WebSocket)
+      -> server (job queue, postprocessor, streaming)
+         -> USB serial -> machine
+```
+
+- The machine needs only USB. Networking is the server's job, never the firmware's.
+- The desktop application embeds the same server and talks to it with the same
+  protocol a remote client uses. This holds from milestone 2 on.
+- The standalone server (milestone 8) does not rewrite anything, it only opens
+  the protocol to the network.
+
+## Crates
+
+Names are working names.
+
+| Crate | Contents | Runs in |
+| --- | --- | --- |
+| `geom` | curves, offsets, booleans, spatial index | client |
+| `doc` | document model, commands with undo, project format | client |
+| `cam` | laser, plotter and mill operations, nesting | client, possibly server |
+| `toolpath` | common toolpath format | client and server |
+| `post` | G-code and HPGL postprocessors, output transform | server |
+| `machine` | transports, GRBL and HPGL drivers, streaming, fake devices | server |
+| `server` | API, job queue, configuration, pairing | next to the machine or inside the desktop app |
+| `ui` | Svelte client | Tauri and browser |
+
+## Design decisions
+
+- **A layer is an operation.** A layer carries one operation and its parameters.
+- **Document model lives in the Rust core.** The UI only draws it. An object is
+  its original curves plus an affine matrix; the matrix is baked in only for CAM.
+- **Every edit is a command with an inverse**, which gives undo and redo.
+- **One core-call layer in the UI.** Behind it can be Tauri or WebAssembly, so the
+  same UI can run in a browser.
+- **Toolpath format** carries moves with Z, power and tool. It also has a raster
+  line primitive with an array of power values, so that image engraving does not
+  explode into millions of segments.
+- **Machine profile and output transform.** Axis swap, axis direction, origin and
+  calibration scale for X and Y belong to the machine profile. The postprocessor
+  applies them last.
+- **Stop is three steps:** feed hold, power off, soft reset.
+- **The driver adapts to the firmware version the machine reports.** It never
+  guesses; when unsure it asks or picks the most careful mode.
+- **Jogging uses `$J`.** Releasing the button cancels the move.
+- **No absolute coordinates are assumed.** See "Machines" below.
+- **Nesting** is taken from the maintainer's own application plotcut
+  (`nesting.rs`, on top of sparrow and jagua-rs): a strip with fixed width and
+  variable length, solved in two phases. Phase one finds the shortest length,
+  phase two fixes the length and narrows the layout toward one edge to leave the
+  largest rectangular remainder.
+
+## Machines available for testing
+
+All three connect over a serial line.
+
+| Machine | Control | Equipment | Consequence |
+| --- | --- | --- | --- |
+| Laser | classic GRBL 1.1 | diode, no homing, no air assist, no Z axis | jobs start from the current position or a manual zero |
+| Mill | classic GRBL 1.1 | Z probe, spindle controlled by G-code, no limit switches | probing and spindle speed can be tested, homing and limits cannot |
+| Plotter | HPGL, 9600 baud, no flow control | unbranded cutter | data is paced by machine speed; scale needs calibration |
+
+None of the machines has limit switches. The application must be fully usable
+without homing. Basic homing and alarm handling (`$H`, `$X`) is still added in
+milestone 4 for other people's machines and is tested on the fake device.
+
+Not supported for now, because there is no hardware to test on: Marlin, plotters
+connected as printers, a homing and limits wizard.
+
+## Platforms
+
+- Linux is the main platform for development and testing.
+- Windows is built by CI and verified by the community. The first release is unsigned.
+- macOS comes after the first public release.
+- Phones and tablets are covered by the browser client. There is no native mobile app.
+- The server runs inside the desktop app and standalone on Linux (x86, Raspberry Pi) and Windows.
+
+## Libraries the plan counts on
+
+- Geometry: Clipper2, cavalier_contours, kurbo, rstar
+- Import: usvg, dxf, rustybuzz
+- Nesting: sparrow, jagua-rs (both MPL-2.0)
+- Server: axum, tokio-serial, mdns-sd
+- Protocol types for TypeScript: ts-rs
+
+sparrow is a git dependency (`https://github.com/JeroenGar/sparrow`). The crate
+named `sparrow` on crates.io is an unrelated in-memory database, so never run
+`cargo add sparrow`. jagua-rs is on crates.io.
+
+The `clipper2` crate wraps a C++ library. Whether it compiles to WebAssembly is
+one of the experiments in milestone 1.
+
+No GPL dependency may be added until the project licence is chosen.
+
+## Milestones
+
+Estimates are weeks of work for one developer, without reserve.
+
+| # | Milestone | Weeks |
+| --- | --- | --- |
+| 1 | Foundation: experiments, workspace, toolpath format, fake device | 3 to 5 |
+| 2 | First cut on the laser: thin slice from SVG to the machine | 5 to 8 |
+| 3 | Editor and project format | 8 to 12 |
+| 4 | Engraving and finishing the laser | 8 to 11 |
+| 5 | First public release | 2 to 4 |
+| 6 | Plotter | 4 to 7 |
+| 7 | Mill | 7 to 10 |
+| 8 | Standalone server and browser client | 5 to 8 |
+| 9 | Nesting and material library | 5 to 8 |
+
+After milestone 2 the real time spent is compared with the estimate and the rest
+of the plan is rescaled by that ratio.
+
+## Open decisions
+
+- Project licence. Needed before milestone 5.
+- Check the name Vojeto on GitHub, as a domain and for trademarks. Needed before milestone 5.
+- Where the browser client computes CAM (WebAssembly or server). Decided by the experiment in milestone 1.
+- Plain HTTP or a server certificate for the browser client. Decided at the start of milestone 8.
