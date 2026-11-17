@@ -76,7 +76,7 @@ Tick a package when its check passes.
 
 ### P4: Classic GRBL simulator
 
-- [ ] grbl-sim built and reachable through a virtual serial port.
+- [x] grbl-sim built and reachable through a virtual serial port.
 - If it cannot be built, this package is dropped. Record that in this file.
 - Verified by: a test sends a whole job from start to end.
 

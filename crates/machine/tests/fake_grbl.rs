@@ -1,63 +1,17 @@
+mod common;
+
+use common::{Conn, stream_counting};
 use machine::fake::{FakeGrbl, FakePort, FakeStats, Faults, Profile};
-use std::collections::VecDeque;
-use std::io::{ErrorKind, Read, Write};
+use std::io::{ErrorKind, Write};
 use std::time::{Duration, Instant};
 
-/// A line-oriented view of the fake port with a read timeout, so a broken
-/// test fails instead of hanging CI.
-struct Conn {
-    port: FakePort,
-}
+const SAMPLE_JOB: &str = include_str!("data/sample.gcode");
 
-impl Conn {
-    fn new(port: FakePort) -> Self {
-        let mut port = port;
-        port.set_read_timeout(Some(Duration::from_secs(10)));
-        Conn { port }
-    }
-
-    fn send(&mut self, text: &str) {
-        self.port.write_all(text.as_bytes()).unwrap();
-    }
-
-    /// Next non-empty line, or `None` when the device closed the connection.
-    fn line(&mut self) -> Option<String> {
-        loop {
-            let mut line = Vec::new();
-            let mut byte = [0u8];
-            loop {
-                if self.port.read(&mut byte).unwrap() == 0 {
-                    return None;
-                }
-                if byte[0] == b'\n' {
-                    break;
-                }
-                line.push(byte[0]);
-            }
-            let line = String::from_utf8(line).unwrap().trim().to_string();
-            if !line.is_empty() {
-                return Some(line);
-            }
-        }
-    }
-
-    /// Lines up to and including the final `ok`.
-    fn until_ok(&mut self) -> Vec<String> {
-        let mut lines = Vec::new();
-        loop {
-            let line = self.line().expect("connection closed before ok");
-            let done = line == "ok";
-            lines.push(line);
-            if done {
-                return lines;
-            }
-        }
-    }
-}
-
-fn connect(profile: Profile, faults: Faults) -> (Conn, FakeStats) {
-    let (port, stats) = FakeGrbl::spawn(profile, faults);
-    let mut conn = Conn::new(port);
+fn connect(profile: Profile, faults: Faults) -> (Conn<FakePort>, FakeStats) {
+    let (mut port, stats) = FakeGrbl::spawn(profile, faults);
+    // A broken test must fail instead of hanging CI.
+    port.set_read_timeout(Some(Duration::from_secs(10)));
+    let mut conn = Conn { port };
     let banner = conn.line().unwrap();
     assert!(banner.starts_with("Grbl "), "unexpected banner {banner}");
     (conn, stats)
@@ -67,27 +21,6 @@ fn gcode(n: usize) -> Vec<String> {
     (0..n)
         .map(|i| format!("G1 X{}.{} Y{} F1000", i % 100, i % 10, i % 77))
         .collect()
-}
-
-/// Character-counting streaming: send a line only when it fits into the
-/// space left in the device buffer, and free that space on every reply.
-fn stream_counting(conn: &mut Conn, lines: &[String], rx_buffer: usize) -> Vec<String> {
-    let mut in_flight: VecDeque<usize> = VecDeque::new();
-    let mut used = 0;
-    let mut next = 0;
-    let mut replies = Vec::new();
-    while replies.len() < lines.len() {
-        while next < lines.len() && used + lines[next].len() < rx_buffer {
-            conn.send(&format!("{}\n", lines[next]));
-            used += lines[next].len() + 1;
-            in_flight.push_back(lines[next].len() + 1);
-            next += 1;
-        }
-        let reply = conn.line().expect("connection closed while streaming");
-        used -= in_flight.pop_front().expect("reply without a sent line");
-        replies.push(reply);
-    }
-    replies
 }
 
 fn slow() -> Faults {
@@ -240,4 +173,21 @@ fn replies_can_be_slowed_down() {
     assert_eq!(conn.line().unwrap(), "ok");
 
     assert!(started.elapsed() >= Duration::from_millis(80));
+}
+
+#[test]
+fn sample_job_runs_on_both_profiles() {
+    let lines: Vec<String> = SAMPLE_JOB.lines().map(String::from).collect();
+    for profile in [Profile::laser(), Profile::mill()] {
+        let rx_buffer = profile.rx_buffer;
+        let (mut conn, stats) = connect(profile, slow());
+
+        let replies = stream_counting(&mut conn, &lines, rx_buffer);
+
+        assert_eq!(replies.len(), lines.len());
+        assert!(replies.iter().all(|r| r == "ok"));
+        let stats = stats.snapshot();
+        assert_eq!(stats.lines, lines.len());
+        assert!(!stats.overflowed);
+    }
 }

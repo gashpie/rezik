@@ -118,6 +118,9 @@ The `clipper2` crate wraps a C++ library. Whether it compiles to WebAssembly is
 one of the experiments in milestone 1.
 
 No GPL dependency may be added until the project licence is chosen.
+GPL programs may be used only as external test tools, built outside the
+sources and never vendored or linked: grbl-sim (GRBL simulator, built by
+`scripts/build-grbl-sim.sh`) and socat (virtual serial port).
 
 ## Milestones
 
