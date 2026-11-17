@@ -52,4 +52,15 @@ jobs:
       - run: cargo test --manifest-path ui/src-tauri/Cargo.toml
       - run: cargo build --manifest-path ui/src-tauri/Cargo.toml
       # The runner has no GPU, and Ubuntu 24.04 forbids the user namespaces the WebKit sandbox needs.
-      - run: VOJETO_SMOKE=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 timeout 120 xvfb-run -a ui/src-tauri/target/debug/vojeto-app
+      # A 24-bit screen: the default of xvfb-run can be 8-bit, which GTK does not like.
+      - run: VOJETO_SMOKE=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 timeout 120 xvfb-run -a -s "-screen 0 1280x800x24" ui/src-tauri/target/debug/vojeto-app
+      - if: failure()
+        name: Diagnose the smoke test
+        run: |
+          dpkg -l | grep -E "libwebkit2gtk-4.1-0|libgtk-3-0 " | awk '{print $2, $3}'
+          export VOJETO_SMOKE=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 G_MESSAGES_DEBUG=all
+          xvfb-run -a -s "-screen 0 1280x800x24" ui/src-tauri/target/debug/vojeto-app > /tmp/smoke.log 2>&1 &
+          sleep 15
+          ps -eo pid,etime,stat,cmd | grep -iE "webkit|vojeto|Xvfb" | grep -v grep
+          tail -60 /tmp/smoke.log
+          kill %1 || true
