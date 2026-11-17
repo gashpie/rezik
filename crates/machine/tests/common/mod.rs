@@ -1,7 +1,7 @@
 //! Helpers shared by the tests that stream G-code to a device.
 #![allow(dead_code)] // every test binary uses a different part
 
-use std::collections::VecDeque;
+use machine::stream::is_ok;
 use std::io::{Read, Write};
 
 /// A line-oriented view of a serial line, real or fake.
@@ -40,7 +40,7 @@ impl<P: Read + Write> Conn<P> {
         let mut lines = Vec::new();
         loop {
             let line = self.line().expect("connection closed before ok");
-            let done = line == "ok";
+            let done = is_ok(&line);
             lines.push(line);
             if done {
                 return lines;
@@ -53,34 +53,9 @@ impl<P: Read + Write> Conn<P> {
     pub fn reply(&mut self) -> String {
         loop {
             let line = self.line().expect("connection closed before a reply");
-            if line == "ok" || line.starts_with("error") {
+            if is_ok(&line) || line.starts_with("error") {
                 return line;
             }
         }
     }
-}
-
-/// Character-counting streaming: send a line only when it fits into the
-/// space left in the device buffer, and free that space on every reply.
-pub fn stream_counting<P: Read + Write>(
-    conn: &mut Conn<P>,
-    lines: &[String],
-    rx_buffer: usize,
-) -> Vec<String> {
-    let mut in_flight: VecDeque<usize> = VecDeque::new();
-    let mut used = 0;
-    let mut next = 0;
-    let mut replies = Vec::new();
-    while replies.len() < lines.len() {
-        while next < lines.len() && used + lines[next].len() < rx_buffer {
-            conn.send(&format!("{}\n", lines[next]));
-            used += lines[next].len() + 1;
-            in_flight.push_back(lines[next].len() + 1);
-            next += 1;
-        }
-        let reply = conn.reply();
-        used -= in_flight.pop_front().expect("reply without a sent line");
-        replies.push(reply);
-    }
-    replies
 }

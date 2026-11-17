@@ -3,3 +3,6 @@ name = "machine"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+
+[dev-dependencies]
+serialport = { version = "4.10.1", default-features = false }

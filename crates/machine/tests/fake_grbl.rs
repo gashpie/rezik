@@ -1,7 +1,8 @@
 mod common;
 
-use common::{Conn, stream_counting};
+use common::Conn;
 use machine::fake::{FakeGrbl, FakePort, FakeStats, Faults, Profile};
+use machine::stream::{Window, stream};
 use std::io::{ErrorKind, Write};
 use std::time::{Duration, Instant};
 
@@ -84,9 +85,9 @@ fn counting_streamer_fills_the_buffer_without_overflow() {
         let (mut conn, stats) = connect(profile, slow());
         let lines = gcode(2000);
 
-        let replies = stream_counting(&mut conn, &lines, rx_buffer);
+        let report = stream(&mut conn.port, &lines, Window::Counting(rx_buffer)).unwrap();
 
-        assert!(replies.iter().all(|r| r == "ok"));
+        assert_eq!(report.oks, 2000);
         let stats = stats.snapshot();
         assert_eq!(stats.lines, 2000);
         assert!(!stats.overflowed);
@@ -182,10 +183,9 @@ fn sample_job_runs_on_both_profiles() {
         let rx_buffer = profile.rx_buffer;
         let (mut conn, stats) = connect(profile, slow());
 
-        let replies = stream_counting(&mut conn, &lines, rx_buffer);
+        let report = stream(&mut conn.port, &lines, Window::Counting(rx_buffer)).unwrap();
 
-        assert_eq!(replies.len(), lines.len());
-        assert!(replies.iter().all(|r| r == "ok"));
+        assert_eq!(report.oks, lines.len());
         let stats = stats.snapshot();
         assert_eq!(stats.lines, lines.len());
         assert!(!stats.overflowed);

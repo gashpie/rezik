@@ -122,6 +122,10 @@ GPL programs may be used only as external test tools, built outside the
 sources and never vendored or linked: grbl-sim (GRBL simulator, built by
 `scripts/build-grbl-sim.sh`) and socat (virtual serial port).
 
+`serialport` (MPL-2.0) is a dev-dependency of the `machine` crate, used by the E3
+example. It pulls in `unescaper`, which is licensed `MIT OR GPL-3.0-only`. It is used
+under its MIT option, so no GPL terms apply. Accepted by the maintainer on 2026-11-17.
+
 ## Milestones
 
 Estimates are weeks of work for one developer, without reserve.

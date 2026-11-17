@@ -49,6 +49,8 @@ Two separate questions:
 - The test program is written and checked against the fake device first. The run
   on the real laser is done by the maintainer.
 - If it fails: synchronous mode becomes the default.
+- Status: the test program (`crates/machine/examples/stream_test.rs`) is written and checked
+  against the fake device and grbl-sim. Waiting for the run on the real laser.
 - Conclusion: `docs/experiments/e3-streaming.md`
 
 ## Work packages
