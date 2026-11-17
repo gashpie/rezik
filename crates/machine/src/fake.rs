@@ -25,8 +25,9 @@ pub struct Profile {
 
 impl Profile {
     /// Grbl_ESP32 laser.
-    // Assumptions, to be checked on the real machine: the banner text, and the
-    // buffer size (Grbl_ESP32 does not report it, so the careful classic value is used).
+    // The banner was confirmed on the real laser (probe of 2026-11-17). Still an
+    // assumption: the buffer size (Grbl_ESP32 does not report it, so the careful
+    // classic value is used).
     pub fn laser() -> Self {
         Profile {
             banner: "Grbl 1.5C ['$' for help]",
