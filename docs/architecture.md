@@ -67,6 +67,9 @@ Names are working names.
   calibration scale for X and Y belong to the machine profile. The postprocessor
   applies them last.
 - **Stop is three steps:** feed hold, power off, soft reset.
+- **Streaming is character counting** with a window of 128 bytes by default, measured on
+  the laser (experiment E3, `docs/experiments/e3-streaming.md`). Synchronous mode is the
+  fallback. The laser handles about 630 short moves per second.
 - **The driver adapts to the firmware version the machine reports.** It never
   guesses; when unsure it asks or picks the most careful mode.
 - **Jogging uses `$J`.** Releasing the button cancels the move.

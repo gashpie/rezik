@@ -1,8 +1,7 @@
 # E3: Streaming to GRBL 1.1
 
-Status: the test program is written and checked against the fake device and grbl-sim.
-**The run on the real laser is still to be done by the maintainer.** The decision at the
-end is open until then.
+Status: done. The test program was checked against the fake device and grbl-sim, and run
+on the real laser on 2026-11-17. Character counting passes and stays the default.
 
 ## Question
 
@@ -61,24 +60,73 @@ Both are the simulator's (GPL, external) behaviour, not the machine's:
   timeouts and one `error:2`, a number with a missing character). Counting mode had none
   in 40 runs. The CI test uses counting mode only.
 
-## Real laser (to be filled in by the maintainer)
+## Real laser
 
-Park the head with free space of at least 20 mm to the right and 10 mm up. The program
-moves the head by that much from where it stands, the laser stays dark (`S0`).
-Find the port (for example `/dev/ttyUSB0` or `/dev/ttyACM0`; you may need the `uucp`
-group), then:
+Run by the maintainer on 2026-11-17 with `run-e3.sh` (static x86-64 binary built by
+`scripts/package-e3.sh`, port at 115200 baud, receive buffer assumed to be 128 bytes). The
+raw output is in `docs/experiments/e3-laser-20261117.txt`. The job is laser dark (`S0`),
+20,005 lines per run.
+
+| Run | Mode | Segment, feed | Errors | Time | Lines/s | Mean fill | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | counting | 0.5 mm, F3000 | 0 | 226.0 s | 89 | 98 % (125.8 B) | motion alone about 196 s |
+| 2 | sync | 0.5 mm, F3000 | 0 | 226.1 s | 88 | n/a (mean 8.5 B in flight) | same time as counting |
+| 3 | counting | 0.05 mm, F6000 | 0 | 31.7 s | 631 | 96 % (122.8 B) | motion alone about 10 s |
+| 4 | sync | 0.05 mm, F6000 | 0 | 60.1 s | 333 | n/a (mean 9.5 B in flight) | 1.9 times slower than run 3 |
+
+Nothing was lost. The head's position at the start of runs 2, 3 and 4 is exactly the sum of
+the moves of the runs before it (X 3.5, 7.0 and 9.45 mm, Y 48.7, 97.4 and 102.3 mm), so
+every line was executed unchanged. The end of run 4 was not recorded.
+
+What it shows:
+
+- **Run 1 passes**: no error, no timeout, and the buffer was 98 % full on average.
+- **With long moves counting is not faster than synchronous mode** (226 s both): a reply
+  comes within milliseconds and the machine needs about 10 ms per move anyway. Counting
+  matters when moves are short.
+- **With short moves counting is 1.9 times faster** (631 against 333 lines/s), because
+  synchronous mode pays the round trip of every line.
+- **The second scenario was not link-bound as predicted.** The buffer stayed 96 % full, so
+  the machine, not the 115200 baud line (about 1,280 lines/s), was the limit. It took
+  31.7 s for a path that needs 10 s: the laser handles about 630 moves per second. For image
+  engraving that caps the speed at about 630 times the pixel length, for example 63 mm/s
+  at 0.1 mm per pixel, unless neighbouring pixels are merged into longer moves. This
+  matters for the engraving milestone.
+- The buffer size of 128 bytes was assumed, not measured. 80,020 lines without an error and
+  with exact positions do not prove it is right, but they show it is not too large.
+
+The laser has homing enabled (`$22=1`) but no limit switches, so after power-up GRBL sits in
+**Alarm** and refuses all G-code with `error:9`. The first attempt on 2026-11-17 failed
+exactly like that, on line 1. `$X` does not end it: the board then reports
+`[MSG:Check door]` and stays in the **door state** (`<Door:0|...>`) although the laser has
+no door. In that state it ignores every line without a reply (even a blank one, which
+is why an earlier version of the program timed out) and answers only `?`. A soft reset
+(`0x18`, what the Stop button of LightBurn does) takes it to `Idle`, and `$X` then
+answers `ok`. So the sequence is alarm, `$X`, door, reset, idle.
+
+The program looks at the status first and leaves a machine in alarm or in the door
+state alone, with an explanation. `UNLOCK=1 ./run-e3.sh /dev/ttyUSB0` (or `--unlock`
+by hand) lets it send `$X` and a soft reset as needed. Both skip the machine's own lock,
+so check that the head is free. `./stream_test --port PORT --probe --send TEXT ...` only
+listens and sends `\n`, `?`, `$I` and what you give it (`\n`, `\r`, `\xNN` allowed),
+and prints the raw answers, to find out what a machine does.
+
+The same runs by hand, one command each:
 
 ```
-# 1. machine-bound: 0.5 mm moves at F3000 take about 10 ms each, longer than a line
-#    needs on the wire, so the buffer should stay full
-cargo run --release -p machine --example stream_test -- --port /dev/ttyUSB0 --mode counting
-cargo run --release -p machine --example stream_test -- --port /dev/ttyUSB0 --mode sync
+# 1 and 2, machine-bound: 0.5 mm moves at F3000 take about 10 ms each, longer than a
+#   line needs on the wire, so the buffer should stay full
+./stream_test --port /dev/ttyUSB0 --mode counting
+./stream_test --port /dev/ttyUSB0 --mode sync
 
-# 2. link-bound: 0.05 mm moves at F6000 need about 2,000 lines/s, but 115200 baud
-#    carries about 1,280 lines of 9 bytes per second
-cargo run --release -p machine --example stream_test -- --port /dev/ttyUSB0 --mode counting --segment 0.05 --feed 6000
-cargo run --release -p machine --example stream_test -- --port /dev/ttyUSB0 --mode sync --segment 0.05 --feed 6000
+# 3 and 4, short moves: 0.05 mm at F6000 would need about 2,000 lines/s, more than the
+#   115200 baud line carries (about 1,280 lines of 9 bytes per second). The measurement
+#   showed the machine, not the line, is the limit (about 630 lines/s)
+./stream_test --port /dev/ttyUSB0 --mode counting --segment 0.05 --feed 6000
+./stream_test --port /dev/ttyUSB0 --mode sync --segment 0.05 --feed 6000
 ```
+
+(From the sources: `cargo run --release -p machine --example stream_test -- --port ...`.)
 
 Keep `--rx-buffer` at its default of 128. Never raise it to see what happens: an overflow
 loses bytes silently and the machine then runs corrupted G-code. Opening the port may
@@ -96,6 +144,11 @@ Paste the printed output here:
 
 ## Decision
 
-Open until the table above is filled in. If run 1 has no error and a mean fill of at
-least 80 %, character counting stays the default. If not, synchronous mode becomes the
-default, and the driver of milestone 2 is built that way.
+Character counting with a window of 128 bytes is the default way of streaming to GRBL.
+The criterion of run 1 (no error, mean fill at least 80 %) is met, and with short moves it
+is almost twice as fast as synchronous mode. Synchronous mode stays available as the
+careful fallback for a firmware that reports a smaller buffer or misbehaves.
+
+Open for later: measure the real buffer size of the laser safely, and in milestone 4 check
+that the postprocessor merges equal pixels so that the 630 moves per second are not the
+limit of image engraving.

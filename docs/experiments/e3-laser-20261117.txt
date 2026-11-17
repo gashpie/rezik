@@ -1,0 +1,55 @@
+date     2026-11-17T17:54:14+01:00
+host     Linux 6.18.55-1-MANJARO x86_64
+binary   004d35e834f838c6
+
+=== run 1: counting, 0.5 mm at F3000
+job: 20005 lines, 9805.2 mm of path, counting mode
+the head will move up to 20 mm in X and 48.7 mm in Y from where it stands, S0
+type yes to start: status: <Idle|MPos:0.000,0.000,0.000|FS:0,0|Pn:Z0>
+done, no errors
+replies      20005 of 20005
+time         226.0 s (motion alone would take about 196.1 s)
+rate         89 lines/s
+in flight    max 128 bytes, mean 125.8 bytes
+buffer fill  mean 98 % of 128 bytes
+the machine may still be moving for a few seconds
+waiting 15 s for the machine to finish its motion
+
+=== run 2: sync, 0.5 mm at F3000
+job: 20005 lines, 9805.2 mm of path, sync mode
+the head will move up to 20 mm in X and 48.7 mm in Y from where it stands, S0
+type yes to start: status: <Idle|MPos:3.500,48.700,0.000|FS:0,0|Pn:Z0|Ov:100,100,100>
+done, no errors
+replies      20005 of 20005
+time         226.1 s (motion alone would take about 196.1 s)
+rate         88 lines/s
+in flight    max 14 bytes, mean 8.5 bytes
+the machine may still be moving for a few seconds
+waiting 15 s for the machine to finish its motion
+
+=== run 3: counting, 0.05 mm at F6000
+job: 20005 lines, 1002.5 mm of path, counting mode
+the head will move up to 20 mm in X and 4.9 mm in Y from where it stands, S0
+type yes to start: status: <Idle|MPos:7.000,97.400,0.000|FS:0,0|Pn:Z0|Ov:100,100,100>
+done, no errors
+replies      20005 of 20005
+time         31.7 s (motion alone would take about 10.0 s)
+rate         631 lines/s
+in flight    max 128 bytes, mean 122.8 bytes
+buffer fill  mean 96 % of 128 bytes
+the machine may still be moving for a few seconds
+waiting 15 s for the machine to finish its motion
+
+=== run 4: sync, 0.05 mm at F6000
+job: 20005 lines, 1002.5 mm of path, sync mode
+the head will move up to 20 mm in X and 4.9 mm in Y from where it stands, S0
+type yes to start: status: <Idle|MPos:9.450,102.300,0.000|FS:0,0|Pn:Z0|Ov:100,100,100>
+done, no errors
+replies      20005 of 20005
+time         60.1 s (motion alone would take about 10.0 s)
+rate         333 lines/s
+in flight    max 15 bytes, mean 9.5 bytes
+the machine may still be moving for a few seconds
+waiting 15 s for the machine to finish its motion
+
+ALL RUNS DONE

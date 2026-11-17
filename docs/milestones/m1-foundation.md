@@ -45,12 +45,11 @@ Two separate questions:
 
 ### E3: Streaming to GRBL 1.1
 
-- [ ] Question: does character-counting streaming keep the buffer full without errors during a long engraving?
+- [x] Question: does character-counting streaming keep the buffer full without errors during a long engraving?
 - The test program is written and checked against the fake device first. The run
   on the real laser is done by the maintainer.
 - If it fails: synchronous mode becomes the default.
-- Status: the test program (`crates/machine/examples/stream_test.rs`) is written and checked
-  against the fake device and grbl-sim. Waiting for the run on the real laser.
+- Result: passed on the real laser, character counting stays the default.
 - Conclusion: `docs/experiments/e3-streaming.md`
 
 ## Work packages
