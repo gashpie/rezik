@@ -51,17 +51,5 @@ jobs:
       - run: cargo clippy --manifest-path ui/src-tauri/Cargo.toml --all-targets -- -D warnings
       - run: cargo test --manifest-path ui/src-tauri/Cargo.toml
       - run: cargo build --manifest-path ui/src-tauri/Cargo.toml
-      # The runner has no GPU (WebKit cannot open /dev/udmabuf there) and Ubuntu 24.04 forbids the user namespaces the WebKit sandbox needs.
-      # A 24-bit screen: the default of xvfb-run can be 8-bit, which GTK does not like.
-      - run: VOJETO_SMOKE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 LIBGL_ALWAYS_SOFTWARE=1 WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 timeout 120 xvfb-run -a -s "-screen 0 1280x800x24" ui/src-tauri/target/debug/vojeto-app
-      - if: failure()
-        name: Diagnose the smoke test
-        run: |
-          sudo apt-get install -y gdb > /dev/null
-          export VOJETO_SMOKE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 LIBGL_ALWAYS_SOFTWARE=1 WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
-          xvfb-run -a -s "-screen 0 1280x800x24" ui/src-tauri/target/debug/vojeto-app > /tmp/smoke.log 2>&1 &
-          sleep 12
-          pid=$(pgrep -f "target/debug/vojeto-app" | tail -1)
-          echo "pid $pid"
-          sudo gdb -p "$pid" -batch -ex "thread apply all bt 14" 2>&1 | grep -E "^#|^Thread" | cut -c1-210 | head -90
-          kill %1 || true
+      # GTK waits 25 s for each answer of the session bus, which does not answer on the runner.
+      - run: env -u DBUS_SESSION_BUS_ADDRESS VOJETO_SMOKE=1 timeout 120 xvfb-run -a ui/src-tauri/target/debug/vojeto-app
