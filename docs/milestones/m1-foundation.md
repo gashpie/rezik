@@ -63,8 +63,8 @@ Tick a package when its check passes.
 
 ### P2: Toolpath format
 
-- [ ] Common format of moves with Z axis, power and tool.
-- [ ] Raster line primitive with an array of power values, for image engraving.
+- [x] Common format of moves with Z axis, power and tool.
+- [x] Raster line primitive with an array of power values, for image engraving.
 - Verified by: unit tests, including a save and load round trip.
 - Verified by: an image of 100 by 100 mm at a 0.1 mm step takes a few megabytes at most.
 
