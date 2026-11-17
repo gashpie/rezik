@@ -58,7 +58,7 @@ Tick a package when its check passes.
 ### P1: Workspace and CI
 
 - [x] Cargo workspace with the core crates (see `docs/architecture.md`).
-- [ ] CI builds for Linux x86, Linux ARM and Windows.
+- [x] CI builds for Linux x86, Linux ARM and Windows.
 - Verified by: every commit passes build and tests in CI.
 
 ### P2: Toolpath format
