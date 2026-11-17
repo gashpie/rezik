@@ -74,3 +74,10 @@ $132 = 100.000    (Z-axis maximum travel, millimeters)
 $133 = 5000.000
 ok
 ```
+
+## Limit switches
+
+Vendor sources claim limit switches on all axes, and `$21=1`, `$22=1` and `$5=1` are
+set. In practice they do not work: running homing (`$H`) from Universal G-code
+Sender on 2026-11-17 drove the axes into the stops with the motors grinding.
+Treat the mill as having no limit switches. Never send `$H` to this machine.
