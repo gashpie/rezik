@@ -70,8 +70,8 @@ Tick a package when its check passes.
 
 ### P3: Fake GRBL 1.1 device
 
-- [ ] A program that answers like GRBL 1.1, based on the values from the first step.
-- [ ] It can fail on purpose: errors, dropped connection, slow responses.
+- [x] A program that answers like GRBL 1.1, based on the values from the first step.
+- [x] It can fail on purpose: errors, dropped connection, slow responses.
 - Verified by: streaming tests run without a machine.
 
 ### P4: Classic GRBL simulator
