@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Bench from "./Bench.svelte";
   import { call } from "./lib/core";
   import { locale, t } from "./lib/i18n";
 
@@ -31,4 +32,5 @@
   {#if failure !== null}
     <p>{$t("Error")}: {failure}</p>
   {/if}
+  <Bench />
 </main>

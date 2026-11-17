@@ -21,7 +21,18 @@ pub fn dispatch(command: &str, args: Value) -> Result<Value, String> {
                 serde_json::from_value(args).map_err(|e| format!("bad arguments: {e}"))?;
             roundtrip(args.ops)
         }
-        "app.smoke" => Ok(json!(smoke_mode())),
+        "app.mode" => Ok(json!(mode())),
+        "app.report" => {
+            if mode().is_none() {
+                return Err("app.report is only available in a test mode".to_string());
+            }
+            let text = args
+                .get("text")
+                .and_then(Value::as_str)
+                .ok_or("bad arguments: text is missing")?;
+            println!("{text}");
+            Ok(Value::Null)
+        }
         other => Err(format!("unknown command {other}")),
     }
 }
@@ -53,21 +64,24 @@ fn roundtrip(ops: usize) -> Result<Value, String> {
     Ok(json!({ "ops": loaded.ops.len(), "bytes": bytes.len() }))
 }
 
-/// The smoke test of the shell runs with `VOJETO_SMOKE` set.
-pub fn smoke_mode() -> bool {
-    std::env::var_os("VOJETO_SMOKE").is_some()
+/// The mode the shell runs in, from `VOJETO_MODE`: `smoke` (the test of CI), `bench` or
+/// `bench:N` (the canvas experiment, N seconds per phase). Without it the UI does nothing special.
+pub fn mode() -> Option<String> {
+    std::env::var("VOJETO_MODE")
+        .ok()
+        .filter(|mode| !mode.is_empty())
 }
 
 /// The command the UI calls. `app.exit` ends the process with a code and exists only for
-/// the smoke test.
+/// the test modes.
 #[tauri::command]
 pub fn core_call(app: tauri::AppHandle, command: String, args: Value) -> Result<Value, String> {
-    if smoke_mode() {
+    if mode().is_some() {
         eprintln!("smoke: the UI called {command}");
     }
     if command == "app.exit" {
-        if !smoke_mode() {
-            return Err("app.exit is only available in the smoke test".to_string());
+        if mode().is_none() {
+            return Err("app.exit is only available in a test mode".to_string());
         }
         let code = args.get("code").and_then(Value::as_i64).unwrap_or(1);
         app.exit(code as i32);
@@ -117,8 +131,15 @@ mod tests {
     }
 
     #[test]
-    fn smoke_mode_follows_the_environment() {
+    fn mode_follows_the_environment() {
         // Not set in the test run.
-        assert_eq!(dispatch("app.smoke", Value::Null).unwrap(), json!(false));
+        assert_eq!(dispatch("app.mode", Value::Null).unwrap(), Value::Null);
+    }
+
+    #[test]
+    fn a_report_is_only_taken_in_a_test_mode() {
+        let error = dispatch("app.report", json!({ "text": "hello" })).unwrap_err();
+
+        assert!(error.contains("only available"), "{error}");
     }
 }

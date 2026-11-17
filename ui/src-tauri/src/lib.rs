@@ -2,21 +2,28 @@ mod commands;
 
 use std::time::Duration;
 
-/// How long the smoke test waits for the UI before it gives up.
-const SMOKE_TIMEOUT: Duration = Duration::from_secs(30);
+/// How long a test mode waits for the UI before it gives up: a smoke test is quick, the
+/// canvas experiment takes a couple of minutes.
+fn timeout(mode: &str) -> Duration {
+    if mode.starts_with("bench") {
+        Duration::from_secs(600)
+    } else {
+        Duration::from_secs(30)
+    }
+}
 
 pub fn run() {
-    if commands::smoke_mode() {
-        // Exit with code 2 when the UI never answers, so that a test cannot hang.
-        std::thread::spawn(|| {
-            std::thread::sleep(SMOKE_TIMEOUT);
+    if let Some(mode) = commands::mode() {
+        // Exit with code 2 when the UI never finishes, so that a test cannot hang.
+        std::thread::spawn(move || {
+            std::thread::sleep(timeout(&mode));
             eprintln!("smoke test: the UI did not answer in time");
             std::process::exit(2);
         });
     }
     tauri::Builder::default()
         .on_page_load(|_webview, payload| {
-            if commands::smoke_mode() {
+            if commands::mode().is_some() {
                 eprintln!("smoke: page {:?} {}", payload.event(), payload.url());
             }
         })

@@ -2,5 +2,11 @@
   "Run core command": "Spustiť príkaz jadra",
   "Answer of the core": "Odpoveď jadra",
   "Language": "Jazyk",
-  "Error": "Chyba"
+  "Error": "Chyba",
+  "Canvas benchmark": "Test plátna",
+  "Run benchmark": "Spustiť meranie",
+  "Running": "Beží",
+  "Interactive view": "Interaktívny pohľad",
+  "Renderer": "Vykresľovač",
+  "Drag to pan, scroll to zoom": "Ťahaním posúvaj, kolieskom približuj"
 }
