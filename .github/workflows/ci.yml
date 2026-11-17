@@ -51,15 +51,15 @@ jobs:
       - run: cargo clippy --manifest-path ui/src-tauri/Cargo.toml --all-targets -- -D warnings
       - run: cargo test --manifest-path ui/src-tauri/Cargo.toml
       - run: cargo build --manifest-path ui/src-tauri/Cargo.toml
-      # The runner has no GPU, and Ubuntu 24.04 forbids the user namespaces the WebKit sandbox needs.
+      # The runner has no GPU (WebKit cannot open /dev/udmabuf there) and Ubuntu 24.04 forbids the user namespaces the WebKit sandbox needs.
       # A 24-bit screen: the default of xvfb-run can be 8-bit, which GTK does not like.
-      - run: VOJETO_SMOKE=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 timeout 120 xvfb-run -a -s "-screen 0 1280x800x24" ui/src-tauri/target/debug/vojeto-app
+      - run: VOJETO_SMOKE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 LIBGL_ALWAYS_SOFTWARE=1 WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 timeout 120 xvfb-run -a -s "-screen 0 1280x800x24" ui/src-tauri/target/debug/vojeto-app
       - if: failure()
         name: Diagnose the smoke test
         run: |
           ls /usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/ | head -20
           sudo apt-get install -y strace > /dev/null
-          export VOJETO_SMOKE=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
+          export VOJETO_SMOKE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 LIBGL_ALWAYS_SOFTWARE=1 WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
           timeout 25 strace -f -tt -e trace=execve,connect,openat -o /tmp/strace.txt xvfb-run -a -s "-screen 0 1280x800x24" ui/src-tauri/target/debug/vojeto-app > /tmp/smoke.log 2>&1 || true
           echo "--- execve"; grep execve /tmp/strace.txt | grep -v "ENOENT" | cut -c1-200 | tail -20
           echo "--- webkit files"; grep -i webkit /tmp/strace.txt | cut -c1-200 | tail -20
