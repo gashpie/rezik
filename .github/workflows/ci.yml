@@ -57,10 +57,11 @@ jobs:
       - if: failure()
         name: Diagnose the smoke test
         run: |
-          dpkg -l | grep -E "libwebkit2gtk-4.1-0|libgtk-3-0 " | awk '{print $2, $3}'
-          export VOJETO_SMOKE=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 G_MESSAGES_DEBUG=all
-          xvfb-run -a -s "-screen 0 1280x800x24" ui/src-tauri/target/debug/vojeto-app > /tmp/smoke.log 2>&1 &
-          sleep 15
-          ps -eo pid,etime,stat,cmd | grep -iE "webkit|vojeto|Xvfb" | grep -v grep
-          tail -60 /tmp/smoke.log
-          kill %1 || true
+          ls /usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/ | head -20
+          sudo apt-get install -y strace > /dev/null
+          export VOJETO_SMOKE=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
+          timeout 25 strace -f -tt -e trace=execve,connect,openat -o /tmp/strace.txt xvfb-run -a -s "-screen 0 1280x800x24" ui/src-tauri/target/debug/vojeto-app > /tmp/smoke.log 2>&1 || true
+          echo "--- execve"; grep execve /tmp/strace.txt | grep -v "ENOENT" | cut -c1-200 | tail -20
+          echo "--- webkit files"; grep -i webkit /tmp/strace.txt | cut -c1-200 | tail -20
+          echo "--- failures"; grep -E "= -1 (EACCES|EPERM)" /tmp/strace.txt | cut -c1-200 | tail -15
+          echo "--- app log"; tail -20 /tmp/smoke.log
