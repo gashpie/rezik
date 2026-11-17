@@ -57,11 +57,11 @@ jobs:
       - if: failure()
         name: Diagnose the smoke test
         run: |
-          ls /usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/ | head -20
-          sudo apt-get install -y strace > /dev/null
+          sudo apt-get install -y gdb > /dev/null
           export VOJETO_SMOKE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 LIBGL_ALWAYS_SOFTWARE=1 WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
-          timeout 25 strace -f -tt -e trace=execve,connect,openat -o /tmp/strace.txt xvfb-run -a -s "-screen 0 1280x800x24" ui/src-tauri/target/debug/vojeto-app > /tmp/smoke.log 2>&1 || true
-          echo "--- execve"; grep execve /tmp/strace.txt | grep -v "ENOENT" | cut -c1-200 | tail -20
-          echo "--- webkit files"; grep -i webkit /tmp/strace.txt | cut -c1-200 | tail -20
-          echo "--- failures"; grep -E "= -1 (EACCES|EPERM)" /tmp/strace.txt | cut -c1-200 | tail -15
-          echo "--- app log"; tail -20 /tmp/smoke.log
+          xvfb-run -a -s "-screen 0 1280x800x24" ui/src-tauri/target/debug/vojeto-app > /tmp/smoke.log 2>&1 &
+          sleep 12
+          pid=$(pgrep -f "target/debug/vojeto-app" | tail -1)
+          echo "pid $pid"
+          sudo gdb -p "$pid" -batch -ex "thread apply all bt 14" 2>&1 | grep -E "^#|^Thread" | cut -c1-210 | head -90
+          kill %1 || true
