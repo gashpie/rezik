@@ -59,7 +59,11 @@ Names are working names.
   its original curves plus an affine matrix; the matrix is baked in only for CAM.
 - **Every edit is a command with an inverse**, which gives undo and redo.
 - **One core-call layer in the UI.** Behind it can be Tauri or WebAssembly, so the
-  same UI can run in a browser.
+  same UI can run in a browser. It is `ui/src/lib/core.ts`, the only file that imports
+  Tauri; a test guards that.
+- **The Tauri shell is a separate Cargo workspace** in `ui/src-tauri`, so the GTK and
+  WebKit dependencies stay out of `cargo build --workspace` and of the three-platform
+  matrix of the core. It has its own CI job.
 - **Toolpath format** carries moves with Z, power and tool. It also has a raster
   line primitive with an array of power values, so that image engraving does not
   explode into millions of segments.
@@ -128,6 +132,12 @@ sources and never vendored or linked: grbl-sim (GRBL simulator, built by
 `serialport` (MPL-2.0) is a dev-dependency of the `machine` crate, used by the E3
 example. It pulls in `unescaper`, which is licensed `MIT OR GPL-3.0-only`. It is used
 under its MIT option, so no GPL terms apply. Accepted by the maintainer on 2026-11-17.
+
+The licences of the client (`ui/package-lock.json` and `cargo metadata` of
+`ui/src-tauri`, 2026-11-17) were checked: no GPL package. `r-efi` is
+`MIT OR Apache-2.0 OR LGPL-2.1-or-later` and is used under MIT. MPL-2.0 packages are
+`lightningcss` (a build tool, not part of the program) and seven Rust crates of Tauri.
+On Linux Tauri links the system GTK 3 and WebKitGTK (LGPL) dynamically.
 
 ## Milestones
 

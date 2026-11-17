@@ -1,0 +1,27 @@
+[package]
+name = "vojeto-app"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Its own workspace: the desktop shell pulls in GTK and WebKit and must not be built
+# by `cargo build --workspace` of the core.
+[workspace]
+
+[lib]
+name = "vojeto_app_lib"
+
+[features]
+# Load the page from the files built into the program. Without it a debug build loads
+# `devUrl` (the Vite dev server), so run `cargo run --no-default-features` for that.
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toolpath = { path = "../../crates/toolpath" }

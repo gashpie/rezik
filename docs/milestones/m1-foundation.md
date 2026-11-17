@@ -89,9 +89,9 @@ Tick a package when its check passes.
 
 ### P6: Client skeleton
 
-- [ ] Tauri window with Svelte.
-- [ ] The UI calls the core through one layer. Behind that layer can be Tauri or WebAssembly.
-- [ ] All UI texts go through the translation system. Source strings are English.
+- [x] Tauri window with Svelte.
+- [x] The UI calls the core through one layer. Behind that layer can be Tauri or WebAssembly.
+- [x] All UI texts go through the translation system. Source strings are English.
 - Verified by: a command sent from the UI returns an answer from the core.
 
 ## Suggested order
