@@ -15,6 +15,11 @@ pub fn run() {
         });
     }
     tauri::Builder::default()
+        .on_page_load(|_webview, payload| {
+            if commands::smoke_mode() {
+                eprintln!("smoke: page {:?} {}", payload.event(), payload.url());
+            }
+        })
         .invoke_handler(tauri::generate_handler![commands::core_call])
         .run(tauri::generate_context!())
         .expect("error while running Vojeto");

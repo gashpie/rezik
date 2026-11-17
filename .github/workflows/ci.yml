@@ -51,4 +51,5 @@ jobs:
       - run: cargo clippy --manifest-path ui/src-tauri/Cargo.toml --all-targets -- -D warnings
       - run: cargo test --manifest-path ui/src-tauri/Cargo.toml
       - run: cargo build --manifest-path ui/src-tauri/Cargo.toml
-      - run: VOJETO_SMOKE=1 timeout 120 xvfb-run -a ui/src-tauri/target/debug/vojeto-app
+      # The runner has no GPU, and Ubuntu 24.04 forbids the user namespaces the WebKit sandbox needs.
+      - run: VOJETO_SMOKE=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 timeout 120 xvfb-run -a ui/src-tauri/target/debug/vojeto-app
