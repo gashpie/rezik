@@ -71,6 +71,10 @@ Names are working names.
   calibration scale for X and Y belong to the machine profile. The postprocessor
   applies them last.
 - **Stop is three steps:** feed hold, power off, soft reset.
+- **CAM runs in WebAssembly in the browser client** (experiment E2,
+  `docs/experiments/e2-wasm.md`): nesting, offsets and the toolpath crate build for
+  `wasm32-unknown-unknown`, jagua-rs and sparrow through `wasm-bindgen`. The server can
+  compute it too. The core crates stay buildable for that target, which a CI job checks.
 - **The canvas draws every layer as a cached `Path2D`**, stroked with the view transform
   (experiment E1, `docs/experiments/e1-canvas.md`). One `stroke` per path is too slow in
   WebKitGTK at 10,000 paths.
@@ -114,9 +118,9 @@ connected as printers, a homing and limits wizard.
 
 ## Libraries the plan counts on
 
-- Geometry: Clipper2, cavalier_contours, kurbo, rstar
+- Geometry: cavalier_contours, i_overlay, kurbo, rstar (Clipper2 does not run in a browser, see E2)
 - Import: usvg, dxf, rustybuzz
-- Nesting: sparrow, jagua-rs (both MPL-2.0)
+- Nesting: sparrow (MIT), jagua-rs (MPL-2.0)
 - Server: axum, tokio-serial, mdns-sd
 - Protocol types for TypeScript: ts-rs
 
@@ -124,8 +128,9 @@ sparrow is a git dependency (`https://github.com/JeroenGar/sparrow`). The crate
 named `sparrow` on crates.io is an unrelated in-memory database, so never run
 `cargo add sparrow`. jagua-rs is on crates.io.
 
-The `clipper2` crate wraps a C++ library. Whether it compiles to WebAssembly is
-one of the experiments in milestone 1.
+The `clipper2` crate wraps a C++ library, and it builds for WebAssembly only with the
+WASI sysroot and then needs a WASI shim at run time (experiment E2), so the client does not
+use it. It stays an option for the server.
 
 No GPL dependency may be added until the project licence is chosen.
 GPL programs may be used only as external test tools, built outside the
@@ -165,5 +170,4 @@ of the plan is rescaled by that ratio.
 
 - Project licence. Needed before milestone 5.
 - Check the name Vojeto on GitHub, as a domain and for trademarks. Needed before milestone 5.
-- Where the browser client computes CAM (WebAssembly or server). Decided by the experiment in milestone 1.
 - Plain HTTP or a server certificate for the browser client. Decided at the start of milestone 8.

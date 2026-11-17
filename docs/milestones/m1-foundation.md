@@ -38,10 +38,12 @@ the result and the decision that follows.
 
 Two separate questions:
 
-- [ ] Do the document model and the geometry the editor needs compile to WebAssembly?
-- [ ] Does CAM compile to WebAssembly as well?
+- [x] Do the document model and the geometry the editor needs compile to WebAssembly?
+- [x] Does CAM compile to WebAssembly as well?
 - If the first fails: choose a different geometry library.
 - If only the second fails: the server computes CAM for the browser client.
+- Result: yes for both, except Clipper2 (it needs WASI at run time), so the client uses
+  cavalier_contours and i_overlay instead. CAM runs in the browser client.
 - Conclusion: `docs/experiments/e2-wasm.md`
 
 ### E3: Streaming to GRBL 1.1

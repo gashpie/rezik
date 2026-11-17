@@ -1,0 +1,29 @@
+== native numbers
+== probe-geometry (kurbo, rstar, cavalier_contours, i_overlay, toolpath)
+probe-geometry: bezier_length    native 189.34762930142992     wasm 189.34762930142992     same
+probe-geometry: rtree_count      native 305                    wasm 305                    same
+probe-geometry: offset_area      native 143.14159265358978     wasm 143.14159265358978     same
+probe-geometry: union_area       native 175                    wasm 175                    same
+probe-geometry: toolpath_bytes   native 34003                  wasm 34003                  same
+probe-geometry: OK, 520 kB
+== probe-clipper2, plain, as it comes
+error: failed to run custom build command for `clipper2c-sys v0.2.1`
+== probe-clipper2 with the WASI sysroot, libc++ and a forced include (what its own script does, and more)
+probe-clipper2: union_area       native 175                    wasm 175                    same
+probe-clipper2: inflate_area     native 144                    wasm 144                    same
+probe-clipper2: OK, ONLY WITH A WASI SHIM (7 imports), 165 kB
+== probe-cam (sparrow, jagua-rs, cavalier_contours, toolpath) through wasm-bindgen
+probe-cam: offset_length    native 32                     wasm 32                     same
+probe-cam: outline_bytes    native 138                    wasm 138                    same
+probe-cam: nest_valid       native 1                      wasm 1                      same
+probe-cam: info_nest_width  native 42.361900329589844     wasm 42.36183547973633      (shown, not compared)
+probe-cam: time of the first call: native 3254 ms, wasm 3133 ms
+probe-cam: OK, 1377 kB
+== probe-import (usvg, dxf, rustybuzz), build only
+
+== summary (exit 0 = the numbers are the same)
+probe-geometry  builds, runs on its own: exit 0
+probe-clipper2  plain build: fails ('cstdint' file not found)
+probe-clipper2  builds only with that setup, exit 4 (4 = runs only with a WASI shim)
+probe-cam       builds, runs through wasm-bindgen glue: exit 0
+probe-import    builds (4071 kB)
