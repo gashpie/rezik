@@ -1,0 +1,26 @@
+Vojeto E1 canvas benchmark
+user agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Safari/605.1.15
+canvas: 950x1046 px, devicePixelRatio 1, display about 59 Hz
+seconds per phase: 5, frame flush: no
+
+scene renderer  phase    frames  fps     p99 ms  >33 ms  draw ms
+S1    naive     pan      119     23.7    57.0    118     31.3
+S1    naive     zoom     123     24.4    62.0    106     31.4
+S1    naive     panzoom  126     24.9    63.0    107     31.9
+S1    batched   pan      200     39.9    30.0    0       20.5
+S1    batched   zoom     204     40.6    27.0    0       20.2
+S1    batched   panzoom  205     40.9    27.0    0       20.0
+S1    path2d    pan      301     60.0    17.0    0       0.1
+S1    path2d    zoom     301     60.0    17.0    0       0.2
+S1    path2d    panzoom  301     60.0    17.0    0       0.2
+S2    naive     pan      33      6.4     207.0   32      121.9
+S2    naive     zoom     36      7.0     166.0   35      116.3
+S2    naive     panzoom  35      6.9     181.0   34      118.5
+S2    batched   pan      40      7.8     143.0   39      105.2
+S2    batched   zoom     39      7.6     147.0   38      107.8
+S2    batched   panzoom  39      7.6     141.0   38      109.4
+S2    path2d    pan      263     52.5    20.0    0       0.2
+S2    path2d    zoom     261     52.0    22.0    0       0.3
+S2    path2d    panzoom  260     51.8    21.0    0       0.3
+
+verdict (S1, at least 30 fps in pan, zoom and panzoom): PASS, best renderer path2d

@@ -28,9 +28,10 @@ the result and the decision that follows.
 
 ### E1: Canvas in Tauri on Linux
 
-- [ ] Question: does WebKitGTK draw 10,000 paths while panning at 30 frames per second or more?
+- [x] Question: does WebKitGTK draw 10,000 paths while panning at 30 frames per second or more?
 - Pass: 30 fps or more while panning and zooming on the maintainer's machine.
 - If it fails: the browser becomes the main client and Tauri only starts the server.
+- Result: passed, `Path2D` per layer keeps 60 fps, Tauri stays the main client.
 - Conclusion: `docs/experiments/e1-canvas.md`
 
 ### E2: Core in WebAssembly

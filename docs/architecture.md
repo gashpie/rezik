@@ -71,6 +71,9 @@ Names are working names.
   calibration scale for X and Y belong to the machine profile. The postprocessor
   applies them last.
 - **Stop is three steps:** feed hold, power off, soft reset.
+- **The canvas draws every layer as a cached `Path2D`**, stroked with the view transform
+  (experiment E1, `docs/experiments/e1-canvas.md`). One `stroke` per path is too slow in
+  WebKitGTK at 10,000 paths.
 - **Streaming is character counting** with a window of 128 bytes by default, measured on
   the laser (experiment E3, `docs/experiments/e3-streaming.md`). Synchronous mode is the
   fallback. The laser handles about 630 short moves per second.
