@@ -83,11 +83,11 @@ All three connect over a serial line.
 
 | Machine | Control | Equipment | Consequence |
 | --- | --- | --- | --- |
-| Laser | classic GRBL 1.1 | diode, no homing, no air assist, no Z axis | jobs start from the current position or a manual zero |
-| Mill | classic GRBL 1.1 | Z probe, spindle controlled by G-code, no limit switches | probing and spindle speed can be tested, homing and limits cannot |
+| Laser | Grbl_ESP32 `1.5C.20220217` (ESP32 port of GRBL, also has WiFi; see `docs/machines/laser.md`) | diode, no homing, no air assist, no Z axis | jobs start from the current position or a manual zero |
+| Mill | Two Trees TTC450 Ultra, GRBL `1.1h` vendor build (firmware `1.0.41`; see `docs/machines/mill.md`) | Z probe, spindle controlled by G-code, limit switches on all axes according to vendor sources (not yet tested on the machine; `$21=1`, `$22=1`) | probing and spindle speed can be tested; homing and limits only after the switches are verified |
 | Plotter | HPGL, 9600 baud, no flow control | unbranded cutter | data is paced by machine speed; scale needs calibration |
 
-None of the machines has limit switches. The application must be fully usable
+The laser has no limit switches, and the mill's switches are not yet verified. The application must be fully usable
 without homing. Basic homing and alarm handling (`$H`, `$X`) is still added in
 milestone 4 for other people's machines and is tested on the fake device.
 
