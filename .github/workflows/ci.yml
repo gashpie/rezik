@@ -66,3 +66,10 @@ jobs:
           sudo gdb -p "$pid" -batch -ex "thread apply all bt 14" 2>&1 | grep -E "^#|^Thread" | cut -c1-200 | head -60
           echo "--- app log"; cat /tmp/smoke.log | cut -c1-200 | tail -20
           kill %1 || true
+
+  wasm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+      - run: cargo build --release --target wasm32-unknown-unknown -p geom -p doc -p cam -p toolpath

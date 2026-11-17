@@ -3,3 +3,4 @@
 /ui/dist
 /ui/src-tauri/target
 /ui/src-tauri/gen
+/experiments/e2-wasm/target

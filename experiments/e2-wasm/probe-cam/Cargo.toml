@@ -1,0 +1,22 @@
+[package]
+name = "probe-cam"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+cavalier_contours = "0.9.0"
+jagua-rs = { version = "=2.0.0", features = ["spp"] }
+rand = "0.10"
+serde_json = "1.0.154"
+sparrow = { git = "https://github.com/JeroenGar/sparrow", rev = "b8ef03312b7a195895f6c5332c6674dd78420ede", version = "0.3.0" }
+toolpath = { version = "0.0.0", path = "../../../crates/toolpath" }
+
+# The glue code of wasm-bindgen: this probe needs it anyway (jagua-rs reads the clock through
+# the browser), and it is how the two exports below reach JavaScript. Pinned to the
+# version of the installed wasm-bindgen tool.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.128"

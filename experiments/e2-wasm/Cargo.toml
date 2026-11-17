@@ -1,0 +1,10 @@
+# Experiment E2: do the libraries of the plan compile to WebAssembly and give the same results?
+# Its own workspace, so that nothing here gets into the core without a decision.
+[workspace]
+resolver = "3"
+members = ["probe-geometry", "probe-clipper2", "probe-cam", "probe-import"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+publish = false
