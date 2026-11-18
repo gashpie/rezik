@@ -38,9 +38,18 @@ fn render(sample: &Path) -> String {
     )
 }
 
+/// A file read on Windows may have `\r\n` where it was committed with `\n`.
+fn unix_endings(text: &str) -> String {
+    text.replace("\r\n", "\n")
+}
+
 /// What differs, for a person to read.
 fn difference(expected: &str, actual: &str) -> String {
     let (e, a): (Vec<&str>, Vec<&str>) = (expected.lines().collect(), actual.lines().collect());
+    if e == a {
+        return "the lines are the same, so the files differ only in the end of the last line\n"
+            .to_string();
+    }
     let first = (0..e.len().max(a.len()))
         .find(|&i| e.get(i) != a.get(i))
         .unwrap_or(0);
@@ -76,7 +85,9 @@ fn every_sample_gives_the_toolpath_that_is_expected() {
     for sample in samples() {
         let actual = render(&sample);
         let file = sample.join("expected.txt");
-        let expected = fs::read_to_string(&file).ok();
+        let expected = fs::read_to_string(&file)
+            .ok()
+            .map(|text| unix_endings(&text));
         if expected.as_deref() == Some(actual.as_str()) {
             continue;
         }
@@ -119,4 +130,10 @@ fn there_are_samples_and_each_has_all_its_files() {
             );
         }
     }
+}
+
+#[test]
+fn a_file_with_windows_line_endings_is_the_same_file() {
+    assert_eq!(unix_endings("a\r\nb\r\n"), "a\nb\n");
+    assert_eq!(unix_endings("a\nb\n"), "a\nb\n");
 }

@@ -1,0 +1,2 @@
+# The expected toolpaths are compared as text, so they keep the same line endings on every system.
+crates/cam/tests/samples/** text eol=lf
