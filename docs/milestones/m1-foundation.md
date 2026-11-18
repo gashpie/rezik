@@ -86,7 +86,7 @@ Tick a package when its check passes.
 
 ### P5: Toolpath regression tests
 
-- [ ] Sample SVG files with operation parameters and their expected output.
+- [x] Sample SVG files with operation parameters and their expected output.
 - Project files join the samples from milestone 3, when the project format exists.
 - Verified by: a change in output fails in CI.
 

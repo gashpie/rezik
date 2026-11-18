@@ -16,6 +16,10 @@ a diode laser and a CNC mill. Rust core, Svelte UI, Tauri 2 desktop shell.
 - One test: `cargo test -p <crate> <test_name>`
 - Lint: `cargo clippy --workspace --all-targets -- -D warnings`
 - Format check: `cargo fmt --all -- --check`
+- Toolpath regression tests: `cargo test -p cam --test regression`. The samples are in
+  `crates/cam/tests/samples/<name>/` (`input.svg`, `operations.json`, `expected.txt`). To change an
+  expected file after a deliberate change of the output: `UPDATE_SNAPSHOTS=1 cargo test -p cam --test regression`
+  (refused in CI), read the `git diff`, and say in the commit why it changed
 - UI test and build: `cd ui && npm ci && npm test && npm run build`
 - Desktop shell (its own Cargo workspace in `ui/src-tauri`, so `--workspace` does not build it):
   `cargo test --manifest-path ui/src-tauri/Cargo.toml`

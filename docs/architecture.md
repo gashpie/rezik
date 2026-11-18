@@ -55,6 +55,16 @@ Names are working names.
 ## Design decisions
 
 - **A layer is an operation.** A layer carries one operation and its parameters.
+  From an SVG, a layer is the id of the outermost group that has one (an Inkscape layer); a
+  path outside of such a group is on the layer `""`. Until the project format exists (milestone 3),
+  the operations of a drawing are in an `operations.json` next to it.
+- **Toolpath coordinates keep the orientation of the document.** An SVG has y pointing down,
+  and the toolpath keeps it. Flipping axes, the origin and the scale belong to the machine
+  profile and the postprocessor, not to CAM. One SVG user unit is a pixel of 1/96 inch, and the
+  core turns it into millimetres.
+- **SVG import leaves text out** for now: it needs fonts, which differ from machine to machine,
+  and that would make the output unrepeatable. `usvg` is used with `default-features = false`.
+  Text comes with `rustybuzz`.
 - **Document model lives in the Rust core.** The UI only draws it. An object is
   its original curves plus an affine matrix; the matrix is baked in only for CAM.
 - **Every edit is a command with an inverse**, which gives undo and redo.
