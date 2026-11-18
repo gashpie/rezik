@@ -75,13 +75,25 @@ pub fn samples() -> Vec<PathBuf> {
 }
 
 /// What the whole chain makes of a sample: its G-code, and the last point of its toolpath in
-/// millimetres, which is where the head has to end up.
-pub fn job_of(sample: &Path, profile: &post::Profile) -> (Vec<String>, (f64, f64)) {
+/// millimetres, which is where the head has to end up. `feed` replaces the feed rate of the
+/// samples (in mm/min) when a test must not wait for a slow cut: the reply to `M5` at the end
+/// of a job only comes when all the planned motion is done.
+pub fn job_of(
+    sample: &Path,
+    profile: &post::Profile,
+    feed: Option<f64>,
+) -> (Vec<String>, (f64, f64)) {
     let svg = std::fs::read_to_string(sample.join("input.svg")).expect("input.svg");
     let operations =
         std::fs::read_to_string(sample.join("operations.json")).expect("operations.json");
-    let operations: Vec<cam::Operation> =
+    let mut operations: Vec<cam::Operation> =
         serde_json::from_str(&operations).expect("operations.json");
+    for operation in &mut operations {
+        let cam::Kind::Cut { feed: own, .. } = &mut operation.kind;
+        if let Some(feed) = feed {
+            *own = feed;
+        }
+    }
     let toolpath = cam::plan(&geom::svg::import(&svg).unwrap(), &operations).unwrap();
     let last = toolpath
         .ops

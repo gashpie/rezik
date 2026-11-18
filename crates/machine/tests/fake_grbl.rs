@@ -195,7 +195,7 @@ fn sample_job_runs_on_both_profiles() {
 #[test]
 fn the_gcode_of_every_sample_of_cam_streams_to_both_profiles() {
     for sample in common::samples() {
-        let (lines, _) = common::job_of(&sample, &post::Profile::default());
+        let (lines, _) = common::job_of(&sample, &post::Profile::default(), None);
         for profile in [Profile::laser(), Profile::mill()] {
             let rx_buffer = profile.rx_buffer;
             let (mut conn, stats) = connect(profile, slow());

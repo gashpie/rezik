@@ -166,7 +166,7 @@ fn the_head_ends_where_the_toolpath_ends(name: &str, profile: post::Profile, exp
             .into_iter()
             .find(|sample| sample.ends_with("open-and-closed"))
             .unwrap();
-        let (lines, last) = common::job_of(&sample, &profile);
+        let (lines, last) = common::job_of(&sample, &profile, Some(6000.0));
         assert!(
             (last.0 - 50.0).abs() < 1e-3 && (last.1 - 10.0).abs() < 1e-3,
             "the sample has changed: {last:?}"

@@ -141,5 +141,9 @@ milestone, the ratio of the real time to this estimate rescales the rest of the 
 
 - Dependencies to approve and to check for their licence when their package starts: `tokio`,
   `axum`, `ts-rs`, `toml`, and for tests `tokio-tungstenite`. `serialport` is already approved.
+- The reply to `M5` at the end of a job, like the reply to any command that waits for the
+  planner, only comes when all the planned motion has finished, and that can be many seconds.
+  The driver must not take it for a machine that has stopped answering (found in P1: a job
+  of a few lines on a slow runner timed out at the final `M5` while the head was still moving).
 - The laser goes alarm, `$X`, door state, soft reset, idle (see `docs/experiments/e3-streaming.md`),
   and the driver has to know it.
