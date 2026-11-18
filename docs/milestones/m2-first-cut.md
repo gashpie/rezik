@@ -41,12 +41,12 @@ Tick a package when its check passes. Write the real time next to it (see "Time"
 
 ### P1: Postprocessor and machine profile
 
-- [ ] `post` turns a toolpath into G-code for a GRBL laser: a header (`G21`, `G91`, `M4 S0`),
+- [x] `post` turns a toolpath into G-code for a GRBL laser: a header (`G21`, `G91`, `M4 S0`),
       `Rapid` as `G0`, `Feed` as `G1` with `S` and `F` (modal, written only when they change),
       an end with `M5`.
-- [ ] Moves are relative, computed from the same rounded absolute positions, so that no error
+- [x] Moves are relative, computed from the same rounded absolute positions, so that no error
       adds up over a long job.
-- [ ] A machine profile (swap and direction of the axes, the calibration scale of X and Y, the
+- [x] A machine profile (swap and direction of the axes, the calibration scale of X and Y, the
       range of `S`, for example `$30=1000`) is applied as the last step.
 - Verified by: snapshot tests of the G-code of the samples of milestone 1 (the same mechanism
   as the regression tests, with the same protection against a silent update).

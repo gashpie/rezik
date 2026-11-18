@@ -84,7 +84,11 @@ Names are working names.
   explode into millions of segments.
 - **Machine profile and output transform.** Axis swap, axis direction, origin and
   calibration scale for X and Y belong to the machine profile. The postprocessor
-  applies them last.
+  applies them last, in this order: swap the axes, invert, scale. Positions are rounded
+  to micrometres first and a relative move is the difference of two rounded positions, so
+  that the rounding error never adds up. For the laser the head is taken to stand at the
+  origin of the drawing, so the first move is relative to it, and a toolpath that leaves
+  the plane is refused, because the laser has no Z axis.
 - **Stop is three steps:** feed hold, power off, soft reset.
 - **CAM runs in WebAssembly in the browser client** (experiment E2,
   `docs/experiments/e2-wasm.md`): nesting, offsets and the toolpath crate build for
