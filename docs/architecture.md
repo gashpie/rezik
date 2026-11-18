@@ -107,6 +107,15 @@ Names are working names.
   limit (5 s). A late `ok` is not silence, because `?` is answered at once in every state.
   **Stop** is a feed hold, a wait until the report says `Hold:0` (`Hold:1` is still slowing
   down, and a reset then loses the position and puts GRBL into alarm), and a soft reset.
+- **The server** (`server`) listens on a loopback address only and speaks one WebSocket, `/ws`,
+  with JSON control messages and a binary frame for a toolpath. A single task, the hub, owns the
+  driver, the uploaded job and the state, and publishes the state through a `watch` channel. A
+  client only asks and watches, so a job goes on when a client leaves, and a client that joins
+  gets `Hello` and the whole state at once. A command that cannot be done is an `Error` for the
+  client that sent it, and a refusal by the machine goes to everybody. The first message holds
+  the version of the protocol. `ui/src/lib/protocol.ts` is made from the Rust types and guarded
+  as a snapshot. Fake machines (`fake:laser`, `fake:mill`, with test options after a `?`) are
+  offered and accepted only when the configuration says `fake = true`.
 - **The driver adapts to the firmware version the machine reports.** It never
   guesses; when unsure it asks or picks the most careful mode.
 - **Jogging uses `$J`.** Releasing the button cancels the move.
@@ -163,9 +172,15 @@ GPL programs may be used only as external test tools, built outside the
 sources and never vendored or linked: grbl-sim (GRBL simulator, built by
 `scripts/build-grbl-sim.sh`) and socat (virtual serial port).
 
-`serialport` (MPL-2.0) is a dev-dependency of the `machine` crate, used by the E3
-example. It pulls in `unescaper`, which is licensed `MIT OR GPL-3.0-only`. It is used
+`serialport` (MPL-2.0) is a dependency of the `machine` crate (the E3 example and, from
+Milestone 2, the driver and the list of ports). It pulls in `unescaper`, which is licensed `MIT OR GPL-3.0-only`. It is used
 under its MIT option, so no GPL terms apply. Accepted by the maintainer on 2026-11-17.
+
+Milestone 2, P3 (checked with `cargo metadata` on 2026-11-18, 140 packages in the closure of
+`server`): `tokio`, `axum`, `ts-rs` and `tokio-tungstenite` (tests only) are MIT, `toml` and
+`futures-util` are MIT OR Apache-2.0. No GPL package appeared. The only licences that name a
+GPL are the two already known, `unescaper` (`MIT OR GPL-3.0-only`) and `r-efi`
+(`... OR LGPL-2.1-or-later`), both used under MIT. Maintainer approved the list on 2026-11-18.
 
 The licences of the client (`ui/package-lock.json` and `cargo metadata` of
 `ui/src-tauri`, 2026-11-17) were checked: no GPL package. `r-efi` is

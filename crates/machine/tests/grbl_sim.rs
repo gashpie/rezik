@@ -8,9 +8,7 @@ mod common;
 use common::Conn;
 use machine::stream::{Window, raster_job, stream};
 use serialport::SerialPort;
-use std::fs;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -40,47 +38,10 @@ fn twice(name: &str, body: impl Fn()) {
     }
 }
 
-/// Kills socat when the test ends, which takes the simulator down with it.
-struct Socat(Child);
-
-impl Drop for Socat {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
-
 /// Starts the simulator behind a PTY, waits for its banner and makes it fast.
-fn start(name: &str) -> (Conn<Port>, Socat) {
-    let sim = std::env::var("GRBL_SIM").expect("set GRBL_SIM to the absolute path of grbl_sim.exe");
-
-    // The simulator keeps its settings in EEPROM.DAT in the working directory,
-    // so every run gets an empty directory of its own.
-    let dir = std::env::temp_dir().join(format!("vojeto-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    let link = dir.join("tty");
-    // stdbuf: the simulator reads with getchar() but checks for input with
-    // select(), so with buffered stdin it holds a line back until more arrives.
-    let socat = Socat(
-        Command::new("socat")
-            .arg(format!("PTY,raw,echo=0,link={}", link.display()))
-            .arg(format!("EXEC:stdbuf -i0 -o0 {sim} -n,pty,raw,echo=0"))
-            .current_dir(&dir)
-            // Nothing of it may stay connected to the output of the test: a child that outlives
-            // socat would keep that pipe open and hold up cargo.
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .expect("socat is not installed"),
-    );
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while !link.exists() {
-        assert!(Instant::now() < deadline, "socat did not create the port");
-        thread::sleep(Duration::from_millis(50));
-    }
-    let port = serialport::new(link.to_str().unwrap(), 115_200)
+fn start(name: &str) -> (Conn<Port>, testkit::sim::Sim) {
+    let socat = testkit::sim::start(name);
+    let port = serialport::new(socat.link.to_str().unwrap(), 115_200)
         .timeout(SILENCE)
         .open()
         .expect("cannot open the virtual port");
@@ -215,7 +176,7 @@ fn driver_on_sim(
 ) -> (
     machine::grbl::Driver,
     std::sync::mpsc::Receiver<machine::grbl::Event>,
-    Socat,
+    testkit::sim::Sim,
 ) {
     let (conn, socat) = start(name);
     let config = machine::grbl::Config {

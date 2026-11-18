@@ -1,0 +1,108 @@
+//! The WebSocket client and the helpers that the tests of the server share.
+#![allow(dead_code)] // every test binary uses a different part
+
+use futures_util::{SinkExt, StreamExt};
+use server::config::Config;
+use server::protocol::*;
+use std::net::SocketAddr;
+use std::path::Path;
+use std::time::Duration;
+use tokio::net::TcpStream;
+use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async};
+
+const WAIT: Duration = Duration::from_secs(15);
+
+pub struct Client {
+    pub ws: WebSocketStream<MaybeTlsStream<TcpStream>>,
+    /// Everything that has come, to say what happened when a test fails.
+    pub seen: Vec<ServerMessage>,
+}
+
+impl Client {
+    pub async fn connect(address: SocketAddr) -> Client {
+        let (ws, _) = connect_async(format!("ws://{address}/ws")).await.unwrap();
+        Client {
+            ws,
+            seen: Vec::new(),
+        }
+    }
+
+    pub async fn send(&mut self, message: ClientMessage) {
+        let text = serde_json::to_string(&message).unwrap();
+        self.ws.send(Message::text(text)).await.unwrap();
+    }
+
+    pub async fn upload(&mut self, bytes: Vec<u8>) {
+        self.ws.send(Message::binary(bytes)).await.unwrap();
+    }
+
+    pub async fn next(&mut self) -> ServerMessage {
+        loop {
+            let message = tokio::time::timeout(WAIT, self.ws.next())
+                .await
+                .unwrap_or_else(|_| panic!("nothing came, there were: {:#?}", self.seen))
+                .expect("the server closed the connection")
+                .unwrap();
+            if let Message::Text(text) = message {
+                let message: ServerMessage = serde_json::from_str(&text).unwrap();
+                self.seen.push(message.clone());
+                return message;
+            }
+        }
+    }
+
+    /// The first state that `wanted` accepts.
+    pub async fn state_until(&mut self, wanted: impl Fn(&Snapshot) -> bool) -> Snapshot {
+        loop {
+            if let ServerMessage::State { snapshot } = self.next().await
+                && wanted(&snapshot)
+            {
+                return snapshot;
+            }
+        }
+    }
+
+    /// The text of the first error.
+    pub async fn error(&mut self) -> String {
+        loop {
+            if let ServerMessage::Error { message } = self.next().await {
+                return message;
+            }
+        }
+    }
+
+    pub async fn connect_machine(&mut self, port: &str) {
+        self.send(ClientMessage::Connect {
+            port: port.to_string(),
+        })
+        .await;
+        self.state_until(|s| matches!(s.connection, Connection::Connected { .. }))
+            .await;
+    }
+}
+
+pub async fn start(fake: bool) -> SocketAddr {
+    start_with(Config::from_toml(&format!("fake = {fake}")).unwrap()).await
+}
+
+pub async fn start_with(config: Config) -> SocketAddr {
+    let (address, handle) = server::serve(config).await.unwrap();
+    // The server ends with the test, which ends the runtime.
+    std::mem::forget(handle);
+    address
+}
+
+/// The sample `square` of cam as the bytes of a toolpath, as a client would send it, and the
+/// number of lines of its G-code.
+pub fn square() -> (Vec<u8>, usize) {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../cam/tests/samples/square");
+    let svg = std::fs::read_to_string(dir.join("input.svg")).unwrap();
+    let operations = std::fs::read_to_string(dir.join("operations.json")).unwrap();
+    let operations: Vec<cam::Operation> = serde_json::from_str(&operations).unwrap();
+    let toolpath = cam::plan(&geom::svg::import(&svg).unwrap(), &operations).unwrap();
+    let lines = post::gcode(&toolpath, &post::Profile::default())
+        .unwrap()
+        .len();
+    (toolpath::to_bytes(&toolpath).unwrap(), lines)
+}

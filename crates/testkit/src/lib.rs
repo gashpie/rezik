@@ -4,6 +4,8 @@
 //! when `UPDATE_SNAPSHOTS` is set, never in CI, and then the test still fails once, to say what
 //! it did and to make the person read the difference before committing it.
 
+pub mod sim;
+
 use std::fs;
 use std::path::Path;
 

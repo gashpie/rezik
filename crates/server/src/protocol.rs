@@ -1,0 +1,135 @@
+//! The messages between a client and the server.
+//!
+//! Control messages are JSON text frames. A toolpath is a binary frame in the format of the
+//! `toolpath` crate (`toolpath::to_bytes`), and it becomes the job of the server. The first
+//! message of the server is [`ServerMessage::Hello`], with the version of the protocol, and then
+//! comes the current [`Snapshot`], so that a client that joins late knows everything.
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+pub const PROTOCOL_VERSION: u32 = 1;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "type")]
+pub enum ClientMessage {
+    ListPorts,
+    Connect {
+        port: String,
+    },
+    Disconnect,
+    /// Starts the job that was uploaded as a binary frame.
+    Start,
+    Pause,
+    Resume,
+    /// Feed hold, wait until the machine stands, soft reset.
+    Stop,
+    /// Clears an alarm or the door state. Never done on its own.
+    Unlock,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "type")]
+pub enum ServerMessage {
+    Hello {
+        protocol: u32,
+        server: String,
+    },
+    Ports {
+        ports: Vec<String>,
+    },
+    /// The whole state, sent after `Hello` and at every change.
+    State {
+        snapshot: Snapshot,
+    },
+    /// A command that could not be carried out. It goes to the client that sent it.
+    Error {
+        message: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "type")]
+pub enum Connection {
+    Disconnected,
+    Connected {
+        port: String,
+        version: Option<String>,
+    },
+    /// The machine is gone. Connect again.
+    Lost {
+        reason: String,
+    },
+}
+
+/// What `?` said: `Idle`, `Run`, `Hold`, `Alarm`, `Door`, or the name of another state.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct MachineStatus {
+    pub state: String,
+    /// In millimetres, as the machine reports it.
+    pub position: Option<(f64, f64, f64)>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "type")]
+pub enum Job {
+    None,
+    /// Uploaded and made into G-code, ready for `Start`.
+    Loaded {
+        lines: u32,
+    },
+    Running {
+        acked: u32,
+        total: u32,
+        paused: bool,
+    },
+    Finished,
+    Stopped,
+    Failed {
+        reason: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct Snapshot {
+    pub connection: Connection,
+    pub status: Option<MachineStatus>,
+    pub job: Job,
+}
+
+impl Default for Snapshot {
+    fn default() -> Self {
+        Snapshot {
+            connection: Connection::Disconnected,
+            status: None,
+            job: Job::None,
+        }
+    }
+}
+
+/// The declarations of all the types for TypeScript, which are `ui/src/lib/protocol.ts`.
+pub fn typescript() -> String {
+    let cfg = ts_rs::Config::default();
+    let declarations = [
+        ClientMessage::decl(&cfg),
+        ServerMessage::decl(&cfg),
+        Connection::decl(&cfg),
+        MachineStatus::decl(&cfg),
+        Job::decl(&cfg),
+        Snapshot::decl(&cfg),
+    ];
+    let mut text = String::from(
+        "// Generated from crates/server/src/protocol.rs by `UPDATE_SNAPSHOTS=1 cargo test -p server --test protocol`.\n// Do not edit by hand.\n\n",
+    );
+    text.push_str(&format!(
+        "export const PROTOCOL_VERSION = {PROTOCOL_VERSION};\n\n"
+    ));
+    for declaration in declarations {
+        text.push_str("export ");
+        text.push_str(&declaration);
+        text.push_str("\n\n");
+    }
+    text.truncate(text.trim_end().len());
+    text.push('\n');
+    text
+}

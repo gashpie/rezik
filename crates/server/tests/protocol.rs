@@ -1,0 +1,106 @@
+use server::protocol::*;
+use testkit::Snapshots;
+
+fn json<T: serde::Serialize>(value: &T) -> String {
+    serde_json::to_string(value).unwrap()
+}
+
+#[test]
+fn every_message_of_the_client_has_a_fixed_shape() {
+    let cases = [
+        (ClientMessage::ListPorts, r#"{"type":"ListPorts"}"#),
+        (
+            ClientMessage::Connect {
+                port: "fake:laser".to_string(),
+            },
+            r#"{"type":"Connect","port":"fake:laser"}"#,
+        ),
+        (ClientMessage::Disconnect, r#"{"type":"Disconnect"}"#),
+        (ClientMessage::Start, r#"{"type":"Start"}"#),
+        (ClientMessage::Pause, r#"{"type":"Pause"}"#),
+        (ClientMessage::Resume, r#"{"type":"Resume"}"#),
+        (ClientMessage::Stop, r#"{"type":"Stop"}"#),
+        (ClientMessage::Unlock, r#"{"type":"Unlock"}"#),
+    ];
+    for (message, text) in cases {
+        assert_eq!(json(&message), text);
+        assert_eq!(
+            serde_json::from_str::<ClientMessage>(text).unwrap(),
+            message
+        );
+    }
+}
+
+#[test]
+fn every_message_of_the_server_has_a_fixed_shape() {
+    let hello = ServerMessage::Hello {
+        protocol: PROTOCOL_VERSION,
+        server: "vojeto 0.0.0".to_string(),
+    };
+    assert_eq!(
+        json(&hello),
+        r#"{"type":"Hello","protocol":1,"server":"vojeto 0.0.0"}"#
+    );
+
+    let ports = ServerMessage::Ports {
+        ports: vec!["fake:laser".to_string()],
+    };
+    assert_eq!(json(&ports), r#"{"type":"Ports","ports":["fake:laser"]}"#);
+
+    let error = ServerMessage::Error {
+        message: "no job".to_string(),
+    };
+    assert_eq!(json(&error), r#"{"type":"Error","message":"no job"}"#);
+
+    let state = ServerMessage::State {
+        snapshot: Snapshot {
+            connection: Connection::Connected {
+                port: "fake:laser".to_string(),
+                version: Some("1.5C".to_string()),
+            },
+            status: Some(MachineStatus {
+                state: "Run".to_string(),
+                position: Some((1.5, 0.0, 0.0)),
+            }),
+            job: Job::Running {
+                acked: 3,
+                total: 10,
+                paused: false,
+            },
+        },
+    };
+    assert_eq!(
+        json(&state),
+        concat!(
+            r#"{"type":"State","snapshot":{"connection":{"type":"Connected","port":"fake:laser","version":"1.5C"},"#,
+            r#""status":{"state":"Run","position":[1.5,0.0,0.0]},"#,
+            r#""job":{"type":"Running","acked":3,"total":10,"paused":false}}}"#
+        )
+    );
+}
+
+#[test]
+fn the_first_state_of_a_server_is_disconnected_with_no_job() {
+    let snapshot = Snapshot::default();
+
+    assert_eq!(snapshot.connection, Connection::Disconnected);
+    assert_eq!(snapshot.status, None);
+    assert_eq!(snapshot.job, Job::None);
+}
+
+#[test]
+fn a_message_that_is_not_known_does_not_parse() {
+    assert!(serde_json::from_str::<ClientMessage>(r#"{"type":"Explode"}"#).is_err());
+    assert!(serde_json::from_str::<ClientMessage>(r#"{"type":"Connect"}"#).is_err());
+}
+
+/// `ui/src/lib/protocol.ts` is made from the Rust types, and a change of them shows as a failed
+/// snapshot, which is updated only on purpose (`UPDATE_SNAPSHOTS=1`).
+#[test]
+fn the_typescript_types_are_the_snapshot() {
+    let file =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/src/lib/protocol.ts");
+    let mut snapshots = Snapshots::new();
+    snapshots.check("protocol.ts", &file, &typescript());
+    snapshots.finish("UPDATE_SNAPSHOTS=1 cargo test -p server --test protocol");
+}

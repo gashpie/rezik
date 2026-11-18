@@ -68,11 +68,11 @@ Tick a package when its check passes. Write the real time next to it (see "Time"
 
 ### P3: Server and protocol
 
-- [ ] `server` with tokio and axum, a WebSocket, and the message types in Rust and in TypeScript:
+- [x] `server` with tokio and axum, a WebSocket, and the message types in Rust and in TypeScript:
       list ports, connect, disconnect, upload a job (a binary frame), start, pause, resume, stop,
       the state of the machine and of the job.
-- [ ] A job goes on when the client disconnects, and a new client is told the current state.
-- [ ] Configuration and the machine profile from a file. The version of the protocol is in the
+- [x] A job goes on when the client disconnects, and a new client is told the current state.
+- [x] Configuration and the machine profile from a file. The version of the protocol is in the
       first message.
 - Verified by: integration tests with the server in the same process, the fake device and a real
   WebSocket client, including a client that disconnects in the middle of a job.
@@ -140,8 +140,8 @@ milestone, the ratio of the real time to this estimate rescales the rest of the 
 
 ## Notes for later milestones
 
-- Dependencies to approve and to check for their licence when their package starts: `tokio`,
-  `axum`, `ts-rs`, `toml`, and for tests `tokio-tungstenite`. `serialport` is already approved.
+- Dependencies approved with P3: `tokio`, `axum`, `ts-rs`, `toml`, and for tests `tokio-tungstenite`
+  and `futures-util` (licences in `docs/architecture.md`).
 - The reply to `M5` at the end of a job, like the reply to any command that waits for the
   planner, only comes when all the planned motion has finished, and that can be many seconds.
   The driver must not take it for a machine that has stopped answering (found in P1: a job

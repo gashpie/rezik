@@ -29,3 +29,10 @@ impl Port for Box<dyn SerialPort> {
 pub fn open(path: &str, baud: u32) -> io::Result<Box<dyn SerialPort>> {
     serialport::new(path, baud).open().map_err(io::Error::from)
 }
+
+/// The names of the serial ports of this computer. On Linux without libudev they come from
+/// `/sys/class/tty`.
+pub fn list() -> io::Result<Vec<String>> {
+    let ports = serialport::available_ports().map_err(io::Error::from)?;
+    Ok(ports.into_iter().map(|info| info.port_name).collect())
+}

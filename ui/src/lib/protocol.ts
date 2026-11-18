@@ -1,0 +1,20 @@
+// Generated from crates/server/src/protocol.rs by `UPDATE_SNAPSHOTS=1 cargo test -p server --test protocol`.
+// Do not edit by hand.
+
+export const PROTOCOL_VERSION = 1;
+
+export type ClientMessage = { "type": "ListPorts" } | { "type": "Connect", port: string, } | { "type": "Disconnect" } | { "type": "Start" } | { "type": "Pause" } | { "type": "Resume" } | { "type": "Stop" } | { "type": "Unlock" };
+
+export type ServerMessage = { "type": "Hello", protocol: number, server: string, } | { "type": "Ports", ports: Array<string>, } | { "type": "State", snapshot: Snapshot, } | { "type": "Error", message: string, };
+
+export type Connection = { "type": "Disconnected" } | { "type": "Connected", port: string, version: string | null, } | { "type": "Lost", reason: string, };
+
+export type MachineStatus = { state: string, 
+/**
+ * In millimetres, as the machine reports it.
+ */
+position: [number, number, number] | null, };
+
+export type Job = { "type": "None" } | { "type": "Loaded", lines: number, } | { "type": "Running", acked: number, total: number, paused: boolean, } | { "type": "Finished" } | { "type": "Stopped" } | { "type": "Failed", reason: string, };
+
+export type Snapshot = { connection: Connection, status: MachineStatus | null, job: Job, };
