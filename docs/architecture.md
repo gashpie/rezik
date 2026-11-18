@@ -116,6 +116,15 @@ Names are working names.
   the version of the protocol. `ui/src/lib/protocol.ts` is made from the Rust types and guarded
   as a snapshot. Fake machines (`fake:laser`, `fake:mill`, with test options after a `?`) are
   offered and accepted only when the configuration says `fake = true`.
+- **The desktop application embeds the server** (`ui/src-tauri`): it starts it on a free port of
+  the loopback address and tells the UI where it is (`server.address`). The configuration is
+  `VOJETO_CONFIG` or `vojeto.toml` in the configuration folder of the application, and a file
+  with a mistake stops the application, because a calibration that is ignored cuts the wrong
+  size. In a test mode (`VOJETO_MODE`) the machine is always a fake one. The core commands
+  `svg.import` (the drawing by layers in mm) and `cam.plan` (the bytes of a toolpath, which
+  come through `core_call_bytes` as they are, not as JSON) are all that the UI needs from the
+  core; the rest it asks of the server over the protocol. `ui/src/lib/server.ts` is the only
+  place that opens a WebSocket, and a test guards it.
 - **The driver adapts to the firmware version the machine reports.** It never
   guesses; when unsure it asks or picks the most careful mode.
 - **Jogging uses `$J`.** Releasing the button cancels the move.
@@ -181,6 +190,9 @@ Milestone 2, P3 (checked with `cargo metadata` on 2026-11-18, 140 packages in th
 `futures-util` are MIT OR Apache-2.0. No GPL package appeared. The only licences that name a
 GPL are the two already known, `unescaper` (`MIT OR GPL-3.0-only`) and `r-efi`
 (`... OR LGPL-2.1-or-later`), both used under MIT. Maintainer approved the list on 2026-11-18.
+
+The shell with the server inside (`cargo metadata` of `ui/src-tauri`, 2026-11-18, 480
+packages): again only `unescaper` and `r-efi`, used under MIT, and no other GPL package.
 
 The licences of the client (`ui/package-lock.json` and `cargo metadata` of
 `ui/src-tauri`, 2026-11-17) were checked: no GPL package. `r-efi` is

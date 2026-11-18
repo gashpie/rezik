@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+import { PROTOCOL_VERSION, type ServerMessage, type Snapshot } from "./protocol";
+import { connectServer, type Socket } from "./server";
+
+/** A WebSocket that the test drives by hand. */
+class FakeSocket implements Socket {
+  sent: (string | Uint8Array)[] = [];
+  closed = false;
+  binaryType: string = "blob";
+  onopen: (() => void) | null = null;
+  onmessage: ((event: { data: unknown }) => void) | null = null;
+  onclose: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+
+  send(data: string | Uint8Array): void {
+    this.sent.push(data);
+  }
+  close(): void {
+    this.closed = true;
+    this.onclose?.();
+  }
+  open(): void {
+    this.onopen?.();
+  }
+  receive(message: ServerMessage): void {
+    this.onmessage?.({ data: JSON.stringify(message) });
+  }
+}
+
+const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" } };
+const hello = (protocol = PROTOCOL_VERSION): ServerMessage => ({ type: "Hello", protocol, server: "vojeto test" });
+const state = (snapshot: Snapshot): ServerMessage => ({ type: "State", snapshot });
+
+/** A client that has got `Hello` and the first state. */
+async function connected() {
+  const socket = new FakeSocket();
+  const pending = connectServer("ws://127.0.0.1:1/ws", () => socket);
+  socket.open();
+  socket.receive(hello());
+  socket.receive(state(idle));
+  return { socket, client: await pending };
+}
+
+describe("connectServer", () => {
+  it("is ready after Hello and the first state, and knows the state", async () => {
+    const { client, socket } = await connected();
+
+    expect(client.state).toEqual(idle);
+    expect(socket.binaryType).toBe("arraybuffer");
+  });
+
+  it("refuses a server that speaks another version of the protocol", async () => {
+    const socket = new FakeSocket();
+    const pending = connectServer("ws://x", () => socket);
+    socket.open();
+    socket.receive(hello(PROTOCOL_VERSION + 1));
+
+    await expect(pending).rejects.toThrow("protocol");
+    expect(socket.closed).toBe(true);
+  });
+
+  it("fails when the connection closes before the server has said hello", async () => {
+    const socket = new FakeSocket();
+    const pending = connectServer("ws://x", () => socket);
+    socket.close();
+
+    await expect(pending).rejects.toThrow("closed");
+  });
+});
+
+describe("a connected client", () => {
+  it("sends a message as JSON text and a toolpath as a binary frame", async () => {
+    const { client, socket } = await connected();
+    const bytes = new Uint8Array([1, 2, 3]);
+
+    client.send({ type: "Connect", port: "fake:laser" });
+    client.upload(bytes);
+
+    expect(socket.sent).toEqual(['{"type":"Connect","port":"fake:laser"}', bytes]);
+  });
+
+  it("waits for the state that is wanted, and answers at once if it is there already", async () => {
+    const { client, socket } = await connected();
+    const loaded: Snapshot = { ...idle, job: { type: "Loaded", lines: 5 } };
+
+    const waiting = client.waitFor((s) => s.job.type === "Loaded");
+    socket.receive(state({ ...idle, job: { type: "Finished" } }));
+    socket.receive(state(loaded));
+
+    expect(await waiting).toEqual(loaded);
+    expect(await client.waitFor((s) => s.job.type === "Loaded")).toEqual(loaded);
+  });
+
+  it("rejects the wait when the server says it cannot do something", async () => {
+    const { client, socket } = await connected();
+
+    const waiting = client.waitFor((s) => s.job.type === "Finished");
+    socket.receive({ type: "Error", message: "no job is uploaded" });
+
+    await expect(waiting).rejects.toThrow("no job is uploaded");
+  });
+
+  it("rejects the wait when the connection closes, and when the time runs out", async () => {
+    const first = await connected();
+    const closing = first.client.waitFor(() => false, 1000);
+    first.socket.close();
+    await expect(closing).rejects.toThrow("closed");
+
+    const second = await connected();
+    await expect(second.client.waitFor(() => false, 20)).rejects.toThrow("did not come");
+  });
+
+  it("refuses to send after the connection has closed", async () => {
+    const { client, socket } = await connected();
+    socket.close();
+
+    expect(() => client.send({ type: "Stop" })).toThrow("closed");
+  });
+
+  it("ignores a message that it does not understand", async () => {
+    const { client, socket } = await connected();
+
+    socket.onmessage?.({ data: "not json" });
+    socket.onmessage?.({ data: new ArrayBuffer(2) });
+
+    expect(client.state).toEqual(idle);
+  });
+});

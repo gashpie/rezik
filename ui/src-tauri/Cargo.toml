@@ -25,3 +25,6 @@ tauri = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toolpath = { path = "../../crates/toolpath" }
+server = { path = "../../crates/server" }
+cam = { path = "../../crates/cam" }
+geom = { path = "../../crates/geom" }

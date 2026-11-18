@@ -79,10 +79,10 @@ Tick a package when its check passes. Write the real time next to it (see "Time"
 
 ### P4: The application embeds the server
 
-- [ ] The Tauri shell starts the server on `127.0.0.1` on a free port, and the UI gets the address
+- [x] The Tauri shell starts the server on `127.0.0.1` on a free port, and the UI gets the address
       through the core-call layer.
-- [ ] The core commands `svg.import` and `cam.plan` replace the sample `toolpath.roundtrip`.
-- [ ] A mode with a fake machine, for tests.
+- [x] The core commands `svg.import` and `cam.plan` replace the sample `toolpath.roundtrip`.
+- [x] A mode with a fake machine, for tests.
 - Verified by: the smoke test under xvfb: the UI connects, sends a job to the fake machine and
   waits for its end.
 
@@ -91,8 +91,9 @@ Tick a package when its check passes. Write the real time next to it (see "Time"
 - [ ] Open an SVG, a preview (a `Path2D` per layer, see E1), a panel of layers (power, speed,
       passes), a panel of the machine (port, connect, state, position) and a panel of the job
       (Start with a confirmation, Pause, Resume, Stop, progress).
-- [ ] The client of the protocol is one place, `ui/src/lib/server.ts`. All texts go through the
-      translation system.
+- [ ] The client of the protocol is one place, `ui/src/lib/server.ts` (its base, connecting,
+      sending, uploading and waiting for a state, exists since P4; P5 adds the stores). All texts
+      go through the translation system.
 - Verified by: vitest tests of the protocol client with a fake WebSocket and of the stores, and
   the extended smoke test.
 

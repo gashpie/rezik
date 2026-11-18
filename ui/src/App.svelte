@@ -9,7 +9,7 @@
   async function run() {
     failure = null;
     try {
-      answer = JSON.stringify(await call("toolpath.roundtrip", { ops: 1000 }), null, 2);
+      answer = JSON.stringify(await call("server.address"), null, 2);
     } catch (e) {
       answer = null;
       failure = String(e);

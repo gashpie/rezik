@@ -21,6 +21,14 @@ describe("architecture rules", () => {
     expect(offenders).toEqual(["lib/core.ts"]);
   });
 
+  it("only the client of the protocol opens a WebSocket", () => {
+    const offenders = sources()
+      .filter((file) => /new\s+WebSocket\(/.test(readFileSync(file, "utf8")))
+      .map((file) => relative(import.meta.dirname, file));
+
+    expect(offenders).toEqual(["lib/server.ts"]);
+  });
+
   it("every text that goes through t() has a Slovak translation", () => {
     const used = new Set<string>();
     for (const file of sources()) {
