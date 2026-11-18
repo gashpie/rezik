@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import { controls } from "./controls";
+import type { Connection, Job, Snapshot } from "./protocol";
+
+const connected: Connection = { type: "Connected", port: "fake:laser", version: "1.5C" };
+
+function snapshot(connection: Connection, state: string | null, job: Job = { type: "None" }): Snapshot {
+  return { connection, status: state === null ? null : { state, position: null }, job };
+}
+
+const running = (paused = false): Job => ({ type: "Running", acked: 1, total: 10, paused });
+
+describe("Start", () => {
+  const ready = (s: Snapshot) => controls(s, true, true).canStart;
+
+  it("is possible only for a connected machine that is idle, with a job that is ready and no job running", () => {
+    expect(ready(snapshot(connected, "Idle", { type: "Loaded", lines: 5 }))).toBe(true);
+    // After a job that has ended the same job may be cut again.
+    for (const job of [{ type: "Finished" }, { type: "Stopped" }, { type: "Failed", reason: "x" }] as Job[]) {
+      expect(ready(snapshot(connected, "Idle", job))).toBe(true);
+    }
+  });
+
+  it("is never possible in any other state of the machine", () => {
+    for (const state of ["Run", "Hold", "Alarm", "Door", "Jog", "Home"]) {
+      expect(ready(snapshot(connected, state))).toBe(false);
+    }
+    expect(ready(snapshot(connected, null))).toBe(false);
+  });
+
+  it("is not possible without a connection", () => {
+    expect(ready(snapshot({ type: "Disconnected" }, null))).toBe(false);
+    expect(ready(snapshot({ type: "Lost", reason: "x" }, null))).toBe(false);
+  });
+
+  it("is not possible while a job runs, even if the machine says it is idle for a moment", () => {
+    expect(ready(snapshot(connected, "Idle", running()))).toBe(false);
+    expect(ready(snapshot(connected, "Idle", running(true)))).toBe(false);
+  });
+
+  it("needs a job that was prepared from what is on the screen, and a layer to cut", () => {
+    const idle = snapshot(connected, "Idle");
+
+    expect(controls(idle, false, true).canStart).toBe(false);
+    expect(controls(idle, true, false).canStart).toBe(false);
+  });
+});
+
+describe("Pause, Resume and Stop", () => {
+  it("pause only a running job, resume only a paused one", () => {
+    const run = controls(snapshot(connected, "Run", running()), true, true);
+    expect([run.canPause, run.canResume]).toEqual([true, false]);
+
+    const held = controls(snapshot(connected, "Hold", running(true)), true, true);
+    expect([held.canPause, held.canResume]).toEqual([false, true]);
+
+    const none = controls(snapshot(connected, "Idle"), true, true);
+    expect([none.canPause, none.canResume]).toEqual([false, false]);
+  });
+
+  it("Stop is possible whenever the machine is connected, and in no other case", () => {
+    expect(controls(snapshot(connected, "Idle"), false, false).canStop).toBe(true);
+    expect(controls(snapshot(connected, "Alarm"), false, false).canStop).toBe(true);
+    expect(controls(snapshot(connected, "Run", running(true)), true, true).canStop).toBe(true);
+    expect(controls(snapshot({ type: "Disconnected" }, null), true, true).canStop).toBe(false);
+    expect(controls(snapshot({ type: "Lost", reason: "x" }, null), true, true).canStop).toBe(false);
+  });
+});
+
+describe("Unlock", () => {
+  it("is offered for an alarm and for the door state, and not while a job runs", () => {
+    expect(controls(snapshot(connected, "Alarm"), false, false).canUnlock).toBe(true);
+    expect(controls(snapshot(connected, "Door"), false, false).canUnlock).toBe(true);
+    expect(controls(snapshot(connected, "Idle"), false, false).canUnlock).toBe(false);
+    expect(controls(snapshot(connected, "Alarm", running()), false, false).canUnlock).toBe(false);
+    expect(controls(snapshot({ type: "Disconnected" }, null), false, false).canUnlock).toBe(false);
+  });
+});
+
+describe("Connect, Disconnect and Prepare", () => {
+  it("connects when there is no connection or it was lost, and disconnects when there is none running", () => {
+    expect(controls(snapshot({ type: "Disconnected" }, null), false, false).canConnect).toBe(true);
+    expect(controls(snapshot({ type: "Lost", reason: "x" }, null), false, false).canConnect).toBe(true);
+    expect(controls(snapshot(connected, "Idle"), false, false).canConnect).toBe(false);
+    expect(controls(snapshot(connected, "Idle"), false, false).canDisconnect).toBe(true);
+    expect(controls(snapshot(connected, "Run", running()), false, false).canDisconnect).toBe(false);
+  });
+
+  it("prepares a job when there is something to cut and no job runs, connected or not", () => {
+    expect(controls(snapshot({ type: "Disconnected" }, null), false, true).canPrepare).toBe(true);
+    expect(controls(snapshot({ type: "Disconnected" }, null), false, false).canPrepare).toBe(false);
+    expect(controls(snapshot(connected, "Run", running()), false, true).canPrepare).toBe(false);
+  });
+});

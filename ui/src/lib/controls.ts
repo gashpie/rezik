@@ -1,0 +1,37 @@
+// What the user may press. It is decided in one place, and from the state that the server
+// reports, so that no button can start a machine that the server says is not ready.
+import type { Snapshot } from "./protocol";
+
+export interface Controls {
+  canConnect: boolean;
+  canDisconnect: boolean;
+  /** Make the job from the drawing and send it to the server. */
+  canPrepare: boolean;
+  canStart: boolean;
+  canPause: boolean;
+  canResume: boolean;
+  canStop: boolean;
+  /** Clear an alarm or the door state. */
+  canUnlock: boolean;
+}
+
+/**
+ * `prepared` says that the job at the server is the one of the drawing and settings on the screen,
+ * and `cutPossible` that at least one layer is switched on and all such layers are valid.
+ */
+export function controls(snapshot: Snapshot, prepared: boolean, cutPossible: boolean): Controls {
+  const connected = snapshot.connection.type === "Connected";
+  const state = snapshot.status?.state ?? null;
+  const running = snapshot.job.type === "Running";
+  const paused = snapshot.job.type === "Running" && snapshot.job.paused;
+  return {
+    canConnect: !connected && !running,
+    canDisconnect: connected && !running,
+    canPrepare: cutPossible && !running,
+    canStart: connected && state === "Idle" && !running && prepared && cutPossible,
+    canPause: running && !paused,
+    canResume: running && paused,
+    canStop: connected,
+    canUnlock: connected && !running && (state === "Alarm" || state === "Door"),
+  };
+}

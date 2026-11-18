@@ -29,7 +29,8 @@ pub enum Action {
 
 pub struct Request {
     pub action: Action,
-    pub reply: oneshot::Sender<Result<(), String>>,
+    /// What was done: for an upload, the number of lines of the job.
+    pub reply: oneshot::Sender<Result<Option<u32>, String>>,
 }
 
 /// The ways to reach the hub.
@@ -114,7 +115,11 @@ impl Hub {
             .ok_or_else(|| "not connected".to_string())
     }
 
-    fn act(&mut self, action: Action, events: &mpsc::Sender<Tagged>) -> Result<(), String> {
+    fn act(
+        &mut self,
+        action: Action,
+        events: &mpsc::Sender<Tagged>,
+    ) -> Result<Option<u32>, String> {
         match action {
             Action::Connect(port) => self.connect(&port, events),
             Action::Disconnect => {
@@ -126,7 +131,7 @@ impl Hub {
                 self.generation += 1;
                 self.snapshot.connection = Connection::Disconnected;
                 self.snapshot.status = None;
-                Ok(())
+                Ok(None)
             }
             Action::Upload(bytes) => {
                 if self.running() {
@@ -136,27 +141,26 @@ impl Hub {
                     toolpath::from_bytes(&bytes).map_err(|e| format!("not a toolpath: {e}"))?;
                 let lines = post::gcode(&toolpath, &self.config.machine.profile)
                     .map_err(|e| format!("cannot make G-code of the toolpath: {e}"))?;
-                self.snapshot.job = Job::Loaded {
-                    lines: lines.len() as u32,
-                };
+                let count = lines.len() as u32;
+                self.snapshot.job = Job::Loaded { lines: count };
                 self.lines = Some(lines);
-                Ok(())
+                Ok(Some(count))
             }
             Action::Start => {
                 if self.running() {
                     return Err("a job is running".to_string());
                 }
                 let lines = self.lines.clone().ok_or("no job is uploaded")?;
-                self.send(Command::Start(lines))
+                self.send(Command::Start(lines)).map(|()| None)
             }
-            Action::Pause => self.send(Command::Pause),
-            Action::Resume => self.send(Command::Resume),
-            Action::Stop => self.send(Command::Stop),
+            Action::Pause => self.send(Command::Pause).map(|()| None),
+            Action::Resume => self.send(Command::Resume).map(|()| None),
+            Action::Stop => self.send(Command::Stop).map(|()| None),
             Action::Unlock => {
                 if self.running() {
                     return Err("a job is running".to_string());
                 }
-                self.send(Command::Unlock)
+                self.send(Command::Unlock).map(|()| None)
             }
         }
     }
@@ -169,7 +173,11 @@ impl Hub {
         }
     }
 
-    fn connect(&mut self, port: &str, events: &mpsc::Sender<Tagged>) -> Result<(), String> {
+    fn connect(
+        &mut self,
+        port: &str,
+        events: &mpsc::Sender<Tagged>,
+    ) -> Result<Option<u32>, String> {
         if self.driver.is_some() {
             return Err("already connected".to_string());
         }
@@ -193,7 +201,7 @@ impl Hub {
         self.driver = Some(driver);
         self.port = port.to_string();
         forward(receiver, self.generation, events.clone());
-        Ok(())
+        Ok(None)
     }
 
     fn on_event(&mut self, event: Event) {

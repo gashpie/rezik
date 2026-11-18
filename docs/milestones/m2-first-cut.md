@@ -88,10 +88,10 @@ Tick a package when its check passes. Write the real time next to it (see "Time"
 
 ### P5: UI of the first cut
 
-- [ ] Open an SVG, a preview (a `Path2D` per layer, see E1), a panel of layers (power, speed,
+- [x] Open an SVG, a preview (a `Path2D` per layer, see E1), a panel of layers (power, speed,
       passes), a panel of the machine (port, connect, state, position) and a panel of the job
       (Start with a confirmation, Pause, Resume, Stop, progress).
-- [ ] The client of the protocol is one place, `ui/src/lib/server.ts` (its base, connecting,
+- [x] The client of the protocol is one place, `ui/src/lib/server.ts` (its base, connecting,
       sending, uploading and waiting for a state, exists since P4; P5 adds the stores). All texts
       go through the translation system.
 - Verified by: vitest tests of the protocol client with a fake WebSocket and of the stores, and

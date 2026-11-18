@@ -96,6 +96,8 @@ async fn a_drawing_goes_from_the_toolpath_to_the_machine_and_ends() {
     let (bytes, lines) = square();
 
     client.upload(bytes).await;
+    // The client that uploaded is told that it is done, with the number of lines of the G-code.
+    assert_eq!(client.uploaded().await, lines as u32);
     let loaded = client
         .state_until(|s| matches!(s.job, Job::Loaded { .. }))
         .await;
@@ -115,6 +117,18 @@ async fn a_drawing_goes_from_the_toolpath_to_the_machine_and_ends() {
         "{:#?}",
         client.seen
     );
+}
+
+#[tokio::test]
+async fn an_upload_is_answered_each_time_also_when_the_state_stays_the_same() {
+    let address = start(true).await;
+    let mut client = Client::connect(address).await;
+    let (bytes, lines) = square();
+
+    for _ in 0..2 {
+        client.upload(bytes.clone()).await;
+        assert_eq!(client.uploaded().await, lines as u32);
+    }
 }
 
 #[tokio::test]

@@ -45,7 +45,7 @@ export async function call<T>(command: string, args?: unknown): Promise<T> {
 }
 
 /** Like `call`, for a command whose answer is bytes, such as a toolpath for the server. */
-export async function callBytes(command: string, args?: unknown): Promise<Uint8Array> {
+export async function callBytes(command: string, args?: unknown): Promise<Uint8Array<ArrayBuffer>> {
   const send = transportOrFail();
   try {
     return new Uint8Array((await send(command, args, true)) as ArrayBuffer);

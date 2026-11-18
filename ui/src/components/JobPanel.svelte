@@ -1,0 +1,87 @@
+<script lang="ts">
+  import {
+    askStart, buttons, cancelStart, confirmStart, confirming, cutPossible, pause, prepareJob, prepared, resume,
+    snapshot, stop,
+  } from "../lib/app";
+  import { t } from "../lib/i18n";
+
+  const job = $derived($snapshot.job);
+</script>
+
+<section>
+  <h2>{$t("Job")}</h2>
+  <p>{$t("The head must stand where the cross in the picture is, and nobody may be near the laser without eye protection.")}</p>
+  <p>
+    <button data-test="prepare" onclick={prepareJob} disabled={!$buttons.canPrepare}>{$t("Prepare job")}</button>
+    {#if $prepared}
+      <span data-test="prepared" class="ok">{$t("Prepared")}</span>
+    {:else if $cutPossible}
+      <span class="muted">{$t("The job is not prepared.")}</span>
+    {:else}
+      <span class="muted">{$t("Switch on a layer with valid values.")}</span>
+    {/if}
+  </p>
+
+  {#if $confirming}
+    <div class="confirm" data-test="confirm-box">
+      <p>{$t("Start cutting? The laser will move and switch on.")}</p>
+      <button data-test="confirm" class="danger" onclick={confirmStart} disabled={!$buttons.canStart}>
+        {$t("Start cutting")}
+      </button>
+      <button data-test="cancel" onclick={cancelStart}>{$t("Cancel")}</button>
+    </div>
+  {:else}
+    <p>
+      <button data-test="start" onclick={askStart} disabled={!$buttons.canStart}>{$t("Start")}</button>
+      <button data-test="pause" onclick={pause} disabled={!$buttons.canPause}>{$t("Pause")}</button>
+      <button data-test="resume" onclick={resume} disabled={!$buttons.canResume}>{$t("Resume")}</button>
+      <button data-test="stop" class="stop" onclick={stop} disabled={!$buttons.canStop}>{$t("Stop")}</button>
+    </p>
+  {/if}
+
+  <p data-test="job-state" data-state={job.type}>
+    {#if job.type === "Running"}
+      <progress max={job.total} value={job.acked}></progress>
+      {job.acked} / {job.total}
+      {#if job.paused}<strong>{$t("Paused")}</strong>{/if}
+    {:else if job.type === "Loaded"}
+      {$t("Loaded")}: {job.lines} {$t("lines")}
+    {:else if job.type === "Finished"}
+      <strong class="ok">{$t("Finished")}</strong>
+    {:else if job.type === "Stopped"}
+      <strong>{$t("Stopped")}</strong>
+    {:else if job.type === "Failed"}
+      <strong class="bad">{$t("Failed")}</strong>: {job.reason}
+    {/if}
+  </p>
+</section>
+
+<style>
+  .confirm {
+    background: #fde8e8;
+    border: 1px solid #d62728;
+    padding: 0.5rem;
+  }
+  .danger {
+    background: #d62728;
+    color: white;
+  }
+  .stop:not(:disabled) {
+    background: #d62728;
+    color: white;
+    font-weight: 700;
+  }
+  .ok {
+    color: #1a7f37;
+  }
+  .bad {
+    color: #d62728;
+  }
+  .muted {
+    color: #666;
+    font-size: 0.85rem;
+  }
+  progress {
+    width: 12rem;
+  }
+</style>

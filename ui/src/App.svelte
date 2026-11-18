@@ -1,36 +1,103 @@
 <script lang="ts">
-  import Bench from "./Bench.svelte";
-  import { call } from "./lib/core";
+  import JobPanel from "./components/JobPanel.svelte";
+  import LayersPanel from "./components/LayersPanel.svelte";
+  import MachinePanel from "./components/MachinePanel.svelte";
+  import Preview from "./components/Preview.svelte";
+  import { notice, openSvg, serverUp } from "./lib/app";
   import { locale, t } from "./lib/i18n";
+  import { connectToServer } from "./lib/startup";
 
-  let answer = $state<string | null>(null);
-  let failure = $state<string | null>(null);
-
-  async function run() {
-    failure = null;
-    try {
-      answer = JSON.stringify(await call("server.address"), null, 2);
-    } catch (e) {
-      answer = null;
-      failure = String(e);
-    }
+  async function chosen(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (file !== undefined) await openSvg(await file.text(), file.name);
+    input.value = "";
   }
 </script>
 
 <main>
-  <h1>Vojeto</h1>
-  <p>
+  <header>
+    <h1>Vojeto</h1>
+    <label class="open">
+      {$t("Open SVG")}
+      <input type="file" accept=".svg,image/svg+xml" data-test="file" onchange={chosen} />
+    </label>
+    <span class="spacer"></span>
     {$t("Language")}:
     <button onclick={() => locale.set("en")}>EN</button>
     <button onclick={() => locale.set("sk")}>SK</button>
-  </p>
-  <button onclick={run}>{$t("Run core command")}</button>
-  {#if answer !== null}
-    <h2>{$t("Answer of the core")}</h2>
-    <pre>{answer}</pre>
+  </header>
+
+  {#if !$serverUp}
+    <p class="banner" data-test="server-down">
+      {$t("Not connected to the server.")}
+      <button onclick={() => connectToServer()}>{$t("Reconnect")}</button>
+    </p>
   {/if}
-  {#if failure !== null}
-    <p>{$t("Error")}: {failure}</p>
+  {#if $notice !== null}
+    <p class="banner error" data-test="notice">
+      {$t($notice)}
+      <button onclick={() => notice.set(null)}>{$t("Close")}</button>
+    </p>
   {/if}
-  <Bench />
+
+  <div class="body">
+    <Preview />
+    <aside>
+      <LayersPanel />
+      <MachinePanel />
+      <JobPanel />
+    </aside>
+  </div>
 </main>
+
+<style>
+  main {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    box-sizing: border-box;
+    padding: 0.5rem;
+    font-family: system-ui, sans-serif;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  h1 {
+    margin: 0 1rem 0 0;
+    font-size: 1.3rem;
+  }
+  .open {
+    padding: 0.25rem 0.75rem;
+    border: 1px solid #888;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .open input {
+    display: none;
+  }
+  .spacer {
+    flex: 1;
+  }
+  .banner {
+    margin: 0.5rem 0;
+    padding: 0.4rem 0.6rem;
+    background: #fff3cd;
+  }
+  .error {
+    background: #fde8e8;
+  }
+  .body {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 24rem;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+  }
+  aside {
+    overflow-y: auto;
+  }
+</style>

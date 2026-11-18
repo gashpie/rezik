@@ -5,11 +5,24 @@ import { PROTOCOL_VERSION, type ClientMessage, type ServerMessage, type Snapshot
 /** The part of a `WebSocket` that is used, so that a test can put a fake in its place. */
 export interface Socket {
   binaryType: string;
-  onopen: (() => void) | null;
-  onmessage: ((event: { data: unknown }) => void) | null;
-  onclose: (() => void) | null;
-  onerror: (() => void) | null;
-  send(data: string | Uint8Array): void;
+  onopen: ((event: Event) => void) | null;
+  onmessage: ((event: MessageEvent) => void) | null;
+  onclose: ((event: CloseEvent) => void) | null;
+  onerror: ((event: Event) => void) | null;
+  send(data: string | Uint8Array<ArrayBuffer>): void;
+  close(): void;
+}
+
+/** What the rest of the UI needs of a server, so that a test can use a fake one. */
+export interface Server {
+  readonly state: Snapshot;
+  send(message: ClientMessage): void;
+  upload(bytes: Uint8Array<ArrayBuffer>): Promise<number>;
+  waitFor(wanted: (snapshot: Snapshot) => boolean, ms?: number): Promise<Snapshot>;
+  listPorts(): Promise<string[]>;
+  onState(listener: (snapshot: Snapshot) => void): () => void;
+  onError(listener: (message: string) => void): () => void;
+  onClose(listener: () => void): () => void;
   close(): void;
 }
 
@@ -19,10 +32,15 @@ type Waiter = {
   fail: (error: Error) => void;
 };
 
-export class ServerClient {
+export class ServerClient implements Server {
   /** The last state that the server has sent. */
   state: Snapshot;
   private waiters = new Set<Waiter>();
+  private uploadWaiters = new Set<{ done: (lines: number) => void; fail: (error: Error) => void }>();
+  private portWaiters = new Set<{ done: (ports: string[]) => void; fail: (error: Error) => void }>();
+  private stateListeners = new Set<(snapshot: Snapshot) => void>();
+  private errorListeners = new Set<(message: string) => void>();
+  private closeListeners = new Set<() => void>();
   private open = true;
 
   constructor(
@@ -31,7 +49,7 @@ export class ServerClient {
   ) {
     this.state = state;
     socket.onmessage = (event) => this.onMessage(event.data);
-    socket.onclose = () => this.onClose();
+    socket.onclose = () => this.handleClose();
     socket.onerror = null;
   }
 
@@ -39,9 +57,17 @@ export class ServerClient {
     this.write(JSON.stringify(message));
   }
 
-  /** Uploads a toolpath, the bytes of `cam.plan`. */
-  upload(bytes: Uint8Array): void {
-    this.write(bytes);
+  /** Uploads a toolpath, the bytes of `cam.plan`, and gives the number of lines of the job that the server made. */
+  upload(bytes: Uint8Array<ArrayBuffer>): Promise<number> {
+    return new Promise((resolve, reject) => {
+      this.uploadWaiters.add({ done: resolve, fail: reject });
+      try {
+        this.write(bytes);
+      } catch (failure) {
+        this.uploadWaiters.clear();
+        reject(failure);
+      }
+    });
   }
 
   /**
@@ -68,11 +94,37 @@ export class ServerClient {
     });
   }
 
+  /** Asks for the serial ports of the computer of the server, and the fake ones if it offers them. */
+  listPorts(): Promise<string[]> {
+    if (!this.open) return Promise.reject(new Error("the connection is closed"));
+    return new Promise((resolve, reject) => {
+      this.portWaiters.add({ done: resolve, fail: reject });
+      this.send({ type: "ListPorts" });
+    });
+  }
+
+  /** Calls `listener` with every state the server sends. Returns the function that stops it. */
+  onState(listener: (snapshot: Snapshot) => void): () => void {
+    this.stateListeners.add(listener);
+    return () => this.stateListeners.delete(listener);
+  }
+
+  /** Calls `listener` with every error of the server, whether anybody waits or not. */
+  onError(listener: (message: string) => void): () => void {
+    this.errorListeners.add(listener);
+    return () => this.errorListeners.delete(listener);
+  }
+
+  onClose(listener: () => void): () => void {
+    this.closeListeners.add(listener);
+    return () => this.closeListeners.delete(listener);
+  }
+
   close(): void {
     this.socket.close();
   }
 
-  private write(data: string | Uint8Array): void {
+  private write(data: string | Uint8Array<ArrayBuffer>): void {
     if (!this.open) throw new Error("the connection is closed");
     this.socket.send(data);
   }
@@ -81,17 +133,39 @@ export class ServerClient {
     const message = parse(data);
     if (message?.type === "State") {
       this.state = message.snapshot;
+      for (const listener of [...this.stateListeners]) listener(message.snapshot);
       for (const waiter of [...this.waiters]) {
         if (waiter.wanted(message.snapshot)) waiter.done(message.snapshot);
       }
+    } else if (message?.type === "Uploaded") {
+      for (const waiter of [...this.uploadWaiters]) {
+        this.uploadWaiters.delete(waiter);
+        waiter.done(message.lines);
+      }
+    } else if (message?.type === "Ports") {
+      for (const waiter of [...this.portWaiters]) {
+        this.portWaiters.delete(waiter);
+        waiter.done(message.ports);
+      }
     } else if (message?.type === "Error") {
+      for (const listener of [...this.errorListeners]) listener(message.message);
       for (const waiter of [...this.waiters]) waiter.fail(new Error(message.message));
+      // Only an upload has a pending answer that an error can be the answer to.
+      for (const waiter of [...this.uploadWaiters]) {
+        this.uploadWaiters.delete(waiter);
+        waiter.fail(new Error(message.message));
+      }
     }
   }
 
-  private onClose(): void {
+  private handleClose(): void {
     this.open = false;
     for (const waiter of [...this.waiters]) waiter.fail(new Error("the connection is closed"));
+    for (const waiter of [...this.portWaiters]) waiter.fail(new Error("the connection is closed"));
+    this.portWaiters.clear();
+    for (const waiter of [...this.uploadWaiters]) waiter.fail(new Error("the connection is closed"));
+    this.uploadWaiters.clear();
+    for (const listener of [...this.closeListeners]) listener();
   }
 }
 

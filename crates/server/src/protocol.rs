@@ -42,6 +42,11 @@ pub enum ServerMessage {
     State {
         snapshot: Snapshot,
     },
+    /// The answer to an uploaded toolpath, to the client that sent it: the job is made and has
+    /// this many lines. It comes even when the state does not change, as for the same job again.
+    Uploaded {
+        lines: u32,
+    },
     /// A command that could not be carried out. It goes to the client that sent it.
     Error {
         message: String,

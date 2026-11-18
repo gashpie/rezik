@@ -7,12 +7,12 @@ afterEach(() => locale.set("en"));
 describe("t", () => {
   it("returns the English source string for English", () => {
     locale.set("en");
-    expect(get(t)("Run core command")).toBe("Run core command");
+    expect(get(t)("Open SVG")).toBe("Open SVG");
   });
 
   it("returns the Slovak translation for Slovak", () => {
     locale.set("sk");
-    expect(get(t)("Run core command")).toBe("Spustiť príkaz jadra");
+    expect(get(t)("Open SVG")).toBe("Otvoriť SVG");
   });
 
   it("falls back to the English string when there is no translation", () => {

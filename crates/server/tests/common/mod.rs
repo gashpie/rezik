@@ -52,13 +52,31 @@ impl Client {
         }
     }
 
-    /// The first state that `wanted` accepts.
+    /// The latest state if `wanted` accepts it, or else the first later state that it accepts.
     pub async fn state_until(&mut self, wanted: impl Fn(&Snapshot) -> bool) -> Snapshot {
+        let latest = self.seen.iter().rev().find_map(|m| match m {
+            ServerMessage::State { snapshot } => Some(snapshot.clone()),
+            _ => None,
+        });
+        if let Some(snapshot) = latest
+            && wanted(&snapshot)
+        {
+            return snapshot;
+        }
         loop {
             if let ServerMessage::State { snapshot } = self.next().await
                 && wanted(&snapshot)
             {
                 return snapshot;
+            }
+        }
+    }
+
+    /// The number of lines in the next answer to an upload.
+    pub async fn uploaded(&mut self) -> u32 {
+        loop {
+            if let ServerMessage::Uploaded { lines } = self.next().await {
+                return lines;
             }
         }
     }

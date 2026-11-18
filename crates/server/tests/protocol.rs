@@ -47,6 +47,10 @@ fn every_message_of_the_server_has_a_fixed_shape() {
     };
     assert_eq!(json(&ports), r#"{"type":"Ports","ports":["fake:laser"]}"#);
 
+    // The answer to an uploaded toolpath, to the client that sent it.
+    let uploaded = ServerMessage::Uploaded { lines: 12 };
+    assert_eq!(json(&uploaded), r#"{"type":"Uploaded","lines":12}"#);
+
     let error = ServerMessage::Error {
         message: "no job".to_string(),
     };

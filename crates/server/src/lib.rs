@@ -149,7 +149,8 @@ async fn handle(message: Message, shared: &Shared) -> Option<ServerMessage> {
         return Some(error("the server is shutting down"));
     }
     match answer.await {
-        Ok(Ok(())) => None,
+        Ok(Ok(Some(lines))) => Some(ServerMessage::Uploaded { lines }),
+        Ok(Ok(None)) => None,
         Ok(Err(message)) => Some(error(message)),
         Err(_) => Some(error("the server is shutting down")),
     }

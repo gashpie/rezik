@@ -1,0 +1,58 @@
+// The smoke test of the desktop application: it works the real user interface, as a user would,
+// from opening a drawing to the end of a job on a fake machine. It runs only when the shell says
+// `VOJETO_MODE=smoke`, and any failure ends the process with a code that CI sees.
+
+/** The drawing of the test: a square of 10 mm on the layer `outline`, like the sample of the core. */
+const SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="20mm" height="20mm" viewBox="0 0 20 20">
+  <g id="outline"><path d="M 5 5 H 15 V 15 H 5 Z"/></g></svg>`;
+
+/** Waits until `look` finds something, and says what was missing if it does not in time. */
+async function until<T>(what: string, look: () => T | null | undefined | false, ms = 15_000): Promise<T> {
+  const deadline = Date.now() + ms;
+  for (;;) {
+    const found = look();
+    if (found) return found;
+    if (Date.now() > deadline) throw new Error(`smoke test: ${what} did not appear`);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+const find = <T extends Element>(selector: string) => document.querySelector<T>(`[data-test="${selector}"]`);
+
+/** A button that is there and not disabled. */
+const button = (name: string) => () => {
+  const element = find<HTMLButtonElement>(name);
+  return element !== null && !element.disabled ? element : null;
+};
+
+export async function smoke(): Promise<void> {
+  // Open the drawing as if the user had chosen the file.
+  const input = await until("the file input", () => find<HTMLInputElement>("file"));
+  const files = new DataTransfer();
+  files.items.add(new File([SVG], "square.svg", { type: "image/svg+xml" }));
+  input.files = files.files;
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+
+  // The layer is there and is off, so nothing can be prepared yet. Switch it on and prepare the job.
+  const row = await until("the layer outline", () => find("layer-outline"));
+  if (find<HTMLButtonElement>("prepare")?.disabled !== true) throw new Error("smoke test: a job can be prepared with all layers off");
+  row.querySelector<HTMLInputElement>('[data-test="enabled"]')!.click();
+  (await until("the Prepare button", button("prepare"))).click();
+  await until("the prepared job", () => find("prepared"));
+
+  // Nothing can be started before a machine is connected. Choose the fake one and connect.
+  if (find<HTMLButtonElement>("start")?.disabled !== true) throw new Error("smoke test: Start is possible without a machine");
+  const port = await until("the fake port", () => {
+    const select = find<HTMLSelectElement>("port");
+    return select !== null && [...select.options].some((o) => o.value === "fake:laser") ? select : null;
+  });
+  port.value = "fake:laser";
+  port.dispatchEvent(new Event("change", { bubbles: true }));
+  (await until("the Connect button", button("connect"))).click();
+  await until("the connection", () => find("connection")?.getAttribute("data-state") === "Connected");
+
+  // Start asks first, then cuts.
+  (await until("the Start button", button("start"))).click();
+  (await until("the confirmation", button("confirm"))).click();
+  await until("the end of the job", () => find("job-state")?.getAttribute("data-state") === "Finished", 30_000);
+}

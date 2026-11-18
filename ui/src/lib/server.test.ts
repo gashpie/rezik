@@ -4,7 +4,7 @@ import { connectServer, type Socket } from "./server";
 
 /** A WebSocket that the test drives by hand. */
 class FakeSocket implements Socket {
-  sent: (string | Uint8Array)[] = [];
+  sent: (string | Uint8Array<ArrayBuffer>)[] = [];
   closed = false;
   binaryType: string = "blob";
   onopen: (() => void) | null = null;
@@ -12,7 +12,7 @@ class FakeSocket implements Socket {
   onclose: (() => void) | null = null;
   onerror: (() => void) | null = null;
 
-  send(data: string | Uint8Array): void {
+  send(data: string | Uint8Array<ArrayBuffer>): void {
     this.sent.push(data);
   }
   close(): void {
@@ -74,7 +74,7 @@ describe("a connected client", () => {
     const bytes = new Uint8Array([1, 2, 3]);
 
     client.send({ type: "Connect", port: "fake:laser" });
-    client.upload(bytes);
+    void client.upload(bytes);
 
     expect(socket.sent).toEqual(['{"type":"Connect","port":"fake:laser"}', bytes]);
   });
@@ -124,5 +124,90 @@ describe("a connected client", () => {
     socket.onmessage?.({ data: new ArrayBuffer(2) });
 
     expect(client.state).toEqual(idle);
+  });
+});
+
+describe("upload", () => {
+  it("is done when the server says so, with the number of lines, also for the same job again", async () => {
+    const { client, socket } = await connected();
+
+    for (let i = 0; i < 2; i++) {
+      const pending = client.upload(new Uint8Array([1]));
+      socket.receive({ type: "Uploaded", lines: 7 });
+      expect(await pending).toBe(7);
+    }
+  });
+
+  it("fails with the error of the server when the toolpath is refused", async () => {
+    const { client, socket } = await connected();
+
+    const pending = client.upload(new Uint8Array([1]));
+    socket.receive({ type: "Error", message: "not a toolpath: bad version" });
+
+    await expect(pending).rejects.toThrow("not a toolpath");
+  });
+
+  it("fails when the connection closes before the answer", async () => {
+    const { client, socket } = await connected();
+
+    const pending = client.upload(new Uint8Array([1]));
+    socket.close();
+
+    await expect(pending).rejects.toThrow("closed");
+  });
+});
+
+describe("listeners", () => {
+  it("tells a listener about every state, until it is removed", async () => {
+    const { client, socket } = await connected();
+    const seen: string[] = [];
+    const remove = client.onState((s) => seen.push(s.job.type));
+
+    socket.receive(state({ ...idle, job: { type: "Loaded", lines: 1 } }));
+    remove();
+    socket.receive(state({ ...idle, job: { type: "Finished" } }));
+
+    expect(seen).toEqual(["Loaded"]);
+  });
+
+  it("tells a listener about an error of the server even when nobody waits for anything", async () => {
+    const { client, socket } = await connected();
+    const errors: string[] = [];
+    client.onError((message) => errors.push(message));
+
+    socket.receive({ type: "Error", message: "a job is running" });
+
+    expect(errors).toEqual(["a job is running"]);
+  });
+
+  it("tells a listener once that the connection has closed", async () => {
+    const { client, socket } = await connected();
+    let closed = 0;
+    client.onClose(() => closed++);
+
+    socket.close();
+
+    expect(closed).toBe(1);
+  });
+});
+
+describe("listPorts", () => {
+  it("asks the server and gives back the list that it answers with", async () => {
+    const { client, socket } = await connected();
+
+    const pending = client.listPorts();
+    expect(socket.sent).toEqual(['{"type":"ListPorts"}']);
+    socket.receive({ type: "Ports", ports: ["/dev/ttyUSB0", "fake:laser"] });
+
+    expect(await pending).toEqual(["/dev/ttyUSB0", "fake:laser"]);
+  });
+
+  it("fails when the connection closes before the answer", async () => {
+    const { client, socket } = await connected();
+
+    const pending = client.listPorts();
+    socket.close();
+
+    await expect(pending).rejects.toThrow("closed");
   });
 });

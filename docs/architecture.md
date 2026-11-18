@@ -125,6 +125,15 @@ Names are working names.
   come through `core_call_bytes` as they are, not as JSON) are all that the UI needs from the
   core; the rest it asks of the server over the protocol. `ui/src/lib/server.ts` is the only
   place that opens a WebSocket, and a test guards it.
+- **The UI of the first cut** keeps its logic out of the components, in modules that are tested
+  without a DOM: `lib/controls.ts` is the one place that decides what may be pressed (Start only
+  for a connected machine that is idle, with a job that was prepared from what is on the screen),
+  `lib/app.ts` holds the stores and asks `controls` again before it sends anything, and Start is
+  a two-step action with a confirmation in the application. A layer is cut only when the user
+  has switched it on, and the job starts where the head stands, which is the origin (top-left
+  corner) of the drawing, marked by a cross in the preview. An upload is answered with
+  `Uploaded { lines }`, because the state need not change (the same job again). The smoke test
+  works the real interface through the DOM (`ui/src/smoke.ts`).
 - **The driver adapts to the firmware version the machine reports.** It never
   guesses; when unsure it asks or picks the most careful mode.
 - **Jogging uses `$J`.** Releasing the button cancels the move.
