@@ -58,6 +58,11 @@ Names are working names.
   From an SVG, a layer is the id of the outermost group that has one (an Inkscape layer); a
   path outside of such a group is on the layer `""`. Until the project format exists (milestone 3),
   the operations of a drawing are in an `operations.json` next to it.
+- **A job on the laser starts where the head stands** (relative moves, `G91`), because the laser has
+  no homing. Absolute coordinates and a work zero come in milestone 4.
+- **The protocol between the UI and the server** is JSON for control messages, with TypeScript types
+  made by `ts-rs`, and a binary frame for a toolpath in the format of the `toolpath` crate. One job runs
+  at a time, and it goes on when the client disconnects.
 - **Toolpath coordinates keep the orientation of the document.** An SVG has y pointing down,
   and the toolpath keeps it. Flipping axes, the origin and the scale belong to the machine
   profile and the postprocessor, not to CAM. One SVG user unit is a pixel of 1/96 inch, and the
@@ -131,7 +136,7 @@ connected as printers, a homing and limits wizard.
 - Geometry: cavalier_contours, i_overlay, kurbo, rstar (Clipper2 does not run in a browser, see E2)
 - Import: usvg, dxf, rustybuzz
 - Nesting: sparrow (MIT), jagua-rs (MPL-2.0)
-- Server: axum, tokio-serial, mdns-sd
+- Server: axum, mdns-sd. A serial port is read in a thread of its own with `serialport` (milestone 2), not with `tokio-serial`.
 - Protocol types for TypeScript: ts-rs
 
 sparrow is a git dependency (`https://github.com/JeroenGar/sparrow`). The crate

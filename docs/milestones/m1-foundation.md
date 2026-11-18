@@ -2,6 +2,9 @@
 
 Estimate: 3 to 5 weeks.
 
+Status: done on 2026-11-18. Every package and experiment is ticked, and the conclusions are in
+`docs/experiments/`. The next milestone is `m2-first-cut.md`.
+
 ## Goal
 
 Answer three technical unknowns and build the skeleton every later milestone
