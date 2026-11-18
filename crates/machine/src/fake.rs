@@ -3,7 +3,8 @@
 //! The device runs in its own thread and is reached through [`FakePort`], which
 //! behaves like a serial port (`Read + Write`). It answers like the real laser
 //! and mill, keeps count of its receive buffer like GRBL does, and can fail on
-//! purpose. G-code itself is not parsed.
+//! purpose. G-code is not parsed, except that the moves of `X` and `Y` are added up, so that the
+//! position of the head can be reported.
 
 use std::collections::VecDeque;
 use std::io::{self, ErrorKind, Read, Write};
@@ -70,6 +71,9 @@ pub struct Faults {
     /// Like the real laser: `$X` ends in the door state. Together with `alarm` the
     /// machine goes alarm, `$X`, door, soft reset, idle.
     pub door_on_unlock: bool,
+    /// Go completely silent after this many lines (counted from 1): no reply to anything, not
+    /// even to `?`, while the connection stays open, as a machine that hangs does.
+    pub mute_after_lines: Option<usize>,
     /// Time the planner needs per G-code line. The receive buffer drains at this pace.
     pub line_time: Duration,
 }
@@ -83,6 +87,10 @@ pub struct Stats {
     pub peak_rx: usize,
     /// More bytes arrived than the buffer holds. A real GRBL would silently lose them.
     pub overflowed: bool,
+    /// Soft resets (0x18), feed holds (`!`) and resumes (`~`) received.
+    pub resets: usize,
+    pub feed_holds: usize,
+    pub resumes: usize,
 }
 
 #[derive(Clone)]
@@ -176,6 +184,11 @@ impl FakeGrbl {
             answered: 0,
             locked,
             door,
+            held: false,
+            held_since: None,
+            muted: false,
+            position: (0.0, 0.0),
+            relative: false,
         };
         thread::spawn(move || device.run(device_rx));
         let port = FakePort {
@@ -196,6 +209,8 @@ struct Queued {
     /// When the planner is done with it and frees the bytes.
     ready: Instant,
     reply: Vec<u8>,
+    /// The line, to add up its move when it is carried out.
+    text: String,
 }
 
 struct Device {
@@ -218,12 +233,21 @@ struct Device {
     locked: bool,
     /// In the door state: lines are ignored until a soft reset.
     door: bool,
+    /// In feed hold: the planner stands until `~`.
+    held: bool,
+    /// When the hold began, to keep the time that was left of every queued line.
+    held_since: Option<Instant>,
+    /// Silent for good, see `Faults::mute_after_lines`.
+    muted: bool,
+    /// Where the head is, from the moves that have been carried out, and whether they are relative.
+    position: (f64, f64),
+    relative: bool,
 }
 
 impl Device {
     /// Algorithm: bytes arrive and fill the receive buffer; each line is handed to
     /// the planner one after another, which frees its bytes and produces the
-    /// reply after `reply_delay`. The real-time bytes `?` and soft reset (0x18) bypass all of it; feed hold comes with the driver.
+    /// reply after `reply_delay`. The real-time bytes `?`, `!`, `~` and the soft reset (0x18) bypass all of it.
     fn run(mut self, rx: Receiver<Vec<u8>>) {
         if !self.send_banner() {
             return;
@@ -234,7 +258,11 @@ impl Device {
             if !self.flush_replies(now) {
                 return;
             }
-            let release = self.queue.front().map(|q| q.ready);
+            let release = if self.held {
+                None
+            } else {
+                self.queue.front().map(|q| q.ready)
+            };
             let reply = self.replies.front().map(|r| r.0);
             let deadline = match (release, reply) {
                 (Some(a), Some(b)) => Some(a.min(b)),
@@ -269,9 +297,28 @@ impl Device {
     }
 
     fn on_byte(&mut self, byte: u8) -> bool {
+        if self.muted {
+            return true;
+        }
         match byte {
             b'?' => self.send(self.status().into_bytes()),
+            b'!' => {
+                if !self.held {
+                    self.held = true;
+                    self.held_since = Some(Instant::now());
+                }
+                self.stats.lock().unwrap().feed_holds += 1;
+                true
+            }
+            b'~' => {
+                self.resume();
+                self.stats.lock().unwrap().resumes += 1;
+                true
+            }
             0x18 => {
+                self.stats.lock().unwrap().resets += 1;
+                self.held = false;
+                self.held_since = None;
                 self.line.clear();
                 self.line_len = 0;
                 self.rx_used = 0;
@@ -293,12 +340,15 @@ impl Device {
             "Door:0"
         } else if self.locked {
             "Alarm"
+        } else if self.held {
+            "Hold:0"
         } else if self.queue.is_empty() {
             "Idle"
         } else {
             "Run"
         };
-        format!("<{state}|MPos:0.000,0.000,0.000|FS:0,0>\r\n")
+        let (x, y) = self.position;
+        format!("<{state}|MPos:{x:.3},{y:.3},0.000|FS:0,0>\r\n")
     }
 
     /// A byte that goes into the receive buffer.
@@ -325,6 +375,12 @@ impl Device {
     fn on_line(&mut self) {
         self.received += 1;
         self.stats.lock().unwrap().lines = self.received;
+        if self.faults.mute_after_lines == Some(self.received) {
+            self.muted = true;
+            self.queue.clear();
+            self.replies.clear();
+            return;
+        }
         let text = String::from_utf8_lossy(&self.line).trim().to_string();
         let reply = match (self.faults.error_on_line, text.as_str()) {
             (Some((n, code)), _) if n == self.received => format!("error:{code}\r\n"),
@@ -352,6 +408,7 @@ impl Device {
             len: self.line_len,
             ready,
             reply: reply.into_bytes(),
+            text,
         });
         self.line.clear();
         self.line_len = 0;
@@ -365,12 +422,49 @@ impl Device {
 
     /// Lines the planner has finished free their bytes and schedule their reply.
     fn release(&mut self, now: Instant) {
-        while self.queue.front().is_some_and(|q| q.ready <= now) {
+        while !self.held && self.queue.front().is_some_and(|q| q.ready <= now) {
             let done = self.queue.pop_front().unwrap();
+            self.carry_out(&done.text);
             self.rx_used = self.rx_used.saturating_sub(done.len);
             self.replies
                 .push_back((done.ready + self.faults.reply_delay, done.reply));
         }
+    }
+
+    /// Adds up the move of a line: words `X` and `Y`, relative after `G91` and absolute after `G90`.
+    fn carry_out(&mut self, line: &str) {
+        for word in line.split_whitespace() {
+            match word {
+                "G90" => self.relative = false,
+                "G91" => self.relative = true,
+                _ => {}
+            }
+        }
+        for word in line.split_whitespace() {
+            let Some(value) = word.get(1..).and_then(|v| v.parse::<f64>().ok()) else {
+                continue;
+            };
+            let (x, y) = &mut self.position;
+            match (word.as_bytes()[0], self.relative) {
+                (b'X', true) => *x += value,
+                (b'X', false) => *x = value,
+                (b'Y', true) => *y += value,
+                (b'Y', false) => *y = value,
+                _ => {}
+            }
+        }
+    }
+
+    /// Leaves the feed hold. What was left of the time of every queued line stays left.
+    fn resume(&mut self) {
+        let now = Instant::now();
+        if let Some(since) = self.held_since.take() {
+            for queued in &mut self.queue {
+                queued.ready = now + queued.ready.saturating_duration_since(since);
+            }
+            self.last_ready = now + self.last_ready.saturating_duration_since(since);
+        }
+        self.held = false;
     }
 
     /// Sends due replies. Returns false when the connection must close.

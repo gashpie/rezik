@@ -55,12 +55,13 @@ Tick a package when its check passes. Write the real time next to it (see "Time"
 
 ### P2: GRBL driver
 
-- [ ] The streamer and `prepare` of `machine::stream` become a driver: connect, the version from
+- [x] The streamer and `prepare` of `machine::stream` become a driver: connect, the version from
       `$I`, the state from `?` (Idle, Run, Hold, Alarm, Door) and the position.
-- [ ] A job in a thread of its own, with pause (`!`), resume (`~`), and **stop in three steps**
-      (feed hold, power off, soft reset).
-- [ ] Events: state, position, progress, finished, error. A lost connection is noticed.
-- [ ] Unlocking (`$X` and the reset out of the door state) only on an explicit command.
+- [x] A job in a thread of its own, with pause (`!`), resume (`~`), and **stop in three steps**
+      (feed hold, wait until the machine stands, soft reset, which also switches the power off). Whether
+      the real laser really goes dark on it is a point of the checklist of P6.
+- [x] Events: state, position, progress, finished, error. A lost connection is noticed.
+- [x] Unlocking (`$X` and the reset out of the door state) only on an explicit command.
 - Verified by: tests on the fake device with faults (an error in the middle of a job, a lost port,
   an alarm, the door state, pause, stop) and a whole job on grbl-sim.
 - Verified by: tests of the parsing of `?` reports with the real ones from the log of E3.

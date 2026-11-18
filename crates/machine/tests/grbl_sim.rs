@@ -208,3 +208,125 @@ fn postprocessed_job_ends_where_the_profile_sends_it() {
     };
     the_head_ends_where_the_toolpath_ends("grbl-sim-post-profile", profile, (11.0, -25.0));
 }
+
+/// The driver on the simulator: the port that `start` has set up is handed to it.
+fn driver_on_sim(
+    name: &str,
+) -> (
+    machine::grbl::Driver,
+    std::sync::mpsc::Receiver<machine::grbl::Event>,
+    Socat,
+) {
+    let (conn, socat) = start(name);
+    let config = machine::grbl::Config {
+        poll: Duration::from_millis(20),
+        status_every: Duration::from_millis(1000),
+        silence_limit: Duration::from_secs(10),
+    };
+    let (driver, events) = machine::grbl::connect(conn.port, config);
+    (driver, events, socat)
+}
+
+/// Waits for an event, and says what came if it does not.
+fn wait_event(
+    events: &std::sync::mpsc::Receiver<machine::grbl::Event>,
+    seen: &mut Vec<machine::grbl::Event>,
+    what: impl Fn(&machine::grbl::Event) -> bool,
+) {
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while Instant::now() < deadline {
+        if let Ok(event) = events.recv_timeout(Duration::from_millis(200)) {
+            seen.push(event.clone());
+            if what(&event) {
+                return;
+            }
+        }
+    }
+    panic!("the event did not come, there were: {seen:#?}");
+}
+
+#[test]
+#[ignore = "needs socat and grbl-sim: run scripts/build-grbl-sim.sh and set GRBL_SIM"]
+fn driver_runs_a_whole_job_on_grbl_sim() {
+    use machine::grbl::{Command, Event};
+    twice("driver job", || {
+        let (driver, events, _socat) = driver_on_sim("driver-job");
+        let mut seen = Vec::new();
+        wait_event(&events, &mut seen, |e| matches!(e, Event::Connected { .. }));
+        let lines = raster_job(200, 0.5, 6000, 0);
+
+        driver.send(Command::Start(lines.clone()));
+        wait_event(&events, &mut seen, |e| matches!(e, Event::Finished));
+
+        let last = seen.iter().rev().find_map(|e| match e {
+            Event::Status(s) => s.position,
+            _ => None,
+        });
+        // Four rows of 40 moves and 36 moves into the fifth: x = 18, y = 0.4.
+        let (x, y, _) = last.expect("no position was reported");
+        assert!(
+            (x - 18.0).abs() < 0.01 && (y - 0.4).abs() < 0.01,
+            "{last:?}"
+        );
+    });
+}
+
+#[test]
+#[ignore = "needs socat and grbl-sim: run scripts/build-grbl-sim.sh and set GRBL_SIM"]
+fn driver_pauses_and_resumes_on_grbl_sim() {
+    use machine::grbl::{Command, Event};
+    use machine::status::State;
+    twice("driver pause", || {
+        let (driver, events, _socat) = driver_on_sim("driver-pause");
+        let mut seen = Vec::new();
+        wait_event(&events, &mut seen, |e| matches!(e, Event::Connected { .. }));
+        // A slow feed keeps the machine moving long enough to be paused. The job is shorter than the
+        // planner of the simulator, which does not answer anything while the planner is full.
+        driver.send(Command::Start(raster_job(10, 0.5, 60, 0)));
+        wait_event(
+            &events,
+            &mut seen,
+            |e| matches!(e, Event::Status(s) if s.state == State::Run),
+        );
+
+        driver.send(Command::Pause);
+        wait_event(
+            &events,
+            &mut seen,
+            |e| matches!(e, Event::Status(s) if matches!(s.state, State::Hold(_))),
+        );
+        driver.send(Command::Resume);
+        wait_event(&events, &mut seen, |e| matches!(e, Event::Finished));
+    });
+}
+
+#[test]
+#[ignore = "needs socat and grbl-sim: run scripts/build-grbl-sim.sh and set GRBL_SIM"]
+fn driver_stops_in_the_middle_of_a_job_on_grbl_sim() {
+    use machine::grbl::{Command, Event};
+    use machine::status::State;
+    twice("driver stop", || {
+        let (driver, events, _socat) = driver_on_sim("driver-stop");
+        let mut seen = Vec::new();
+        wait_event(&events, &mut seen, |e| matches!(e, Event::Connected { .. }));
+        driver.send(Command::Start(raster_job(10, 0.5, 60, 0)));
+        wait_event(
+            &events,
+            &mut seen,
+            |e| matches!(e, Event::Status(s) if s.state == State::Run),
+        );
+
+        driver.send(Command::Stop);
+        wait_event(&events, &mut seen, |e| matches!(e, Event::Stopped));
+
+        assert!(
+            !seen
+                .iter()
+                .any(|e| matches!(e, Event::Finished | Event::Lost { .. })),
+            "{seen:#?}"
+        );
+        // The machine is usable again: a new short job runs.
+        driver.send(Command::Start(raster_job(5, 0.5, 6000, 0)));
+        wait_event(&events, &mut seen, |e| matches!(e, Event::Finished));
+    });
+}

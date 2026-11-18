@@ -141,6 +141,10 @@ impl From<io::Error> for PrepareError {
 const ANSWER_TIME: Duration = Duration::from_secs(10);
 
 /// Reads until the text read so far contains `needle`, or gives up and says what came.
+///
+/// A read that times out only means that nothing has come yet, so it is tried again until
+/// [`ANSWER_TIME`] has passed. That is what lets it work on a port that is read with a short
+/// timeout so that something else can be done in between.
 fn wait_for<P: Read>(
     port: &mut P,
     needle: &str,
@@ -153,7 +157,19 @@ fn wait_for<P: Read>(
         let result = if started.elapsed() > ANSWER_TIME {
             Err(ErrorKind::TimedOut.into())
         } else {
-            port.read_exact(&mut byte)
+            match port.read(&mut byte) {
+                Ok(0) => Err(ErrorKind::UnexpectedEof.into()),
+                Ok(_) => Ok(()),
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        ErrorKind::TimedOut | ErrorKind::WouldBlock | ErrorKind::Interrupted
+                    ) =>
+                {
+                    continue;
+                }
+                Err(e) => Err(e),
+            }
         };
         if let Err(error) = result {
             return Err(PrepareError::NoAnswer {
@@ -236,61 +252,150 @@ fn abort<P: Write>(port: &mut P, error: StreamError) -> StreamError {
     error
 }
 
+/// The accounting of a stream: which lines are sent, which are answered, and how much of the
+/// buffer of the device is taken. It does no input or output itself, so that [`stream`] and the
+/// driver of a machine can both be built on it.
+pub struct Streamer {
+    lines: Vec<String>,
+    window: Window,
+    next: usize,
+    oks: usize,
+    /// Bytes of the lines that the device has not answered yet.
+    used: usize,
+    /// Sizes of those lines, oldest first.
+    in_flight: VecDeque<usize>,
+    max_in_flight: usize,
+    /// The part of a line of the device that has no end yet.
+    partial: Vec<u8>,
+}
+
+impl Streamer {
+    /// Fails if a line could not fit into the buffer even when it is empty.
+    pub fn new(lines: Vec<String>, window: Window) -> Result<Self, StreamError> {
+        if let Window::Counting(limit) = window
+            && let Some(i) = lines.iter().position(|l| l.len() + 1 > limit)
+        {
+            return Err(StreamError::LineTooLong {
+                line: i + 1,
+                len: lines[i].len() + 1,
+                limit,
+            });
+        }
+        Ok(Streamer {
+            lines,
+            window,
+            next: 0,
+            oks: 0,
+            used: 0,
+            in_flight: VecDeque::new(),
+            max_in_flight: 0,
+            partial: Vec::new(),
+        })
+    }
+
+    /// The next line that fits into the window, with its newline, counted as sent. `None`
+    /// when nothing fits now or every line is sent. One line is one write, as a terminal
+    /// would send it.
+    pub fn next_to_send(&mut self) -> Option<String> {
+        let line = self.lines.get(self.next)?;
+        let len = line.len() + 1;
+        let fits = match self.window {
+            Window::Counting(limit) => self.used + len <= limit,
+            Window::Synchronous => self.in_flight.is_empty(),
+        };
+        if !fits {
+            return None;
+        }
+        let text = format!("{line}\n");
+        self.used += len;
+        self.in_flight.push_back(len);
+        self.max_in_flight = self.max_in_flight.max(self.used);
+        self.next += 1;
+        Some(text)
+    }
+
+    /// Takes what the device has sent. Returns the lines that are not replies (status
+    /// reports, messages, the debug output of a simulator), or the `error:N` that the device
+    /// answered with.
+    pub fn receive(&mut self, bytes: &[u8]) -> Result<Vec<String>, StreamError> {
+        self.partial.extend_from_slice(bytes);
+        let mut others = Vec::new();
+        while let Some(end) = self.partial.iter().position(|&b| b == b'\n') {
+            let raw: Vec<u8> = self.partial.drain(..=end).collect();
+            let text = String::from_utf8_lossy(&raw);
+            let text = text.trim();
+            if is_ok(text) {
+                if let Some(len) = self.in_flight.pop_front() {
+                    self.used -= len;
+                    self.oks += 1;
+                }
+            } else if text.starts_with("error") {
+                return Err(StreamError::Device {
+                    line: self.oks + 1,
+                    reply: text.to_string(),
+                });
+            } else if !text.is_empty() {
+                others.push(text.to_string());
+            }
+        }
+        Ok(others)
+    }
+
+    /// Lines the device has answered with `ok`.
+    pub fn acked(&self) -> usize {
+        self.oks
+    }
+
+    /// Lines sent so far.
+    pub fn sent(&self) -> usize {
+        self.next
+    }
+
+    pub fn total(&self) -> usize {
+        self.lines.len()
+    }
+
+    /// Every line is answered.
+    pub fn done(&self) -> bool {
+        self.oks >= self.lines.len()
+    }
+
+    /// Bytes waiting in the device now, and the most there ever were.
+    pub fn in_flight(&self) -> usize {
+        self.used
+    }
+
+    pub fn max_in_flight(&self) -> usize {
+        self.max_in_flight
+    }
+}
+
 /// Sends all `lines` and waits for every reply.
 ///
-/// Algorithm: send as many lines as the window allows in one write, read what the
-/// device answers, and free the bytes of each line when its `ok` arrives. The first
+/// Algorithm: send as many lines as the window allows, read what the device answers, and free
+/// the bytes of each line when its `ok` arrives (all of it is in [`Streamer`]). The first
 /// `error:N`, I/O error or timeout stops the run and aborts the machine.
 pub fn stream<P: Read + Write>(
     port: &mut P,
     lines: &[String],
     window: Window,
 ) -> Result<Report, StreamError> {
-    if let Window::Counting(limit) = window
-        && let Some(i) = lines.iter().position(|l| l.len() + 1 > limit)
-    {
-        return Err(StreamError::LineTooLong {
-            line: i + 1,
-            len: lines[i].len() + 1,
-            limit,
-        });
-    }
-
+    let mut streamer = Streamer::new(lines.to_vec(), window)?;
     let started = Instant::now();
     let mut tally = Tally {
         last: started,
         byte_seconds: 0.0,
     };
-    // Sizes of the lines the device has not answered yet, oldest first.
-    let mut in_flight: VecDeque<usize> = VecDeque::new();
-    let mut used = 0;
-    let mut next = 0;
-    let mut oks = 0;
-    let mut max_in_flight = 0;
-    let mut partial: Vec<u8> = Vec::new();
     let mut chunk = [0u8; 256];
 
-    while oks < lines.len() {
-        tally.tick(used);
-        while next < lines.len() {
-            let len = lines[next].len() + 1;
-            let fits = match window {
-                Window::Counting(limit) => used + len <= limit,
-                Window::Synchronous => in_flight.is_empty(),
-            };
-            if !fits {
-                break;
-            }
-            used += len;
-            in_flight.push_back(len);
-            max_in_flight = max_in_flight.max(used);
-            next += 1;
-            // One write per line, as a terminal would send it.
-            if let Err(e) = port.write_all(format!("{}\n", lines[next - 1]).as_bytes()) {
+    while !streamer.done() {
+        tally.tick(streamer.in_flight());
+        while let Some(line) = streamer.next_to_send() {
+            if let Err(e) = port.write_all(line.as_bytes()) {
                 let error = StreamError::Io {
                     error: e,
-                    replies: oks,
-                    sent: next,
+                    replies: streamer.acked(),
+                    sent: streamer.sent(),
                 };
                 return Err(abort(port, error));
             }
@@ -303,41 +408,25 @@ pub fn stream<P: Read + Write>(
             Err(e) => {
                 let error = StreamError::Io {
                     error: e,
-                    replies: oks,
-                    sent: next,
+                    replies: streamer.acked(),
+                    sent: streamer.sent(),
                 };
                 return Err(abort(port, error));
             }
         };
-        tally.tick(used);
-        partial.extend_from_slice(&chunk[..n]);
-        while let Some(end) = partial.iter().position(|&b| b == b'\n') {
-            let raw: Vec<u8> = partial.drain(..=end).collect();
-            let text = String::from_utf8_lossy(&raw);
-            let text = text.trim();
-            if is_ok(text) {
-                if let Some(len) = in_flight.pop_front() {
-                    used -= len;
-                    oks += 1;
-                }
-            } else if text.starts_with("error") {
-                let error = StreamError::Device {
-                    line: oks + 1,
-                    reply: text.to_string(),
-                };
-                return Err(abort(port, error));
-            }
-            // Anything else (status reports, simulator debug output) is not a reply.
+        tally.tick(streamer.in_flight());
+        if let Err(error) = streamer.receive(&chunk[..n]) {
+            return Err(abort(port, error));
         }
     }
 
-    tally.tick(used);
+    tally.tick(streamer.in_flight());
     let elapsed = started.elapsed();
     Ok(Report {
         lines: lines.len(),
-        oks,
+        oks: streamer.acked(),
         elapsed,
-        max_in_flight,
+        max_in_flight: streamer.max_in_flight(),
         mean_in_flight: tally.byte_seconds / elapsed.as_secs_f64().max(f64::EPSILON),
     })
 }

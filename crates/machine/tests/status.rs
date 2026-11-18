@@ -1,0 +1,120 @@
+use machine::status::{State, Status, parse_status};
+
+fn pos(x: f64, y: f64, z: f64) -> Option<(f64, f64, f64)> {
+    Some((x, y, z))
+}
+
+#[test]
+fn an_idle_laser_with_overrides() {
+    // Real, from the laser (docs/experiments/e3-laser-20261117.txt).
+    let status =
+        parse_status("<Idle|MPos:3.500,48.700,0.000|FS:0,0|Pn:Z0|Ov:100,100,100>").unwrap();
+
+    assert_eq!(
+        status,
+        Status {
+            state: State::Idle,
+            position: pos(3.5, 48.7, 0.0)
+        }
+    );
+}
+
+#[test]
+fn an_alarm() {
+    let status =
+        parse_status("<Alarm|MPos:0.000,0.000,0.000|FS:0,0|Pn:Z0|WCO:0.000,0.000,0.000>").unwrap();
+
+    assert_eq!(status.state, State::Alarm);
+}
+
+#[test]
+fn the_door_state_and_the_message_before_it() {
+    // The board sends the message and the report together after `$X`.
+    let text = "[MSG:Check door]\r\n<Door:0|MPos:0.000,0.000,0.000|FS:0,0|Pn:Z0|Ov:99,5,99>";
+
+    assert_eq!(parse_status(text).unwrap().state, State::Door);
+    assert_eq!(
+        parse_status("<Door:1|MPos:1.000,2.000,0.000>")
+            .unwrap()
+            .state,
+        State::Door
+    );
+}
+
+#[test]
+fn run_and_hold_with_the_number_of_the_hold() {
+    // Real, from grbl-sim.
+    let run =
+        parse_status("<Run|MPos:3.244,3.244,0.000|FS:707,0|Pn:PXYZRHS|WCO:0.000,0.000,0.000>")
+            .unwrap();
+    assert_eq!(
+        run,
+        Status {
+            state: State::Run,
+            position: pos(3.244, 3.244, 0.0)
+        }
+    );
+
+    assert_eq!(
+        parse_status("<Hold:0|MPos:0.000,0.000,0.000>")
+            .unwrap()
+            .state,
+        State::Hold(0)
+    );
+    assert_eq!(
+        parse_status("<Hold:1|MPos:0.000,0.000,0.000>")
+            .unwrap()
+            .state,
+        State::Hold(1)
+    );
+}
+
+#[test]
+fn a_state_that_is_not_known_is_kept_by_name() {
+    assert_eq!(
+        parse_status("<Jog|MPos:0.000,0.000,0.000>").unwrap().state,
+        State::Other("Jog".to_string())
+    );
+    assert_eq!(
+        parse_status("<Check>").unwrap().state,
+        State::Other("Check".to_string())
+    );
+}
+
+#[test]
+fn a_report_without_a_position_has_none() {
+    assert_eq!(parse_status("<Idle|FS:0,0>").unwrap().position, None);
+}
+
+#[test]
+fn work_position_counts_as_a_position_too() {
+    assert_eq!(
+        parse_status("<Idle|WPos:1.500,-2.000,0.000>")
+            .unwrap()
+            .position,
+        pos(1.5, -2.0, 0.0)
+    );
+}
+
+#[test]
+fn the_last_report_in_a_text_wins() {
+    let text = "<Run|MPos:1.000,0.000,0.000>\r\nok\r\n<Idle|MPos:2.000,0.000,0.000>";
+
+    assert_eq!(parse_status(text).unwrap().state, State::Idle);
+}
+
+#[test]
+fn something_that_is_not_a_report_is_nothing() {
+    assert_eq!(parse_status("ok"), None);
+    assert_eq!(parse_status(""), None);
+    assert_eq!(parse_status("<Idle|MPos:0.000"), None, "not closed");
+    assert_eq!(parse_status("<>"), None);
+}
+
+#[test]
+fn a_damaged_position_is_not_a_reason_to_lose_the_state() {
+    let status = parse_status("<Run|MPos:1.0,xx,0.0|FS:0,0>").unwrap();
+
+    assert_eq!(status.state, State::Run);
+    assert_eq!(status.position, None);
+}

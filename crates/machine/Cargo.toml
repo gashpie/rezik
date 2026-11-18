@@ -4,10 +4,14 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
+[dependencies]
+# The serial ports of real machines. Licence MPL-2.0 (and `unescaper` under its MIT option),
+# approved in the experiment E3.
+serialport = { version = "4.10.1", default-features = false }
+
 [dev-dependencies]
 cam = { path = "../cam" }
 geom = { path = "../geom" }
 post = { path = "../post" }
 serde_json = "1.0.154"
-serialport = { version = "4.10.1", default-features = false }
 toolpath = { path = "../toolpath" }

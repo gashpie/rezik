@@ -1,0 +1,60 @@
+//! The report that GRBL gives to `?`: `<Idle|MPos:0.000,0.000,0.000|FS:0,0|...>`.
+
+/// What the machine is doing.
+#[derive(Debug, Clone, PartialEq)]
+pub enum State {
+    Idle,
+    Run,
+    /// Feed hold: 0 when the machine stands and is ready to resume, 1 while it is still slowing
+    /// down.
+    Hold(u8),
+    Alarm,
+    /// The door state, which ignores every line until a soft reset.
+    Door,
+    /// Another state, by its name: `Jog`, `Home`, `Check`, `Sleep`.
+    Other(String),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Status {
+    pub state: State,
+    /// The position in mm (`MPos`, or `WPos` if that is what the machine reports).
+    pub position: Option<(f64, f64, f64)>,
+}
+
+fn position(field: &str) -> Option<(f64, f64, f64)> {
+    let numbers = field
+        .strip_prefix("MPos:")
+        .or_else(|| field.strip_prefix("WPos:"))?;
+    let mut parts = numbers.split(',').map(|part| part.parse::<f64>().ok());
+    let position = (parts.next()??, parts.next()??, parts.next()??);
+    parts.next().is_none().then_some(position)
+}
+
+/// The last report in `text`, which may have lines before it, such as `[MSG:Check door]`. A
+/// number after the state (`Door:0`, `Hold:1`) is dropped. A position that cannot be read is
+/// `None`, and the state is still known.
+pub fn parse_status(text: &str) -> Option<Status> {
+    let start = text.rfind('<')?;
+    let report = &text[start + 1..];
+    let report = &report[..report.find('>')?];
+    let mut fields = report.split('|');
+    let mut head = fields.next()?.split(':');
+    let name = head.next()?;
+    let number = head.next().and_then(|n| n.parse::<u8>().ok());
+    if name.is_empty() {
+        return None;
+    }
+    let state = match name {
+        "Idle" => State::Idle,
+        "Run" => State::Run,
+        "Hold" => State::Hold(number.unwrap_or(1)),
+        "Alarm" => State::Alarm,
+        "Door" => State::Door,
+        other => State::Other(other.to_string()),
+    };
+    Some(Status {
+        state,
+        position: fields.find_map(position),
+    })
+}

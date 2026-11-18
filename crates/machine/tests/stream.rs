@@ -311,3 +311,20 @@ fn prepare_does_not_touch_the_laser_like_machine_without_permission() {
     ));
     assert_eq!(stats.snapshot().lines, 0);
 }
+
+#[test]
+fn prepare_waits_through_short_read_timeouts() {
+    // The driver reads with a short timeout to look at its commands in between. A slow answer
+    // must not be taken for no answer.
+    let faults = Faults {
+        alarm: true,
+        reply_delay: Duration::from_millis(300),
+        ..Faults::default()
+    };
+    let (mut port, _) = spawn(Profile::laser(), faults);
+    port.set_read_timeout(Some(Duration::from_millis(20)));
+
+    let status = prepare(&mut port, true).unwrap();
+
+    assert!(status.contains("<Idle"), "{status}");
+}

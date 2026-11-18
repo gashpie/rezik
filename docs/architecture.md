@@ -100,6 +100,13 @@ Names are working names.
 - **Streaming is character counting** with a window of 128 bytes by default, measured on
   the laser (experiment E3, `docs/experiments/e3-streaming.md`). Synchronous mode is the
   fallback. The laser handles about 630 short moves per second.
+- **The GRBL driver** (`machine::grbl`) owns the port in a thread and talks through channels:
+  commands in, events out. Connecting only looks at the machine (`?`, and `$I` where the
+  machine accepts it); nothing is unlocked or moved unless a command says so, and a job starts
+  only in the idle state. **A machine is lost when it says nothing at all** for the silence
+  limit (5 s). A late `ok` is not silence, because `?` is answered at once in every state.
+  **Stop** is a feed hold, a wait until the report says `Hold:0` (`Hold:1` is still slowing
+  down, and a reset then loses the position and puts GRBL into alarm), and a soft reset.
 - **The driver adapts to the firmware version the machine reports.** It never
   guesses; when unsure it asks or picks the most careful mode.
 - **Jogging uses `$J`.** Releasing the button cancels the move.

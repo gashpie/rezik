@@ -152,3 +152,16 @@ careful fallback for a firmware that reports a smaller buffer or misbehaves.
 Open for later: measure the real buffer size of the laser safely, and in milestone 4 check
 that the postprocessor merges equal pixels so that the 630 moves per second are not the
 limit of image engraving.
+
+## Notes from the driver tests (Milestone 2, P2)
+
+Two more quirks of grbl-sim, found when the driver talked to it:
+
+- It stops answering for good (even `?`) after a burst of `?` bytes sent between the lines of a
+  job (every 100 ms). With a poll every second it is stable. The real laser is not known to do it.
+- It also stops answering while its planner is full (16 blocks) and a slow feed keeps the head
+  busy. Tests that pause or stop a job there use a job of 15 lines.
+
+GRBL numbers the hold: `Hold:0` is a hold that is complete, `Hold:1` one that is still slowing
+down. A soft reset in `Hold:1` loses the position and the machine goes into alarm, so the driver
+waits for `Hold:0` (at most one second) before it resets.
