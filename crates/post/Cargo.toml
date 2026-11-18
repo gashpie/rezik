@@ -3,3 +3,13 @@ name = "post"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+toolpath = { version = "0.0.0", path = "../toolpath" }
+
+[dev-dependencies]
+cam = { path = "../cam" }
+geom = { path = "../geom" }
+serde_json = "1.0.154"
+testkit = { path = "../testkit" }

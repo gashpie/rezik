@@ -3,6 +3,8 @@
 
 use machine::stream::is_ok;
 use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use toolpath::Op;
 
 /// A line-oriented view of a serial line, real or fake.
 pub struct Conn<P> {
@@ -58,4 +60,37 @@ impl<P: Read + Write> Conn<P> {
             }
         }
     }
+}
+
+/// The samples of `cam`: a drawing and its operations.
+pub fn samples() -> Vec<PathBuf> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../cam/tests/samples");
+    let mut samples: Vec<PathBuf> = std::fs::read_dir(dir)
+        .expect("the samples of cam")
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.is_dir())
+        .collect();
+    samples.sort();
+    samples
+}
+
+/// What the whole chain makes of a sample: its G-code, and the last point of its toolpath in
+/// millimetres, which is where the head has to end up.
+pub fn job_of(sample: &Path, profile: &post::Profile) -> (Vec<String>, (f64, f64)) {
+    let svg = std::fs::read_to_string(sample.join("input.svg")).expect("input.svg");
+    let operations =
+        std::fs::read_to_string(sample.join("operations.json")).expect("operations.json");
+    let operations: Vec<cam::Operation> =
+        serde_json::from_str(&operations).expect("operations.json");
+    let toolpath = cam::plan(&geom::svg::import(&svg).unwrap(), &operations).unwrap();
+    let last = toolpath
+        .ops
+        .iter()
+        .rev()
+        .find_map(|op| match op {
+            Op::Rapid(to) | Op::Feed { to, .. } => Some((to.x, to.y)),
+            _ => None,
+        })
+        .expect("a toolpath that goes somewhere");
+    (post::gcode(&toolpath, profile).unwrap(), last)
 }

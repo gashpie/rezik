@@ -8,6 +8,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use testkit::Snapshots;
 
 const FILES: [&str; 3] = ["input.svg", "operations.json", "expected.txt"];
 
@@ -38,82 +39,17 @@ fn render(sample: &Path) -> String {
     )
 }
 
-/// A file read on Windows may have `\r\n` where it was committed with `\n`.
-fn unix_endings(text: &str) -> String {
-    text.replace("\r\n", "\n")
-}
-
-/// What differs, for a person to read.
-fn difference(expected: &str, actual: &str) -> String {
-    let (e, a): (Vec<&str>, Vec<&str>) = (expected.lines().collect(), actual.lines().collect());
-    if e == a {
-        return "the lines are the same, so the files differ only in the end of the last line\n"
-            .to_string();
-    }
-    let first = (0..e.len().max(a.len()))
-        .find(|&i| e.get(i) != a.get(i))
-        .unwrap_or(0);
-    let mut text = format!(
-        "expected {} lines, got {}; the first difference is on line {}:\n",
-        e.len(),
-        a.len(),
-        first + 1
-    );
-    for i in first.saturating_sub(1)..(first + 4).min(e.len().max(a.len())) {
-        let mark = if e.get(i) == a.get(i) { " " } else { "!" };
-        text.push_str(&format!(
-            "  {mark} {:>3}  expected {:<60} got {}\n",
-            i + 1,
-            e.get(i).unwrap_or(&"(nothing)"),
-            a.get(i).unwrap_or(&"(nothing)")
-        ));
-    }
-    text
-}
-
 #[test]
 fn every_sample_gives_the_toolpath_that_is_expected() {
-    let update = std::env::var_os("UPDATE_SNAPSHOTS").is_some();
-    if update && std::env::var_os("CI").is_some() {
-        panic!(
-            "UPDATE_SNAPSHOTS is not allowed in CI: the expected files are changed by a person, in a commit"
+    let mut snapshots = Snapshots::new();
+    for sample in samples() {
+        snapshots.check(
+            &name(&sample),
+            &sample.join("expected.txt"),
+            &render(&sample),
         );
     }
-
-    let mut wrong = Vec::new();
-    let mut written = Vec::new();
-    for sample in samples() {
-        let actual = render(&sample);
-        let file = sample.join("expected.txt");
-        let expected = fs::read_to_string(&file)
-            .ok()
-            .map(|text| unix_endings(&text));
-        if expected.as_deref() == Some(actual.as_str()) {
-            continue;
-        }
-        if update {
-            fs::write(&file, &actual).unwrap();
-            written.push(name(&sample));
-        } else {
-            let detail = match expected {
-                Some(expected) => difference(&expected, &actual),
-                None => format!("there is no expected.txt, the output is:\n{actual}"),
-            };
-            wrong.push(format!("{}: {detail}", name(&sample)));
-        }
-    }
-
-    assert!(
-        written.is_empty(),
-        "UPDATE_SNAPSHOTS rewrote the expected files of: {}. Read them (git diff) before you commit them, \
-         and say why the output changed. Run the test again without UPDATE_SNAPSHOTS.",
-        written.join(", ")
-    );
-    assert!(
-        wrong.is_empty(),
-        "the toolpath is not what is expected:\n{}\nIf the new output is right: UPDATE_SNAPSHOTS=1 cargo test -p cam --test regression",
-        wrong.join("\n")
-    );
+    snapshots.finish("UPDATE_SNAPSHOTS=1 cargo test -p cam --test regression");
 }
 
 #[test]
@@ -130,10 +66,4 @@ fn there_are_samples_and_each_has_all_its_files() {
             );
         }
     }
-}
-
-#[test]
-fn a_file_with_windows_line_endings_is_the_same_file() {
-    assert_eq!(unix_endings("a\r\nb\r\n"), "a\nb\n");
-    assert_eq!(unix_endings("a\nb\n"), "a\nb\n");
 }

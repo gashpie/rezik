@@ -5,4 +5,9 @@ edition.workspace = true
 publish.workspace = true
 
 [dev-dependencies]
+cam = { path = "../cam" }
+geom = { path = "../geom" }
+post = { path = "../post" }
+serde_json = "1.0.154"
 serialport = { version = "4.10.1", default-features = false }
+toolpath = { path = "../toolpath" }

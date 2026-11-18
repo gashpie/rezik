@@ -157,3 +157,54 @@ fn long_engraving_streams_without_errors_on_grbl_sim() {
         wait_until_idle(&mut conn);
     });
 }
+
+/// The G-code of a sample goes through the simulator, and the head ends where the toolpath
+/// does after the profile, which is worked out here and not read from the G-code.
+fn the_head_ends_where_the_toolpath_ends(name: &str, profile: post::Profile, expected: (f64, f64)) {
+    twice("postprocessed job", || {
+        let sample = common::samples()
+            .into_iter()
+            .find(|sample| sample.ends_with("open-and-closed"))
+            .unwrap();
+        let (lines, last) = common::job_of(&sample, &profile);
+        assert!(
+            (last.0 - 50.0).abs() < 1e-3 && (last.1 - 10.0).abs() < 1e-3,
+            "the sample has changed: {last:?}"
+        );
+        let (mut conn, _socat) = start(name);
+
+        let report = stream(&mut conn.port, &lines, Window::Counting(RX_BUFFER)).unwrap();
+
+        assert_eq!(report.oks, lines.len());
+        let status = wait_until_idle(&mut conn);
+        let position = format!("MPos:{:.3},{:.3},0.000", expected.0, expected.1);
+        assert!(
+            status.contains(&position),
+            "expected {position} in {status}"
+        );
+    });
+}
+
+#[test]
+#[ignore = "needs socat and grbl-sim: run scripts/build-grbl-sim.sh and set GRBL_SIM"]
+fn postprocessed_job_ends_where_the_toolpath_ends() {
+    the_head_ends_where_the_toolpath_ends(
+        "grbl-sim-post-identity",
+        post::Profile::default(),
+        (50.0, 10.0),
+    );
+}
+
+#[test]
+#[ignore = "needs socat and grbl-sim: run scripts/build-grbl-sim.sh and set GRBL_SIM"]
+fn postprocessed_job_ends_where_the_profile_sends_it() {
+    // Swapped, then y inverted: (50, 10) is (10, 50), then (10, -50), then scaled by 1.1 and 0.5.
+    let profile = post::Profile {
+        swap_xy: true,
+        invert_y: true,
+        scale_x: 1.1,
+        scale_y: 0.5,
+        ..post::Profile::default()
+    };
+    the_head_ends_where_the_toolpath_ends("grbl-sim-post-profile", profile, (11.0, -25.0));
+}

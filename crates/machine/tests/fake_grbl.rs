@@ -191,3 +191,19 @@ fn sample_job_runs_on_both_profiles() {
         assert!(!stats.overflowed);
     }
 }
+
+#[test]
+fn the_gcode_of_every_sample_of_cam_streams_to_both_profiles() {
+    for sample in common::samples() {
+        let (lines, _) = common::job_of(&sample, &post::Profile::default());
+        for profile in [Profile::laser(), Profile::mill()] {
+            let rx_buffer = profile.rx_buffer;
+            let (mut conn, stats) = connect(profile, slow());
+
+            let report = stream(&mut conn.port, &lines, Window::Counting(rx_buffer)).unwrap();
+
+            assert_eq!(report.oks, lines.len(), "{}", sample.display());
+            assert!(!stats.snapshot().overflowed, "{}", sample.display());
+        }
+    }
+}

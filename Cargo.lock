@@ -45,6 +45,7 @@ dependencies = [
  "geom",
  "serde",
  "serde_json",
+ "testkit",
  "toolpath",
 ]
 
@@ -183,7 +184,12 @@ dependencies = [
 name = "machine"
 version = "0.0.0"
 dependencies = [
+ "cam",
+ "geom",
+ "post",
+ "serde_json",
  "serialport",
+ "toolpath",
 ]
 
 [[package]]
@@ -230,6 +236,14 @@ dependencies = [
 [[package]]
 name = "post"
 version = "0.0.0"
+dependencies = [
+ "cam",
+ "geom",
+ "serde",
+ "serde_json",
+ "testkit",
+ "toolpath",
+]
 
 [[package]]
 name = "postcard"
@@ -391,6 +405,10 @@ dependencies = [
  "quote",
  "unicode-ident",
 ]
+
+[[package]]
+name = "testkit"
+version = "0.0.0"
 
 [[package]]
 name = "thiserror"
