@@ -101,3 +101,51 @@ pub fn from_bytes(bytes: &[u8]) -> Result<Toolpath, Error> {
     }
     Ok(toolpath)
 }
+
+/// A number with three decimals (micrometres). A tiny negative number is `0.000`, not `-0.000`.
+fn number(value: f64) -> String {
+    let text = format!("{value:.3}");
+    if text == "-0.000" {
+        "0.000".to_string()
+    } else {
+        text
+    }
+}
+
+fn point(point: &Point) -> String {
+    format!(
+        "{} {} {}",
+        number(point.x),
+        number(point.y),
+        number(point.z)
+    )
+}
+
+/// The toolpath as text, one operation per line, for tests that compare it with an expected
+/// file and for logs. It does not depend on the saved format, so a new version of that format
+/// does not change it.
+pub fn to_text(toolpath: &Toolpath) -> String {
+    let mut text = String::new();
+    for op in &toolpath.ops {
+        match op {
+            Op::Tool(number) => text.push_str(&format!("tool {number}\n")),
+            Op::Rapid(to) => text.push_str(&format!("rapid {}\n", point(to))),
+            Op::Feed { to, power, feed } => text.push_str(&format!(
+                "feed {} power {power} feed {}\n",
+                point(to),
+                number(*feed)
+            )),
+            Op::Raster(line) => {
+                let sum: u64 = line.power.iter().map(|&p| u64::from(p)).sum();
+                text.push_str(&format!(
+                    "raster {} to {} step {} pixels {} sum {sum}\n",
+                    point(&line.start),
+                    point(&line.end),
+                    number(line.step),
+                    line.power.len()
+                ));
+            }
+        }
+    }
+    text
+}

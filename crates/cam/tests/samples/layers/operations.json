@@ -1,0 +1,4 @@
+[
+  {"layer": "outline", "operation": "cut", "power_percent": 80, "feed": 600, "passes": 2},
+  {"layer": "marks", "operation": "cut", "power_percent": 20, "feed": 3000, "passes": 1}
+]

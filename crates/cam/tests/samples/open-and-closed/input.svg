@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="60mm" height="30mm" viewBox="0 0 60 30">
+  <g id="parts">
+    <path d="M 5 5 L 15 5 L 15 15"/>
+    <path d="M 25 5 L 35 5 L 35 15 Z"/>
+    <path d="M 45 5 L 50 5 M 45 10 L 50 10"/>
+  </g>
+</svg>

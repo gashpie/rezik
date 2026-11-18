@@ -3,3 +3,7 @@ name = "geom"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+
+[dependencies]
+kurbo = "0.13.1"
+usvg = { version = "0.50.0", default-features = false }

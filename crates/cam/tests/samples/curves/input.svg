@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="60mm" height="40mm" viewBox="0 0 60 40">
+  <g id="curves">
+    <path d="M 5 30 C 12 5 28 5 35 30"/>
+    <path d="M 40 30 Q 47 5 54 30"/>
+    <path d="M 5 35 A 10 10 0 0 1 25 35"/>
+    <circle cx="45" cy="12" r="6"/>
+  </g>
+</svg>

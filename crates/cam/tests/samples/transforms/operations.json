@@ -1,0 +1,4 @@
+[
+  {"layer": "part", "operation": "cut", "power_percent": 100, "feed": 1000, "passes": 1},
+  {"layer": "scaled", "operation": "cut", "power_percent": 50, "feed": 1500, "passes": 1}
+]

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="50mm" height="50mm" viewBox="0 0 50 50">
+  <g id="marks">
+    <path d="M 5 45 H 45"/>
+  </g>
+  <g id="outline">
+    <path d="M 5 5 H 45 V 40 H 5 Z"/>
+  </g>
+  <g id="sketch">
+    <path d="M 0 0 L 50 50"/>
+  </g>
+</svg>

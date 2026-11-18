@@ -1,1 +1,104 @@
-//! Laser, plotter and mill operations, nesting.
+//! Laser, plotter and mill operations, nesting. For now: cutting along paths with a laser.
+
+use geom::Path;
+use serde::Deserialize;
+use std::fmt;
+use toolpath::{Op, Point, Toolpath};
+
+/// A layer is an operation: it names the layer of the drawing and says what is done with it.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Operation {
+    pub layer: String,
+    #[serde(flatten)]
+    pub kind: Kind,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(tag = "operation", rename_all = "snake_case")]
+pub enum Kind {
+    /// Follow every path of the layer with the laser on.
+    Cut {
+        /// 0 to 100, of the full power of the machine.
+        power_percent: f64,
+        /// In mm/min.
+        feed: f64,
+        passes: u32,
+    },
+}
+
+#[derive(Debug, PartialEq)]
+pub enum PlanError {
+    /// An operation names a layer that has no path in the drawing, most likely a typo.
+    UnknownLayer(String),
+}
+
+impl fmt::Display for PlanError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            PlanError::UnknownLayer(name) => write!(f, "no path on the layer {name:?}"),
+        }
+    }
+}
+
+impl std::error::Error for PlanError {}
+
+/// The laser power of a percentage, as the toolpath has it: 0 to 255, rounded.
+fn power(percent: f64) -> u8 {
+    (percent / 100.0 * 255.0).round().clamp(0.0, 255.0) as u8
+}
+
+fn at(point: [f64; 2]) -> Point {
+    Point {
+        x: point[0],
+        y: point[1],
+        z: 0.0,
+    }
+}
+
+/// Makes the toolpath of the drawing.
+///
+/// Algorithm: the operations run in the order given, and each goes over the paths of its layer in
+/// the order of the drawing. A pass is a rapid move to the first point of the path (laser off)
+/// and a cut through the other points, and back to the first one if the path is closed. Layers
+/// with no operation are not cut. The order of the paths is not optimised.
+pub fn plan(paths: &[Path], operations: &[Operation]) -> Result<Toolpath, PlanError> {
+    let mut ops = Vec::new();
+    for operation in operations {
+        let own: Vec<&Path> = paths
+            .iter()
+            .filter(|path| path.layer == operation.layer)
+            .collect();
+        if own.is_empty() {
+            return Err(PlanError::UnknownLayer(operation.layer.clone()));
+        }
+        match &operation.kind {
+            Kind::Cut {
+                power_percent,
+                feed,
+                passes,
+            } => {
+                let power = power(*power_percent);
+                for path in own {
+                    for _ in 0..*passes {
+                        ops.push(Op::Rapid(at(path.points[0])));
+                        for point in &path.points[1..] {
+                            ops.push(Op::Feed {
+                                to: at(*point),
+                                power,
+                                feed: *feed,
+                            });
+                        }
+                        if path.closed {
+                            ops.push(Op::Feed {
+                                to: at(path.points[0]),
+                                power,
+                                feed: *feed,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Ok(Toolpath { ops })
+}
