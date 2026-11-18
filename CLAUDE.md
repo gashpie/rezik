@@ -26,6 +26,7 @@ a diode laser and a CNC mill. Rust core, Svelte UI, Tauri 2 desktop shell.
 - UI test and build: `cd ui && npm ci && npm test && npm run build`
 - Desktop shell (its own Cargo workspace in `ui/src-tauri`, so `--workspace` does not build it):
   `cargo test --manifest-path ui/src-tauri/Cargo.toml`
+- Application for another computer (release build and archive): `scripts/package-app.sh`; the same as a manual CI run: `gh workflow run package.yml`
 - Smoke test (UI calls the core, needs `xvfb-run` and the built `ui/dist`):
   `cargo build --manifest-path ui/src-tauri/Cargo.toml && VOJETO_MODE=smoke xvfb-run -a ui/src-tauri/target/debug/vojeto-app`
 

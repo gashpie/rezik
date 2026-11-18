@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="50mm" viewBox="0 0 100 50">
+  <!-- A rectangle of 100 mm in X and 50 mm in Y, with its top-left corner at the origin, where the
+       head stands. The two sizes differ, so a swap of the axes shows, and each is measured on its own. -->
+  <g id="rectangle">
+    <path d="M 0 0 H 100 V 50 H 0 Z" fill="none" stroke="black"/>
+  </g>
+</svg>

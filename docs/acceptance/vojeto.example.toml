@@ -1,0 +1,25 @@
+# Configuration of Vojeto for the laser. Put it in ~/.config/org.vojeto.app/vojeto.toml, or point
+# VOJETO_CONFIG at it. A mistake in this file (a misspelled key too) stops the application,
+# because a calibration that is ignored would cut the wrong size.
+
+[machine]
+# The port of the laser. Check it with `ls -l /dev/ttyUSB* /dev/ttyACM*`.
+port = "/dev/ttyUSB1"
+baud = 115200
+
+[machine.profile]
+# The value of S for full power: the setting $30 of the laser (it is 1000 on this one).
+power_max = 1000
+
+# Calibration. Take the comment away from a line (the `#` at the very start) and change it, after the
+# parts 5 and 6 of docs/acceptance/m2-first-cut.md. Restart the application after a change.
+#
+# The directions: the drawing has y pointing down, like an SVG. If the laser cuts the drawing upside
+# down, invert y. If it cuts it as in a mirror, left to right, invert x.
+#invert_y = true
+#invert_x = false
+# Swap x and y if the drawing comes out turned by a quarter.
+#swap_xy = false
+# The size: 1.01 makes the machine go 1 % further. scale = nominal size / measured size.
+#scale_x = 1.0
+#scale_y = 1.0

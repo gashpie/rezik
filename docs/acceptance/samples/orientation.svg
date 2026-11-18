@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="30mm" height="40mm" viewBox="0 0 30 40">
+  <!-- A letter F, 30 mm by 40 mm, with its top-left corner at the origin, where the head stands.
+       It is not symmetric, so a mirrored or turned result can be told from a right one. -->
+  <g id="orientation">
+    <path d="M 0 40 V 0 H 30 M 0 18 H 22" fill="none" stroke="black"/>
+  </g>
+</svg>

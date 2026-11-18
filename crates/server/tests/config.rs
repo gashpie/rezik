@@ -70,3 +70,42 @@ fn a_misspelled_key_of_the_profile_is_an_error_too() {
     // A calibration that is silently not applied would cut the wrong size.
     assert!(Config::from_toml("[machine.profile]\nscal_x = 1.01").is_err());
 }
+
+fn example() -> String {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/acceptance/vojeto.example.toml");
+    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+#[test]
+fn the_example_file_of_the_checklist_is_valid_as_it_is() {
+    let config = Config::from_toml(&example()).unwrap();
+
+    assert_eq!(config.machine.port.as_deref(), Some("/dev/ttyUSB1"));
+    assert_eq!(config.machine.baud, 115_200);
+    assert_eq!(config.machine.profile.power_max, 1000);
+    assert!(!config.fake, "the real laser is the default");
+}
+
+#[test]
+fn every_option_in_the_example_file_is_valid_when_the_comment_is_taken_away() {
+    // The options are written as `#key = value`, with no space, and the explanations as `# text`.
+    let text: String = example()
+        .lines()
+        .map(|line| match line.strip_prefix('#') {
+            Some(rest) if !rest.is_empty() && !rest.starts_with(' ') => format!("{rest}\n"),
+            _ => format!("{line}\n"),
+        })
+        .collect();
+
+    let config = Config::from_toml(&text).unwrap();
+
+    assert!(
+        config.machine.profile.invert_y
+            || config.machine.profile.invert_x
+            || config.machine.profile.swap_xy
+            || config.machine.profile.scale_x != 1.0
+            || config.machine.profile.scale_y != 1.0,
+        "no option was uncommented"
+    );
+}

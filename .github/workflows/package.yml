@@ -1,0 +1,30 @@
+name: Package
+
+# The application as an archive for a computer with a laser, made on demand:
+# gh workflow run package.yml, then gh run download.
+on:
+  workflow_dispatch:
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: rustup toolchain install stable --profile minimal
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev xvfb dbus
+      - run: scripts/package-app.sh
+      # The archive is tried as it is going to be used: unpacked, with nothing but its own files.
+      - run: |
+          mkdir /tmp/unpacked
+          tar -C /tmp/unpacked -xzf target/app/vojeto-app-x86_64.tar.gz
+          cd /tmp/unpacked/vojeto-app-x86_64
+          ./check-app.sh /nonexistent-port || true
+          dbus-run-session -- env VOJETO_MODE=smoke timeout 120 xvfb-run -a ./vojeto-app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vojeto-app-x86_64
+          path: target/app/vojeto-app-x86_64.tar.gz

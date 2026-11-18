@@ -102,6 +102,9 @@ Tick a package when its check passes. Write the real time next to it (see "Time"
 - [ ] Find out the directions of the axes and the scale of the laser, and write them into the profile.
 - [ ] Go through the checklist of safety and measuring: park the head, a low power on scrap,
       eye protection, Stop in the middle of a job, pulling out the cable.
+- The application for the laser computer (Manjaro) is made by `scripts/package-app.sh` or by the manual workflow
+  `package.yml` (`gh workflow run package.yml`, then `gh run download`). It holds `check-app.sh`, an
+  example configuration, the test drawings of `docs/acceptance/samples/` and the checklist.
 - Verified by: `docs/acceptance/m2-first-cut.md`, filled in with the measured values.
 
 ## Suggested order
