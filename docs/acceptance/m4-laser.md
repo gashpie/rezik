@@ -198,9 +198,9 @@ finding of this check.
   - For later: on the Wayland session of the workstation the smoke test fails at the outline ("the head
     back at the corner of the job"), while it passes under Xvfb and the outline is right on the real laser.
     The cause is not known.
-  - Not a finding: in part 6 the import dialog seemed to show the SVG files only. The maintainer says it was
-    probably a mistake of his own. The list of file types was taken away for it (`d0db3f2`) and put back after
-    the check.
+  - Not a finding: in part 6 the import dialog seemed to show the SVG files only. It was a mistake of
+    the maintainer. The list of file types was taken away for it (`d0db3f2`) and put back after the check
+    (`ecbb865`); with it the dialog on the laser computer shows the PNG files too.
   - The maintainer noticed nothing else.
 - Values to keep for the laser (power and speed for engraving and for filling on the materials tried):
   paper, 30 %, 3000 mm/min, 10 lines per mm, dots (dithering) rather than shades as power; a fill with a
