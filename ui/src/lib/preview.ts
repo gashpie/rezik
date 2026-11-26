@@ -1,8 +1,7 @@
-// The picture of the drawing: where to put it on the screen, and how to draw it. Everything
-// here is in millimetres, with y pointing down like in the SVG. A path is cached once as a
-// `Path2D` for every layer, which is what keeps a large drawing fast in WebKitGTK (experiment E1).
+// Where the drawing is on the screen: fitting, zooming and panning. Everything here is in
+// millimetres, with y pointing down like in the SVG. What is drawn is in `canvas.ts`.
 
-import type { LayerView, ObjectView } from "./document";
+import type { ObjectView } from "./document";
 
 export interface Bounds {
   minX: number;
@@ -32,20 +31,6 @@ export interface PathLike {
   closePath(): void;
 }
 
-/** What is drawn on a canvas. */
-export interface Context {
-  strokeStyle: string | CanvasGradient | CanvasPattern;
-  lineWidth: number;
-  setTransform(a: number, b: number, c: number, d: number, e: number, f: number): void;
-  clearRect(x: number, y: number, width: number, height: number): void;
-  stroke(path?: Path2D): void;
-  beginPath(): void;
-  moveTo(x: number, y: number): void;
-  lineTo(x: number, y: number): void;
-}
-
-const OFF_COLOR = "#b0b0b0";
-const ORIGIN_COLOR = "#000000";
 const MIN_SCALE = 0.01;
 const MAX_SCALE = 1000;
 
@@ -87,55 +72,4 @@ export function zoomAt(view: View, factor: number, px: number, py: number): View
 
 export function pan(view: View, dx: number, dy: number): View {
   return { ...view, x: view.x + dx, y: view.y + dy };
-}
-
-/** A point of an object, with its matrix applied: `[a, b, c, d, e, f]` as in SVG. */
-export function place(matrix: ObjectView["transform"], [x, y]: [number, number]): [number, number] {
-  const [a, b, c, d, e, f] = matrix;
-  return [a * x + c * y + e, b * x + d * y + f];
-}
-
-/**
- * One path for every layer, in the order of the layers, with all the objects of the layer in it,
- * placed by their matrix. `newPath` is `() => new Path2D()`.
- */
-export function buildPaths(layers: LayerView[], objects: ObjectView[], newPath: () => PathLike): PathLike[] {
-  return layers.map((layer) => {
-    const target = newPath();
-    for (const object of objects) {
-      if (object.layer !== layer.id) continue;
-      for (const path of object.paths) {
-        path.points.forEach((point, i) => {
-          const [x, y] = place(object.transform, point);
-          if (i === 0) target.moveTo(x, y);
-          else target.lineTo(x, y);
-        });
-        if (path.closed) target.closePath();
-      }
-    }
-    return target;
-  });
-}
-
-/** Clears the canvas and draws every layer, in grey if it is not going to be cut, and the origin. */
-export function draw(ctx: Context, layers: LayerView[], paths: PathLike[], view: View, size: Size): void {
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, size.width * size.dpr, size.height * size.dpr);
-  const scale = view.scale * size.dpr;
-  ctx.setTransform(scale, 0, 0, scale, view.x * size.dpr, view.y * size.dpr);
-  // A line one CSS px wide however far the view is zoomed.
-  ctx.lineWidth = 1 / view.scale;
-  layers.forEach((layer, index) => {
-    ctx.strokeStyle = layer.cut.enabled ? layer.color : OFF_COLOR;
-    ctx.stroke(paths[index] as Path2D);
-  });
-  // The origin, a cross of 8 px, where the head stands when the job starts.
-  const arm = 8 / view.scale;
-  ctx.strokeStyle = ORIGIN_COLOR;
-  ctx.beginPath();
-  ctx.moveTo(-arm, 0);
-  ctx.lineTo(arm, 0);
-  ctx.moveTo(0, -arm);
-  ctx.lineTo(0, arm);
-  ctx.stroke();
 }

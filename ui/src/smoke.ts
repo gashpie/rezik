@@ -25,13 +25,23 @@ const button = (name: string) => () => {
   return element !== null && !element.disabled ? element : null;
 };
 
-export async function smoke(): Promise<void> {
-  // Open the drawing as if the user had chosen the file.
-  const input = await until("the file input", () => find<HTMLInputElement>("file"));
+/** A second drawing, on another layer. */
+const MARKS = `<svg xmlns="http://www.w3.org/2000/svg" width="40mm" height="20mm" viewBox="0 0 40 20">
+  <g id="marks"><path d="M 20 2 H 35"/></g></svg>`;
+
+/** Gives the file input a file, as if the user had chosen it. */
+function importFile(name: string, text: string): void {
+  const input = find<HTMLInputElement>("file")!;
   const files = new DataTransfer();
-  files.items.add(new File([SVG], "square.svg", { type: "image/svg+xml" }));
+  files.items.add(new File([text], name, { type: "image/svg+xml" }));
   input.files = files.files;
   input.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+export async function smoke(): Promise<void> {
+  // Open the drawing as if the user had chosen the file.
+  await until("the file input", () => find<HTMLInputElement>("file"));
+  importFile("square.svg", SVG);
 
   // The layer is there and is off, so nothing can be prepared yet. Switch it on and prepare the job.
   const row = await until("the layer outline", () => find("layer-outline"));
@@ -50,6 +60,38 @@ export async function smoke(): Promise<void> {
   if (!opened.querySelector<HTMLInputElement>('[data-test="enabled"]')?.checked) {
     throw new Error("smoke test: the layer is off in the opened project");
   }
+  // The editor: a second drawing, everything selected by its key, moved by a value of the panel
+  // and the move undone, and a rectangle drawn with the mouse.
+  importFile("marks.svg", MARKS);
+  await until("the second drawing", () => find("layer-marks"));
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true }));
+  // The import selected its own object, so the panel is there already: wait until it shows both.
+  await until("both objects selected", () => find("selected-count")?.getAttribute("data-count") === "2");
+  const x = find<HTMLInputElement>("frame-x")!;
+  const before = x.value;
+  // The value that the test types is in the field at once; the core has moved the selection only
+  // when the revision of the document has grown.
+  const revision = () => Number(find("title")?.getAttribute("data-revision"));
+  const unmoved = revision();
+  x.value = "50";
+  x.dispatchEvent(new Event("change", { bubbles: true }));
+  await until("the moved selection", () => revision() > unmoved && find<HTMLInputElement>("frame-x")?.value === "50");
+  const moved = revision();
+  (await until("the Undo button", button("undo"))).click();
+  await until("the undo done", () => revision() > moved);
+  await until("the move undone", () => find<HTMLInputElement>("frame-x")?.value === before).catch((failure) => {
+    throw new Error(`${failure}: X is ${find<HTMLInputElement>("frame-x")?.value}, it was ${before}`);
+  });
+  (await until("the rectangle tool", button("tool-rectangle"))).click();
+  const preview = await until("the canvas", () => find<HTMLCanvasElement>("preview"));
+  const area = preview.getBoundingClientRect();
+  const at = (dx: number, dy: number) => ({ clientX: area.left + dx, clientY: area.top + dy, pointerId: 1, bubbles: true });
+  preview.dispatchEvent(new PointerEvent("pointerdown", { ...at(200, 200), button: 0 }));
+  preview.dispatchEvent(new PointerEvent("pointermove", at(320, 260)));
+  preview.dispatchEvent(new PointerEvent("pointerup", at(320, 260)));
+  await until("the drawn rectangle selected", () => Number(find<HTMLInputElement>("frame-width")?.value) > 1);
+  await until("the select tool again", () => find("tool-select")?.classList.contains("active") === true);
+
   (await until("the Prepare button", button("prepare"))).click();
   await until("the prepared job", () => find("prepared"));
 

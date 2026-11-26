@@ -88,12 +88,12 @@ Tick a package when its check passes.
 
 ### P5: The editor in the UI
 
-- [ ] Tools: select, rectangle, ellipse, line. The frame of a selection with handles to resize and
+- [x] Tools: select, rectangle, ellipse, line. The frame of a selection with handles to resize and
       turn, mirroring, and a panel with X, Y, width, height and angle (with a lock of the proportion).
-- [ ] The panel of the layers: add, rename, order, colour, move the selected objects to a layer.
-- [ ] A grid, snapping to the grid and to the edges and centres of objects, rulers, aligning and
+- [x] The panel of the layers: add, rename, order, colour, move the selected objects to a layer.
+- [x] A grid, snapping to the grid and to the edges and centres of objects, rulers, aligning and
       distributing.
-- [ ] Keys: Ctrl+Z, Ctrl+Shift+Z, Delete, the arrows move by 1 mm and with Shift by 10 mm. Saving and
+- [x] Keys: Ctrl+Z, Ctrl+Shift+Z, Delete, the arrows move by 1 mm and with Shift by 10 mm. Saving and
       opening. Every text goes through the translation system.
 - Verified by: vitest tests of the pure modules (snapping, handles, the matrix of a gesture, keys), the
   **extended smoke test through the DOM** (import two SVG files, move an object by a value, undo, save to
@@ -125,6 +125,11 @@ This order is a suggestion, not part of the agreed plan.
 - Optimising the order of cutting
 
 ## Notes for later milestones
+
+- The measurement of P5 (`VOJETO_MODE=bench-editor`, on the workstation of the maintainer under
+  `xvfb-run`, 2026-11-26): 10,000 paths of 20 points, 100 selected and dragged, a canvas of
+  1000 x 1046 px: 59.9 frames per second (the rate of the screen), p99 17 ms, the paths built in
+  44 to 59 ms. On the laser computer it is not measured yet.
 
 - The dependency to add in P4: `tauri-plugin-dialog`, approved by the maintainer on 2026-11-26; its
   licence (MIT OR Apache-2.0) and the licences of what it pulls in are checked when it is added.

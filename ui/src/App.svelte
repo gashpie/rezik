@@ -3,10 +3,13 @@
   import LayersPanel from "./components/LayersPanel.svelte";
   import MachinePanel from "./components/MachinePanel.svelte";
   import Preview from "./components/Preview.svelte";
+  import SelectionPanel from "./components/SelectionPanel.svelte";
+  import Toolbar from "./components/Toolbar.svelte";
   import {
-    document, importSvg, newProject, notice, openProject, redo, saveProject, saveProjectAs, sendDialogTexts, serverUp,
-    undo,
+    document, importSvg, newProject, notice, openProject, redo, runKey, saveProject, saveProjectAs, sendDialogTexts,
+    serverUp, undo,
   } from "./lib/app";
+  import { actionOf } from "./lib/keys";
   import { locale, t } from "./lib/i18n";
   import { connectToServer } from "./lib/startup";
 
@@ -17,6 +20,14 @@
     input.value = "";
   }
 
+  function keydown(event: KeyboardEvent) {
+    const { key, ctrlKey, shiftKey, metaKey } = event;
+    const action = actionOf({ key, ctrlKey, shiftKey, metaKey, target: event.target as HTMLElement | null });
+    if (action === null) return;
+    event.preventDefault();
+    void runKey(action);
+  }
+
   // The dialogs of the core speak the language of the UI.
   $effect(() => {
     void sendDialogTexts($t);
@@ -25,10 +36,12 @@
   const name = $derived($document?.path?.split(/[\\/]/).at(-1) ?? $t("New project"));
 </script>
 
+<svelte:window onkeydown={keydown} />
+
 <main>
   <header>
     <h1>Vojeto</h1>
-    <span class="name" data-test="title" data-dirty={String($document?.dirty ?? false)}>
+    <span class="name" data-test="title" data-dirty={String($document?.dirty ?? false)} data-revision={$document?.revision ?? 0}>
       {name}{$document?.dirty ? " *" : ""}
     </span>
     <button data-test="new" onclick={() => newProject()}>{$t("New")}</button>
@@ -60,9 +73,11 @@
     </p>
   {/if}
 
+  <Toolbar />
   <div class="body">
     <Preview />
     <aside>
+      <SelectionPanel />
       <LayersPanel />
       <MachinePanel />
       <JobPanel />
@@ -116,7 +131,7 @@
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: 1fr 24rem;
+    grid-template-columns: 1fr 28rem;
     gap: 0.75rem;
     margin-top: 0.5rem;
   }

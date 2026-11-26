@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { document, updateLayer } from "../lib/app";
+  import {
+    activeLayer, addLayer, document, moveLayer, moveSelectionToLayer, removeLayer, selection, updateLayer,
+  } from "../lib/app";
   import type { Cut, LayerView } from "../lib/document";
   import { t } from "../lib/i18n";
   import { invalidFields } from "../lib/layers";
@@ -11,6 +13,17 @@
     void updateLayer(layer.id, { cut: { ...layer.cut, ...patch } });
   }
 
+  let newName = $state("");
+
+  function add() {
+    void addLayer(newName.trim() === "" ? `Layer ${layers.length + 1}` : newName.trim());
+    newName = "";
+  }
+
+  function text(event: Event): string {
+    return (event.currentTarget as HTMLInputElement).value;
+  }
+
   function number(event: Event): number {
     return (event.currentTarget as HTMLInputElement).valueAsNumber;
   }
@@ -18,23 +31,37 @@
 
 <section>
   <h2>{$t("Layers")}</h2>
+  <p class="add">
+    <input type="text" data-test="new-layer" placeholder={$t("Name of a new layer")} bind:value={newName} />
+    <button data-test="add-layer" onclick={add}>{$t("Add layer")}</button>
+  </p>
   {#if layers.length === 0}
     <p class="muted">{$t("Import an SVG file to start.")}</p>
   {:else}
     <table>
       <thead>
         <tr>
+          <th title={$t("New shapes go on this layer")}>✎</th>
           <th></th>
           <th>{$t("Layer")}</th>
           <th>{$t("Power %")}</th>
           <th>{$t("Speed mm/min")}</th>
           <th>{$t("Passes")}</th>
+          <th></th>
         </tr>
       </thead>
       <tbody>
-        {#each layers as layer (layer.id)}
+        {#each layers as layer, index (layer.id)}
           {@const bad = invalidFields(layer.cut)}
           <tr data-test="layer-{layer.name}" class:off={!layer.cut.enabled}>
+            <td>
+              <input
+                type="radio" name="active-layer" data-test="active"
+                title={$t("New shapes go on this layer")}
+                checked={$activeLayer === layer.id}
+                onchange={() => activeLayer.set(layer.id)}
+              />
+            </td>
             <td>
               <input
                 type="checkbox"
@@ -44,9 +71,18 @@
                 onchange={(e) => setCut(layer, { enabled: e.currentTarget.checked })}
               />
             </td>
-            <td>
-              <span class="swatch" style:background={layer.color}></span>
-              {layer.name === "" ? $t("(no layer)") : layer.name}
+            <td class="name">
+              <input
+                type="color" data-test="color" title={$t("Colour")}
+                value={layer.color}
+                onchange={(e) => updateLayer(layer.id, { color: text(e) })}
+              />
+              <input
+                type="text" data-test="name" class="title"
+                value={layer.name}
+                placeholder={$t("(no layer)")}
+                onchange={(e) => updateLayer(layer.id, { name: text(e) })}
+              />
             </td>
             <td>
               <input
@@ -75,6 +111,16 @@
                 onchange={(e) => setCut(layer, { passes: number(e) })}
               />
             </td>
+            <td class="actions">
+              <button title={$t("Cut earlier")} disabled={index === 0} onclick={() => moveLayer(layer.id, index - 1)}>↑</button>
+              <button title={$t("Cut later")} disabled={index === layers.length - 1} onclick={() => moveLayer(layer.id, index + 1)}>↓</button>
+              <button
+                data-test="to-layer" title={$t("Move the selection to this layer")}
+                disabled={$selection.length === 0}
+                onclick={() => moveSelectionToLayer(layer.id)}
+              >⇥</button>
+              <button data-test="remove-layer" title={$t("Remove the layer and what is on it")} onclick={() => removeLayer(layer.id)}>✕</button>
+            </td>
           </tr>
         {/each}
       </tbody>
@@ -99,11 +145,24 @@
   tr.off td:not(:first-child) {
     opacity: 0.55;
   }
-  .swatch {
-    display: inline-block;
-    width: 0.7rem;
-    height: 0.7rem;
-    margin-right: 0.25rem;
+  .name {
+    display: flex;
+    gap: 0.2rem;
+  }
+  .name input[type="color"] {
+    width: 1.6rem;
+    padding: 0;
+    border: none;
+  }
+  .title {
+    width: 6rem;
+  }
+  .actions button {
+    padding: 0 0.3rem;
+  }
+  .add {
+    display: flex;
+    gap: 0.25rem;
   }
   .bad {
     outline: 2px solid #d62728;

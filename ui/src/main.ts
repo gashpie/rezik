@@ -1,5 +1,6 @@
 import { mount } from "svelte";
 import App from "./App.svelte";
+import { runEditorBench } from "./bench/editor";
 import { formatReport, runBenchFullWindow } from "./bench/run";
 import { call } from "./lib/core";
 import { connectToServer } from "./lib/startup";
@@ -14,6 +15,18 @@ async function runSmoke(): Promise<number> {
     return 0;
   } catch (failure) {
     await call("app.report", { text: `smoke test failed: ${failure}` }).catch(() => {});
+    return 1;
+  }
+}
+
+/** The measurement of the editor of milestone 3 (`VOJETO_MODE=bench-editor` or `bench-editor:N`, N seconds). */
+async function benchEditor(seconds: number): Promise<number> {
+  try {
+    const { report, passed } = await runEditorBench(seconds);
+    await call("app.report", { text: report });
+    return passed ? 0 : 1;
+  } catch (failure) {
+    await call("app.report", { text: `benchmark failed: ${failure}` }).catch(() => {});
     return 1;
   }
 }
@@ -38,7 +51,12 @@ call<string | null>("app.mode")
     if (!mode?.startsWith("bench")) await connectToServer();
     if (mode === null) return;
     // `bench:N` or `bench:N:flush`, N seconds per phase.
-    const [, seconds, flush] = mode.split(":");
-    const code = mode === "smoke" ? await runSmoke() : await bench(Number(seconds) || 5, flush === "flush");
+    const [name, seconds, flush] = mode.split(":");
+    const code =
+      mode === "smoke"
+        ? await runSmoke()
+        : name === "bench-editor"
+          ? await benchEditor(Number(seconds) || 5)
+          : await bench(Number(seconds) || 5, flush === "flush");
     await call("app.exit", { code });
   });

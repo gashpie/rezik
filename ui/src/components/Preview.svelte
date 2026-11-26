@@ -1,23 +1,55 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { document } from "../lib/app";
+  import {
+    addShape, document, grid, pickAt, pickInside, selection, selectionBox, tool, transformSelection,
+  } from "../lib/app";
+  import { buildScene, drawObjects, gridStep, rulerTicks } from "../lib/canvas";
   import { objectsInOrder } from "../lib/document";
   import { t } from "../lib/i18n";
-  import { buildPaths, draw, drawingBounds, fit, pan, zoomAt, type View } from "../lib/preview";
+  import { IDENTITY, boundsAfter, translate, type Box, type Matrix } from "../lib/matrix";
+  import { drawingBounds, fit, pan, zoomAt, type View } from "../lib/preview";
+  import { handleAt, handlePoints, resize, rotate, type Handle } from "../lib/selection";
+  import { snapMove, snapPoint } from "../lib/snap";
+
+  /** The width of the rulers in px. */
+  const RULER = 20;
+  /** How far from a line a click still hits it, and how near snapping pulls, in px. */
+  const NEAR_PX = 6;
 
   let canvas = $state<HTMLCanvasElement>();
   let box = $state<HTMLDivElement>();
   let size = $state({ width: 0, height: 0 });
-  let view = $state<View>({ scale: 1, x: 0, y: 0 });
-  let drag: { x: number; y: number } | null = null;
+  let view = $state<View>({ scale: 1, x: RULER, y: RULER });
+
+  /** What the mouse is doing while it is down. */
+  type Gesture =
+    | { kind: "move"; from: [number, number]; box: Box }
+    | { kind: "resize"; handle: Handle; box: Box }
+    | { kind: "rotate"; from: [number, number]; box: Box }
+    | { kind: "band"; from: [number, number]; to: [number, number]; additive: boolean }
+    | { kind: "draw"; from: [number, number]; to: [number, number] }
+    | { kind: "pan"; at: [number, number] };
+  let gesture = $state<Gesture | null>(null);
+  /** The matrix of a move, resize or turn while the mouse is down. It is sent when the mouse is let go. */
+  let live = $state<Matrix>(IDENTITY);
+  let guides = $state<{ x: number[]; y: number[] }>({ x: [], y: [] });
 
   const objects = $derived($document === null ? [] : objectsInOrder($document));
   const empty = $derived(objects.length === 0);
-  /** One `Path2D` per layer, made again when the document changes. */
-  const paths = $derived($document === null ? [] : buildPaths($document.layers, objects, () => new Path2D()));
+  /** The paths, made again only when the document or the selection changes, not while dragging. */
+  const scene = $derived($document === null ? null : buildScene($document, $selection, () => new Path2D()));
+  /** The bounds of the objects that are not selected, which a move snaps to. */
+  const others = $derived(
+    objects.filter((o) => !$selection.includes(o.id) && o.bounds !== null).map((o) => o.bounds as Box),
+  );
 
+  const world = (px: number, py: number): [number, number] => [(px - view.x) / view.scale, (py - view.y) / view.scale];
+
+  /** Shows all the objects in the room beside the rulers. */
   function fitView() {
-    if (size.width > 0) view = fit(drawingBounds(objects), size);
+    if (size.width === 0) return;
+    const fitted = fit(drawingBounds(objects), { width: size.width - RULER, height: size.height - RULER });
+    view = { ...fitted, x: fitted.x + RULER, y: fitted.y + RULER };
   }
 
   // The first objects, or the first size of the window: show all of it.
@@ -45,16 +77,142 @@
   });
 
   $effect(() => {
-    if (canvas === undefined || $document === null) return;
+    if (canvas === undefined || scene === null) return;
     const ctx = canvas.getContext("2d");
     if (ctx === null) return;
-    const dpr = window.devicePixelRatio || 1;
-    draw(ctx, $document.layers, paths, view, {
-      width: size.width,
-      height: size.height,
-      dpr,
-    });
+    paint(ctx, window.devicePixelRatio || 1);
   });
+
+  function paint(ctx: CanvasRenderingContext2D, dpr: number) {
+    const { scale } = view;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, size.width * dpr, size.height * dpr);
+    const toScreen: DOMMatrix2DInit = { a: scale * dpr, b: 0, c: 0, d: scale * dpr, e: view.x * dpr, f: view.y * dpr };
+    ctx.setTransform(toScreen);
+    ctx.lineWidth = 1 / scale;
+
+    if ($grid.show) {
+      const step = gridStep($grid.size, scale);
+      const [x0, y0] = world(0, 0);
+      const [x1, y1] = world(size.width, size.height);
+      ctx.strokeStyle = "#ececec";
+      ctx.beginPath();
+      for (let x = Math.ceil(x0 / step) * step; x <= x1; x += step) {
+        ctx.moveTo(x, y0);
+        ctx.lineTo(x, y1);
+      }
+      for (let y = Math.ceil(y0 / step) * step; y <= y1; y += step) {
+        ctx.moveTo(x0, y);
+        ctx.lineTo(x1, y);
+      }
+      ctx.stroke();
+    }
+
+    // The selected objects with the matrix of the gesture on top of the view.
+    drawObjects(ctx, scene!, live, scale);
+
+    // The origin, where the head stands when the job starts.
+    const arm = 8 / scale;
+    ctx.strokeStyle = "#000000";
+    ctx.beginPath();
+    ctx.moveTo(-arm, 0);
+    ctx.lineTo(arm, 0);
+    ctx.moveTo(0, -arm);
+    ctx.lineTo(0, arm);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#ff00ff";
+    ctx.beginPath();
+    const [gx0, gy0] = world(0, 0);
+    const [gx1, gy1] = world(size.width, size.height);
+    for (const x of guides.x) {
+      ctx.moveTo(x, gy0);
+      ctx.lineTo(x, gy1);
+    }
+    for (const y of guides.y) {
+      ctx.moveTo(gx0, y);
+      ctx.lineTo(gx1, y);
+    }
+    ctx.stroke();
+
+    if (gesture?.kind === "draw") {
+      const [ax, ay] = gesture.from;
+      const [bx, by] = gesture.to;
+      ctx.strokeStyle = "#1f77b4";
+      ctx.beginPath();
+      if ($tool === "line") {
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+      } else if ($tool === "ellipse") {
+        ctx.ellipse((ax + bx) / 2, (ay + by) / 2, Math.abs(bx - ax) / 2, Math.abs(by - ay) / 2, 0, 0, Math.PI * 2);
+      } else {
+        ctx.rect(ax, ay, bx - ax, by - ay);
+      }
+      ctx.stroke();
+    }
+
+    // In px of the screen from here on.
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.lineWidth = 1;
+    if ($selectionBox !== null) {
+      const frame = boundsAfter($selectionBox, live);
+      const [fx0, fy0] = [frame[0] * scale + view.x, frame[1] * scale + view.y];
+      const [fx1, fy1] = [frame[2] * scale + view.x, frame[3] * scale + view.y];
+      ctx.strokeStyle = "#0a64d6";
+      ctx.setLineDash([4, 3]);
+      ctx.strokeRect(fx0, fy0, fx1 - fx0, fy1 - fy0);
+      ctx.setLineDash([]);
+      if (gesture === null) {
+        ctx.fillStyle = "#ffffff";
+        for (const h of handlePoints($selectionBox, view)) {
+          if (h.handle === "rotate") {
+            ctx.beginPath();
+            ctx.arc(h.x, h.y, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          } else {
+            ctx.fillRect(h.x - 3.5, h.y - 3.5, 7, 7);
+            ctx.strokeRect(h.x - 3.5, h.y - 3.5, 7, 7);
+          }
+        }
+      }
+    }
+    if (gesture?.kind === "band") {
+      const [ax, ay] = gesture.from;
+      const [bx, by] = gesture.to;
+      ctx.strokeStyle = "#0a64d6";
+      ctx.fillStyle = "rgba(10, 100, 214, 0.08)";
+      const [px, py] = [ax * scale + view.x, ay * scale + view.y];
+      ctx.fillRect(px, py, (bx - ax) * scale, (by - ay) * scale);
+      ctx.strokeRect(px, py, (bx - ax) * scale, (by - ay) * scale);
+    }
+
+    // The rulers, over the drawing.
+    ctx.fillStyle = "#f4f4f4";
+    ctx.fillRect(0, 0, size.width, RULER);
+    ctx.fillRect(0, 0, RULER, size.height);
+    ctx.fillStyle = "#444444";
+    ctx.strokeStyle = "#999999";
+    ctx.font = "10px system-ui, sans-serif";
+    ctx.beginPath();
+    for (const tick of rulerTicks(scale, view.x, size.width)) {
+      if (tick.px < RULER) continue;
+      ctx.moveTo(tick.px, RULER - 6);
+      ctx.lineTo(tick.px, RULER);
+      ctx.fillText(String(tick.mm), tick.px + 2, 10);
+    }
+    for (const tick of rulerTicks(scale, view.y, size.height)) {
+      if (tick.px < RULER) continue;
+      ctx.moveTo(RULER - 6, tick.px);
+      ctx.lineTo(RULER, tick.px);
+      ctx.save();
+      ctx.translate(10, tick.px - 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText(String(tick.mm), 0, 0);
+      ctx.restore();
+    }
+    ctx.stroke();
+  }
 
   // The wheel zooms. The listener cannot be passive, because it has to stop the page from scrolling.
   $effect(() => {
@@ -69,35 +227,129 @@
     return () => element.removeEventListener("wheel", onWheel);
   });
 
-  function down(event: PointerEvent) {
-    drag = { x: event.clientX, y: event.clientY };
-    canvas?.setPointerCapture(event.pointerId);
+  function local(event: PointerEvent): [number, number] {
+    const rectangle = canvas!.getBoundingClientRect();
+    return [event.clientX - rectangle.left, event.clientY - rectangle.top];
+  }
+
+  async function down(event: PointerEvent) {
+    // A pointer that the browser does not know (a test, or one already gone) cannot be captured.
+    try {
+      canvas?.setPointerCapture(event.pointerId);
+    } catch {
+      // The gesture still works while the pointer stays over the canvas.
+    }
+    const [px, py] = local(event);
+    const at = world(px, py);
+    // The middle button pans, with any tool.
+    if (event.button === 1) {
+      gesture = { kind: "pan", at: [event.clientX, event.clientY] };
+      return;
+    }
+    if ($tool !== "select") {
+      const start = $grid.snap ? snapPoint(at, others, $grid, NEAR_PX / view.scale) : at;
+      gesture = { kind: "draw", from: start, to: start };
+      return;
+    }
+    const current = $selectionBox;
+    const handle = current === null ? null : handleAt(current, view, px, py);
+    if (current !== null && handle !== null) {
+      gesture = handle === "rotate" ? { kind: "rotate", from: at, box: current } : { kind: "resize", handle, box: current };
+      return;
+    }
+    const additive = event.shiftKey;
+    const hit = $selection.length > 0 && !additive ? await keepIfSelected(at) : await pickAt(at[0], at[1], NEAR_PX / view.scale, additive);
+    if (hit !== null && !additive && $selectionBox !== null) {
+      gesture = { kind: "move", from: at, box: $selectionBox };
+    } else if (hit === null) {
+      gesture = { kind: "band", from: at, to: at, additive };
+    }
+  }
+
+  /** A click on an object that is already selected keeps the whole selection, so that it can be dragged together. */
+  async function keepIfSelected(at: [number, number]): Promise<number | null> {
+    const before = $selection;
+    const hit = await pickAt(at[0], at[1], NEAR_PX / view.scale, false);
+    if (hit !== null && before.includes(hit)) selection.set(before);
+    return hit;
   }
 
   function move(event: PointerEvent) {
-    if (drag === null) return;
-    view = pan(view, event.clientX - drag.x, event.clientY - drag.y);
-    drag = { x: event.clientX, y: event.clientY };
+    if (gesture === null) return;
+    const [px, py] = local(event);
+    const at = world(px, py);
+    switch (gesture.kind) {
+      case "pan":
+        view = pan(view, event.clientX - gesture.at[0], event.clientY - gesture.at[1]);
+        gesture = { kind: "pan", at: [event.clientX, event.clientY] };
+        break;
+      case "move": {
+        const snapped = snapMove(
+          gesture.box, at[0] - gesture.from[0], at[1] - gesture.from[1], others, $grid.snap ? $grid : null, NEAR_PX / view.scale,
+        );
+        live = translate(snapped.dx, snapped.dy);
+        guides = snapped.guides;
+        break;
+      }
+      case "resize":
+        live = resize(gesture.box, gesture.handle, at, event.shiftKey);
+        break;
+      case "rotate":
+        live = rotate(gesture.box, gesture.from, at, event.shiftKey);
+        break;
+      case "band":
+        gesture = { ...gesture, to: at };
+        break;
+      case "draw":
+        gesture = { ...gesture, to: $grid.snap ? snapPoint(at, others, $grid, NEAR_PX / view.scale) : at };
+        break;
+    }
+  }
+
+  async function up() {
+    const done = gesture;
+    gesture = null;
+    guides = { x: [], y: [] };
+    if (done === null) return;
+    if (done.kind === "move" || done.kind === "resize" || done.kind === "rotate") {
+      const matrix = live;
+      if (matrix.some((v, i) => v !== IDENTITY[i])) await transformSelection(matrix);
+      live = IDENTITY;
+    } else if (done.kind === "band") {
+      const [ax, ay] = done.from;
+      const [bx, by] = done.to;
+      if (Math.abs(bx - ax) * view.scale > 2 || Math.abs(by - ay) * view.scale > 2) {
+        await pickInside([Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by)], done.additive);
+      }
+    } else if (done.kind === "draw" && $tool !== "select") {
+      const [ax, ay] = done.from;
+      const [bx, by] = done.to;
+      if ($tool === "line") {
+        if (Math.hypot(bx - ax, by - ay) > 0.1) await addShape("line", ax, ay, bx - ax, by - ay);
+      } else if (Math.abs(bx - ax) > 0.1 && Math.abs(by - ay) > 0.1) {
+        await addShape($tool, Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay));
+      }
+    }
   }
 </script>
 
 <section class="preview" bind:this={box}>
-  {#if empty}
-    <p class="empty">{$t("Import an SVG file to start.")}</p>
-  {:else}
-    <canvas
-      bind:this={canvas}
-      data-test="preview"
-      style:width="{size.width}px"
-      style:height="{size.height}px"
-      onpointerdown={down}
-      onpointermove={move}
-      onpointerup={() => (drag = null)}
-      onpointercancel={() => (drag = null)}
-    ></canvas>
-    <button class="fit" onclick={fitView}>{$t("Fit")}</button>
-    <p class="hint">{$t("The cross is where the head stands: the job starts there.")}</p>
+  {#if empty && $tool === "select"}
+    <p class="empty">{$t("Import an SVG file to start, or draw a shape.")}</p>
   {/if}
+  <canvas
+    bind:this={canvas}
+    data-test="preview"
+    class:drawing={$tool !== "select"}
+    style:width="{size.width}px"
+    style:height="{size.height}px"
+    onpointerdown={down}
+    onpointermove={move}
+    onpointerup={up}
+    onpointercancel={up}
+  ></canvas>
+  <button class="fit" onclick={fitView}>{$t("Fit")}</button>
+  <p class="hint">{$t("The cross is where the head stands: the job starts there.")}</p>
 </section>
 
 <style>
@@ -110,24 +362,32 @@
   }
   canvas {
     display: block;
-    cursor: grab;
+    cursor: default;
     touch-action: none;
   }
+  canvas.drawing {
+    cursor: crosshair;
+  }
   .empty {
-    margin: 2rem;
+    position: absolute;
+    top: 2rem;
+    left: 2.5rem;
+    margin: 0;
     color: #666;
+    pointer-events: none;
   }
   .fit {
     position: absolute;
-    top: 0.5rem;
+    top: 1.75rem;
     right: 0.5rem;
   }
   .hint {
     position: absolute;
-    left: 0.5rem;
+    left: 1.75rem;
     bottom: 0.25rem;
     margin: 0;
     font-size: 0.8rem;
     color: #666;
+    pointer-events: none;
   }
 </style>

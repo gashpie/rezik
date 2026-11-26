@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+import { buildScene, drawObjects, gridStep, rulerTicks } from "./canvas";
+import { applyChange, type ObjectView } from "./document";
+
+class FakePath {
+  calls: string[] = [];
+  moveTo(x: number, y: number) {
+    this.calls.push(`M${x},${y}`);
+  }
+  lineTo(x: number, y: number) {
+    this.calls.push(`L${x},${y}`);
+  }
+  closePath() {
+    this.calls.push("Z");
+  }
+}
+
+const object = (id: number, layer: number, x: number): ObjectView => ({
+  id,
+  layer,
+  transform: [1, 0, 0, 1, x, 0],
+  bounds: [x, 0, x + 1, 1],
+  paths: [{ points: [[0, 0], [1, 0]], closed: false }],
+});
+
+const state = applyChange(null, {
+  reset: true, revision: 1, dirty: false, path: null, can_undo: false, can_redo: false,
+  layers: [
+    { id: 1, name: "a", color: "#111111", cut: { enabled: true, power_percent: 10, feed: 600, passes: 1 } },
+    { id: 2, name: "b", color: "#222222", cut: { enabled: false, power_percent: 10, feed: 600, passes: 1 } },
+  ],
+  order: [10, 11, 12],
+  changed: [object(10, 1, 0), object(11, 1, 5), object(12, 2, 9)],
+  removed: [],
+  created: [],
+});
+
+describe("buildScene", () => {
+  it("keeps the selected objects apart from the others, layer by layer", () => {
+    const scene = buildScene(state, [11], () => new FakePath());
+
+    const moves = (paths: unknown[]) => (paths as FakePath[]).map((p) => p.calls.filter((c) => c.startsWith("M")));
+    expect(moves(scene.base)).toEqual([["M0,0"], ["M9,0"]]);
+    expect(moves(scene.selected)).toEqual([["M5,0"], []]);
+    expect(scene.layers.map((l) => l.id)).toEqual([1, 2]);
+  });
+
+  it("has every object in the base when nothing is selected", () => {
+    const scene = buildScene(state, [], () => new FakePath());
+
+    expect((scene.base[0] as FakePath).calls.filter((c) => c.startsWith("M"))).toHaveLength(2);
+    expect(scene.selected.every((p) => (p as FakePath).calls.length === 0)).toBe(true);
+  });
+});
+
+describe("gridStep", () => {
+  it("is the step of the grid when its lines are far enough apart, and a multiple of it when they are not", () => {
+    expect(gridStep(10, 2)).toBe(10); // 20 px
+    expect(gridStep(10, 0.5)).toBe(20); // 5 px would be too dense, 10 px is enough
+    expect(gridStep(10, 0.05)).toBe(200);
+  });
+});
+
+describe("rulerTicks", () => {
+  it("are at round numbers of mm, at least 50 px apart, in px of the screen", () => {
+    // 2 px per mm, the origin at 100 px, 400 px of ruler: 25 mm steps are 50 px.
+    const ticks = rulerTicks(2, 100, 400);
+
+    expect(ticks.map((t) => t.mm)).toEqual([-50, -25, 0, 25, 50, 75, 100, 125, 150]);
+    expect(ticks[2]).toEqual({ mm: 0, px: 100 });
+    expect(ticks.every((t, i) => i === 0 || t.px - ticks[i - 1].px >= 50)).toBe(true);
+  });
+
+  it("takes larger steps when zoomed out", () => {
+    const ticks = rulerTicks(0.1, 0, 300);
+
+    expect(ticks[1].mm - ticks[0].mm).toBe(500);
+  });
+});
+
+describe("drawObjects", () => {
+  it("strokes the others as they are and the selected ones with the matrix of the gesture, grey when off", () => {
+    const calls: string[] = [];
+    const ctx = {
+      strokeStyle: "",
+      lineWidth: 0,
+      stroke(path?: unknown) {
+        calls.push(`stroke ${this.strokeStyle} ${(path as FakePath).calls.length}`);
+      },
+      save: () => calls.push("save"),
+      restore: () => calls.push("restore"),
+      transform: (...m: number[]) => calls.push(`transform ${m.join(",")}`),
+    };
+    const scene = buildScene(state, [11], () => new FakePath());
+
+    drawObjects(ctx, scene, [1, 0, 0, 1, 5, 0], 2);
+
+    expect(calls).toEqual([
+      "stroke #111111 2",
+      "stroke #b0b0b0 2",
+      "save",
+      "transform 1,0,0,1,5,0",
+      "stroke #111111 2",
+      "stroke #b0b0b0 0",
+      "restore",
+    ]);
+  });
+});

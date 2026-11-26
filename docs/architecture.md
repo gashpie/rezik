@@ -139,6 +139,11 @@ Names are working names.
 - **Graphics on Linux:** with an NVIDIA card WebKitGTK cannot make its DMA-BUF buffers and the window
   stays empty, so the application sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` when it finds an NVIDIA display
   controller in `/sys/bus/pci/devices` and the variable is not set (found on the laser computer).
+- **The editor draws two sets of paths**, one `Path2D` per layer for the objects that are not
+  selected and one for the selected ones, made again only when the document or the selection
+  changes. While the mouse is down the selected ones are drawn with the matrix of the gesture,
+  and the command goes to the core when it is let go (`ui/src/lib/canvas.ts`). With 10,000 paths
+  and 100 of them dragged it draws at the rate of the screen (`VOJETO_MODE=bench-editor`).
 - **The UI of the first cut** keeps its logic out of the components, in modules that are tested
   without a DOM: `lib/controls.ts` is the one place that decides what may be pressed (Start only
   for a connected machine that is idle, with a job that was prepared from what is on the screen),
