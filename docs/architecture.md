@@ -257,7 +257,8 @@ The `clipper2` crate wraps a C++ library, and it builds for WebAssembly only wit
 WASI sysroot and then needs a WASI shim at run time (experiment E2), so the client does not
 use it. It stays an option for the server.
 
-No GPL dependency may be added until the project licence is chosen.
+The project licence is MIT OR Apache-2.0 (chosen by the maintainer on 2026-11-26, `LICENSE-MIT` and
+`LICENSE-APACHE`). No GPL dependency may be added.
 GPL programs may be used only as external test tools, built outside the
 sources and never vendored or linked: grbl-sim (GRBL simulator, built by
 `scripts/build-grbl-sim.sh`) and socat (virtual serial port).
@@ -306,6 +307,5 @@ On Linux Tauri links the system GTK 3 and WebKitGTK (LGPL) dynamically.
 
 ## Open decisions
 
-- Project licence. Needed before milestone 5.
-- Check the name Vojeto on GitHub, as a domain and for trademarks. Needed before milestone 5.
+- The name Vojeto: another public project of that name exists, see `docs/name-check.md`. The maintainer decides in milestone 5.
 - Plain HTTP or a server certificate for the browser client. Decided at the start of milestone 8.

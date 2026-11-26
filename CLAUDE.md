@@ -45,7 +45,7 @@ a diode laser and a CNC mill. Rust core, Svelte UI, Tauri 2 desktop shell.
 - English everywhere: code, comments, commit messages, documentation. UI source strings are English; Slovak is a translation.
 - The core works in millimetres.
 - Never open a real serial port and never send anything to a real machine. Use the fake GRBL device or the simulator. Runs on real hardware are done by the maintainer.
-- No GPL-licensed dependencies and no code copied from GPL projects. The project licence is not chosen yet.
+- No GPL-licensed dependencies and no code copied from GPL projects. The project licence is MIT OR Apache-2.0.
   GPL programs are allowed only as external test tools that are built outside the repo and never linked (grbl-sim, socat).
 - Ask before adding a dependency, and state its licence.
 - The UI calls the core only through the single core-call layer. Components never call Tauri commands directly.

@@ -44,7 +44,7 @@ Tick a package when its check passes.
 
 ### P1: The licence and the name
 
-- [ ] `LICENSE-MIT`, `LICENSE-APACHE`, the `license` fields of every `Cargo.toml` and of
+- [x] `LICENSE-MIT`, `LICENSE-APACHE`, the `license` fields of every `Cargo.toml` and of
       `ui/package.json`, and the decision in `docs/architecture.md`.
 - [ ] The name Vojeto is checked on GitHub, as a domain and for trademarks (EUIPO, the Slovak office,
       USPTO), with a record in `docs/`. A collision stops the package: the maintainer decides.
