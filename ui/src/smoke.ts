@@ -180,6 +180,17 @@ export async function smoke(): Promise<void> {
   const after = find<HTMLInputElement>("frame-x")?.value;
   if (after !== placed) throw new Error(`smoke test: a quick click dragged the selection from ${placed} to ${after}`);
 
+  // The rectangle was drawn in pixels, which are other millimetres in a window of another size (on a
+  // Wayland session it came to lie above the origin and moved the corner of the job). It is put at a
+  // place in millimetres, so that what follows does not depend on the window.
+  for (const [field, value] of [["frame-x", "60"], ["frame-y", "30"]]) {
+    const input = find<HTMLInputElement>(field)!;
+    const drawn = revision();
+    input.value = value;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await until(`the rectangle placed (${field})`, () => revision() > drawn && find<HTMLInputElement>(field)?.value === value);
+  }
+
   (await until("the Prepare button", button("prepare"))).click();
   await until("the prepared job", () => find("prepared"));
 
@@ -292,6 +303,9 @@ export async function smoke(): Promise<void> {
   await until("the head back at the corner of the job", () => {
     const at = find("origin")?.textContent?.match(/(-?\d+\.\d), (-?\d+\.\d), /);
     return at !== null && at !== undefined && Number(at[1]) === 0 && Math.abs(Number(at[2])) <= 0.1;
+  }).catch((failure: Error) => {
+    // Where the head is instead, and which states the job went through.
+    throw new Error(`${failure.message}; the panel says "${find("origin")?.textContent?.replace(/\s+/g, " ").trim()}", the job went ${states.join(" > ")}`);
   });
   (await until("the Start button", button("start"))).click();
   (await until("the confirmation", button("confirm"))).click();

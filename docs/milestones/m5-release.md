@@ -76,7 +76,7 @@ Tick a package when its check passes.
       a port that is in use.
 - [x] The list of ports shows the names of `/dev/serial/by-id/`.
 - [x] An "About" window with the version and the licences.
-- [ ] The cause of the smoke test that fails on a Wayland session (found in the check of milestone 4).
+- [x] The cause of the smoke test that fails on a Wayland session (found in the check of milestone 4).
 - Verified by: tests that no code lacks a text in either language, and a test of the list of ports
   on a temporary directory.
 
@@ -132,9 +132,11 @@ This order is a suggestion, not part of the agreed plan.
 - P4: a failure has a kind (`Fault`) only where a user can do something about it: a port that is not
   there, that may not be opened or that is in use, a machine that does not answer, and a line that
   broke. Every other failure stays its message in English. The port on which a machine answered is
-  written into the configuration and chosen first the next time. The cause of the smoke test that fails
-  on a Wayland session is still open: no headless Wayland compositor is installed on the workstation, so
-  it can only be looked for on the screen of the maintainer.
+  written into the configuration and chosen first the next time. The smoke test failed on a Wayland
+  session because of the test and not of the application: it draws a rectangle with the mouse, in pixels,
+  and in a tiled window of another size those were other millimetres, so the rectangle came to lie above
+  the origin and moved the corner of the job that the test expects. The test now puts the rectangle at a
+  place in millimetres, and passes on the Wayland session of the maintainer and under Xvfb.
 - The calibration guide (P3) asks for the long and the short side of the rectangle and not for its width
   and height, because a pattern that lies turned by a quarter has them the other way round. A side may
   differ from the drawn one by a factor of 2 at most. The guide was looked at by tests and by the smoke

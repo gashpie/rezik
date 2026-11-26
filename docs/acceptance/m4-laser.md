@@ -197,7 +197,8 @@ finding of this check.
     or zooming the view of 10,000 paths is not faster than before.
   - For later: on the Wayland session of the workstation the smoke test fails at the outline ("the head
     back at the corner of the job"), while it passes under Xvfb and the outline is right on the real laser.
-    The cause is not known.
+    The cause is not known. (Found in milestone 5: the test drew a rectangle in pixels, which were other
+    millimetres in a window of another size. The application was right.)
   - Not a finding: in part 6 the import dialog seemed to show the SVG files only. It was a mistake of
     the maintainer. The list of file types was taken away for it (`d0db3f2`) and put back after the check
     (`ecbb865`); with it the dialog on the laser computer shows the PNG files too.
