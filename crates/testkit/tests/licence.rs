@@ -43,8 +43,14 @@ fn the_core_the_shell_and_the_ui_have_one_version() {
         |path: &str| fs::read_to_string(root.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
     let version = env!("CARGO_PKG_VERSION");
 
-    assert!(read("Cargo.toml").contains(&format!("\nversion = \"{version}\"\n")));
-    assert!(read("ui/src-tauri/Cargo.toml").contains(&format!("\nversion = \"{version}\"\n")));
+    // By lines: on Windows a checkout ends its lines with CR LF.
+    let states = |path: &str| {
+        read(path)
+            .lines()
+            .any(|line| line == format!("version = \"{version}\""))
+    };
+    assert!(states("Cargo.toml"));
+    assert!(states("ui/src-tauri/Cargo.toml"));
     assert!(read("ui/src-tauri/tauri.conf.json").contains(&format!("\"version\": \"{version}\"")));
     assert!(read("ui/package.json").contains(&format!("\"version\": \"{version}\"")));
     // The first line of the newest entry of the changelog is this version.

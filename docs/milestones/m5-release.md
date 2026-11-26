@@ -83,7 +83,7 @@ Tick a package when its check passes.
 ### P5: The packages and the release
 
 - [x] Icons, the bundler of Tauri for AppImage, .deb, .rpm and NSIS.
-- [ ] The workflow `release.yml`: a tag `v*` builds the packages, their checksums and a draft release.
+- [x] The workflow `release.yml`: a tag `v*` builds the packages, their checksums and a draft release.
 - [x] The list of the licences of the dependencies in every package.
 - Verified by: in CI the AppImage and the installed .deb run the smoke test, the .rpm installs in a
   container of Fedora, and the installer for Windows installs silently and the application runs the
@@ -129,6 +129,10 @@ This order is a suggestion, not part of the agreed plan.
   P5, with their licence: `@tauri-apps/cli` (MIT OR Apache-2.0) for the packages, and a tool for the
   list of licences (for example `cargo-about`, MIT OR Apache-2.0). Writing TOML uses `toml`, which the
   server already has.
+- P5: a manual run of `release.yml` (2026-11-26, commit `9cb4997`) built every package and tried it: the
+  AppImage and the installed .deb ran the smoke test on Ubuntu 22.04, the .rpm installed on Fedora, and
+  the installer installed silently on Windows, where the application ran the smoke test too. The draft
+  release itself is made only by a tag, which the maintainer pushes, so that step was not run.
 - P4: a failure has a kind (`Fault`) only where a user can do something about it: a port that is not
   there, that may not be opened or that is in use, a machine that does not answer, and a line that
   broke. Every other failure stays its message in English. The port on which a machine answered is
