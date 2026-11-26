@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyChange, type Cut, type LayerView, type ObjectView } from "./document";
-import { cutIsPossible, invalidFields } from "./layers";
+import { cutIsPossible, defaultKind, invalidFields } from "./layers";
 
 const cut = (patch: Partial<Cut> = {}): Cut => ({ enabled: true, power_percent: 10, feed: 600, passes: 1, ...patch });
 
@@ -20,13 +20,14 @@ describe("invalidFields", () => {
   });
 });
 
-function state(layers: LayerView[], objects: { layer: number }[]) {
+function state(layers: LayerView[], objects: { layer: number; image?: boolean }[]) {
   const views: ObjectView[] = objects.map((o, k) => ({
     id: 100 + k,
     layer: o.layer,
     transform: [1, 0, 0, 1, 0, 0],
     bounds: [0, 0, 1, 1],
     paths: [],
+    image: o.image === true ? { width: 2, height: 2, width_mm: 1, height_mm: 1 } : null,
   }));
   return applyChange(null, {
     reset: true, revision: 1, dirty: false, path: null, can_undo: false, can_redo: false,
@@ -50,5 +51,40 @@ describe("cutIsPossible", () => {
     const empty = layer(3, cut({ feed: -1 }));
 
     expect(cutIsPossible(state([layer(1, cut()), off, empty], [{ layer: 1 }, { layer: 2 }]))).toBe(true);
+  });
+});
+
+describe("the kind of a layer", () => {
+  it("has usable settings when it is chosen", () => {
+    for (const type of ["cut", "fill", "engrave"] as const) {
+      expect(defaultKind(type).type).toBe(type);
+      expect(invalidFields(cut({ kind: defaultKind(type) }))).toEqual([]);
+    }
+    expect(defaultKind("engrave")).toEqual({ type: "engrave", lines_per_mm: 10, shading: "dither", overscan: 2.5 });
+    expect(defaultKind("fill")).toEqual({ type: "fill", gap: 0.1, angle: 0 });
+  });
+
+  it("names the settings of a fill and of an engraving that cannot be used", () => {
+    const fill = (gap: number, angle: number) => cut({ kind: { type: "fill", gap, angle } });
+    expect(invalidFields(fill(0, 0))).toEqual(["gap"]);
+    expect(invalidFields(fill(-0.1, NaN))).toEqual(["gap", "angle"]);
+    expect(invalidFields(fill(0.05, -45))).toEqual([]);
+
+    const engrave = (lines_per_mm: number, overscan: number) =>
+      cut({ kind: { type: "engrave", lines_per_mm, shading: "grey", overscan } });
+    expect(invalidFields(engrave(0, 1))).toEqual(["lines_per_mm"]);
+    expect(invalidFields(engrave(NaN, -1))).toEqual(["lines_per_mm", "overscan"]);
+    expect(invalidFields(engrave(12.5, 0))).toEqual([]);
+  });
+
+  it("does something only with objects of its kind: an engraving with images, a cut or a fill with curves", () => {
+    const engraving = layer(1, cut({ kind: defaultKind("engrave") }));
+    expect(cutIsPossible(state([engraving], [{ layer: 1 }]))).toBe(false);
+    expect(cutIsPossible(state([engraving], [{ layer: 1, image: true }]))).toBe(true);
+    expect(cutIsPossible(state([layer(1, cut())], [{ layer: 1, image: true }]))).toBe(false);
+    expect(cutIsPossible(state([layer(1, cut({ kind: defaultKind("fill") }))], [{ layer: 1 }]))).toBe(true);
+    // A layer with nothing of its kind is not in the job, so nonsense in it does not matter.
+    const empty = layer(2, cut({ kind: { type: "engrave", lines_per_mm: 0, shading: "grey", overscan: 1 } }));
+    expect(cutIsPossible(state([layer(1, cut()), empty], [{ layer: 1 }, { layer: 2 }]))).toBe(true);
   });
 });

@@ -1,6 +1,15 @@
 // The document as the core shows it to the UI. The core holds the document and answers every
 // command with what changed; the UI keeps the latest state of it only to draw it.
 
+/** How the pixels of an image become power. */
+export type Shading = "grey" | "threshold" | "dither";
+
+/** What a layer does with its objects: it cuts along its curves, fills its closed shapes with lines, or engraves its images. */
+export type Kind =
+  | { type: "cut" }
+  | { type: "fill"; /** Between two lines, in mm. */ gap: number; /** In degrees. */ angle: number }
+  | { type: "engrave"; lines_per_mm: number; shading: Shading; /** In mm. */ overscan: number };
+
 export interface Cut {
   enabled: boolean;
   /** 0 to 100, of the full power of the machine. */
@@ -8,6 +17,8 @@ export interface Cut {
   /** In mm/min. */
   feed: number;
   passes: number;
+  /** A cut when it is not given. */
+  kind?: Kind;
 }
 
 export interface LayerView {
@@ -32,6 +43,16 @@ export interface ObjectView {
   /** `[x0, y0, x1, y1]` after the matrix, in mm, or null for an object with no curve. */
   bounds: [number, number, number, number] | null;
   paths: PathView[];
+  /** The size of an image, from (0, 0) before the matrix. The pixels are asked for apart (`doc.image`). */
+  image?: ImageView | null;
+}
+
+export interface ImageView {
+  /** In pixels. */
+  width: number;
+  height: number;
+  width_mm: number;
+  height_mm: number;
 }
 
 /** The answer of the core to a command of the editor. */

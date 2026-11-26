@@ -17,6 +17,9 @@ export interface Controls {
   canSetOrigin: boolean;
   /** Run the homing cycle, on a machine whose configuration allows it. */
   canHome: boolean;
+  /** Move the head with the arrows. */
+  canJog: boolean;
+  canGoToOrigin: boolean;
 }
 
 /**
@@ -40,5 +43,7 @@ export function controls(snapshot: Snapshot, prepared: boolean, cutPossible: boo
     canUnlock: connected && !running && (state === "Alarm" || state === "Door"),
     canSetOrigin: connected && state === "Idle" && !running,
     canHome: connected && !running && snapshot.homing_allowed && (state === "Idle" || state === "Alarm"),
+    canJog: connected && !running && (state === "Idle" || state === "Jog"),
+    canGoToOrigin: connected && state === "Idle" && !running && snapshot.origin_set,
   };
 }

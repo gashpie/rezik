@@ -77,8 +77,10 @@ pub fn dispatch(command: &str, args: Value, dialogs: &dyn Dialogs) -> Result<Val
 
 /// Runs a command of the core whose answer is bytes. They go to the UI as they are, and not as
 /// a list of numbers in JSON.
-pub fn dispatch_bytes(command: &str, _args: Value) -> Result<Vec<u8>, String> {
+pub fn dispatch_bytes(command: &str, args: Value) -> Result<Vec<u8>, String> {
     match command {
+        // The pixels of an image of the open project.
+        "doc.image" => SESSION.lock().unwrap().image_pixels(&args),
         // The toolpath of the open project.
         "cam.plan" => SESSION.lock().unwrap().plan(),
         other => Err(format!("unknown command {other}")),

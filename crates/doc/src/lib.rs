@@ -4,7 +4,7 @@
 //! the state that it replaced instead of computing it back, so that an undo gives exactly the
 //! document there was. The [`Editor`] keeps the history.
 
-mod base64;
+pub mod base64;
 mod command;
 mod editor;
 mod geometry;

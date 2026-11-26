@@ -6,6 +6,8 @@ import { derived, get, writable } from "svelte/store";
 import { callBytes, call } from "./core";
 import { controls, type Controls } from "./controls";
 import { applyChange, isCancelled, type Cancelled, type Change, type Cut, type DocumentState } from "./document";
+import { toBase64 } from "./images";
+import { jogVector, type Direction } from "./jog";
 import type { Action } from "./keys";
 import { cutIsPossible } from "./layers";
 import { scaleAbout, translate, union, type Box, type Matrix } from "./matrix";
@@ -26,6 +28,8 @@ const NO_CONTROLS: Controls = {
   canUnlock: false,
   canSetOrigin: false,
   canHome: false,
+  canJog: false,
+  canGoToOrigin: false,
 };
 
 /** The document as the core last showed it, or null before the first answer. */
@@ -97,6 +101,8 @@ export function attach(next: Server): void {
       // A question that was asked is of no use when the answer would not be allowed any more.
       if (!get(buttons).canStart) confirming.set(false);
       if (!get(buttons).canHome) confirmingHome.set(false);
+      // A held arrow lets go on its own when the machine may not jog any more.
+      if (!get(buttons).canJog) endJog();
     }),
     next.onError((message) => notice.set(message)),
     next.onClose(() => {
@@ -163,6 +169,8 @@ async function editAndFit(command: string, args?: unknown): Promise<Change | nul
 
 /** Adds a drawing to the project, as one step of undo. */
 export const importSvg = (svg: string) => editAndFit("doc.import_svg", { svg });
+/** Adds an image (the bytes of a PNG or JPEG file) to the project, on a layer that engraves. */
+export const importImage = (bytes: Uint8Array) => editAndFit("doc.import_image", { data: toBase64(bytes) });
 
 export const undo = () => edit("doc.undo");
 export const redo = () => edit("doc.redo");
@@ -232,7 +240,10 @@ export function confirmStart(): void {
   if (allowed) server!.send({ type: "Start" });
 }
 
-function command(type: "Pause" | "Resume" | "Stop" | "Unlock" | "SetOrigin", allowed: keyof Controls): void {
+function command(
+  type: "Pause" | "Resume" | "Stop" | "Unlock" | "SetOrigin" | "GoToOrigin" | "Outline",
+  allowed: keyof Controls,
+): void {
   if (server !== null && get(buttons)[allowed]) server.send({ type });
 }
 
@@ -240,6 +251,55 @@ export const pause = () => command("Pause", "canPause");
 export const resume = () => command("Resume", "canResume");
 export const stop = () => command("Stop", "canStop");
 export const unlock = () => command("Unlock", "canUnlock");
+export const goToOrigin = () => command("GoToOrigin", "canGoToOrigin");
+/** Runs the head around what the job burns, with the laser off. Possible when Start is. */
+export const outline = () => command("Outline", "canStart");
+
+/** The step of an arrow of the panel, in mm. */
+export const jogStep = writable(1);
+
+/** How long an arrow is held before the head goes on, and how often a step is sent then, in ms. */
+const JOG_HOLD_MS = 400;
+const JOG_REPEAT_MS = 150;
+let jogTimers: { hold?: ReturnType<typeof setTimeout>; repeat?: ReturnType<typeof setInterval> } = {};
+/** Steps were sent again because the arrow was held, so letting go must stop what is left of them. */
+let jogHeld = false;
+
+/** The timers of a held arrow end, and nothing is sent. */
+function endJog(): void {
+  clearTimeout(jogTimers.hold);
+  clearInterval(jogTimers.repeat);
+  jogTimers = {};
+}
+
+/**
+ * An arrow goes down: the head moves by one step, and when the arrow stays down it goes on, a step
+ * after a step. Short steps and not one long move: the laser has no limit switches, and if the
+ * message that the arrow was let go were lost, a long move would run the head into its frame.
+ */
+export function startJog(direction: Direction): void {
+  endJog();
+  jogHeld = false;
+  const step = () => {
+    if (server === null || !get(buttons).canJog) return endJog();
+    server.send({ type: "Jog", ...jogVector(direction, get(jogStep)) });
+  };
+  if (server === null || !get(buttons).canJog) return;
+  step();
+  jogTimers.hold = setTimeout(() => {
+    jogHeld = true;
+    step();
+    jogTimers.repeat = setInterval(step, JOG_REPEAT_MS);
+  }, JOG_HOLD_MS);
+}
+
+/** The arrow is let go. A single step is carried out to its end; a held arrow stops at once. */
+export function stopJog(): void {
+  endJog();
+  if (jogHeld && server !== null) server.send({ type: "JogCancel" });
+  jogHeld = false;
+}
+
 /** Homing moves the machine to its switches, so it is asked for first, like Start. */
 export function askHome(): void {
   notice.set(null);

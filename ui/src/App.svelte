@@ -6,7 +6,7 @@
   import SelectionPanel from "./components/SelectionPanel.svelte";
   import Toolbar from "./components/Toolbar.svelte";
   import {
-    document, importSvg, newProject, notice, openProject, redo, runKey, saveProject, saveProjectAs, sendDialogTexts,
+    document, importImage, importSvg, newProject, notice, openProject, redo, runKey, saveProject, saveProjectAs, sendDialogTexts,
     serverUp, undo,
   } from "./lib/app";
   import { actionOf } from "./lib/keys";
@@ -16,7 +16,12 @@
   async function chosen(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
-    if (file !== undefined) await importSvg(await file.text());
+    if (file !== undefined) {
+      // A drawing by its name or type; anything else is tried as an image, and the core says if it is not one.
+      const drawing = file.type === "image/svg+xml" || file.name.toLowerCase().endsWith(".svg");
+      if (drawing) await importSvg(await file.text());
+      else await importImage(new Uint8Array(await file.arrayBuffer()));
+    }
     input.value = "";
   }
 
@@ -49,8 +54,8 @@
     <button data-test="save" onclick={() => saveProject()}>{$t("Save")}</button>
     <button data-test="save-as" onclick={() => saveProjectAs()}>{$t("Save as")}</button>
     <label class="open">
-      {$t("Import SVG")}
-      <input type="file" accept=".svg,image/svg+xml" data-test="file" onchange={chosen} />
+      {$t("Import")}
+      <input type="file" accept=".svg,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg" data-test="file" onchange={chosen} />
     </label>
     <button data-test="undo" onclick={() => undo()} disabled={!$document?.canUndo}>{$t("Undo")}</button>
     <button data-test="redo" onclick={() => redo()} disabled={!$document?.canRedo}>{$t("Redo")}</button>

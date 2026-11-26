@@ -2,15 +2,25 @@
   import {
     activeLayer, addLayer, document, moveLayer, moveSelectionToLayer, removeLayer, selection, updateLayer,
   } from "../lib/app";
-  import type { Cut, LayerView } from "../lib/document";
+  import type { Cut, Kind, LayerView, Shading } from "../lib/document";
   import { t } from "../lib/i18n";
-  import { invalidFields } from "../lib/layers";
+  import { defaultKind, invalidFields, kindOf } from "../lib/layers";
 
   const layers = $derived($document?.layers ?? []);
 
   /** A field of the cut, given when the user leaves the field, so that every edit is one step of undo. */
   function setCut(layer: LayerView, patch: Partial<Cut>) {
     void updateLayer(layer.id, { cut: { ...layer.cut, ...patch } });
+  }
+
+  /** Another kind of layer, with the settings that it starts with. */
+  function setKind(layer: LayerView, type: string) {
+    setCut(layer, { kind: defaultKind(type as Kind["type"]) });
+  }
+
+  /** A setting of the kind that the layer has. */
+  function setOfKind(layer: LayerView, patch: Record<string, number | Shading>) {
+    setCut(layer, { kind: { ...kindOf(layer.cut), ...patch } as Kind });
   }
 
   let newName = $state("");
@@ -124,6 +134,49 @@
               <button data-test="remove-layer" title={$t("Remove the layer and what is on it")} onclick={() => removeLayer(layer.id)}>✕</button>
             </td>
           </tr>
+          {@const kind = kindOf(layer.cut)}
+          <tr data-test="kind-{layer.name}" class="kind" class:off={!layer.cut.enabled}>
+            <td></td>
+            <td colspan="6">
+              <select data-test="kind" value={kind.type} onchange={(e) => setKind(layer, e.currentTarget.value)}>
+                <option value="cut">{$t("Cut along the curves")}</option>
+                <option value="fill">{$t("Fill the shapes")}</option>
+                <option value="engrave">{$t("Engrave the images")}</option>
+              </select>
+              {#if kind.type === "fill"}
+                <label>{$t("Gap mm")}
+                  <input
+                    type="number" min="0.01" step="0.05" data-test="gap" class:bad={bad.includes("gap")}
+                    value={kind.gap} onchange={(e) => setOfKind(layer, { gap: number(e) })}
+                  />
+                </label>
+                <label>{$t("Angle °")}
+                  <input
+                    type="number" step="15" data-test="angle" class:bad={bad.includes("angle")}
+                    value={kind.angle} onchange={(e) => setOfKind(layer, { angle: number(e) })}
+                  />
+                </label>
+              {:else if kind.type === "engrave"}
+                <label>{$t("Lines per mm")}
+                  <input
+                    type="number" min="1" step="1" data-test="lines" class:bad={bad.includes("lines_per_mm")}
+                    value={kind.lines_per_mm} onchange={(e) => setOfKind(layer, { lines_per_mm: number(e) })}
+                  />
+                </label>
+                <select data-test="shading" value={kind.shading} onchange={(e) => setOfKind(layer, { shading: e.currentTarget.value as Shading })}>
+                  <option value="dither">{$t("Dots (dithering)")}</option>
+                  <option value="grey">{$t("Shades as power")}</option>
+                  <option value="threshold">{$t("Black and white")}</option>
+                </select>
+                <label title={$t("How far the head runs past both ends of a line, to be at speed over the image")}>{$t("Overscan mm")}
+                  <input
+                    type="number" min="0" step="0.5" data-test="overscan" class:bad={bad.includes("overscan")}
+                    value={kind.overscan} onchange={(e) => setOfKind(layer, { overscan: number(e) })}
+                  />
+                </label>
+              {/if}
+            </td>
+          </tr>
         {/each}
       </tbody>
     </table>
@@ -149,6 +202,13 @@
   }
   tr.off td:not(:first-child) {
     opacity: 0.55;
+  }
+  tr.kind td {
+    padding-bottom: 0.35rem;
+    font-size: 0.8rem;
+  }
+  tr.kind label {
+    margin-left: 0.4rem;
   }
   .name {
     display: flex;

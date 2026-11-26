@@ -3,7 +3,8 @@
 //! `project.*`, and gets back what changed, so that it never holds the document itself.
 
 use doc::{
-    Affine, Align, Axis, Command, Cut, Document, Editor, Layer, LayerId, Object, ObjectId, project,
+    Affine, Align, Axis, Command, Cut, Document, Editor, Engrave, Fill, Kind, Layer, LayerId,
+    Object, ObjectId, Shading, project,
 };
 
 use serde::Deserialize;
@@ -77,6 +78,68 @@ struct CutArgs {
     power_percent: f64,
     feed: f64,
     passes: u32,
+    /// What the layer does. It stays as it is when it is not given.
+    kind: Option<KindArgs>,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase", deny_unknown_fields)]
+enum KindArgs {
+    Cut,
+    Engrave {
+        lines_per_mm: f64,
+        shading: ShadingArg,
+        overscan: f64,
+    },
+    Fill {
+        gap: f64,
+        angle: f64,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum ShadingArg {
+    Grey,
+    Threshold,
+    Dither,
+}
+
+fn kind_of(args: KindArgs) -> Kind {
+    match args {
+        KindArgs::Cut => Kind::Cut,
+        KindArgs::Engrave {
+            lines_per_mm,
+            shading,
+            overscan,
+        } => Kind::Engrave(Engrave {
+            lines_per_mm,
+            shading: match shading {
+                ShadingArg::Grey => Shading::Grey,
+                ShadingArg::Threshold => Shading::Threshold,
+                ShadingArg::Dither => Shading::Dither,
+            },
+            overscan,
+        }),
+        KindArgs::Fill { gap, angle } => Kind::Fill(Fill { gap, angle }),
+    }
+}
+
+fn kind_view(kind: &Kind) -> Value {
+    match kind {
+        Kind::Cut => json!({ "type": "cut" }),
+        Kind::Engrave(engrave) => json!({
+            "type": "engrave",
+            "lines_per_mm": engrave.lines_per_mm,
+            "shading": match engrave.shading {
+                Shading::Grey => "grey",
+                Shading::Threshold => "threshold",
+                Shading::Dither => "dither",
+            },
+            "overscan": engrave.overscan,
+        }),
+        Kind::Fill(fill) => json!({ "type": "fill", "gap": fill.gap, "angle": fill.angle }),
+    }
 }
 
 #[derive(Deserialize)]
@@ -185,12 +248,14 @@ fn layer_view(layer: &Layer) -> Value {
             "power_percent": layer.cut.power_percent,
             "feed": layer.cut.feed,
             "passes": layer.cut.passes,
+            "kind": kind_view(&layer.cut.kind),
         },
     })
 }
 
 /// What the UI draws of an object: its curves divided into segments in its own coordinates, its
-/// matrix, and its bounds after the matrix.
+/// matrix, and its bounds after the matrix. Of an image only its size: the UI asks for the pixels
+/// once (`doc.image`), and not with every answer that has the object in it.
 fn object_view(object: &Object) -> Value {
     let paths: Vec<Value> = object
         .paths
@@ -206,6 +271,12 @@ fn object_view(object: &Object) -> Value {
         "transform": object.transform.as_coeffs(),
         "bounds": bounds,
         "paths": paths,
+        "image": object.image.as_ref().map(|image| json!({
+            "width": image.width,
+            "height": image.height,
+            "width_mm": image.width_mm,
+            "height_mm": image.height_mm,
+        })),
     })
 }
 
@@ -304,6 +375,23 @@ impl Session {
         toolpath::to_bytes(&toolpath).map_err(|e| e.to_string())
     }
 
+    /// The shades of grey of the image of an object, a byte per pixel, row by row from the top.
+    pub fn image_pixels(&self, args: &Value) -> Result<Vec<u8>, String> {
+        let id = args
+            .get("id")
+            .and_then(Value::as_u64)
+            .ok_or("bad arguments: id is missing")?;
+        let object = self
+            .document()
+            .object(ObjectId(id))
+            .ok_or(format!("there is no object {id}"))?;
+        let image = object
+            .image
+            .as_ref()
+            .ok_or(format!("the object {id} is not an image"))?;
+        Ok(image.pixels.to_vec())
+    }
+
     /// A core command of the editor, or `None` if the command is not one of them.
     pub fn handle(
         &mut self,
@@ -329,6 +417,17 @@ impl Session {
                     .and_then(Value::as_str)
                     .ok_or("bad arguments: svg is missing")?;
                 let command = doc::import_svg(&mut self.editor, svg).map_err(|e| e.to_string())?;
+                let created = created_by(&command);
+                self.apply(command, &created)
+            })(),
+            "doc.import_image" => (|| {
+                let data = args
+                    .get("data")
+                    .and_then(Value::as_str)
+                    .ok_or("bad arguments: data is missing")?;
+                let bytes = doc::base64::decode(data).ok_or("bad arguments: data is not base64")?;
+                let command =
+                    doc::import_image(&mut self.editor, &bytes).map_err(|e| e.to_string())?;
                 let created = created_by(&command);
                 self.apply(command, &created)
             })(),
@@ -378,7 +477,7 @@ impl Session {
                         power_percent: cut.power_percent,
                         feed: cut.feed,
                         passes: cut.passes,
-                        kind: layer.cut.kind.clone(),
+                        kind: cut.kind.map_or(layer.cut.kind.clone(), kind_of),
                     };
                 }
                 self.apply(Command::UpdateLayer(layer), &[])
@@ -1077,5 +1176,145 @@ mod tests {
             cam::plan_document(session.document()).unwrap()
         );
         assert!(!toolpath::from_bytes(&bytes).unwrap().ops.is_empty());
+    }
+    const PNG: &[u8] = include_bytes!("../../../crates/doc/tests/images/grey-4x2.png");
+
+    #[test]
+    fn an_image_is_imported_on_a_layer_that_engraves_and_its_pixels_are_asked_for_apart() {
+        let mut session = Session::default();
+        let dialogs = FakeDialogs::default();
+
+        let change = run(
+            &mut session,
+            &dialogs,
+            "doc.import_image",
+            json!({ "data": doc::base64::encode(PNG) }),
+        );
+
+        assert_eq!(change["layers"][0]["name"], "image");
+        assert_eq!(
+            change["layers"][0]["cut"]["kind"],
+            json!({ "type": "engrave", "lines_per_mm": 10.0, "shading": "dither", "overscan": 2.5 })
+        );
+        let object = &change["changed"][0];
+        assert_eq!(
+            object["image"],
+            json!({ "width": 4, "height": 2, "width_mm": 0.4, "height_mm": 0.2 }),
+            "the pixels are not part of every answer"
+        );
+        assert_eq!(object["bounds"], json!([0.0, 0.0, 0.4, 0.2]));
+        assert_eq!(object["paths"], json!([]));
+        let id = object["id"].as_u64().unwrap();
+        assert_eq!(ids(&change, "created"), [id]);
+
+        assert_eq!(
+            session.image_pixels(&json!({ "id": id })).unwrap(),
+            [0, 85, 170, 255, 255, 170, 85, 0]
+        );
+        assert!(session.image_pixels(&json!({ "id": 999 })).is_err());
+        assert!(session.image_pixels(&json!({})).is_err());
+        // An object of curves has no image.
+        run(
+            &mut session,
+            &dialogs,
+            "doc.import_svg",
+            json!({ "svg": SVG }),
+        );
+        let curve = session.document().objects[1].id.0;
+        assert!(session.image_pixels(&json!({ "id": curve })).is_err());
+        assert_eq!(
+            object_view(&session.document().objects[1])["image"],
+            Value::Null
+        );
+    }
+
+    #[test]
+    fn what_is_not_an_image_is_refused_and_changes_nothing() {
+        let mut session = Session::default();
+        let dialogs = FakeDialogs::default();
+
+        for bad in [
+            json!({ "data": "not base64!" }),
+            json!({ "data": "Zm9v" }),
+            json!({}),
+        ] {
+            assert!(
+                session
+                    .handle("doc.import_image", bad, &dialogs)
+                    .unwrap()
+                    .is_err()
+            );
+        }
+        assert!(session.document().objects.is_empty());
+        assert!(!session.editor.can_undo());
+    }
+
+    #[test]
+    fn the_kind_of_a_layer_is_set_with_its_settings_and_stays_when_it_is_not_given() {
+        let (mut session, dialogs) = imported();
+        let id = session.document().layers[0].id.0;
+        let cut = |kind: Value| {
+            let mut cut =
+                json!({ "enabled": true, "power_percent": 30, "feed": 2000, "passes": 1 });
+            if !kind.is_null() {
+                cut["kind"] = kind;
+            }
+            json!({ "id": id, "cut": cut })
+        };
+        assert_eq!(
+            session.change(None, &[])["layers"][0]["cut"]["kind"],
+            json!({ "type": "cut" })
+        );
+
+        let fill = json!({ "type": "fill", "gap": 0.2, "angle": 45.0 });
+        let filled = run(
+            &mut session,
+            &dialogs,
+            "doc.update_layer",
+            cut(fill.clone()),
+        );
+        assert_eq!(filled["layers"][0]["cut"]["kind"], fill);
+        assert_eq!(
+            session.document().layers[0].cut.kind,
+            doc::Kind::Fill(doc::Fill {
+                gap: 0.2,
+                angle: 45.0
+            })
+        );
+
+        // The power changes, the kind is not given: it stays.
+        let kept = run(&mut session, &dialogs, "doc.update_layer", cut(Value::Null));
+        assert_eq!(kept["layers"][0]["cut"]["kind"], fill);
+
+        let engrave =
+            json!({ "type": "engrave", "lines_per_mm": 8.0, "shading": "grey", "overscan": 1.0 });
+        let engraved = run(
+            &mut session,
+            &dialogs,
+            "doc.update_layer",
+            cut(engrave.clone()),
+        );
+        assert_eq!(engraved["layers"][0]["cut"]["kind"], engrave);
+
+        let back = run(
+            &mut session,
+            &dialogs,
+            "doc.update_layer",
+            cut(json!({ "type": "cut" })),
+        );
+        assert_eq!(back["layers"][0]["cut"]["kind"], json!({ "type": "cut" }));
+
+        for bad in [
+            json!({ "type": "burn" }),
+            json!({ "type": "fill" }),
+            json!({ "type": "engrave", "lines_per_mm": 8.0, "shading": "sepia", "overscan": 1.0 }),
+        ] {
+            assert!(
+                session
+                    .handle("doc.update_layer", cut(bad), &dialogs)
+                    .unwrap()
+                    .is_err()
+            );
+        }
     }
 }

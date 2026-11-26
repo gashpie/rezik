@@ -1,6 +1,6 @@
 <script lang="ts">
   import {
-    askStart, buttons, cancelStart, confirmStart, confirming, cutPossible, pause, prepareJob, prepared, resume,
+    askStart, buttons, cancelStart, confirmStart, confirming, cutPossible, outline, pause, prepareJob, prepared, resume,
     snapshot, stop,
   } from "../lib/app";
   import { t } from "../lib/i18n";
@@ -32,6 +32,10 @@
     </div>
   {:else}
     <p>
+      <button
+        data-test="outline" title={$t("Runs the head around the job with the laser off, to show where it will be")}
+        onclick={outline} disabled={!$buttons.canStart}
+      >{$t("Outline")}</button>
       <button data-test="start" onclick={askStart} disabled={!$buttons.canStart}>{$t("Start")}</button>
       <button data-test="pause" onclick={pause} disabled={!$buttons.canPause}>{$t("Pause")}</button>
       <button data-test="resume" onclick={resume} disabled={!$buttons.canResume}>{$t("Resume")}</button>

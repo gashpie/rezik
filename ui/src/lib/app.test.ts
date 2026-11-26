@@ -1,5 +1,5 @@
 import { get } from "svelte/store";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as app from "./app";
 import { setTransport } from "./core";
 import type { Change } from "./document";
@@ -179,6 +179,12 @@ describe("the document", () => {
     expect(core.calls.some((c) => c.command === "doc.undo")).toBe(true);
   });
 
+  it("sends an image file to the core as base64", async () => {
+    await app.importImage(new TextEncoder().encode("foobar"));
+
+    expect(last("doc.import_image")?.args).toEqual({ data: "Zm9vYmFy" });
+  });
+
   it("shows a failure of the core and keeps the document as it was", async () => {
     await drawingWithOutlineOn();
     const before = get(app.document);
@@ -335,6 +341,71 @@ describe("Start", () => {
     expect(get(app.confirming)).toBe(false);
     app.confirmStart();
     expect(server.sent).toEqual([]);
+  });
+});
+
+describe("jogging", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    app.stopJog();
+    vi.useRealTimers();
+  });
+
+  it("moves by the chosen step with a click, and the step is carried out to its end", () => {
+    server.emit(ready);
+    app.jogStep.set(10);
+
+    app.startJog("left");
+    vi.advanceTimersByTime(100);
+    app.stopJog();
+
+    expect(server.sent).toEqual([{ type: "Jog", dx: -10, dy: 0 }]);
+  });
+
+  it("goes on while the button is held and stops at once when it is let go", () => {
+    server.emit(ready);
+    app.jogStep.set(1);
+
+    app.startJog("down");
+    vi.advanceTimersByTime(1000);
+    const held = server.sent.length;
+    expect(held).toBeGreaterThan(3);
+    expect(server.sent.every((m) => m.type === "Jog" && m.dx === 0 && m.dy === 1)).toBe(true);
+
+    app.stopJog();
+    expect(server.sent.at(-1)).toEqual({ type: "JogCancel" });
+    vi.advanceTimersByTime(1000);
+    expect(server.sent).toHaveLength(held + 1);
+  });
+
+  it("is not sent when the machine is not ready, and stops when the machine stops being ready", () => {
+    server.emit({ ...ready, status: { state: "Alarm", position: null, work_position: null } });
+    app.startJog("up");
+    vi.advanceTimersByTime(1000);
+    expect(server.sent).toEqual([]);
+
+    server.emit(ready);
+    app.startJog("up");
+    vi.advanceTimersByTime(1000);
+    const held = server.sent.length;
+    server.emit({ ...ready, job: { type: "Running", acked: 0, total: 9, paused: false }, status: { state: "Run", position: null, work_position: null } });
+    vi.advanceTimersByTime(1000);
+    expect(server.sent).toHaveLength(held);
+  });
+
+  it("goes to the origin and runs the outline only when they are allowed", async () => {
+    server.emit({ ...ready, origin_set: false });
+    app.goToOrigin();
+    app.outline();
+    expect(server.sent).toEqual([]);
+
+    vi.useRealTimers();
+    server.emit(ready);
+    await drawingWithOutlineOn();
+    await app.prepareJob();
+    app.goToOrigin();
+    app.outline();
+    expect(server.sent).toEqual([{ type: "GoToOrigin" }, { type: "Outline" }]);
   });
 });
 

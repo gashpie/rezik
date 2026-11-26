@@ -89,10 +89,10 @@ Tick a package when its check passes.
 
 ### P6: The UI
 
-- [ ] An image in the editor (drawn with its matrix), the operation of a layer and its settings.
-- [ ] The panel of the machine: jogging (steps of 0.1, 1, 10 and 50 mm, and holding the button), set
+- [x] An image in the editor (drawn with its matrix), the operation of a layer and its settings.
+- [x] The panel of the machine: jogging (steps of 0.1, 1, 10 and 50 mm, and holding the button), set
       origin, outline, go to origin, and the explanation of an alarm.
-- [ ] A resize snaps to the grid and to other objects (finding 7 of the check of milestone 3).
+- [x] A resize snaps to the grid and to other objects (finding 7 of the check of milestone 3).
 - Verified by: vitest tests of the pure modules and the extended smoke test through the DOM (import
   an image, the operations, jogging and the origin on the fake machine, a job).
 

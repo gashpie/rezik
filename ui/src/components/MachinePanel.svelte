@@ -1,13 +1,21 @@
 <script lang="ts">
   import {
-    askHome, buttons, cancelHome, confirmHome, confirmingHome, connectPort, disconnectPort, ports, refreshPorts,
-    selectedPort, setOrigin, snapshot, unlock,
+    askHome, buttons, cancelHome, confirmHome, confirmingHome, connectPort, disconnectPort, goToOrigin, jogStep, ports,
+    refreshPorts, selectedPort, setOrigin, snapshot, startJog, stopJog, unlock,
   } from "../lib/app";
   import { alarmText } from "../lib/alarms";
   import { t } from "../lib/i18n";
+  import { JOG_STEPS, type Direction } from "../lib/jog";
 
   const connection = $derived($snapshot.connection);
   const status = $derived($snapshot.status);
+
+  const arrows: { direction: Direction; sign: string; area: string }[] = [
+    { direction: "up", sign: "▲", area: "up" },
+    { direction: "left", sign: "◀", area: "left" },
+    { direction: "right", sign: "▶", area: "right" },
+    { direction: "down", sign: "▼", area: "down" },
+  ];
 
   function position(p: [number, number, number]): string {
     return p.map((value) => value.toFixed(1)).join(", ");
@@ -61,7 +69,27 @@
         {$t("Move the head to the corner of the sheet and set the origin there.")}
       {/if}
       <button data-test="set-origin" onclick={setOrigin} disabled={!$buttons.canSetOrigin}>{$t("Set origin")}</button>
+      <button data-test="go-to-origin" onclick={goToOrigin} disabled={!$buttons.canGoToOrigin}>{$t("Go to origin")}</button>
     </p>
+    <div class="jog" data-test="jog">
+      <div class="pad">
+        {#each arrows as arrow (arrow.direction)}
+          <button
+            data-test="jog-{arrow.direction}" style:grid-area={arrow.area} title={$t("Move the head; hold to keep moving")}
+            disabled={!$buttons.canJog}
+            onpointerdown={() => startJog(arrow.direction)}
+            onpointerup={stopJog} onpointerleave={stopJog} onpointercancel={stopJog}
+          >{arrow.sign}</button>
+        {/each}
+      </div>
+      <label>{$t("Step")}
+        <select data-test="jog-step" bind:value={$jogStep}>
+          {#each JOG_STEPS as step (step)}
+            <option value={step}>{step} mm</option>
+          {/each}
+        </select>
+      </label>
+    </div>
   {/if}
   {#if $snapshot.alarm !== null}
     <p class="warn" data-test="alarm" data-code={$snapshot.alarm}>
@@ -95,6 +123,23 @@
   .warn {
     background: #fff3cd;
     padding: 0.4rem;
+  }
+  .jog {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    margin: 0.3rem 0;
+  }
+  .pad {
+    display: grid;
+    grid-template-areas: ". up ." "left . right" ". down .";
+    gap: 2px;
+  }
+  .pad button {
+    width: 2rem;
+    height: 1.7rem;
+    padding: 0;
+    touch-action: none;
   }
   .danger {
     background: #d62728;

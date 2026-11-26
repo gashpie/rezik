@@ -4,12 +4,13 @@
     addShape, document, fitRequests, grid, pickAt, pickInside, selection, selectionBox, tool, transformSelection,
   } from "../lib/app";
   import { buildScene, drawObjects, gridStep, rulerTicks } from "../lib/canvas";
+  import { bitmaps, loadImages } from "../lib/images";
   import { objectsInOrder } from "../lib/document";
   import { t } from "../lib/i18n";
   import { IDENTITY, boundsAfter, translate, type Box, type Matrix } from "../lib/matrix";
   import { drawingBounds, fit, pan, zoomAt, type View } from "../lib/preview";
   import { handleAt, handlePoints, resize, rotate, type Handle } from "../lib/selection";
-  import { snapMove, snapPoint } from "../lib/snap";
+  import { snapMove, snapPoint, snapResize } from "../lib/snap";
 
   /** The width of the rulers in px. */
   const RULER = 20;
@@ -40,6 +41,21 @@
   const empty = $derived(objects.length === 0);
   /** The paths, made again only when the document or the selection changes, not while dragging. */
   const scene = $derived($document === null ? null : buildScene($document, $selection, () => new Path2D()));
+
+  /** The pixels of an image as a small canvas, which is drawn with the matrix of its object. */
+  function bitmapOf(pixels: Uint8ClampedArray, width: number, height: number): CanvasImageSource {
+    const bitmap = window.document.createElement("canvas");
+    bitmap.width = width;
+    bitmap.height = height;
+    bitmap.getContext("2d")?.putImageData(new ImageData(pixels as Uint8ClampedArray<ArrayBuffer>, width, height), 0, 0);
+    return bitmap;
+  }
+
+  // The pixels of the images are asked for once, when an image comes into the document.
+  $effect(() => {
+    const images = objects.filter((o) => o.image).map((o) => ({ id: o.id, width: o.image!.width, height: o.image!.height }));
+    void loadImages(images, bitmapOf);
+  });
   /** The bounds of the objects that are not selected, which a move snaps to. */
   const others = $derived(
     objects.filter((o) => !$selection.includes(o.id) && o.bounds !== null).map((o) => o.bounds as Box),
@@ -117,7 +133,7 @@
     }
 
     // The selected objects with the matrix of the gesture on top of the view.
-    drawObjects(ctx, scene!, live, scale);
+    drawObjects(ctx, scene!, live, scale, $bitmaps);
 
     // The origin, where the head stands when the job starts.
     const arm = 8 / scale;
@@ -308,9 +324,15 @@
         guides = snapped.guides;
         break;
       }
-      case "resize":
-        live = resize(gesture.box, gesture.handle, at, event.shiftKey);
+      case "resize": {
+        // With Shift the proportion is kept, and a snap in one direction would break it.
+        const snapped = event.shiftKey
+          ? { to: at, guides: { x: [], y: [] } }
+          : snapResize(gesture.handle, at, others, $grid.snap ? $grid : null, NEAR_PX / view.scale);
+        live = resize(gesture.box, gesture.handle, snapped.to, event.shiftKey);
+        guides = snapped.guides;
         break;
+      }
       case "rotate":
         live = rotate(gesture.box, gesture.from, at, event.shiftKey);
         break;

@@ -12,7 +12,11 @@ async function until<T>(what: string, look: () => T | null | undefined | false, 
   for (;;) {
     const found = look();
     if (found) return found;
-    if (Date.now() > deadline) throw new Error(`smoke test: ${what} did not appear`);
+    if (Date.now() > deadline) {
+      // What the application told the user, which often says why.
+      const notice = find("notice")?.firstChild?.textContent?.trim();
+      throw new Error(`smoke test: ${what} did not appear${notice ? ` (the application says: ${notice})` : ""}`);
+    }
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
 }
@@ -29,11 +33,14 @@ const button = (name: string) => () => {
 const MARKS = `<svg xmlns="http://www.w3.org/2000/svg" width="40mm" height="20mm" viewBox="0 0 40 20">
   <g id="marks"><path d="M 20 2 H 35"/></g></svg>`;
 
+/** An image of 12 by 8 pixels in shades of grey (`crates/cam/tests/images/shades-12x8.png`), as base64. */
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAAAAADoj0EtAAAAIElEQVR42mNgENdziy3pXrTz4ov/DERy/v/HzUEAFBkAjog7gDQis60AAAAASUVORK5CYII=";
+
 /** Gives the file input a file, as if the user had chosen it. */
-function importFile(name: string, text: string): void {
+function importFile(name: string, content: BlobPart, type = "image/svg+xml"): void {
   const input = find<HTMLInputElement>("file")!;
   const files = new DataTransfer();
-  files.items.add(new File([text], name, { type: "image/svg+xml" }));
+  files.items.add(new File([content], name, { type }));
   input.files = files.files;
   input.dispatchEvent(new Event("change", { bubbles: true }));
 }
@@ -129,6 +136,91 @@ export async function smoke(): Promise<void> {
   (await until("the Start button", button("start"))).click();
   (await until("the confirmation", button("confirm"))).click();
   await until("the end of the job", () => find("job-state")?.getAttribute("data-state") === "Finished", 30_000);
+
+  // The head goes back to the origin, and from there it is moved with an arrow of the panel, by the
+  // step that is chosen.
+  const fromOrigin = (x: string, y: string) => () => find("origin")?.textContent?.includes(`${x}, ${y}, 0.0`) === true;
+  (await until("the Go to origin button", button("go-to-origin"))).click();
+  await until("the head at the origin", fromOrigin("0.0", "0.0"));
+  const step = await until("the steps of jogging", () => find<HTMLSelectElement>("jog-step"));
+  step.value = [...step.options].find((o) => o.textContent?.trim() === "10 mm")!.value;
+  step.dispatchEvent(new Event("change", { bubbles: true }));
+  const right = await until("the arrow to the right", button("jog-right"));
+  right.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  right.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  await until("the head 10 mm to the right", fromOrigin("10.0", "0.0"));
+  (await until("the Go to origin button", button("go-to-origin"))).click();
+  await until("the head at the origin again", fromOrigin("0.0", "0.0"));
+
+  // An image is imported: it comes on a layer of its own that engraves, and is off.
+  importFile("shades.png", Uint8Array.from(atob(PNG), (c) => c.charCodeAt(0)), "image/png");
+  const image = await until("the layer of the image", () => find("layer-image"));
+  const kindOf = (layer: string) => find(`kind-${layer}`)?.querySelector<HTMLSelectElement>('[data-test="kind"]');
+  if (kindOf("image")?.value !== "engrave") throw new Error(`smoke test: the layer of the image is "${kindOf("image")?.value}", not an engraving`);
+  const off = revision();
+  image.querySelector<HTMLInputElement>('[data-test="enabled"]')!.click();
+  await until("the layer of the image switched on", () => revision() > off);
+  // Its shading is changed, and the core gives the new one back.
+  const shading = await until("the shading", () => find("kind-image")?.querySelector<HTMLSelectElement>('[data-test="shading"]'));
+  // A control shows what was typed at once, so the answer of the core is awaited by the revision.
+  const changed = async (what: string, control: HTMLInputElement | HTMLSelectElement, value: string) => {
+    const before = revision();
+    control.value = value;
+    control.dispatchEvent(new Event("change", { bubbles: true }));
+    await until(what, () => revision() > before);
+  };
+  await changed("the shading of the core", shading, "grey");
+  if (find("kind-image")?.querySelector<HTMLSelectElement>('[data-test="shading"]')?.value !== "grey") {
+    throw new Error("smoke test: the core did not keep the shading");
+  }
+  // The image is made 24 mm wide, and it is drawn: the canvas gets many pixels in shades of grey,
+  // which the lines of the drawing (in the colours of their layers) and the grid do not have.
+  const shades = () => {
+    const canvas = find<HTMLCanvasElement>("preview")!;
+    if (canvas.width === 0 || canvas.height === 0) throw new Error(`smoke test: the canvas is ${canvas.width} by ${canvas.height} px, in a window of ${window.innerWidth} by ${window.innerHeight}`);
+    const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+    let count = 0;
+    for (let k = 0; k < data.length; k += 4) {
+      if (data[k] === data[k + 1] && data[k] === data[k + 2] && data[k] > 20 && data[k] < 200 && data[k + 3] === 255) count += 1;
+    }
+    return count;
+  };
+  const width = await until("the width of the selected image", () => find<HTMLInputElement>("frame-width"));
+  if (find("selected-count")?.getAttribute("data-count") !== "1") throw new Error("smoke test: the imported image is not selected");
+  await changed("the wider image", width, "24");
+  await until("the image drawn in shades of grey", () => shades() > 500);
+
+  // The square is filled with lines 1 mm apart and not cut.
+  await changed("the layer that fills", kindOf("outline")!, "fill");
+  const gap = await until("the gap of the fill", () => find("kind-outline")?.querySelector<HTMLInputElement>('[data-test="gap"]'));
+  await changed("the gap of the core", gap, "1");
+  if (find("kind-outline")?.querySelector<HTMLInputElement>('[data-test="gap"]')?.value !== "1") {
+    throw new Error("smoke test: the core did not keep the gap of the fill");
+  }
+
+  // The new job: its outline runs around the image and the square and leaves the job ready, with
+  // the head at the first corner of what burns, which is the corner of the image at the origin.
+  (await until("the Prepare button", button("prepare"))).click();
+  await until("the prepared job", () => find("prepared"));
+  right.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  right.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  await until("the head away from the origin", fromOrigin("10.0", "0.0"));
+  // Every state of the job is noted, also one that lasts a moment: the outline is short.
+  const states: string[] = [];
+  const watch = new MutationObserver(() => states.push(find("job-state")?.getAttribute("data-state") ?? ""));
+  watch.observe(find("job-state")!, { attributes: true, attributeFilter: ["data-state"] });
+  (await until("the Outline button", button("outline"))).click();
+  await until("the outline run to its end", () => states.includes("Running") && states.at(-1) === "Loaded");
+  watch.disconnect();
+  if (states.includes("Finished")) throw new Error("smoke test: the outline ended the job");
+  // The first line of the engraving is half a line (0.05 mm) below the edge of the image.
+  await until("the head back at the corner of the job", () => {
+    const at = find("origin")?.textContent?.match(/(-?\d+\.\d), (-?\d+\.\d), /);
+    return at !== null && at !== undefined && Number(at[1]) === 0 && Math.abs(Number(at[2])) <= 0.1;
+  });
+  (await until("the Start button", button("start"))).click();
+  (await until("the confirmation", button("confirm"))).click();
+  await until("the end of the engraving", () => find("job-state")?.getAttribute("data-state") === "Finished", 30_000);
 
   // A machine that hangs up in the middle of a job, like a pulled cable: the panel of the machine
   // must say that it is lost, and not only the panel of the job that it failed. The fake machine

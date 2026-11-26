@@ -130,3 +130,22 @@ describe("homing", () => {
     expect(can({ ...allowed(null), connection: { type: "Disconnected" } })).toBe(false);
   });
 });
+
+describe("jogging and the way to the origin", () => {
+  it("is possible on a connected machine that is idle or jogs already, with no job running", () => {
+    const can = (s: Snapshot) => controls(s, false, false).canJog;
+    expect(can(snapshot(connected, "Idle", { type: "None" }, false))).toBe(true);
+    expect(can(snapshot(connected, "Jog"))).toBe(true);
+    for (const state of ["Run", "Hold", "Alarm", "Door", "Home"]) expect(can(snapshot(connected, state))).toBe(false);
+    expect(can(snapshot(connected, "Idle", running()))).toBe(false);
+    expect(can(snapshot({ type: "Disconnected" }, null))).toBe(false);
+  });
+
+  it("goes to the origin only when there is one, from a machine that is idle", () => {
+    const can = (s: Snapshot) => controls(s, false, false).canGoToOrigin;
+    expect(can(snapshot(connected, "Idle"))).toBe(true);
+    expect(can(snapshot(connected, "Idle", { type: "None" }, false))).toBe(false);
+    expect(can(snapshot(connected, "Jog"))).toBe(false);
+    expect(can(snapshot(connected, "Idle", running()))).toBe(false);
+  });
+});

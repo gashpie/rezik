@@ -106,3 +106,53 @@ describe("drawObjects", () => {
     ]);
   });
 });
+
+describe("an image", () => {
+  const picture: ObjectView = {
+    id: 20,
+    layer: 1,
+    transform: [2, 0, 0, 2, 10, 0],
+    bounds: [10, 0, 14, 2],
+    paths: [],
+    image: { width: 20, height: 10, width_mm: 2, height_mm: 1 },
+  };
+  const withImage = applyChange(state, {
+    reset: false, revision: 2, dirty: true, path: null, can_undo: true, can_redo: false,
+    layers: state.layers, order: [20, 10, 11, 12], changed: [picture], removed: [], created: [20],
+  });
+
+  it("is in the scene with its frame, which is drawn like a curve of its layer", () => {
+    const scene = buildScene(withImage, [], () => new FakePath());
+
+    expect(scene.images).toEqual([{ id: 20, transform: picture.transform, width_mm: 2, height_mm: 1, selected: false }]);
+    // The corners of 2 by 1 mm, twice as large and 10 mm to the right.
+    expect((scene.base[0] as FakePath).calls.slice(0, 5)).toEqual(["M10,0", "L14,0", "L14,2", "L10,2", "Z"]);
+    expect(buildScene(withImage, [20], () => new FakePath()).images[0].selected).toBe(true);
+  });
+
+  it("is drawn under the curves, a selected one with the matrix of the gesture, and one not loaded yet is left out", () => {
+    const calls: string[] = [];
+    const ctx = {
+      strokeStyle: "",
+      lineWidth: 0,
+      imageSmoothingEnabled: true,
+      stroke: () => calls.push("stroke"),
+      save: () => calls.push("save"),
+      restore: () => calls.push("restore"),
+      transform: (...m: number[]) => calls.push(`transform ${m.join(",")}`),
+      drawImage: (image: unknown, ...at: number[]) => calls.push(`image ${String(image)} ${at.join(",")}`),
+    };
+    const live = [1, 0, 0, 1, 5, 0] as [number, number, number, number, number, number];
+
+    drawObjects(ctx, buildScene(withImage, [], () => new FakePath()), live, 2, new Map([[20, "bitmap" as unknown as CanvasImageSource]]));
+    expect(calls.slice(0, 5)).toEqual(["save", "transform 2,0,0,2,10,0", "image bitmap 0,0,2,1", "restore", "stroke"]);
+
+    calls.length = 0;
+    drawObjects(ctx, buildScene(withImage, [20], () => new FakePath()), live, 2, new Map([[20, "bitmap" as unknown as CanvasImageSource]]));
+    expect(calls.slice(0, 5)).toEqual(["save", "transform 1,0,0,1,5,0", "transform 2,0,0,2,10,0", "image bitmap 0,0,2,1", "restore"]);
+
+    calls.length = 0;
+    drawObjects(ctx, buildScene(withImage, [], () => new FakePath()), live, 2, new Map());
+    expect(calls.some((c) => c.startsWith("image"))).toBe(false);
+  });
+});

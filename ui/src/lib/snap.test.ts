@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Box } from "./matrix";
-import { snapMove, snapPoint } from "./snap";
+import { snapMove, snapPoint, snapResize, type Grid } from "./snap";
 
 const moving: Box = [0, 0, 10, 10];
 const other: Box = [30, 50, 40, 60];
@@ -43,5 +43,34 @@ describe("snapPoint", () => {
     expect(snapPoint([29.7, 60.8], [other], off, 1)).toEqual([30, 60]);
     expect(snapPoint([29.7, 61.2], [other], off, 1)).toEqual([30, 61.2]);
     expect(snapPoint([12.3, 18.9], [], off, 3)).toEqual([12.3, 18.9]);
+  });
+});
+
+describe("snapResize", () => {
+  const other: Box = [100, 100, 140, 120];
+  const grid: Grid = { size: 10, snap: true };
+
+  it("brings a dragged corner onto the edges and centres of other objects, and shows the lines", () => {
+    // 1 mm from the left edge (100) and 0.5 mm from the centre line (110) of the other object.
+    const snapped = snapResize("se", [99, 110.5], [other], null, 2);
+
+    expect(snapped.to).toEqual([100, 110]);
+    expect(snapped.guides).toEqual({ x: [100], y: [110] });
+  });
+
+  it("brings it onto the grid when no object is near, and leaves it when nothing is", () => {
+    expect(snapResize("se", [31, 58.5], [other], grid, 2).to).toEqual([30, 60]);
+    expect(snapResize("se", [31, 58.5], [other], grid, 2).guides).toEqual({ x: [], y: [] });
+    expect(snapResize("se", [34, 55], [other], grid, 2).to).toEqual([34, 55]);
+    expect(snapResize("se", [31, 58.5], [other], null, 2).to).toEqual([31, 58.5]);
+  });
+
+  it("snaps an edge only in the direction that the edge moves", () => {
+    // The handle of the right edge moves in x; y is where the pointer happens to be.
+    expect(snapResize("e", [99, 119], [other], grid, 2)).toEqual({ to: [100, 119], guides: { x: [100], y: [] } });
+    expect(snapResize("w", [99, 119], [other], grid, 2).to).toEqual([100, 119]);
+    expect(snapResize("n", [99, 119], [other], grid, 2)).toEqual({ to: [99, 120], guides: { x: [], y: [120] } });
+    expect(snapResize("s", [99, 119], [other], grid, 2).to).toEqual([99, 120]);
+    expect(snapResize("nw", [99, 119], [other], grid, 2).to).toEqual([100, 120]);
   });
 });

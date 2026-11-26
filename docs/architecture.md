@@ -189,6 +189,14 @@ Names are working names.
   origin (top-left corner) of the drawing, marked by a cross in the preview. An upload is answered with
   `Uploaded { lines }`, because the state need not change (the same job again). The smoke test
   works the real interface through the DOM (`ui/src/smoke.ts`).
+- **An image in the UI.** The answers of the core carry only the size of an image; its pixels are
+  asked for once (`doc.image`, as bytes) and kept as a small canvas that is drawn with the matrix
+  of the object, under every curve. The frame of an image is drawn like a curve of its layer.
+- **Holding an arrow of the jog panel** sends a step again and again and a jog cancel when it is
+  let go; a click sends one step, which runs to its end.
+- **The window is never smaller than 960 by 600 px**, below which the canvas has no room next to
+  the panels. The smoke test checks that an imported image is drawn, by the shades of grey that it
+  puts on the canvas.
 - **The driver adapts to the firmware version the machine reports.** It never
   guesses; when unsure it asks or picks the most careful mode.
 - **Jogging uses `$J`.** Releasing the button cancels the move (`0x85`). A jog of the client is in

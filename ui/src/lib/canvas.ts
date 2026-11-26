@@ -1,6 +1,6 @@
 // What the editor draws, apart from the components: the paths of a document split into the
 // selected objects and the others, the step of the grid and the marks of the rulers.
-import { objectsInOrder, type DocumentState, type LayerView } from "./document";
+import { objectsInOrder, type DocumentState, type LayerView, type PathView } from "./document";
 import { apply, type Matrix } from "./matrix";
 import type { PathLike } from "./preview";
 
@@ -10,6 +10,16 @@ export interface Scene {
   base: PathLike[];
   /** Per layer, the selected objects, drawn with the matrix of a gesture while the mouse is down. */
   selected: PathLike[];
+  /** The images, in the order of drawing. Their frames are in the paths of their layers. */
+  images: SceneImage[];
+}
+
+export interface SceneImage {
+  id: number;
+  transform: Matrix;
+  width_mm: number;
+  height_mm: number;
+  selected: boolean;
 }
 
 /** The two sets of paths, one path per layer in each, in the coordinates of the drawing. */
@@ -18,11 +28,21 @@ export function buildScene(state: DocumentState, selection: number[], newPath: (
   const base = state.layers.map(() => newPath());
   const selected = state.layers.map(() => newPath());
   const index = new Map(state.layers.map((layer, k) => [layer.id, k]));
+  const images: SceneImage[] = [];
   for (const object of objectsInOrder(state)) {
     const k = index.get(object.layer);
     if (k === undefined) continue;
     const target = chosen.has(object.id) ? selected[k] : base[k];
-    for (const path of object.paths) {
+    // An image has no curve: its frame is drawn in the colour of its layer.
+    const { image } = object;
+    const frame: PathView[] = image
+      ? [{ points: [[0, 0], [image.width_mm, 0], [image.width_mm, image.height_mm], [0, image.height_mm]], closed: true }]
+      : [];
+    if (image) {
+      const { width_mm, height_mm } = image;
+      images.push({ id: object.id, transform: object.transform, width_mm, height_mm, selected: chosen.has(object.id) });
+    }
+    for (const path of [...frame, ...object.paths]) {
       path.points.forEach((point, i) => {
         const [x, y] = apply(object.transform, point);
         if (i === 0) target.moveTo(x, y);
@@ -31,7 +51,7 @@ export function buildScene(state: DocumentState, selection: number[], newPath: (
       if (path.closed) target.closePath();
     }
   }
-  return { layers: state.layers, base, selected };
+  return { layers: state.layers, base, selected, images };
 }
 
 /** The fewest px between two lines of the grid. */
@@ -79,13 +99,29 @@ export interface Context {
   save(): void;
   restore(): void;
   transform(a: number, b: number, c: number, d: number, e: number, f: number): void;
+  imageSmoothingEnabled?: boolean;
+  drawImage?(image: CanvasImageSource, x: number, y: number, width: number, height: number): void;
 }
 
 /**
- * Draws the objects: the cached paths of the others, then the selected ones with the matrix of a
- * gesture on top. The canvas has the view already, `scale` px per mm. A layer that is off is grey.
+ * Draws the objects: the images that are loaded, the cached paths of the others, then the selected
+ * ones with the matrix of a gesture on top. The canvas has the view already, `scale` px per mm. A layer that is off is grey.
  */
-export function drawObjects(ctx: Context, scene: Scene, live: Matrix, scale: number): void {
+export function drawObjects(
+  ctx: Context, scene: Scene, live: Matrix, scale: number, bitmaps: Map<number, CanvasImageSource> = new Map(),
+): void {
+  // The images first, under every curve; each pixel as a square, as the laser burns it.
+  ctx.imageSmoothingEnabled = false;
+  for (const image of scene.images) {
+    const bitmap = bitmaps.get(image.id);
+    if (bitmap === undefined || ctx.drawImage === undefined) continue;
+    ctx.save();
+    if (image.selected) ctx.transform(live[0], live[1], live[2], live[3], live[4], live[5]);
+    const m = image.transform;
+    ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5]);
+    ctx.drawImage(bitmap, 0, 0, image.width_mm, image.height_mm);
+    ctx.restore();
+  }
   ctx.lineWidth = 1 / scale;
   scene.layers.forEach((layer, k) => {
     ctx.strokeStyle = layer.cut.enabled ? layer.color : OFF_COLOR;
