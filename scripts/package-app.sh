@@ -10,12 +10,12 @@ cd "$root"
 (cd ui && npm ci >&2 && npm run build >&2)
 cargo build --release --manifest-path ui/src-tauri/Cargo.toml >&2
 
-name="vojeto-app-$(uname -m)"
+name="rezik-app-$(uname -m)"
 rm -rf "target/app/$name" "target/app/$name.tar.gz"
 mkdir -p "target/app/$name/samples"
-cp ui/src-tauri/target/release/vojeto-app "target/app/$name/"
+cp ui/src-tauri/target/release/rezik-app "target/app/$name/"
 cp scripts/check-app.sh "target/app/$name/"
-cp docs/acceptance/vojeto.example.toml docs/acceptance/m2-first-cut.md docs/acceptance/m4-laser.md "target/app/$name/"
+cp docs/acceptance/rezik.example.toml docs/acceptance/m2-first-cut.md docs/acceptance/m4-laser.md "target/app/$name/"
 cp docs/acceptance/samples/* "target/app/$name/samples/"
 tar -C target/app -czf "target/app/$name.tar.gz" "$name"
 echo "$root/target/app/$name.tar.gz"

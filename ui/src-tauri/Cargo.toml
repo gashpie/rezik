@@ -1,5 +1,5 @@
 [package]
-name = "vojeto-app"
+name = "rezik-app"
 version = "0.0.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
@@ -10,7 +10,7 @@ publish = false
 [workspace]
 
 [lib]
-name = "vojeto_app_lib"
+name = "rezik_app_lib"
 
 [features]
 # Load the page from the files built into the program. Without it a debug build loads

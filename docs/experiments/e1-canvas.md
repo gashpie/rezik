@@ -11,7 +11,7 @@ If it fails, the browser becomes the main client and Tauri only starts the serve
 ## What was measured
 
 The page of the application (`ui/src/Bench.svelte`, `ui/src/bench/`) draws a synthetic scene
-through a scripted movement and times the frames. Run it with `VOJETO_MODE=bench:N:flush` (N
+through a scripted movement and times the frames. Run it with `REZIK_MODE=bench:N:flush` (N
 seconds per phase, `:flush` as explained below) on the built application, or press the button of
 the page.
 

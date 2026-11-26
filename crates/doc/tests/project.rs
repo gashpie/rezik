@@ -69,7 +69,7 @@ fn the_file_says_what_it_is_and_its_version_first() {
     let text = project::save(&drawing());
 
     assert!(
-        text.starts_with("{\n  \"format\": \"vojeto-project\",\n  \"version\": 2,"),
+        text.starts_with("{\n  \"format\": \"rezik-project\",\n  \"version\": 2,"),
         "{text}"
     );
     assert!(text.ends_with('\n'));
@@ -95,7 +95,7 @@ fn a_file_that_is_not_a_project_or_is_damaged_is_refused() {
         ("{}".to_string(), "not a project"),
         ("not json".to_string(), "not a project"),
         (
-            with(|t| t.replace("vojeto-project", "something-else")),
+            with(|t| t.replace("rezik-project", "something-else")),
             "not a project",
         ),
         (
@@ -137,7 +137,7 @@ fn a_file_with_an_id_twice_is_refused() {
 
 /// A project as version 1 of the format wrote it, before images and kinds of layers.
 const VERSION_1: &str = r##"{
-  "format": "vojeto-project",
+  "format": "rezik-project",
   "version": 1,
   "layers": [
     { "id": 1, "name": "cut", "color": "#1f77b4",
@@ -158,6 +158,20 @@ fn a_project_of_version_1_still_opens_and_its_layers_cut() {
     assert_eq!(document.objects[0].paths.len(), 1);
     // Saved again, it is of the version of today.
     assert!(project::save(&document).contains("\"version\": 2,"));
+}
+
+#[test]
+fn a_project_saved_under_the_old_name_of_the_program_still_opens() {
+    let old = VERSION_1.replace("rezik-project", "vojeto-project");
+    assert_ne!(old, VERSION_1);
+
+    let document = project::load(&old).unwrap();
+
+    assert_eq!(document.objects[0].paths.len(), 1);
+    // Saved again, it has the name of today.
+    assert!(project::save(&document).contains("\"format\": \"rezik-project\""));
+    // Any other name is still not a project.
+    assert!(project::load(&VERSION_1.replace("rezik-project", "other-project")).is_err());
 }
 
 fn with_image() -> Document {

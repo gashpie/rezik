@@ -1,10 +1,10 @@
-# Vojeto: architecture and decisions
+# Rezik: architecture and decisions
 
 This file holds what cannot be read from the code: decisions already made,
 constraints of the target machines and the order of work. Milestone details
 live in `docs/milestones/`.
 
-"Vojeto" is Esperanto for "small path", from *vojo* (way). It refers to the toolpath.
+"Rezik" is Esperanto for "small path", from *vojo* (way). It refers to the toolpath.
 
 ## What it is
 
@@ -112,8 +112,8 @@ Names are working names.
   is one step of undo: the UI draws the gesture on its own and sends the command when it ends.
 - **Curves are divided into segments only after the matrix is applied**, so that the tolerance of
   0.01 mm holds for an object at any size. The order of the layers is the order of cutting.
-- **A project is one JSON file** (`"format": "vojeto-project"`, with a version) with the layers and
-  the objects, curves as SVG path data. The machine profile is not in it; it is in `vojeto.toml`.
+- **A project is one JSON file** (`"format": "rezik-project"`, with a version) with the layers and
+  the objects, curves as SVG path data. The machine profile is not in it; it is in `rezik.toml`.
 - **One core-call layer in the UI.** Behind it can be Tauri or WebAssembly, so the
   same UI can run in a browser. It is `ui/src/lib/core.ts`, the only file that imports
   Tauri; a test guards that.
@@ -159,9 +159,9 @@ Names are working names.
   offered and accepted only when the configuration says `fake = true`.
 - **The desktop application embeds the server** (`ui/src-tauri`): it starts it on a free port of
   the loopback address and tells the UI where it is (`server.address`). The configuration is
-  `VOJETO_CONFIG` or `vojeto.toml` in the configuration folder of the application, and a file
+  `REZIK_CONFIG` or `rezik.toml` in the configuration folder of the application, and a file
   with a mistake stops the application, because a calibration that is ignored cuts the wrong
-  size. In a test mode (`VOJETO_MODE`) the machine is always a fake one. `ui/src/lib/server.ts` is
+  size. In a test mode (`REZIK_MODE`) the machine is always a fake one. `ui/src/lib/server.ts` is
   the only place that opens a WebSocket, and a test guards it.
 - **The editor lives in the shell** (`ui/src-tauri/src/session.rs`, milestone 3): one open project,
   its history, its path and whether it is saved. The UI changes it only with the core commands
@@ -179,7 +179,7 @@ Names are working names.
   selected and one for the selected ones, made again only when the document or the selection
   changes. While the mouse is down the selected ones are drawn with the matrix of the gesture,
   and the command goes to the core when it is let go (`ui/src/lib/canvas.ts`). With 10,000 paths
-  and 100 of them dragged it draws at the rate of the screen (`VOJETO_MODE=bench-editor`).
+  and 100 of them dragged it draws at the rate of the screen (`REZIK_MODE=bench-editor`).
 - **The UI of the first cut** keeps its logic out of the components, in modules that are tested
   without a DOM: `lib/controls.ts` is the one place that decides what may be pressed (Start only
   for a connected machine that is idle, with a job that was prepared from what is on the screen),
@@ -305,7 +305,9 @@ On Linux Tauri links the system GTK 3 and WebKitGTK (LGPL) dynamically.
 | 8 | Standalone server and browser client |
 | 9 | Nesting and material library |
 
+The project was called Vojeto until 2026-11-26, when another public project of that name was found
+(`docs/name-check.md`). Projects saved under the old name still open.
+
 ## Open decisions
 
-- The name Vojeto: another public project of that name exists, see `docs/name-check.md`. The maintainer decides in milestone 5.
 - Plain HTTP or a server certificate for the browser client. Decided at the start of milestone 8.

@@ -20,11 +20,11 @@ jobs:
       # The archive is tried as it is going to be used: unpacked, with nothing but its own files.
       - run: |
           mkdir /tmp/unpacked
-          tar -C /tmp/unpacked -xzf target/app/vojeto-app-x86_64.tar.gz
-          cd /tmp/unpacked/vojeto-app-x86_64
+          tar -C /tmp/unpacked -xzf target/app/rezik-app-x86_64.tar.gz
+          cd /tmp/unpacked/rezik-app-x86_64
           ./check-app.sh /nonexistent-port || true
-          dbus-run-session -- env VOJETO_MODE=smoke timeout 120 xvfb-run -a ./vojeto-app
+          dbus-run-session -- env REZIK_MODE=smoke timeout 120 xvfb-run -a ./rezik-app
       - uses: actions/upload-artifact@v4
         with:
-          name: vojeto-app-x86_64
-          path: target/app/vojeto-app-x86_64.tar.gz
+          name: rezik-app-x86_64
+          path: target/app/rezik-app-x86_64.tar.gz

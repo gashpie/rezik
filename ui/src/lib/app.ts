@@ -323,7 +323,7 @@ export const setOrigin = () => command("SetOrigin", "canSetOrigin");
 const DIALOG_TEXTS = [
   "Open project",
   "Save project",
-  "Vojeto project",
+  "Rezik project",
   "The project has changes that are not saved. Throw them away?",
   "Changes that are not saved",
   "Throw away",

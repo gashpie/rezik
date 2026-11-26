@@ -1,6 +1,6 @@
 // The smoke test of the desktop application: it works the real user interface, as a user would,
 // from opening a drawing to the end of a job on a fake machine. It runs only when the shell says
-// `VOJETO_MODE=smoke`, and any failure ends the process with a code that CI sees.
+// `REZIK_MODE=smoke`, and any failure ends the process with a code that CI sees.
 
 /** The drawing of the test: a square of 10 mm on the layer `outline`, like the sample of the core. */
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="20mm" height="20mm" viewBox="0 0 20 20">

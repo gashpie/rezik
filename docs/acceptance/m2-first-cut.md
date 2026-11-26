@@ -34,14 +34,14 @@ switches, no air assist, `$30=1000`, `$32=1` (laser mode), a table of 810 × 460
 3. `./check-app.sh /dev/ttyUSB1` (or the port you have). It only looks, and says what is missing. Solve every
    `PROBLEM` and run it again until it says "Everything is in order." The usual ones: `sudo pacman -S
    webkit2gtk-4.1 gtk3`, and `sudo usermod -aG uucp $USER` followed by a new login for the serial port.
-4. `mkdir -p ~/.config/org.vojeto.app && cp vojeto.example.toml ~/.config/org.vojeto.app/vojeto.toml`, and
+4. `mkdir -p ~/.config/org.rezik.app && cp rezik.example.toml ~/.config/org.rezik.app/rezik.toml`, and
    put your port in it.
-5. `./vojeto-app`. The window of Vojeto opens.
+5. `./rezik-app`. The window of Rezik opens.
 
 Record: problems met and how they were solved: the window of WebKitGTK could not draw on the NVIDIA card
 (`KMS: DRM_IOCTL_MODE_CREATE_DUMB failed`, `Failed to create GBM buffer of size 1000x700`). Solved with
 `WEBKIT_DISABLE_DMABUF_RENDERER=1`, which the `run.sh` on the laser computer now sets. The configuration was
-passed with `VOJETO_CONFIG` from the folder of the archive instead of `~/.config`.
+passed with `REZIK_CONFIG` from the folder of the archive instead of `~/.config`.
 
 ## 3. Connecting without a move
 
@@ -174,7 +174,7 @@ two cuts of this part, on the right and on the left of the table, were looked at
 
 ## 10. Finish
 
-- The final `vojeto.toml` (its settings without the comments, read from the laser computer):
+- The final `rezik.toml` (its settings without the comments, read from the laser computer):
 
   ```toml
   [machine]

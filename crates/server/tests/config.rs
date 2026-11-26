@@ -57,10 +57,10 @@ fn a_misspelled_key_is_an_error_and_not_silently_ignored() {
 
 #[test]
 fn a_file_that_is_not_there_is_an_error() {
-    let error = Config::load(std::path::Path::new("/nonexistent/vojeto.toml")).unwrap_err();
+    let error = Config::load(std::path::Path::new("/nonexistent/rezik.toml")).unwrap_err();
 
     assert!(
-        error.to_string().contains("/nonexistent/vojeto.toml"),
+        error.to_string().contains("/nonexistent/rezik.toml"),
         "{error}"
     );
 }
@@ -73,7 +73,7 @@ fn a_misspelled_key_of_the_profile_is_an_error_too() {
 
 fn example() -> String {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../docs/acceptance/vojeto.example.toml");
+        .join("../../docs/acceptance/rezik.example.toml");
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 

@@ -1,4 +1,4 @@
-# The name Vojeto: what else uses it
+# The name of the project: from Vojeto to Rezik
 
 Checked on 2026-11-26, before the first public release (milestone 5, P1). The decision belongs to
 the maintainer.
@@ -31,4 +31,26 @@ web searches and on aggregators only, so it does not prove that no mark exists.
 
 ## Decision
 
-Open. Recorded here when the maintainer has decided.
+On 2026-11-26 the maintainer decided to **change the name**, and proposed **Rezik**, from the Slovak
+"rezať" (to cut). It was checked the same day, the same way:
+
+| Where | What |
+| --- | --- |
+| GitHub repositories | 49 with "rezik" in the name, all personal and tiny (the largest has 2 stars); no software project called Rezik was found. |
+| GitHub, user `rezik` | A personal account of 2014 with no public repository, so an organisation `rezik` cannot be made; the project needs another name there (the repository `rezik` under the maintainer's account is possible). |
+| `rezik.com`, `rezik.net` | Registered by somebody else. |
+| `rezik.org`, `.app`, `.dev`, `.io`, `.eu` | Not registered. `.sk`, `.cz`, `.pl` do not resolve. |
+| crates.io, npm, PyPI | The name is free. |
+| Trademarks | One web search found no mark "Rezik"; the nearest are "Rezify", "Rezio", "Rezzie" and "Rezku", all for other software. The official registers were not searched, as above. |
+
+Other names that were free everywhere they were looked for, in case they are needed: Frezilo, Tajlilo,
+Strihlo, Lumfrezo.
+
+What the change did: the program, its binary (`rezik-app`), the identifier (`org.rezik.app`), the
+configuration file (`rezik.toml`), the variables (`REZIK_MODE`, `REZIK_CONFIG`) and the project files
+(`.rezik`, the format `rezik-project`) have the new name. A project saved under the old name
+(`.vojeto`, `vojeto-project`) still opens. The records of earlier milestones were renamed with the rest,
+except the run logs of the experiments.
+
+Left to the maintainer: renaming the repository on GitHub, and the configuration on the laser
+computer (`~/.config/org.vojeto.app/vojeto.toml` and `run.sh` with `VOJETO_CONFIG` are not read any more).

@@ -87,17 +87,17 @@ pub fn dispatch_bytes(command: &str, args: Value) -> Result<Vec<u8>, String> {
     }
 }
 
-/// The mode the shell runs in, from `VOJETO_MODE`: `smoke` (the test of CI), `bench` or
+/// The mode the shell runs in, from `REZIK_MODE`: `smoke` (the test of CI), `bench` or
 /// `bench:N` (the canvas experiment, N seconds per phase). Without it the UI does nothing special.
 pub fn mode() -> Option<String> {
-    std::env::var("VOJETO_MODE")
+    std::env::var("REZIK_MODE")
         .ok()
         .filter(|mode| !mode.is_empty())
 }
 
 /// Where a test mode saves and opens its project, as if the user had chosen it.
 pub fn test_project_path() -> PathBuf {
-    std::env::temp_dir().join(format!("vojeto-test-{}.vojeto", std::process::id()))
+    std::env::temp_dir().join(format!("rezik-test-{}.rezik", std::process::id()))
 }
 
 /// The answers of a test mode: always the same file, and work may be thrown away.
@@ -119,7 +119,9 @@ impl Dialogs for TestDialogs {
 /// run on the main thread.
 struct NativeDialogs(tauri::AppHandle);
 
-const EXTENSION: &str = "vojeto";
+const EXTENSION: &str = "rezik";
+/// Projects saved before the project was renamed.
+const OLD_EXTENSION: &str = "vojeto";
 
 impl Dialogs for NativeDialogs {
     fn open_path(&self) -> Option<PathBuf> {
@@ -127,7 +129,7 @@ impl Dialogs for NativeDialogs {
             .dialog()
             .file()
             .set_title(text("Open project"))
-            .add_filter(text("Vojeto project"), &[EXTENSION])
+            .add_filter(text("Rezik project"), &[EXTENSION, OLD_EXTENSION])
             .blocking_pick_file()
             .and_then(|path| path.into_path().ok())
     }
@@ -138,7 +140,7 @@ impl Dialogs for NativeDialogs {
             .dialog()
             .file()
             .set_title(text("Save project"))
-            .add_filter(text("Vojeto project"), &[EXTENSION]);
+            .add_filter(text("Rezik project"), &[EXTENSION]);
         match suggested {
             Some(path) => {
                 if let Some(dir) = path.parent() {

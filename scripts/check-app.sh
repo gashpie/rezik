@@ -1,5 +1,5 @@
 #!/bin/sh
-# Looks at this computer and says what the first test of Vojeto on the laser needs. It only reads:
+# Looks at this computer and says what the first test of Rezik on the laser needs. It only reads:
 # it changes nothing and opens no serial port.
 #
 # Usage: ./check-app.sh [PORT]        (default /dev/ttyUSB1)
@@ -15,10 +15,10 @@ problem() {
 echo "system   $(uname -srm)"
 echo "glibc    $(ldd --version 2>&1 | head -1)"
 
-if [ ! -x ./vojeto-app ]; then
-	problem "./vojeto-app is not here or not executable"
+if [ ! -x ./rezik-app ]; then
+	problem "./rezik-app is not here or not executable"
 else
-	missing=$(ldd ./vojeto-app 2>&1 | grep "not found")
+	missing=$(ldd ./rezik-app 2>&1 | grep "not found")
 	if [ -n "$missing" ]; then
 		echo "$missing"
 		problem "the application needs more than this computer has. On Arch and Manjaro: sudo pacman -S webkit2gtk-4.1 gtk3"
@@ -45,11 +45,11 @@ else
 	fi
 fi
 
-config=${VOJETO_CONFIG:-$HOME/.config/org.vojeto.app/vojeto.toml}
+config=${REZIK_CONFIG:-$HOME/.config/org.rezik.app/rezik.toml}
 if [ -f "$config" ]; then
 	echo "config     $config"
 else
-	problem "there is no configuration in $config. Copy the example: mkdir -p $(dirname "$config") && cp vojeto.example.toml $config"
+	problem "there is no configuration in $config. Copy the example: mkdir -p $(dirname "$config") && cp rezik.example.toml $config"
 fi
 
 if [ "$problems" -eq 0 ]; then

@@ -32,22 +32,22 @@ fn build_config(file: Option<&str>, test_mode: bool) -> Result<Config, String> {
     Ok(config)
 }
 
-/// `VOJETO_CONFIG`, or `vojeto.toml` in the configuration folder of the application.
+/// `REZIK_CONFIG`, or `rezik.toml` in the configuration folder of the application.
 fn config_path(app: &tauri::App) -> Option<PathBuf> {
-    std::env::var_os("VOJETO_CONFIG")
+    std::env::var_os("REZIK_CONFIG")
         .map(PathBuf::from)
         .or_else(|| {
             app.path()
                 .app_config_dir()
                 .ok()
-                .map(|dir| dir.join("vojeto.toml"))
+                .map(|dir| dir.join("rezik.toml"))
         })
 }
 
-/// Reads the file if it exists (a missing default file is no mistake, a missing `VOJETO_CONFIG`
+/// Reads the file if it exists (a missing default file is no mistake, a missing `REZIK_CONFIG`
 /// is) and starts the server on a free port of the loopback address.
 fn start_server(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    let explicit = std::env::var_os("VOJETO_CONFIG").is_some();
+    let explicit = std::env::var_os("REZIK_CONFIG").is_some();
     let text = match config_path(app) {
         Some(path) if explicit || path.exists() => {
             Some(std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?)
@@ -100,7 +100,7 @@ pub fn run() {
             commands::core_call_bytes
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Vojeto");
+        .expect("error while running Rezik");
 }
 
 #[cfg(test)]

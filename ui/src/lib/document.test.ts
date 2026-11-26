@@ -62,9 +62,9 @@ describe("applyChange", () => {
   });
 
   it("takes the flags of the history and of saving", () => {
-    const state = applyChange(null, change({ reset: true, dirty: false, path: "/tmp/a.vojeto", can_undo: false, can_redo: true }));
+    const state = applyChange(null, change({ reset: true, dirty: false, path: "/tmp/a.rezik", can_undo: false, can_redo: true }));
 
-    expect([state.dirty, state.path, state.canUndo, state.canRedo]).toEqual([false, "/tmp/a.vojeto", false, true]);
+    expect([state.dirty, state.path, state.canUndo, state.canRedo]).toEqual([false, "/tmp/a.rezik", false, true]);
   });
 });
 

@@ -609,7 +609,7 @@ impl Session {
             return Ok(json!({ CANCELLED: true }));
         };
         // Written next to it first and then renamed, so that a failure never leaves half a file.
-        let partial = path.with_extension("vojeto.partial");
+        let partial = path.with_extension("rezik.partial");
         std::fs::write(&partial, project::save(self.document()))
             .and_then(|()| std::fs::rename(&partial, &path))
             .map_err(|e| format!("{}: {e}", path.display()))?;
@@ -681,10 +681,10 @@ mod tests {
 
     fn temp(name: &str) -> PathBuf {
         let dir =
-            std::env::temp_dir().join(format!("vojeto-session-{}-{name}", std::process::id()));
+            std::env::temp_dir().join(format!("rezik-session-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        dir.join("project.vojeto")
+        dir.join("project.rezik")
     }
 
     fn ids(value: &Value, key: &str) -> Vec<u64> {
@@ -1029,7 +1029,7 @@ mod tests {
         assert_eq!(opened["dirty"], false);
         assert_eq!(other.document(), &document);
         assert!(
-            !path.with_extension("vojeto.partial").exists(),
+            !path.with_extension("rezik.partial").exists(),
             "nothing is left beside it"
         );
     }

@@ -19,7 +19,7 @@ async function runSmoke(): Promise<number> {
   }
 }
 
-/** The measurement of the editor of milestone 3 (`VOJETO_MODE=bench-editor` or `bench-editor:N`, N seconds). */
+/** The measurement of the editor of milestone 3 (`REZIK_MODE=bench-editor` or `bench-editor:N`, N seconds). */
 async function benchEditor(seconds: number): Promise<number> {
   try {
     const { report, passed } = await runEditorBench(seconds);
@@ -43,7 +43,7 @@ async function bench(secondsPerPhase: number, flush: boolean): Promise<number> {
   }
 }
 
-// The shell says in which mode it runs (`VOJETO_MODE`). Without a mode nothing happens here.
+// The shell says in which mode it runs (`REZIK_MODE`). Without a mode nothing happens here.
 call<string | null>("app.mode")
   .catch(() => null)
   .then(async (mode) => {

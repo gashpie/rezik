@@ -195,7 +195,7 @@ const pad = (text: string | number, width: number) => String(text).padEnd(width)
 export function formatReport(result: BenchResult): string {
   const { environment: env, rows, verdict } = result;
   const lines = [
-    "Vojeto E1 canvas benchmark",
+    "Rezik E1 canvas benchmark",
     `user agent: ${env.userAgent}`,
     `canvas: ${env.canvas} px, devicePixelRatio ${env.devicePixelRatio}, display about ${env.refreshHz.toFixed(0)} Hz`,
     `seconds per phase: ${env.secondsPerPhase}, frame flush: ${env.flush ? "yes" : "no"}`,

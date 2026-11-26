@@ -38,7 +38,7 @@ pub fn start(name: &str) -> Sim {
 /// Like [`start`], with the program given. It is called with the arguments of grbl-sim.
 fn start_program(name: &str, sim: &str) -> Sim {
     // The simulator keeps its settings in EEPROM.DAT in the working directory.
-    let dir = std::env::temp_dir().join(format!("vojeto-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("rezik-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     let link = dir.join("tty");
@@ -77,7 +77,7 @@ mod tests {
     #[ignore = "needs socat"]
     fn nothing_of_the_simulator_is_left_when_it_is_dropped() {
         // A program that stands in for grbl-sim and says which process it is.
-        let dir = std::env::temp_dir().join(format!("vojeto-sim-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rezik-sim-test-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let pid_file = dir.join("pid");
         let program = dir.join("fake-sim.sh");

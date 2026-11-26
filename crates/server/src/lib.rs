@@ -80,7 +80,7 @@ async fn ports(config: &Config) -> Vec<String> {
 async fn session(mut socket: WebSocket, shared: Shared) {
     let hello = ServerMessage::Hello {
         protocol: PROTOCOL_VERSION,
-        server: format!("vojeto {}", env!("CARGO_PKG_VERSION")),
+        server: format!("rezik {}", env!("CARGO_PKG_VERSION")),
     };
     let mut state = shared.hub.state.clone();
     let mut errors = shared.hub.errors.subscribe();

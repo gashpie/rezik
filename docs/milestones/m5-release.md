@@ -2,7 +2,7 @@
 
 ## Goal
 
-A stranger with a diode laser on GRBL downloads Vojeto 0.1.0, installs it, sets up the machine
+A stranger with a diode laser on GRBL downloads Rezik 0.1.0, installs it, sets up the machine
 without editing a file, and cuts a first drawing by following the guide.
 
 ## Done when
@@ -20,7 +20,7 @@ without editing a file, and cuts a first drawing by following the guide.
   2026-11-26). The rule "no GPL dependencies" stays for good. The packages carry a list of the
   licences of the dependencies.
 - **The settings of the machine belong to the server.** The UI reads and changes them through the
-  protocol only (version 3 of the protocol), and the server writes them into the same `vojeto.toml`
+  protocol only (version 3 of the protocol), and the server writes them into the same `rezik.toml`
   that it read. Comments written by hand are lost when the application saves; the head of the file
   says so. Editing the file by hand still works.
 - **The calibration guide** cuts a test pattern (a mark of orientation and a rectangle of
@@ -46,14 +46,16 @@ Tick a package when its check passes.
 
 - [x] `LICENSE-MIT`, `LICENSE-APACHE`, the `license` fields of every `Cargo.toml` and of
       `ui/package.json`, and the decision in `docs/architecture.md`.
-- [ ] The name Vojeto is checked on GitHub, as a domain and for trademarks (EUIPO, the Slovak office,
+- [x] The name Rezik is checked on GitHub, as a domain and for trademarks (EUIPO, the Slovak office,
       USPTO), with a record in `docs/`. A collision stops the package: the maintainer decides.
+      (The check found another Vojeto, and the maintainer renamed the project to Rezik: `docs/name-check.md`.
+      The official trademark registers were not searched; that is left to the maintainer.)
 - Verified by: a test that every package of both workspaces states the licence; the maintainer reads
   the record of the name.
 
 ### P2: The settings of the machine
 
-- [ ] Messages of the protocol to read and to change the settings, saved into `vojeto.toml`.
+- [ ] Messages of the protocol to read and to change the settings, saved into `rezik.toml`.
 - [ ] A window in the application: the directions of the axes, the scale, the full power, the speed
       of jogging, homing, the port and its speed.
 - [ ] A change is possible only while no job runs, and it drops a prepared job, because its G-code

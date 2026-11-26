@@ -44,11 +44,11 @@ fn every_message_of_the_client_has_a_fixed_shape() {
 fn every_message_of_the_server_has_a_fixed_shape() {
     let hello = ServerMessage::Hello {
         protocol: PROTOCOL_VERSION,
-        server: "vojeto 0.0.0".to_string(),
+        server: "rezik 0.0.0".to_string(),
     };
     assert_eq!(
         json(&hello),
-        r#"{"type":"Hello","protocol":2,"server":"vojeto 0.0.0"}"#
+        r#"{"type":"Hello","protocol":2,"server":"rezik 0.0.0"}"#
     );
 
     let ports = ServerMessage::Ports {

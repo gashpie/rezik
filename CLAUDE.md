@@ -1,4 +1,4 @@
-# Vojeto
+# Rezik
 
 Cross-platform application for preparing and sending jobs to a cutting plotter,
 a diode laser and a CNC mill. Rust core, Svelte UI, Tauri 2 desktop shell.
@@ -27,11 +27,11 @@ a diode laser and a CNC mill. Rust core, Svelte UI, Tauri 2 desktop shell.
 - Desktop shell (its own Cargo workspace in `ui/src-tauri`, so `--workspace` does not build it):
   `cargo test --manifest-path ui/src-tauri/Cargo.toml`
 - Application for another computer (release build and archive): `scripts/package-app.sh`; the same as a manual CI run: `gh workflow run package.yml`
-- Measurement of the editor (10,000 paths, 100 dragged, at least 30 fps): `VOJETO_MODE=bench-editor:5 xvfb-run -a ui/src-tauri/target/debug/vojeto-app`
+- Measurement of the editor (10,000 paths, 100 dragged, at least 30 fps): `REZIK_MODE=bench-editor:5 xvfb-run -a ui/src-tauri/target/debug/rezik-app`
 - In a Wayland session put `env -u WAYLAND_DISPLAY GDK_BACKEND=x11` before both `xvfb-run` commands here, or the
   window opens on the real screen instead of the virtual one
 - Smoke test (UI calls the core, needs `xvfb-run` and the built `ui/dist`):
-  `cargo build --manifest-path ui/src-tauri/Cargo.toml && VOJETO_MODE=smoke xvfb-run -a ui/src-tauri/target/debug/vojeto-app`
+  `cargo build --manifest-path ui/src-tauri/Cargo.toml && REZIK_MODE=smoke xvfb-run -a ui/src-tauri/target/debug/rezik-app`
 
 ## How to work
 

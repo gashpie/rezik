@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Vojeto",
+  "productName": "Rezik",
   "version": "0.0.0",
-  "identifier": "org.vojeto.app",
+  "identifier": "org.rezik.app",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420"
@@ -10,7 +10,7 @@
   "app": {
     "windows": [
       {
-        "title": "Vojeto",
+        "title": "Rezik",
         "width": 1280,
         "height": 820,
         "minWidth": 960,

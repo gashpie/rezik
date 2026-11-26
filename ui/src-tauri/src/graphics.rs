@@ -55,7 +55,7 @@ mod tests {
 
     /// A folder of PCI devices like the one in /sys, with (name, class, vendor).
     fn devices(name: &str, all: &[(&str, &str, &str)]) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("vojeto-pci-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rezik-pci-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         for (device, class, vendor) in all {
             let path = dir.join(device);

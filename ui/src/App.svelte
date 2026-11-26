@@ -45,7 +45,7 @@
 
 <main>
   <header>
-    <h1>Vojeto</h1>
+    <h1>Rezik</h1>
     <span class="name" data-test="title" data-dirty={String($document?.dirty ?? false)} data-revision={$document?.revision ?? 0}>
       {name}{$document?.dirty ? " *" : ""}
     </span>

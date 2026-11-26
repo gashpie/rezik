@@ -14,7 +14,7 @@ const FILES: [&str; 4] = [
     "input.svg",
     "operations.json",
     "expected.txt",
-    "project.vojeto",
+    "project.rezik",
 ];
 
 fn samples() -> Vec<PathBuf> {

@@ -34,7 +34,7 @@ switches, no air assist, `$30=1000`, `$32=1` (laser mode), a table of 810 × 460
 ## 2. Preparation
 
 1. Get the archive (`gh workflow run package.yml`, then `gh run download`) and unpack it on the laser
-   computer. Keep your `vojeto.toml` and the `run.sh` with `WEBKIT_DISABLE_DMABUF_RENDERER=1` from milestone 2.
+   computer. Keep your `rezik.toml` and the `run.sh` with `WEBKIT_DISABLE_DMABUF_RENDERER=1` from milestone 2.
 2. `./check-app.sh /dev/ttyUSB1` (or the port you have) until it says "Everything is in order."
 3. Start the application and connect as in milestone 2: Connect, then Unlock until the state is Idle.
 
@@ -51,7 +51,7 @@ with a step.
 
 The editor was checked on the workstation only (milestone 3). Here, on the NVIDIA card:
 
-**Do** `VOJETO_MODE=bench-editor:5 ./run.sh` (or the same with `./vojeto-app`). It draws 10,000 paths and drags
+**Do** `REZIK_MODE=bench-editor:5 ./run.sh` (or the same with `./rezik-app`). It draws 10,000 paths and drags
 100 of them for a few seconds, prints its numbers and ends.
 **Expect** At least 30 frames per second.
 

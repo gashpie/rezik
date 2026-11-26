@@ -17,9 +17,9 @@ colour dialog of a layer was not tried. Not checked: Wayland, and the laser comp
 ## 1. Start
 
 **Do** Build and start the application: `cd ui && npm ci && npm run build && cd .. && cargo run --manifest-path ui/src-tauri/Cargo.toml`.
-To try a job at the end without a machine, put `fake = true` in the configuration (`vojeto.toml`, see
-`docs/acceptance/vojeto.example.toml`).
-**Expect** The window of Vojeto with the title "New project", the toolbar, an empty canvas with rulers and a
+To try a job at the end without a machine, put `fake = true` in the configuration (`rezik.toml`, see
+`docs/acceptance/rezik.example.toml`).
+**Expect** The window of Rezik with the title "New project", the toolbar, an empty canvas with rulers and a
 grid, and the panels Selection, Layers, Machine and Job.
 
 Note: as expected. Finding 1: at the size of the window then (1000 x 700) the toolbar took three rows
@@ -119,7 +119,7 @@ history was the same to 16 px of 666,000 (smoothing of edges).
 again in a new start of the application; open it in a text editor.
 **Expect** The title shows the name of the file and a `*` only when there are changes that are not saved. Closing the window and New ask
 before they throw changes away, and Cancel keeps them. The opened project is exactly the one that was saved, with its layers and their
-settings. The file is readable JSON that starts with `"format": "vojeto-project"` and `"version": 1`.
+settings. The file is readable JSON that starts with `"format": "rezik-project"` and `"version": 1`.
 
 Note: as expected: the dialogs in Slovak, the `*` only with changes, Cancel kept the window and the project,
 and the project opened in a new start of the application was the one that was saved (the step of the grid is a

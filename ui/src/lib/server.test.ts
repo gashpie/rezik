@@ -28,7 +28,7 @@ class FakeSocket implements Socket {
 }
 
 const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, alarm: null, homing_allowed: false };
-const hello = (protocol = PROTOCOL_VERSION): ServerMessage => ({ type: "Hello", protocol, server: "vojeto test" });
+const hello = (protocol = PROTOCOL_VERSION): ServerMessage => ({ type: "Hello", protocol, server: "rezik test" });
 const state = (snapshot: Snapshot): ServerMessage => ({ type: "State", snapshot });
 
 /** A client that has got `Hello` and the first state. */

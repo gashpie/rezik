@@ -33,10 +33,10 @@ from the project the same way as a drawing was cut in milestone 2.
 - **The order of the layers is the order of cutting.** A layer has a name, a colour and the settings
   of its cut (on or off, power, speed, passes). An imported layer with the name of an existing one
   joins it.
-- **The project file** is one JSON file: `"format": "vojeto-project"`, `"version": 1`, the layers with
+- **The project file** is one JSON file: `"format": "rezik-project"`, `"version": 1`, the layers with
   their settings, and the objects with their layer, their matrix as six numbers and their curves as SVG
   path data (`BezPath::to_svg` and `from_svg` of kurbo). **The machine profile is not part of a
-  project**; it stays in `vojeto.toml`. A file of a newer version is refused with a message, and nothing
+  project**; it stays in `rezik.toml`. A file of a newer version is refused with a message, and nothing
   is overwritten without the user saying so.
 - **The file dialogs are opened by the core** (`tauri-plugin-dialog`), so the UI still calls only
   `ui/src/lib/core.ts` and needs no package of the plugin. In a test mode the dialog is skipped and the
@@ -130,7 +130,7 @@ This order is a suggestion, not part of the agreed plan.
 
 ## Notes for later milestones
 
-- The measurement of P5 (`VOJETO_MODE=bench-editor`, on the workstation of the maintainer under
+- The measurement of P5 (`REZIK_MODE=bench-editor`, on the workstation of the maintainer under
   `xvfb-run`, 2026-11-26): 10,000 paths of 20 points, 100 selected and dragged, a canvas of
   1000 x 1046 px: 59.9 frames per second (the rate of the screen), p99 17 ms, the paths built in
   44 to 59 ms. On the laser computer it is not measured yet.

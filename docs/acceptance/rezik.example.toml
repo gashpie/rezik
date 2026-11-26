@@ -1,5 +1,5 @@
-# Configuration of Vojeto for the laser. Put it in ~/.config/org.vojeto.app/vojeto.toml, or point
-# VOJETO_CONFIG at it. A mistake in this file (a misspelled key too) stops the application,
+# Configuration of Rezik for the laser. Put it in ~/.config/org.rezik.app/rezik.toml, or point
+# REZIK_CONFIG at it. A mistake in this file (a misspelled key too) stops the application,
 # because a calibration that is ignored would cut the wrong size.
 
 [machine]

@@ -16,7 +16,7 @@ async fn the_first_messages_are_hello_and_the_state() {
         client.next().await,
         ServerMessage::Hello {
             protocol: PROTOCOL_VERSION,
-            server: format!("vojeto {}", env!("CARGO_PKG_VERSION"))
+            server: format!("rezik {}", env!("CARGO_PKG_VERSION"))
         }
     );
     assert_eq!(

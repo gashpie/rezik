@@ -55,15 +55,15 @@ jobs:
       - run: cargo build --manifest-path ui/src-tauri/Cargo.toml
       # GTK waits 25 s for each answer of the session bus, which does not answer on the runner,
       # so the app gets a bus of its own.
-      - run: dbus-run-session -- env VOJETO_MODE=smoke timeout 120 xvfb-run -a ui/src-tauri/target/debug/vojeto-app
+      - run: dbus-run-session -- env REZIK_MODE=smoke timeout 120 xvfb-run -a ui/src-tauri/target/debug/rezik-app
       - if: failure()
         name: Diagnose the smoke test
         run: |
           env | grep -iE "dbus|xdg_runtime|display" || true
           sudo apt-get install -y gdb > /dev/null
-          dbus-run-session -- env VOJETO_MODE=smoke xvfb-run -a ui/src-tauri/target/debug/vojeto-app > /tmp/smoke.log 2>&1 &
+          dbus-run-session -- env REZIK_MODE=smoke xvfb-run -a ui/src-tauri/target/debug/rezik-app > /tmp/smoke.log 2>&1 &
           sleep 12
-          pid=$(pgrep -f "target/debug/vojeto-app" | tail -1)
+          pid=$(pgrep -f "target/debug/rezik-app" | tail -1)
           echo "pid $pid"
           sudo gdb -p "$pid" -batch -ex "thread apply all bt 14" 2>&1 | grep -E "^#|^Thread" | cut -c1-200 | head -60
           echo "--- app log"; cat /tmp/smoke.log | cut -c1-200 | tail -20

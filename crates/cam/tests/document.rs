@@ -159,7 +159,7 @@ fn a_layer_that_is_on_but_has_nothing_on_it_is_left_out() {
     assert_eq!(points(&cam::plan_document(&document).unwrap().ops).len(), 5);
 }
 
-/// Every sample has its project, `project.vojeto`, made from its drawing and operations. A change
+/// Every sample has its project, `project.rezik`, made from its drawing and operations. A change
 /// of the format or of the import shows as a changed file, which is updated only on purpose.
 #[test]
 fn every_sample_has_its_project_and_the_project_cuts_what_is_expected() {
@@ -168,11 +168,11 @@ fn every_sample_has_its_project_and_the_project_cuts_what_is_expected() {
         let name = sample.file_name().unwrap().to_string_lossy().into_owned();
         snapshots.check(
             &name,
-            &sample.join("project.vojeto"),
+            &sample.join("project.rezik"),
             &project::save(&document_of(&sample)),
         );
 
-        if let Ok(text) = fs::read_to_string(sample.join("project.vojeto")) {
+        if let Ok(text) = fs::read_to_string(sample.join("project.rezik")) {
             let opened = project::load(&testkit::unix_endings(&text)).unwrap();
             let expected =
                 testkit::unix_endings(&fs::read_to_string(sample.join("expected.txt")).unwrap());

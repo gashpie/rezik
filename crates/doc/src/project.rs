@@ -2,7 +2,7 @@
 //!
 //! ```json
 //! {
-//!   "format": "vojeto-project",
+//!   "format": "rezik-project",
 //!   "version": 2,
 //!   "layers": [{ "id": 1, "name": "cut", "color": "#1f77b4",
 //!                "cut": { "enabled": true, ..., "kind": { "type": "cut" } } }],
@@ -26,7 +26,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fmt;
 
-const FORMAT: &str = "vojeto-project";
+const FORMAT: &str = "rezik-project";
+/// The name the format had until the project was renamed (2026-11-26). Such files are still read.
+const OLD_FORMAT: &str = "vojeto-project";
 /// The version this program writes. A change that an older program could misread raises it.
 pub const VERSION: u32 = 2;
 /// The oldest version that is still read.
@@ -59,11 +61,11 @@ impl fmt::Display for ProjectError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ProjectError::NotAProject(reason) => {
-                write!(f, "this is not a project of Vojeto: {reason}")
+                write!(f, "this is not a project of Rezik: {reason}")
             }
             ProjectError::NewerVersion(version) => write!(
                 f,
-                "the project is of a newer version ({version}) of the format, and this program reads version {VERSION}; open it with a newer Vojeto"
+                "the project is of a newer version ({version}) of the format, and this program reads version {VERSION}; open it with a newer Rezik"
             ),
             ProjectError::UnknownVersion(version) => {
                 write!(f, "the version {version} of the format is not known")
@@ -302,7 +304,7 @@ fn image_of(file: ImageFile, object: u64) -> Result<Image, ProjectError> {
 pub fn load(text: &str) -> Result<Document, ProjectError> {
     let header: Header =
         serde_json::from_str(text).map_err(|e| ProjectError::NotAProject(e.to_string()))?;
-    if header.format != FORMAT {
+    if header.format != FORMAT && header.format != OLD_FORMAT {
         return Err(ProjectError::NotAProject(format!(
             "the format is {:?}",
             header.format

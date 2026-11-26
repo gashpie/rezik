@@ -89,7 +89,7 @@ Tick a package when its check passes.
 
 - [x] Sample SVG files with operation parameters and their expected output.
 - Project files join the samples from milestone 3, when the project format exists. Done: every
-  sample has its `project.vojeto` (milestone 3, P3).
+  sample has its `project.rezik` (milestone 3, P3).
 - Verified by: a change in output fails in CI.
 
 ### P6: Client skeleton
