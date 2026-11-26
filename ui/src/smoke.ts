@@ -103,7 +103,16 @@ async function calibrateUpsideDown(): Promise<void> {
   find<HTMLButtonElement>("calibration-finish")!.click();
 }
 
+/** The About window says the licence, which comes from the core. */
+async function about(): Promise<void> {
+  (await until("the About button", button("open-about"))).click();
+  await until("the licence in the About window", () => find<HTMLDialogElement>("about")?.open === true && /MIT OR Apache-2\.0/.test(find("about-licence")?.textContent ?? ""));
+  find<HTMLButtonElement>("about-close")!.click();
+  await until("the About window closed", () => find<HTMLDialogElement>("about")?.open === false);
+}
+
 export async function smoke(): Promise<void> {
+  await about();
   await settings();
   // Open the drawing as if the user had chosen the file.
   await until("the file input", () => find<HTMLInputElement>("file"));
@@ -314,6 +323,8 @@ export async function smoke(): Promise<void> {
   // the line when reading, or a failed write), so only its being there is checked.
   const said = lost.textContent?.trim() ?? "";
   if (!/: \S/.test(said)) throw new Error(`smoke test: the panel of the machine says "${said}" with no reason`);
+  // The reason is explained, and what the server said is there as the detail.
+  if (!/\(.+\)/.test(find("lost-detail")?.textContent ?? "")) throw new Error(`smoke test: the lost machine has no detail: "${said}"`);
   await until("the failed job", () => find("job-state")?.getAttribute("data-state") === "Failed");
   if (find<HTMLButtonElement>("start")?.disabled !== true) throw new Error("smoke test: Start is possible with a lost machine");
 }

@@ -62,8 +62,29 @@ fn every_message_of_the_server_has_a_fixed_shape() {
 
     let error = ServerMessage::Error {
         message: "no job".to_string(),
+        fault: Fault::Other,
     };
-    assert_eq!(json(&error), r#"{"type":"Error","message":"no job"}"#);
+    assert_eq!(
+        json(&error),
+        r#"{"type":"Error","message":"no job","fault":"Other"}"#
+    );
+    // A failure that a client explains in the language of the user.
+    let denied = ServerMessage::Error {
+        message: "cannot open /dev/ttyUSB0: Permission denied".to_string(),
+        fault: Fault::PortDenied,
+    };
+    assert_eq!(
+        json(&denied),
+        r#"{"type":"Error","message":"cannot open /dev/ttyUSB0: Permission denied","fault":"PortDenied"}"#
+    );
+    let lost = Connection::Lost {
+        reason: "the machine closed the connection".to_string(),
+        fault: Fault::LineBroken,
+    };
+    assert_eq!(
+        json(&lost),
+        r#"{"type":"Lost","reason":"the machine closed the connection","fault":"LineBroken"}"#
+    );
 
     let state = ServerMessage::State {
         snapshot: Snapshot {

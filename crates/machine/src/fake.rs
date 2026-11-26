@@ -71,7 +71,7 @@ pub struct Faults {
     /// Like the real laser: `$X` ends in the door state. Together with `alarm` the
     /// machine goes alarm, `$X`, door, soft reset, idle.
     pub door_on_unlock: bool,
-    /// Go completely silent after this many lines (counted from 1): no reply to anything, not
+    /// Go completely silent after this many lines (counted from 1; 0 is silent from the start): no reply to anything, not
     /// even to `?`, while the connection stays open, as a machine that hangs does.
     pub mute_after_lines: Option<usize>,
     /// Time the planner needs per G-code line. The receive buffer drains at this pace. Homing
@@ -171,6 +171,7 @@ impl FakeGrbl {
     /// Starts a device and returns the port to talk to it. The device stops when
     /// the port is dropped.
     pub fn spawn(profile: Profile, faults: Faults) -> (FakePort, FakeStats) {
+        let muted = faults.mute_after_lines == Some(0);
         let (host_tx, device_rx) = mpsc::channel();
         let (device_tx, host_rx) = mpsc::channel();
         let stats = Arc::new(Mutex::new(Stats::default()));
@@ -194,7 +195,8 @@ impl FakeGrbl {
             door,
             held: false,
             held_since: None,
-            muted: false,
+            // After no line at all: silent from the start, like the wrong port.
+            muted,
             position: (0.0, 0.0),
             relative: false,
             offset: (0.0, 0.0),

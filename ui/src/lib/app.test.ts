@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as app from "./app";
 import { setTransport } from "./core";
 import type { Change } from "./document";
-import type { ClientMessage, Snapshot } from "./protocol";
+import type { ClientMessage, Fault, Snapshot } from "./protocol";
 import type { Server } from "./server";
 
 const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, alarm: null, homing_allowed: false, settings: DEFAULT_SETTINGS };
@@ -25,7 +25,7 @@ class FakeServer implements Server {
   uploadError: string | null = null;
   ports = ["/dev/ttyUSB0", "fake:laser"];
   private stateListeners = new Set<(s: Snapshot) => void>();
-  private errorListeners = new Set<(m: string) => void>();
+  private errorListeners = new Set<(m: string, fault: Fault) => void>();
   private closeListeners = new Set<() => void>();
 
   send(message: ClientMessage) {
@@ -47,7 +47,7 @@ class FakeServer implements Server {
     this.stateListeners.add(listener);
     return () => this.stateListeners.delete(listener);
   }
-  onError(listener: (m: string) => void) {
+  onError(listener: (m: string, fault: Fault) => void) {
     this.errorListeners.add(listener);
     return () => this.errorListeners.delete(listener);
   }
@@ -61,8 +61,8 @@ class FakeServer implements Server {
     this.state = snapshot;
     this.stateListeners.forEach((l) => l(snapshot));
   }
-  fail(message: string) {
-    this.errorListeners.forEach((l) => l(message));
+  fail(message: string, fault: Fault = "Other") {
+    this.errorListeners.forEach((l) => l(message, fault));
   }
   drop() {
     this.closeListeners.forEach((l) => l());
@@ -621,5 +621,43 @@ describe("the calibration guide", () => {
     core.fail = "the short side is not a length";
     expect(await app.applyCalibration(upsideDown, 100, 0)).toBe("the short side is not a length");
     expect(server.sent).toEqual([]);
+  });
+});
+
+describe("a failure that the server names by its kind", () => {
+  it("is explained to the user, with what the server said as the detail", () => {
+    server.fail("cannot open /dev/ttyUSB0: Permission denied", "PortDenied");
+    expect(get(app.notice)).toMatch(/^You have no right to use this port/);
+    expect(get(app.noticeDetail)).toBe("cannot open /dev/ttyUSB0: Permission denied");
+  });
+
+  it("of no kind is shown as the server said it, and a new notice drops an old detail", () => {
+    server.fail("cannot open /dev/ttyUSB0: Permission denied", "PortDenied");
+    server.fail("no job");
+    expect(get(app.notice)).toBe("no job");
+    expect(get(app.noticeDetail)).toBeNull();
+
+    server.fail("cannot open COM3", "PortBusy");
+    app.notice.set(null);
+    expect(get(app.noticeDetail)).toBeNull();
+  });
+});
+
+describe("the port of the settings", () => {
+  it("is chosen when the ports are listed and it is among them", async () => {
+    server.emit({ ...idle, settings: { ...DEFAULT_SETTINGS, port: "fake:laser" } });
+    await app.refreshPorts();
+    expect(get(app.selectedPort)).toBe("fake:laser");
+  });
+
+  it("does not replace a port that the user chose, and is not chosen when it is not plugged in", async () => {
+    server.emit({ ...idle, settings: { ...DEFAULT_SETTINGS, port: "/dev/ttyUSB7" } });
+    await app.refreshPorts();
+    expect(get(app.selectedPort)).toBe("");
+
+    app.selectedPort.set("/dev/ttyUSB0");
+    server.emit({ ...idle, settings: { ...DEFAULT_SETTINGS, port: "fake:laser" } });
+    await app.refreshPorts();
+    expect(get(app.selectedPort)).toBe("/dev/ttyUSB0");
   });
 });

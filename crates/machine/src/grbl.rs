@@ -132,7 +132,17 @@ pub enum Event {
     /// has ended.
     Lost {
         reason: String,
+        why: Lost,
     },
+}
+
+/// In which way a machine is gone, for a text that a user understands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lost {
+    /// Nothing answers like GRBL: the wrong port or speed, or the machine is switched off.
+    Silent,
+    /// The line itself failed: the cable was pulled out, or the machine closed it.
+    Broken,
 }
 
 /// The handle of a driver.
@@ -188,7 +198,7 @@ pub fn connect<P: Port>(port: P, config: Config) -> (Driver, Receiver<Event>) {
 enum Exit {
     /// Told to, or nobody listens any more.
     Disconnected,
-    Lost(String),
+    Lost(Lost, String),
 }
 
 type Run<T> = Result<T, Exit>;
@@ -241,7 +251,7 @@ fn parse_version(lines: &[String]) -> Option<Version> {
 }
 
 fn lost_write(error: io::Error) -> Exit {
-    Exit::Lost(format!("cannot write to the port: {error}"))
+    Exit::Lost(Lost::Broken, format!("cannot write to the port: {error}"))
 }
 
 impl<P: Port> Runner<P> {
@@ -255,13 +265,13 @@ impl<P: Port> Runner<P> {
             },
             Err(exit) => exit,
         };
-        if let Exit::Lost(reason) = exit {
+        if let Exit::Lost(why, reason) = exit {
             if self.job.take().is_some() {
                 self.emit(Event::Failed {
                     reason: reason.clone(),
                 });
             }
-            self.emit(Event::Lost { reason });
+            self.emit(Event::Lost { reason, why });
         }
     }
 
@@ -279,7 +289,10 @@ impl<P: Port> Runner<P> {
     fn read_chunk(&mut self) -> Run<Vec<u8>> {
         let mut chunk = [0u8; 256];
         match self.port.read(&mut chunk) {
-            Ok(0) => Err(Exit::Lost("the machine closed the connection".to_string())),
+            Ok(0) => Err(Exit::Lost(
+                Lost::Broken,
+                "the machine closed the connection".to_string(),
+            )),
             Ok(n) => {
                 self.last_heard = Instant::now();
                 Ok(chunk[..n].to_vec())
@@ -292,7 +305,10 @@ impl<P: Port> Runner<P> {
             {
                 Ok(Vec::new())
             }
-            Err(e) => Err(Exit::Lost(format!("cannot read from the port: {e}"))),
+            Err(e) => Err(Exit::Lost(
+                Lost::Broken,
+                format!("cannot read from the port: {e}"),
+            )),
         }
     }
 
@@ -335,10 +351,13 @@ impl<P: Port> Runner<P> {
             status.is_some()
         })?;
         let Some(status) = status else {
-            return Err(Exit::Lost(format!(
-                "the machine does not answer: silence for {} ms",
-                self.config.silence_limit.as_millis()
-            )));
+            return Err(Exit::Lost(
+                Lost::Silent,
+                format!(
+                    "the machine does not answer: silence for {} ms",
+                    self.config.silence_limit.as_millis()
+                ),
+            ));
         };
         // An alarm accepts `$I`. The door state ignores every line, so it is not asked there.
         let mut version = None;
@@ -389,10 +408,13 @@ impl<P: Port> Runner<P> {
             self.config.silence_limit
         };
         if self.last_heard.elapsed() > limit {
-            return Err(Exit::Lost(format!(
-                "no answer from the machine: silence for {} ms",
-                self.last_heard.elapsed().as_millis()
-            )));
+            return Err(Exit::Lost(
+                Lost::Silent,
+                format!(
+                    "no answer from the machine: silence for {} ms",
+                    self.last_heard.elapsed().as_millis()
+                ),
+            ));
         }
         if self.closed {
             return Err(Exit::Disconnected);
@@ -609,7 +631,10 @@ impl<P: Port> Runner<P> {
         self.write(&[0x18])?;
         let banner = self.read_until(Duration::from_secs(5), |line| line.contains("Grbl"))?;
         if !banner {
-            return Err(Exit::Lost("no answer to the soft reset".to_string()));
+            return Err(Exit::Lost(
+                Lost::Silent,
+                "no answer to the soft reset".to_string(),
+            ));
         }
         self.write(b"?")?;
         let mut report = None;

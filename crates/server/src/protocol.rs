@@ -129,10 +129,31 @@ pub enum ServerMessage {
     Uploaded {
         lines: u32,
     },
-    /// A command that could not be carried out. It goes to the client that sent it.
+    /// A command that could not be carried out. It goes to the client that sent it. `fault` says
+    /// which kind of failure it is when a client has a text of its own for it.
     Error {
         message: String,
+        fault: Fault,
     },
+}
+
+/// The failures that a user meets first and can do something about. A client shows a text of
+/// its own for them, in the language of the user; the message in English stays as the detail.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub enum Fault {
+    /// Any other failure: the message says it.
+    #[default]
+    Other,
+    /// There is no such port: the machine is not plugged in or not switched on.
+    PortNotFound,
+    /// The user may not open the port. On Linux it belongs to a group (`dialout`, `uucp`).
+    PortDenied,
+    /// Another program holds the port.
+    PortBusy,
+    /// Nothing answers like GRBL on the port: the wrong port or speed, or the machine is off.
+    NoAnswer,
+    /// The line to the machine failed: the cable was pulled out or the machine was switched off.
+    LineBroken,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -146,6 +167,8 @@ pub enum Connection {
     /// The machine is gone. Connect again.
     Lost {
         reason: String,
+        /// `NoAnswer` or `LineBroken`.
+        fault: Fault,
     },
 }
 
@@ -216,6 +239,7 @@ pub fn typescript() -> String {
         ClientMessage::decl(&cfg),
         MachineSettings::decl(&cfg),
         ServerMessage::decl(&cfg),
+        Fault::decl(&cfg),
         Connection::decl(&cfg),
         MachineStatus::decl(&cfg),
         Job::decl(&cfg),

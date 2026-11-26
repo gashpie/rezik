@@ -6,7 +6,7 @@
   import SelectionPanel from "./components/SelectionPanel.svelte";
   import Toolbar from "./components/Toolbar.svelte";
   import {
-    document, importImage, importSvg, newProject, notice, openProject, redo, runKey, saveProject, saveProjectAs, sendDialogTexts,
+    about, document, importImage, importSvg, newProject, notice, noticeDetail, openProject, redo, runKey, saveProject, saveProjectAs, sendDialogTexts,
     serverUp, undo,
   } from "./lib/app";
   import { actionOf } from "./lib/keys";
@@ -23,6 +23,14 @@
       else await importImage(new Uint8Array(await file.arrayBuffer()));
     }
     input.value = "";
+  }
+
+  let aboutDialog: HTMLDialogElement;
+  let aboutInfo = $state<{ version: string; licence: string } | null>(null);
+
+  async function showAbout() {
+    aboutInfo = await about();
+    aboutDialog.showModal();
   }
 
   function keydown(event: KeyboardEvent) {
@@ -60,6 +68,7 @@
     <button data-test="undo" onclick={() => undo()} disabled={!$document?.canUndo}>{$t("Undo")}</button>
     <button data-test="redo" onclick={() => redo()} disabled={!$document?.canRedo}>{$t("Redo")}</button>
     <span class="spacer"></span>
+    <button data-test="open-about" onclick={showAbout}>{$t("About")}</button>
     {$t("Language")}:
     <button onclick={() => locale.set("en")}>EN</button>
     <button onclick={() => locale.set("sk")}>SK</button>
@@ -74,6 +83,7 @@
   {#if $notice !== null}
     <p class="banner error" data-test="notice">
       {$t($notice)}
+      {#if $noticeDetail !== null}<small class="detail" data-test="notice-detail">({$noticeDetail})</small>{/if}
       <button onclick={() => notice.set(null)}>{$t("Close")}</button>
     </p>
   {/if}
@@ -90,7 +100,25 @@
   </div>
 </main>
 
+<dialog bind:this={aboutDialog} data-test="about" class="about">
+  <h2>Rezik {aboutInfo?.version ?? ""}</h2>
+  <p>{$t("Prepares jobs for a cutting plotter, a diode laser and a CNC mill, and sends them to the machine.")}</p>
+  <p data-test="about-licence">{$t("Licence")}: {aboutInfo?.licence ?? ""}. {$t("The program comes with no warranty.")}</p>
+  <p>{$t("The licences of the libraries it is built of are in the file THIRD-PARTY-LICENSES of the package.")}</p>
+  <p><button data-test="about-close" onclick={() => aboutDialog.close()}>{$t("Close")}</button></p>
+</dialog>
+
 <style>
+  .about {
+    width: min(30rem, 90vw);
+    border: 1px solid #999;
+    border-radius: 6px;
+    padding: 1rem 1.25rem;
+  }
+  .detail {
+    opacity: 0.75;
+  }
+
   /* The page itself never scrolls: only the panels at the side do. */
   :global(body) {
     margin: 0;

@@ -310,8 +310,13 @@ async fn a_machine_that_hangs_up_is_reported_as_lost_and_can_be_connected_again(
             matches!(s.connection, Connection::Lost { .. }) && matches!(s.job, Job::Failed { .. })
         })
         .await;
-    let (Connection::Lost { reason: why_lost }, Job::Failed { reason: why_failed }) =
-        (&lost.connection, &lost.job)
+    let (
+        Connection::Lost {
+            reason: why_lost,
+            fault,
+        },
+        Job::Failed { reason: why_failed },
+    ) = (&lost.connection, &lost.job)
     else {
         unreachable!()
     };
@@ -319,6 +324,8 @@ async fn a_machine_that_hangs_up_is_reported_as_lost_and_can_be_connected_again(
     // connection") or a failed write ("broken pipe"). Both say the truth.
     assert!(!why_lost.is_empty());
     assert_eq!(why_lost, why_failed);
+    // Either way the line itself failed, and a client says so in the language of the user.
+    assert_eq!(*fault, Fault::LineBroken);
     assert_eq!(lost.status, None, "no state of a machine that is gone");
 
     client.connect_machine("fake:laser").await;
@@ -635,4 +642,45 @@ async fn an_alarm_in_the_middle_of_a_job_fails_it_and_is_shown() {
     assert!(matches!(locked.job, Job::Failed { .. }));
     client.send(ClientMessage::Unlock).await;
     client.state_until(alarm_in("Idle", None)).await;
+}
+
+#[tokio::test]
+async fn a_port_that_is_not_there_is_a_failure_with_its_kind() {
+    let address = start(false).await;
+    let mut client = Client::connect(address).await;
+
+    // No such file: nothing is opened.
+    client
+        .send(ClientMessage::Connect {
+            port: "/dev/rezik-no-such-port".to_string(),
+        })
+        .await;
+
+    assert_eq!(client.fault().await, Fault::PortNotFound);
+    // Any other refusal has no kind of its own.
+    client.send(ClientMessage::Start).await;
+    assert_eq!(client.fault().await, Fault::Other);
+}
+
+#[tokio::test]
+async fn a_machine_that_does_not_answer_is_lost_as_silent() {
+    let address = start(true).await;
+    let mut client = Client::connect(address).await;
+
+    client
+        .send(ClientMessage::Connect {
+            port: "fake:laser?mute=0".to_string(),
+        })
+        .await;
+
+    let lost = client
+        .state_until(|s| matches!(s.connection, Connection::Lost { .. }))
+        .await;
+    assert!(matches!(
+        lost.connection,
+        Connection::Lost {
+            fault: Fault::NoAnswer,
+            ..
+        }
+    ));
 }

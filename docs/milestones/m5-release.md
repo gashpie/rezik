@@ -71,11 +71,11 @@ Tick a package when its check passes.
 
 ### P4: Messages that a stranger understands
 
-- [ ] The reasons of failures come from the server as codes with a translation: a lost machine, a
+- [x] The reasons of failures come from the server as codes with a translation: a lost machine, a
       port that cannot be opened, missing rights on the port (with the group `dialout` or `uucp`),
       a port that is in use.
-- [ ] The list of ports shows the names of `/dev/serial/by-id/`.
-- [ ] An "About" window with the version and the licences.
+- [x] The list of ports shows the names of `/dev/serial/by-id/`.
+- [x] An "About" window with the version and the licences.
 - [ ] The cause of the smoke test that fails on a Wayland session (found in the check of milestone 4).
 - Verified by: tests that no code lacks a text in either language, and a test of the list of ports
   on a temporary directory.
@@ -129,6 +129,12 @@ This order is a suggestion, not part of the agreed plan.
   P5, with their licence: `@tauri-apps/cli` (MIT OR Apache-2.0) for the packages, and a tool for the
   list of licences (for example `cargo-about`, MIT OR Apache-2.0). Writing TOML uses `toml`, which the
   server already has.
+- P4: a failure has a kind (`Fault`) only where a user can do something about it: a port that is not
+  there, that may not be opened or that is in use, a machine that does not answer, and a line that
+  broke. Every other failure stays its message in English. The port on which a machine answered is
+  written into the configuration and chosen first the next time. The cause of the smoke test that fails
+  on a Wayland session is still open: no headless Wayland compositor is installed on the workstation, so
+  it can only be looked for on the screen of the maintainer.
 - The calibration guide (P3) asks for the long and the short side of the rectangle and not for its width
   and height, because a pattern that lies turned by a quarter has them the other way round. A side may
   differ from the drawn one by a factor of 2 at most. The guide was looked at by tests and by the smoke

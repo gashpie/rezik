@@ -31,9 +31,15 @@ jog_feed: number,
  */
 homing: boolean, };
 
-export type ServerMessage = { "type": "Hello", protocol: number, server: string, } | { "type": "Ports", ports: Array<string>, } | { "type": "State", snapshot: Snapshot, } | { "type": "Uploaded", lines: number, } | { "type": "Error", message: string, };
+export type ServerMessage = { "type": "Hello", protocol: number, server: string, } | { "type": "Ports", ports: Array<string>, } | { "type": "State", snapshot: Snapshot, } | { "type": "Uploaded", lines: number, } | { "type": "Error", message: string, fault: Fault, };
 
-export type Connection = { "type": "Disconnected" } | { "type": "Connected", port: string, version: string | null, } | { "type": "Lost", reason: string, };
+export type Fault = "Other" | "PortNotFound" | "PortDenied" | "PortBusy" | "NoAnswer" | "LineBroken";
+
+export type Connection = { "type": "Disconnected" } | { "type": "Connected", port: string, version: string | null, } | { "type": "Lost", reason: string, 
+/**
+ * `NoAnswer` or `LineBroken`.
+ */
+fault: Fault, };
 
 export type MachineStatus = { state: string, 
 /**

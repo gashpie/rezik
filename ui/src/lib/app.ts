@@ -16,6 +16,7 @@ import { angleOf, reframe, turnTo, type Frame } from "./panel";
 import type { Grid } from "./snap";
 import type { MachineSettings, Snapshot } from "./protocol";
 import { DEFAULT_SETTINGS } from "./settings";
+import { faultText } from "./faults";
 import type { Server } from "./server";
 
 const DISCONNECTED: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, alarm: null, homing_allowed: false, settings: DEFAULT_SETTINGS };
@@ -61,8 +62,17 @@ export const selectionBox = derived([document, selection], ([$document, $selecti
 export const snapshot = writable<Snapshot>(DISCONNECTED);
 export const ports = writable<string[]>([]);
 export const selectedPort = writable("");
-/** A message for the user: the last thing that went wrong. */
-export const notice = writable<string | null>(null);
+const noticeText = writable<string | null>(null);
+/** What the server said in its own words, beside a notice that explains it. */
+export const noticeDetail = writable<string | null>(null);
+/** A message for the user: the last thing that went wrong. Setting it also sets, or clears, its detail. */
+export const notice = {
+  subscribe: noticeText.subscribe,
+  set(text: string | null, detail: string | null = null): void {
+    noticeDetail.set(detail);
+    noticeText.set(text);
+  },
+};
 /** The link to the server is alive. */
 export const serverUp = writable(false);
 /** The revision of the document whose job the server holds. */
@@ -108,7 +118,12 @@ export function attach(next: Server): void {
       // A held arrow lets go on its own when the machine may not jog any more.
       if (!get(buttons).canJog) endJog();
     }),
-    next.onError((message) => notice.set(message)),
+    // A failure with a kind is explained; what the server said stays as the detail.
+    next.onError((message, fault) => {
+      const text = faultText(fault);
+      if (text === null) notice.set(message);
+      else notice.set(text, message);
+    }),
     next.onClose(() => {
       serverUp.set(false);
       confirming.set(false);
@@ -208,7 +223,11 @@ export async function prepareJob(): Promise<void> {
 
 export async function refreshPorts(): Promise<void> {
   try {
-    ports.set((await server?.listPorts()) ?? []);
+    const listed = (await server?.listPorts()) ?? [];
+    ports.set(listed);
+    // The port of the settings, on which a machine answered the last time, is offered first.
+    const remembered = get(snapshot).settings.port;
+    if (get(selectedPort) === "" && remembered !== null && listed.includes(remembered)) selectedPort.set(remembered);
   } catch (failure) {
     notice.set(messageOf(failure));
   }
@@ -232,6 +251,16 @@ export function saveSettings(settings: MachineSettings): void {
   if (server === null || !get(buttons).canSetSettings) return;
   notice.set(null);
   server.send({ type: "SetSettings", settings });
+}
+
+/** The version and the licence of the program, for the About window. */
+export async function about(): Promise<{ version: string; licence: string } | null> {
+  try {
+    return await call<{ version: string; licence: string }>("app.about");
+  } catch (failure) {
+    notice.set(messageOf(failure));
+    return null;
+  }
 }
 
 /** The test pattern of the calibration guide and the ways in which it can lie. */

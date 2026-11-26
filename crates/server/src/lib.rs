@@ -15,7 +15,7 @@ use axum::response::Response;
 use axum::routing::get;
 use config::Config;
 use hub::{Action, Handle, Request};
-use protocol::{ClientMessage, PROTOCOL_VERSION, ServerMessage};
+use protocol::{ClientMessage, Fault, PROTOCOL_VERSION, ServerMessage};
 use std::io;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -59,6 +59,7 @@ async fn send(socket: &mut WebSocket, message: &ServerMessage) -> bool {
 fn error(message: impl Into<String>) -> ServerMessage {
     ServerMessage::Error {
         message: message.into(),
+        fault: Fault::Other,
     }
 }
 
@@ -158,7 +159,7 @@ async fn handle(message: Message, shared: &Shared) -> Option<ServerMessage> {
     match answer.await {
         Ok(Ok(Some(lines))) => Some(ServerMessage::Uploaded { lines }),
         Ok(Ok(None)) => None,
-        Ok(Err(message)) => Some(error(message)),
+        Ok(Err((message, fault))) => Some(ServerMessage::Error { message, fault }),
         Err(_) => Some(error("the server is shutting down")),
     }
 }

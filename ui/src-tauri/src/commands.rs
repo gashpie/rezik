@@ -60,6 +60,10 @@ pub fn dispatch(command: &str, args: Value, dialogs: &dyn Dialogs) -> Result<Val
             Ok(Value::Null)
         }
         "app.mode" => Ok(json!(mode())),
+        "app.about" => Ok(json!({
+            "version": env!("CARGO_PKG_VERSION"),
+            "licence": env!("CARGO_PKG_LICENSE"),
+        })),
         "calibration.pattern" => Ok(crate::calibration::pattern()),
         "calibration.solve" => crate::calibration::solve(args),
         "app.report" => {
@@ -262,6 +266,14 @@ mod tests {
 
         assert_eq!(text("Open project"), "Otvoriť projekt");
         assert_eq!(text("Save project"), "Save project");
+    }
+
+    #[test]
+    fn about_says_the_version_and_the_licence_of_the_package() {
+        let about = dispatch("app.about", Value::Null, &TestDialogs).unwrap();
+
+        assert_eq!(about["version"], env!("CARGO_PKG_VERSION"));
+        assert_eq!(about["licence"], "MIT OR Apache-2.0");
     }
 
     #[test]

@@ -84,8 +84,17 @@ impl Client {
     /// The text of the first error.
     pub async fn error(&mut self) -> String {
         loop {
-            if let ServerMessage::Error { message } = self.next().await {
+            if let ServerMessage::Error { message, .. } = self.next().await {
                 return message;
+            }
+        }
+    }
+
+    /// The kind of the first error.
+    pub async fn fault(&mut self) -> Fault {
+        loop {
+            if let ServerMessage::Error { fault, .. } = self.next().await {
+                return fault;
             }
         }
     }

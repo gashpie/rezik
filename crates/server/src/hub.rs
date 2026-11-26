@@ -3,7 +3,7 @@
 //! `watch` channel, so that a client that joins late has the current state at once.
 
 use crate::config::{Config, MachineConfig};
-use crate::protocol::{Connection, Job, MachineSettings, MachineStatus, Snapshot};
+use crate::protocol::{Connection, Fault, Job, MachineSettings, MachineStatus, Snapshot};
 use machine::fake::{FakeGrbl, Faults, Profile};
 use machine::grbl::{self, Command, Driver, Event};
 use machine::status::{State, Status};
@@ -38,7 +38,8 @@ pub enum Action {
 pub struct Request {
     pub action: Action,
     /// What was done: for an upload, the number of lines of the job.
-    pub reply: oneshot::Sender<Result<Option<u32>, String>>,
+    /// A failure is its message and its kind.
+    pub reply: oneshot::Sender<Result<Option<u32>, (String, Fault)>>,
 }
 
 /// The ways to reach the hub.
@@ -80,6 +81,7 @@ pub fn spawn(config: Arc<Config>) -> (Handle, impl Future<Output = ()>) {
         outlining: false,
         position: None,
         offset: None,
+        fault: Fault::Other,
     };
     (handle, hub.run(requests_rx))
 }
@@ -105,6 +107,8 @@ struct Hub {
     /// What the machine said last: its state and position, and where the work zero is.
     position: Option<Status>,
     offset: Option<(f64, f64, f64)>,
+    /// The kind of the failure of the action that is carried out, when it has one.
+    fault: Fault,
 }
 
 /// No jog is longer than this, in mm: a machine with no limit switches does not stop at its end.
@@ -120,8 +124,10 @@ impl Hub {
             tokio::select! {
                 request = requests.recv() => {
                     let Some(request) = request else { return };
+                    self.fault = Fault::Other;
                     let result = self.act(request.action, &events_tx);
-                    let _ = request.reply.send(result);
+                    let fault = self.fault;
+                    let _ = request.reply.send(result.map_err(|message| (message, fault)));
                 }
                 Some((generation, event)) = events.recv() => {
                     if generation == self.generation {
@@ -296,6 +302,27 @@ impl Hub {
         .map(|()| None)
     }
 
+    /// The port on which a machine answered is the one that is offered first the next time. A
+    /// fake machine with options of a test is not remembered.
+    fn remember_port(&mut self) {
+        let test = self.port.starts_with("fake:") && self.port.contains('?');
+        if test || self.machine.port.as_deref() == Some(&self.port) {
+            return;
+        }
+        let mut file = (*self.config).clone();
+        file.machine = self.machine.clone();
+        file.machine.port = Some(self.port.clone());
+        // The machine works also when the file cannot be written; the user is told.
+        if let Err(e) = file.save() {
+            let _ = self
+                .errors
+                .send(format!("cannot write the configuration: {e}"));
+            return;
+        }
+        self.machine = file.machine;
+        self.snapshot.settings = MachineSettings::from(&self.machine);
+    }
+
     /// Nothing is known of a machine that is not connected.
     fn forget_machine(&mut self) {
         self.snapshot.status = None;
@@ -347,8 +374,10 @@ impl Hub {
             let (device, _) = FakeGrbl::spawn(profile, faults);
             grbl::connect(device, config)
         } else {
-            let device = machine::serial::open(port, self.machine.baud)
-                .map_err(|e| format!("cannot open {port}: {e}"))?;
+            let device = machine::serial::open(port, self.machine.baud).map_err(|e| {
+                self.fault = fault_of(&e);
+                format!("cannot open {port}: {e}")
+            })?;
             grbl::connect(device, config)
         };
         self.generation += 1;
@@ -368,6 +397,7 @@ impl Hub {
                 };
                 self.position = Some(status);
                 self.show_status();
+                self.remember_port();
             }
             Event::Status(status) => {
                 // The number of an alarm is shown for as long as the machine is in it.
@@ -424,12 +454,36 @@ impl Hub {
                 let _ = self.errors.send(reason);
             }
             Event::Unlocked => {}
-            Event::Lost { reason } => {
-                self.snapshot.connection = Connection::Lost { reason };
+            Event::Lost { reason, why } => {
+                let fault = match why {
+                    grbl::Lost::Silent => Fault::NoAnswer,
+                    grbl::Lost::Broken => Fault::LineBroken,
+                };
+                self.snapshot.connection = Connection::Lost { reason, fault };
                 self.forget_machine();
                 self.driver = None;
             }
         }
+    }
+}
+
+/// Why a port could not be opened, as far as the system says it.
+fn fault_of(error: &std::io::Error) -> Fault {
+    use std::io::ErrorKind;
+    // The serial library keeps the text of the system but not always its kind.
+    let text = error.to_string().to_lowercase();
+    match error.kind() {
+        ErrorKind::NotFound => Fault::PortNotFound,
+        ErrorKind::PermissionDenied => Fault::PortDenied,
+        ErrorKind::ResourceBusy => Fault::PortBusy,
+        _ if text.contains("busy") => Fault::PortBusy,
+        _ if text.contains("permission denied") || text.contains("access is denied") => {
+            Fault::PortDenied
+        }
+        _ if text.contains("no such file") || text.contains("cannot find the file") => {
+            Fault::PortNotFound
+        }
+        _ => Fault::Other,
     }
 }
 
@@ -481,6 +535,8 @@ fn parse_fake(text: &str) -> Result<(Profile, Faults), String> {
             Some(("line_ms", value)) => faults.line_time = Duration::from_millis(number(value)?),
             Some(("drop", value)) => faults.drop_after_lines = Some(number(value)? as usize),
             Some(("home_fails", value)) => faults.home_fails = number(value)? != 0,
+            // `mute=0`: nothing answers from the start, like the wrong port.
+            Some(("mute", value)) => faults.mute_after_lines = Some(number(value)? as usize),
             // `alarm_on=6:2`: the sixth line is answered with ALARM:2.
             Some(("alarm_on", value)) => {
                 let (line, code) = value
@@ -492,4 +548,47 @@ fn parse_fake(text: &str) -> Result<(Profile, Faults), String> {
         }
     }
     Ok((profile, faults))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Error, ErrorKind};
+
+    #[test]
+    fn a_port_that_cannot_be_opened_has_a_kind_that_a_client_can_explain() {
+        assert_eq!(
+            fault_of(&Error::from(ErrorKind::NotFound)),
+            Fault::PortNotFound
+        );
+        assert_eq!(
+            fault_of(&Error::from(ErrorKind::PermissionDenied)),
+            Fault::PortDenied
+        );
+        // As the system says them, when the library gives only the text.
+        assert_eq!(
+            fault_of(&Error::other("Device or resource busy")),
+            Fault::PortBusy
+        );
+        assert_eq!(
+            fault_of(&Error::other("Permission denied")),
+            Fault::PortDenied
+        );
+        assert_eq!(
+            fault_of(&Error::other("Access is denied.")),
+            Fault::PortDenied
+        );
+        assert_eq!(
+            fault_of(&Error::other("No such file or directory")),
+            Fault::PortNotFound
+        );
+        assert_eq!(
+            fault_of(&Error::other("The system cannot find the file specified.")),
+            Fault::PortNotFound
+        );
+        assert_eq!(
+            fault_of(&Error::other("a parameter is wrong")),
+            Fault::Other
+        );
+    }
 }

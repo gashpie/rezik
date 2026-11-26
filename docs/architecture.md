@@ -164,6 +164,13 @@ Names are working names.
   then written by the application, and comments added by hand are lost. A change is refused while a job
   runs and drops an uploaded job, whose G-code was made for the old settings. A test run of the
   application never writes the file.
+- **Failures that a user can do something about have a kind** (`Fault` of the protocol, milestone 5):
+  a port that is not there, that the user may not open or that another program holds, a machine that
+  does not answer like GRBL, and a line that broke. The client has a text for each kind in the language
+  of the user and shows the message of the server, in English, as the detail. The driver says in which
+  way a machine is lost (`grbl::Lost`: silent or broken). On Linux a port is listed by its name in
+  `/dev/serial/by-id/` when it has one, and the port on which a machine answered is written into the
+  configuration.
 - **The calibration guide** (milestone 5) cuts a test pattern with the profile of now, and the user says
   which of eight pictures shows how it lies on the table and what its two sides measure. The new
   profile is `profile · seen⁻¹`, computed by `post::calibrate`, which also gives the UI the pattern and

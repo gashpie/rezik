@@ -181,5 +181,15 @@
   "Cut it once more": "Vyrezať ešte raz",
   "The cut was stopped.": "Rezanie bolo zastavené.",
   "The server is not connected.": "Server nie je pripojený.",
-  "A job is running.": "Beží úloha."
+  "A job is running.": "Beží úloha.",
+  "There is no such port. Is the machine plugged in and switched on? Press Refresh and choose the port again.": "Taký port neexistuje. Je stroj zapojený a zapnutý? Stlačte Obnoviť a vyberte port znova.",
+  "You have no right to use this port. On Linux add your user to the group of the port (dialout or uucp) and log in again.": "Nemáte právo používať tento port. V Linuxe pridajte svojho používateľa do skupiny portu (dialout alebo uucp) a prihláste sa znova.",
+  "Another program uses this port. Close that program and connect again.": "Tento port používa iný program. Zavrite ho a pripojte sa znova.",
+  "Nothing answers on this port like a GRBL machine. Check the port and the speed of the line in the settings, and that the machine is switched on.": "Na tomto porte neodpovedá nič ako stroj s GRBL. Skontrolujte port a rýchlosť linky v nastaveniach a či je stroj zapnutý.",
+  "The line to the machine broke: the cable was pulled out or the machine was switched off.": "Spojenie so strojom sa prerušilo: kábel bol vytiahnutý alebo stroj vypnutý.",
+  "About": "O aplikácii",
+  "Prepares jobs for a cutting plotter, a diode laser and a CNC mill, and sends them to the machine.": "Pripravuje úlohy pre rezací plotter, diódový laser a CNC frézu a posiela ich stroju.",
+  "Licence": "Licencia",
+  "The program comes with no warranty.": "Program sa poskytuje bez záruky.",
+  "The licences of the libraries it is built of are in the file THIRD-PARTY-LICENSES of the package.": "Licencie knižníc, z ktorých je zostavený, sú v súbore THIRD-PARTY-LICENSES v balíku."
 }

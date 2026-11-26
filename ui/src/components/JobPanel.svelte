@@ -58,7 +58,8 @@
     {:else if job.type === "Stopped"}
       <strong>{$t("Stopped")}</strong>
     {:else if job.type === "Failed"}
-      <strong class="bad">{$t("Failed")}</strong>: {job.reason}
+      <!-- A job that failed because the machine is gone: the panel of the machine explains it. -->
+      <strong class="bad">{$t("Failed")}</strong>: {$snapshot.connection.type === "Lost" ? $t("The machine is lost") : job.reason}
     {/if}
   </p>
 </section>

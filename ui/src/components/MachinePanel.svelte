@@ -4,6 +4,7 @@
     refreshPorts, selectedPort, setOrigin, snapshot, startJog, stopJog, unlock,
   } from "../lib/app";
   import { alarmText } from "../lib/alarms";
+  import { faultText } from "../lib/faults";
   import { t } from "../lib/i18n";
   import { JOG_STEPS, type Direction } from "../lib/jog";
   import CalibrationDialog from "./CalibrationDialog.svelte";
@@ -52,7 +53,10 @@
     {#if connection.type === "Connected"}
       {$t("Connected to")} {connection.port}{connection.version === null ? "" : ` (${connection.version})`}
     {:else if connection.type === "Lost"}
-      {$t("The machine is lost")}: {connection.reason}
+      {$t("The machine is lost")}: {$t(faultText(connection.fault) ?? connection.reason)}
+      {#if faultText(connection.fault) !== null}
+        <small class="detail" data-test="lost-detail">({connection.reason})</small>
+      {/if}
     {:else}
       {$t("Not connected")}
     {/if}

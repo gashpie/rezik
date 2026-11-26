@@ -256,6 +256,36 @@ async fn a_file_that_cannot_be_written_refuses_the_change() {
     );
 }
 
+#[tokio::test]
+async fn the_port_on_which_a_machine_answered_is_remembered() {
+    let file = file("port");
+    let mut client = Client::connect(start_with(config(&file)).await).await;
+
+    // A machine of a test, with options, is nobody's machine of tomorrow.
+    client.connect_machine("fake:laser?line_ms=1").await;
+    assert_eq!(client.state_until(|_| true).await.settings.port, None);
+    assert!(!file.exists());
+    client.send(ClientMessage::Disconnect).await;
+    client
+        .state_until(|s| s.connection == Connection::Disconnected)
+        .await;
+
+    client.connect_machine("fake:laser").await;
+
+    let state = client.state_until(|s| s.settings.port.is_some()).await;
+    assert_eq!(state.settings.port.as_deref(), Some("fake:laser"));
+    let read = Config::load(&file).unwrap();
+    assert_eq!(read.machine.port.as_deref(), Some("fake:laser"));
+    // The rest of the settings is as it was.
+    assert_eq!(
+        MachineSettings {
+            port: None,
+            ..state.settings
+        },
+        Snapshot::default().settings
+    );
+}
+
 #[test]
 fn the_written_file_keeps_everything_and_says_that_it_is_written_by_the_application() {
     let config = Config::from_toml("listen = \"127.0.0.1:7878\"\nfake = true\n[machine]\nport = \"/dev/ttyUSB1\"\nhoming = true\n[machine.profile]\nscale_x = 1.002").unwrap();

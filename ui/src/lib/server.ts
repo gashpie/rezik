@@ -1,6 +1,6 @@
 // The client of the protocol of the server (`crates/server`), and the only place in the UI that
 // opens a WebSocket. The UI never talks to a machine in any other way.
-import { PROTOCOL_VERSION, type ClientMessage, type ServerMessage, type Snapshot } from "./protocol";
+import { PROTOCOL_VERSION, type ClientMessage, type Fault, type ServerMessage, type Snapshot } from "./protocol";
 
 /** The part of a `WebSocket` that is used, so that a test can put a fake in its place. */
 export interface Socket {
@@ -21,7 +21,7 @@ export interface Server {
   waitFor(wanted: (snapshot: Snapshot) => boolean, ms?: number): Promise<Snapshot>;
   listPorts(): Promise<string[]>;
   onState(listener: (snapshot: Snapshot) => void): () => void;
-  onError(listener: (message: string) => void): () => void;
+  onError(listener: (message: string, fault: Fault) => void): () => void;
   onClose(listener: () => void): () => void;
   close(): void;
 }
@@ -39,7 +39,7 @@ export class ServerClient implements Server {
   private uploadWaiters = new Set<{ done: (lines: number) => void; fail: (error: Error) => void }>();
   private portWaiters = new Set<{ done: (ports: string[]) => void; fail: (error: Error) => void }>();
   private stateListeners = new Set<(snapshot: Snapshot) => void>();
-  private errorListeners = new Set<(message: string) => void>();
+  private errorListeners = new Set<(message: string, fault: Fault) => void>();
   private closeListeners = new Set<() => void>();
   private open = true;
 
@@ -110,7 +110,7 @@ export class ServerClient implements Server {
   }
 
   /** Calls `listener` with every error of the server, whether anybody waits or not. */
-  onError(listener: (message: string) => void): () => void {
+  onError(listener: (message: string, fault: Fault) => void): () => void {
     this.errorListeners.add(listener);
     return () => this.errorListeners.delete(listener);
   }
@@ -148,7 +148,7 @@ export class ServerClient implements Server {
         waiter.done(message.ports);
       }
     } else if (message?.type === "Error") {
-      for (const listener of [...this.errorListeners]) listener(message.message);
+      for (const listener of [...this.errorListeners]) listener(message.message, message.fault);
       for (const waiter of [...this.waiters]) waiter.fail(new Error(message.message));
       // Only an upload has a pending answer that an error can be the answer to.
       for (const waiter of [...this.uploadWaiters]) {
