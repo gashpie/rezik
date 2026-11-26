@@ -140,9 +140,10 @@ fn connection_drops_after_the_chosen_number_of_lines() {
     };
     let (mut conn, _) = connect(Profile::laser(), faults);
 
-    for line in gcode(3) {
-        conn.send(&format!("{line}\n"));
-    }
+    // All three lines in one write: the device closes the line after its second reply, and a
+    // write of the third line after that would fail, which made this test fail now and then.
+    let text: String = gcode(3).iter().map(|line| format!("{line}\n")).collect();
+    conn.send(&text);
 
     assert_eq!(conn.line().unwrap(), "ok");
     assert_eq!(conn.line().unwrap(), "ok");
