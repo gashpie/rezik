@@ -8,3 +8,6 @@ publish.workspace = true
 geom = { path = "../geom" }
 # Curves and matrices, the same version as in geom.
 kurbo = "0.13.1"
+serde = { version = "1.0.229", features = ["derive"] }
+# float_roundtrip: a number reads back to the same bit, which a project needs.
+serde_json = { version = "1.0.154", features = ["float_roundtrip"] }

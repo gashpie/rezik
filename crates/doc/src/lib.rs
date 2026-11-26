@@ -8,6 +8,7 @@ mod command;
 mod editor;
 mod geometry;
 mod model;
+pub mod project;
 
 pub use command::{Command, Error};
 pub use editor::Editor;

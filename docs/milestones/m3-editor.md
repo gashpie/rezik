@@ -68,7 +68,7 @@ Tick a package when its check passes.
 
 ### P3: Project format
 
-- [ ] Saving, opening, the check of the version, and turning an SVG with its `operations.json` into
+- [x] Saving, opening, the check of the version, and turning an SVG with its `operations.json` into
       a project.
 - Verified by: a snapshot of a sample project (`testkit::Snapshots`, with the same protection against
   a silent update), a round trip, a refused future version, and **the toolpath of a project equal to the

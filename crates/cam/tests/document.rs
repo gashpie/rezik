@@ -1,7 +1,7 @@
 //! The toolpath of a document: the layers in their order, the objects with their matrix, curves
 //! divided after the matrix. For a drawing that is not moved it is exactly the toolpath of the SVG.
 
-use doc::{Affine, Command, Cut, Document, Editor, Layer, LayerId, Object, ObjectId, import_svg};
+use doc::{Affine, Cut, Document, Layer, LayerId, Object, ObjectId, project};
 use std::fs;
 use std::path::{Path, PathBuf};
 use toolpath::{Op, Point};
@@ -17,39 +17,13 @@ fn samples() -> Vec<PathBuf> {
     samples
 }
 
-/// The document of a sample: its drawing imported, and its layers switched on, set and put in the
-/// order of its operations.
+/// The document of a sample: its drawing with its layers switched on, set and put in the order of
+/// its operations.
 fn document_of(sample: &Path) -> Document {
     let svg = fs::read_to_string(sample.join("input.svg")).unwrap();
     let operations: Vec<cam::Operation> =
         serde_json::from_str(&fs::read_to_string(sample.join("operations.json")).unwrap()).unwrap();
-    let mut editor = Editor::new(Document::default());
-    let command = import_svg(&mut editor, &svg).unwrap();
-    editor.apply(command).unwrap();
-    for (k, operation) in operations.iter().enumerate() {
-        let mut layer = editor
-            .document()
-            .layers
-            .iter()
-            .find(|l| l.name == operation.layer)
-            .unwrap()
-            .clone();
-        let cam::Kind::Cut {
-            power_percent,
-            feed,
-            passes,
-        } = operation.kind;
-        layer.cut = Cut {
-            enabled: true,
-            power_percent,
-            feed,
-            passes,
-        };
-        let id = layer.id;
-        editor.apply(Command::UpdateLayer(layer)).unwrap();
-        editor.apply(Command::MoveLayer { id, to: k }).unwrap();
-    }
-    editor.document().clone()
+    cam::document_from(&svg, &operations).unwrap()
 }
 
 #[test]
@@ -181,4 +155,45 @@ fn a_layer_that_is_on_but_has_nothing_on_it_is_left_out() {
     };
 
     assert_eq!(points(&cam::plan_document(&document).unwrap().ops).len(), 5);
+}
+
+/// Every sample has its project, `project.vojeto`, made from its drawing and operations. A change
+/// of the format or of the import shows as a changed file, which is updated only on purpose.
+#[test]
+fn every_sample_has_its_project_and_the_project_cuts_what_is_expected() {
+    let mut snapshots = testkit::Snapshots::new();
+    for sample in samples() {
+        let name = sample.file_name().unwrap().to_string_lossy().into_owned();
+        snapshots.check(
+            &name,
+            &sample.join("project.vojeto"),
+            &project::save(&document_of(&sample)),
+        );
+
+        if let Ok(text) = fs::read_to_string(sample.join("project.vojeto")) {
+            let opened = project::load(&testkit::unix_endings(&text)).unwrap();
+            let expected =
+                testkit::unix_endings(&fs::read_to_string(sample.join("expected.txt")).unwrap());
+            assert_eq!(
+                toolpath::to_text(&cam::plan_document(&opened).unwrap()),
+                expected,
+                "{name}"
+            );
+        }
+    }
+    snapshots.finish("UPDATE_SNAPSHOTS=1 cargo test -p cam --test document");
+}
+
+#[test]
+fn an_operation_of_a_layer_that_the_drawing_does_not_have_is_an_error() {
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="10mm" height="10mm" viewBox="0 0 10 10"><g id="a"><path d="M 0 0 H 5"/></g></svg>"#;
+    let operations: Vec<cam::Operation> = serde_json::from_str(
+        r#"[{"layer": "b", "operation": "cut", "power_percent": 10, "feed": 100, "passes": 1}]"#,
+    )
+    .unwrap();
+
+    let error = cam::document_from(svg, &operations).unwrap_err();
+
+    assert!(error.to_string().contains("\"b\""), "{error}");
+    assert!(cam::document_from("not svg", &[]).is_err());
 }

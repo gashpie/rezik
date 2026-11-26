@@ -10,7 +10,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use testkit::Snapshots;
 
-const FILES: [&str; 3] = ["input.svg", "operations.json", "expected.txt"];
+const FILES: [&str; 4] = [
+    "input.svg",
+    "operations.json",
+    "expected.txt",
+    "project.vojeto",
+];
 
 fn samples() -> Vec<PathBuf> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/samples");

@@ -141,3 +141,61 @@ pub fn plan_document(document: &doc::Document) -> Result<Toolpath, PlanError> {
     }
     plan(&paths, &operations)
 }
+
+/// Why a drawing and its operations are not a document.
+#[derive(Debug)]
+pub enum DocumentError {
+    Svg(geom::svg::SvgError),
+    /// An operation names a layer that the drawing does not have.
+    UnknownLayer(String),
+}
+
+impl fmt::Display for DocumentError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            DocumentError::Svg(error) => error.fmt(f),
+            DocumentError::UnknownLayer(name) => write!(f, "the drawing has no layer {name:?}"),
+        }
+    }
+}
+
+impl std::error::Error for DocumentError {}
+
+/// The document of a drawing and its operations (`operations.json`, as the samples have it): the
+/// drawing imported, the layers of the operations switched on with their settings and put first,
+/// in the order of the operations, and the other layers after them, off.
+pub fn document_from(svg: &str, operations: &[Operation]) -> Result<doc::Document, DocumentError> {
+    let mut editor = doc::Editor::new(doc::Document::default());
+    let import = doc::import_svg(&mut editor, svg).map_err(DocumentError::Svg)?;
+    editor
+        .apply(import)
+        .expect("an import fits an empty document");
+    for (k, operation) in operations.iter().enumerate() {
+        let mut layer = editor
+            .document()
+            .layers
+            .iter()
+            .find(|layer| layer.name == operation.layer)
+            .ok_or_else(|| DocumentError::UnknownLayer(operation.layer.clone()))?
+            .clone();
+        let Kind::Cut {
+            power_percent,
+            feed,
+            passes,
+        } = operation.kind;
+        layer.cut = doc::Cut {
+            enabled: true,
+            power_percent,
+            feed,
+            passes,
+        };
+        let id = layer.id;
+        editor
+            .apply(doc::Command::UpdateLayer(layer))
+            .expect("the layer is there");
+        editor
+            .apply(doc::Command::MoveLayer { id, to: k })
+            .expect("there are at least k + 1 layers");
+    }
+    Ok(editor.document().clone())
+}

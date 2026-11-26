@@ -785,6 +785,8 @@ version = "0.0.0"
 dependencies = [
  "geom",
  "kurbo",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
