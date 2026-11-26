@@ -130,6 +130,6 @@ This order is a suggestion, not part of the agreed plan.
   tried on the real laser. It joins the checklist of P7.
 - The check of P7 (2026-11-26, on paper): every part passed, the records are in
   `docs/acceptance/m4-laser.md`. With a pulled cable the machine burnt on for a moment, stopped and
-  went dark. Three findings were fixed during the check (the speed of the editor on the laser
-  computer, the import dialog, a Start button that did not say what it waited for); the ones left
+  went dark. Two findings were fixed during the check (the speed of the editor on the laser
+  computer, a Start button that did not say what it waited for); the ones left
   for later are listed in part 10 of the checklist.

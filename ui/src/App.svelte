@@ -55,8 +55,7 @@
     <button data-test="save-as" onclick={() => saveProjectAs()}>{$t("Save as")}</button>
     <label class="open">
       {$t("Import")}
-      <!-- No `accept`: with it the file dialog of WebKitGTK on the laser computer showed the SVG files only. The core refuses what it cannot read. -->
-      <input type="file" data-test="file" onchange={chosen} />
+      <input type="file" accept=".svg,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg" data-test="file" onchange={chosen} />
     </label>
     <button data-test="undo" onclick={() => undo()} disabled={!$document?.canUndo}>{$t("Undo")}</button>
     <button data-test="redo" onclick={() => redo()} disabled={!$document?.canRedo}>{$t("Redo")}</button>

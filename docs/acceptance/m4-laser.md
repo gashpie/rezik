@@ -187,8 +187,7 @@ finding of this check.
 
 - Findings to fix now, and the ones to take into the next milestone:
   - Fixed during the check: the editor drew 18.3 frames per second on this computer (`d36a5ec`, now 32.2);
-    the import dialog showed the SVG files only, so an image could not be chosen (`d0db3f2`, an image was
-    imported with it in part 6); a prepared job did not say why Start was not possible, here the missing
+    a prepared job did not say why Start was not possible, here the missing
     origin after a restart of the application (`4a122f1`, not yet seen on the laser computer).
   - For later: the name of the port changes between restarts (`/dev/ttyUSB0` or `1`); `/dev/serial/by-id/`
     is described in the example configuration, the configuration of the laser still has the short name.
@@ -199,6 +198,9 @@ finding of this check.
   - For later: on the Wayland session of the workstation the smoke test fails at the outline ("the head
     back at the corner of the job"), while it passes under Xvfb and the outline is right on the real laser.
     The cause is not known.
+  - Not a finding: in part 6 the import dialog seemed to show the SVG files only. The maintainer says it was
+    probably a mistake of his own. The list of file types was taken away for it (`d0db3f2`) and put back after
+    the check.
   - The maintainer noticed nothing else.
 - Values to keep for the laser (power and speed for engraving and for filling on the materials tried):
   paper, 30 %, 3000 mm/min, 10 lines per mm, dots (dithering) rather than shades as power; a fill with a
