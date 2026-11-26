@@ -269,6 +269,11 @@ impl Session {
     /// Carries out a command as one step of undo and says what changed.
     fn apply(&mut self, command: Command, created: &[ObjectId]) -> Result<Value, String> {
         let before = self.document().clone();
+        // A command that changes nothing (an align of what is aligned) is no step of undo, which
+        // would only make the next Undo seem to do nothing.
+        if matches!(&command, Command::Batch(parts) if parts.is_empty()) {
+            return Ok(self.change(Some(&before), created));
+        }
         self.editor.apply(command).map_err(|e| e.to_string())?;
         Ok(self.change(Some(&before), created))
     }
@@ -829,6 +834,32 @@ mod tests {
             json!({ "x0": -1, "y0": 15, "x1": 31, "y1": 25 }),
         );
         assert_eq!(inside, json!([line]));
+    }
+
+    #[test]
+    fn aligning_what_is_aligned_already_is_not_a_step_of_undo() {
+        let (mut session, dialogs) = imported();
+        let all: Vec<u64> = session.document().objects.iter().map(|o| o.id.0).collect();
+        run(
+            &mut session,
+            &dialogs,
+            "doc.align",
+            json!({ "ids": all, "how": "left" }),
+        );
+        let revision = session.revision();
+
+        // Both start at x = 0 already: nothing moves, so there is nothing to undo either.
+        let again = run(
+            &mut session,
+            &dialogs,
+            "doc.align",
+            json!({ "ids": all, "how": "left" }),
+        );
+
+        assert_eq!(session.revision(), revision);
+        assert!(again["changed"].as_array().unwrap().is_empty());
+        assert!(session.editor.undo(), "the import is still the last step");
+        assert!(session.document().objects.is_empty());
     }
 
     #[test]

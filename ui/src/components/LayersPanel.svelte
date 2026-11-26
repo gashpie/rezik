@@ -71,8 +71,9 @@
                 onchange={(e) => setCut(layer, { enabled: e.currentTarget.checked })}
               />
             </td>
-            <td class="name">
-              <input
+            <td>
+              <div class="name">
+                <input
                 type="color" data-test="color" title={$t("Colour")}
                 value={layer.color}
                 onchange={(e) => updateLayer(layer.id, { color: text(e) })}
@@ -82,7 +83,8 @@
                 value={layer.name}
                 placeholder={$t("(no layer)")}
                 onchange={(e) => updateLayer(layer.id, { name: text(e) })}
-              />
+                />
+              </div>
             </td>
             <td>
               <input
@@ -139,8 +141,11 @@
     font-size: 0.8rem;
     text-align: left;
   }
+  table {
+    font-size: 0.85rem;
+  }
   td input[type="number"] {
-    width: 4.5rem;
+    width: 3.6rem;
   }
   tr.off td:not(:first-child) {
     opacity: 0.55;
@@ -155,7 +160,10 @@
     border: none;
   }
   .title {
-    width: 6rem;
+    width: 5rem;
+  }
+  .actions {
+    white-space: nowrap;
   }
   .actions button {
     padding: 0 0.3rem;

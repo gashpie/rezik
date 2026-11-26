@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import {
-    addShape, document, grid, pickAt, pickInside, selection, selectionBox, tool, transformSelection,
+    addShape, document, fitRequests, grid, pickAt, pickInside, selection, selectionBox, tool, transformSelection,
   } from "../lib/app";
   import { buildScene, drawObjects, gridStep, rulerTicks } from "../lib/canvas";
   import { objectsInOrder } from "../lib/document";
@@ -33,6 +33,8 @@
   /** The matrix of a move, resize or turn while the mouse is down. It is sent when the mouse is let go. */
   let live = $state<Matrix>(IDENTITY);
   let guides = $state<{ x: number[]; y: number[] }>({ x: [], y: [] });
+  /** The button is down. A gesture that waits for the core starts only if it still is. */
+  let pressed = false;
 
   const objects = $derived($document === null ? [] : objectsInOrder($document));
   const empty = $derived(objects.length === 0);
@@ -57,6 +59,12 @@
     const something = !empty;
     const ready = size.width > 0;
     if (something && ready) untrack(fitView);
+  });
+
+  // An import, an open or a new project: show all of it.
+  $effect(() => {
+    void $fitRequests;
+    untrack(fitView);
   });
 
   $effect(() => {
@@ -156,8 +164,9 @@
     ctx.lineWidth = 1;
     if ($selectionBox !== null) {
       const frame = boundsAfter($selectionBox, live);
-      const [fx0, fy0] = [frame[0] * scale + view.x, frame[1] * scale + view.y];
-      const [fx1, fy1] = [frame[2] * scale + view.x, frame[3] * scale + view.y];
+      // 4 px outside the objects, so that an outline on the edge of the frame still shows.
+      const [fx0, fy0] = [frame[0] * scale + view.x - 4, frame[1] * scale + view.y - 4];
+      const [fx1, fy1] = [frame[2] * scale + view.x + 4, frame[3] * scale + view.y + 4];
       ctx.strokeStyle = "#0a64d6";
       ctx.setLineDash([4, 3]);
       ctx.strokeRect(fx0, fy0, fx1 - fx0, fy1 - fy0);
@@ -233,6 +242,7 @@
   }
 
   async function down(event: PointerEvent) {
+    pressed = true;
     // A pointer that the browser does not know (a test, or one already gone) cannot be captured.
     try {
       canvas?.setPointerCapture(event.pointerId);
@@ -259,6 +269,8 @@
     }
     const additive = event.shiftKey;
     const hit = $selection.length > 0 && !additive ? await keepIfSelected(at) : await pickAt(at[0], at[1], NEAR_PX / view.scale, additive);
+    // A quick click: the button was let go while the core was asked, so nothing is dragged.
+    if (!pressed) return;
     if (hit !== null && !additive && $selectionBox !== null) {
       gesture = { kind: "move", from: at, box: $selectionBox };
     } else if (hit === null) {
@@ -276,6 +288,11 @@
 
   function move(event: PointerEvent) {
     if (gesture === null) return;
+    // No button is down any more (it was let go outside the canvas): the gesture is over.
+    if (event.buttons === 0) {
+      void up();
+      return;
+    }
     const [px, py] = local(event);
     const at = world(px, py);
     switch (gesture.kind) {
@@ -307,6 +324,7 @@
   }
 
   async function up() {
+    pressed = false;
     const done = gesture;
     gesture = null;
     guides = { x: [], y: [] };

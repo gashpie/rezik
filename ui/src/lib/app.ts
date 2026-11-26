@@ -37,6 +37,8 @@ export const tool = writable<Tool>("select");
 /** The layer that new shapes go on. */
 export const activeLayer = writable<number | null>(null);
 export const grid = writable<Grid & { show: boolean }>({ size: 10, snap: true, show: true });
+/** Grows when the view should show the whole drawing: after an import, an open and a new project. */
+export const fitRequests = writable(0);
 
 /** The bounds of the selected objects together. */
 export const selectionBox = derived([document, selection], ([$document, $selection]) =>
@@ -146,8 +148,15 @@ async function edit(command: string, args?: unknown): Promise<Change | null> {
 /** The document that the core has open now, for the start of the application. */
 export const loadDocument = () => edit("doc.state");
 
+/** Runs a command and, if it changed the document, asks the view to show all of it. */
+async function editAndFit(command: string, args?: unknown): Promise<Change | null> {
+  const change = await edit(command, args);
+  if (change !== null) fitRequests.update((n) => n + 1);
+  return change;
+}
+
 /** Adds a drawing to the project, as one step of undo. */
-export const importSvg = (svg: string) => edit("doc.import_svg", { svg });
+export const importSvg = (svg: string) => editAndFit("doc.import_svg", { svg });
 
 export const undo = () => edit("doc.undo");
 export const redo = () => edit("doc.redo");
@@ -158,8 +167,8 @@ export function updateLayer(id: number, patch: { name?: string; color?: string; 
 }
 
 /** The core asks with a dialog where to and whether to throw away the work that is not saved. */
-export const newProject = () => edit("project.new");
-export const openProject = () => edit("project.open");
+export const newProject = () => editAndFit("project.new");
+export const openProject = () => editAndFit("project.open");
 export const saveProject = () => edit("project.save");
 export const saveProjectAs = () => edit("project.save_as");
 

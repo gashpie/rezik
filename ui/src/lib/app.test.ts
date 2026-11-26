@@ -212,6 +212,25 @@ describe("the document", () => {
   });
 });
 
+describe("the view", () => {
+  it("is asked to show everything after an import, an open and a new project, and not after a cancelled dialog", async () => {
+    const asked = () => get(app.fitRequests);
+    const start = asked();
+
+    await app.importSvg("<svg>square</svg>");
+    expect(asked()).toBe(start + 1);
+    await app.updateLayer(1, { cut: outlineOn });
+    expect(asked()).toBe(start + 1);
+    await app.openProject();
+    await app.newProject();
+    expect(asked()).toBe(start + 3);
+
+    core.cancel = true;
+    await app.openProject();
+    expect(asked()).toBe(start + 3);
+  });
+});
+
 describe("preparing the job", () => {
   it("asks the core for the plan of the document and sends the bytes to the server", async () => {
     server.emit(ready);

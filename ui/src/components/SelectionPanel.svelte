@@ -5,7 +5,8 @@
 
   let keepRatio = $state(true);
   const frame = $derived($selectionBox === null ? null : frameOf($selectionBox));
-  const round = (value: number) => Math.round(value * 1000) / 1000;
+  /** To 0.01 mm, which is finer than any of the machines cuts. */
+  const round = (value: number) => Math.round(value * 100) / 100;
 
   function set(field: keyof Frame, event: Event) {
     void setFrame({ [field]: (event.currentTarget as HTMLInputElement).valueAsNumber }, keepRatio);

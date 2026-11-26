@@ -72,19 +72,25 @@ fn bounds(object: &Object) -> Option<Rect> {
     geom::bounds(&object.paths, object.transform)
 }
 
-/// The object on top (the last in the order) under the point.
+/// The object on top (the last in the order) whose outline is near the point, or else the one on
+/// top whose inside holds it. An outline comes first, so that a line under a large closed shape can
+/// still be picked by a click on it.
 pub fn pick(document: &Document, point: Point, tolerance: f64) -> Option<ObjectId> {
-    document
-        .objects
-        .iter()
-        .rev()
-        .find(|object| {
-            object
-                .paths
+    let on_top = |hit: &dyn Fn(&Object) -> bool| {
+        document.objects.iter().rev().find(|o| hit(o)).map(|o| o.id)
+    };
+    on_top(&|o| {
+        o.paths
+            .iter()
+            .any(|path| geom::hit::on_outline(path, o.transform, point, tolerance))
+    })
+    .or_else(|| {
+        on_top(&|o| {
+            o.paths
                 .iter()
-                .any(|path| geom::hit::near(path, object.transform, point, tolerance))
+                .any(|path| geom::hit::inside(path, o.transform, point))
         })
-        .map(|object| object.id)
+    })
 }
 
 /// The objects that lie wholly inside the rectangle, in their order.

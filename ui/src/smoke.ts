@@ -87,10 +87,23 @@ export async function smoke(): Promise<void> {
   const area = preview.getBoundingClientRect();
   const at = (dx: number, dy: number) => ({ clientX: area.left + dx, clientY: area.top + dy, pointerId: 1, bubbles: true });
   preview.dispatchEvent(new PointerEvent("pointerdown", { ...at(200, 200), button: 0 }));
-  preview.dispatchEvent(new PointerEvent("pointermove", at(320, 260)));
+  preview.dispatchEvent(new PointerEvent("pointermove", { ...at(320, 260), buttons: 1 }));
   preview.dispatchEvent(new PointerEvent("pointerup", at(320, 260)));
   await until("the drawn rectangle selected", () => Number(find<HTMLInputElement>("frame-width")?.value) > 1);
   await until("the select tool again", () => find("tool-select")?.classList.contains("active") === true);
+
+  // A quick click on the rectangle (let go while the core is still asked which object it is), then
+  // the mouse moves with no button: nothing may follow it.
+  const placed = find<HTMLInputElement>("frame-x")!.value;
+  preview.dispatchEvent(new PointerEvent("pointerdown", { ...at(260, 230), button: 0 }));
+  preview.dispatchEvent(new PointerEvent("pointerup", at(260, 230)));
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  preview.dispatchEvent(new PointerEvent("pointermove", { ...at(400, 400), buttons: 0 }));
+  // A stray release, which would end a drag that was left hanging and so move the selection.
+  preview.dispatchEvent(new PointerEvent("pointerup", at(400, 400)));
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const after = find<HTMLInputElement>("frame-x")?.value;
+  if (after !== placed) throw new Error(`smoke test: a quick click dragged the selection from ${placed} to ${after}`);
 
   (await until("the Prepare button", button("prepare"))).click();
   await until("the prepared job", () => find("prepared"));

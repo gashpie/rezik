@@ -86,6 +86,11 @@
 </main>
 
 <style>
+  /* The page itself never scrolls: only the panels at the side do. */
+  :global(body) {
+    margin: 0;
+    overflow: hidden;
+  }
   main {
     display: flex;
     flex-direction: column;
@@ -131,7 +136,7 @@
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: 1fr 28rem;
+    grid-template-columns: 1fr 30rem;
     gap: 0.75rem;
     margin-top: 0.5rem;
   }

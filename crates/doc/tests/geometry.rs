@@ -199,3 +199,30 @@ fn aligning_an_object_that_is_not_there_is_an_error() {
         Err(doc::Error::UnknownObject(ObjectId(999)))
     );
 }
+
+#[test]
+fn a_click_on_an_outline_wins_over_the_inside_of_a_shape_on_top() {
+    // A line under a large closed square that is above it: a click on the line picks the line,
+    // a click inside the square away from the line picks the square.
+    let mut editor = Editor::new(Document::default());
+    let drawing = r#"<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100">
+      <g id="a"><path d="M 10 20 H 30"/><path d="M 0 0 H 100 V 50 H 0 Z"/></g></svg>"#;
+    let command = import_svg(&mut editor, drawing).unwrap();
+    editor.apply(command).unwrap();
+    let [line, square] = ids(editor.document())[..] else {
+        panic!()
+    };
+
+    assert_eq!(
+        pick(editor.document(), Point::new(20.0, 20.2), 0.5),
+        Some(line)
+    );
+    assert_eq!(
+        pick(editor.document(), Point::new(60.0, 30.0), 0.5),
+        Some(square)
+    );
+    assert_eq!(
+        pick(editor.document(), Point::new(100.2, 25.0), 0.5),
+        Some(square)
+    );
+}
