@@ -59,7 +59,13 @@ Names are working names.
   path outside of such a group is on the layer `""`. Until the project format exists (milestone 3),
   the operations of a drawing are in an `operations.json` next to it.
 - **A job on the laser starts where the head stands** (relative moves, `G91`), because the laser has
-  no homing. Absolute coordinates and a work zero come in milestone 4.
+  no homing. From milestone 4 this becomes **a work zero**: "Set origin" makes the place of the head
+  the zero of G54 (`G10 L20 P1 X0 Y0`) and a job runs in absolute coordinates from it. GRBL keeps G54
+  when it is switched off, so Start is possible only after the origin was set in this connection.
+- **The operation of a layer** (from milestone 4) is a cut, a fill with lines or the engraving of
+  images. An image is an object of the document and is base64 in the project file (version 2).
+- **Homing is sent only where the configuration allows it** (`homing = true`, off by default) and
+  after a confirmation, because none of the maintainer's machines has working limit switches.
 - **The protocol between the UI and the server** is JSON for control messages, with TypeScript types
   made by `ts-rs`, and a binary frame for a toolpath in the format of the `toolpath` crate. One job runs
   at a time, and it goes on when the client disconnects.
