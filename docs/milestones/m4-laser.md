@@ -100,6 +100,9 @@ Tick a package when its check passes.
 
 - [ ] Go through `docs/acceptance/m4-laser.md` on the real laser.
 - Verified by: the list, filled in with what was measured.
+- The list and its samples (`docs/acceptance/samples/`: an image of 40 × 20 mm, letters as curves, a long
+  spiral for the pulled cable) are ready and go into the archive of `scripts/package-app.sh`. The numbers
+  that the list states are held by `crates/post/tests/acceptance.rs`.
 
 ## Suggested order
 

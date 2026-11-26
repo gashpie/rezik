@@ -178,3 +178,151 @@ fn a_dark_run_has_no_power_anywhere_and_a_run_at_5_percent_has_some() {
     // 5 percent of $30=1000 is about 50, and in any case far from full power.
     assert!(spindle_values(&low).iter().all(|&s| s <= 100.0), "{low:?}");
 }
+
+/// The samples of the checklist of milestone 4 (`docs/acceptance/m4-laser.md`), with the numbers
+/// that the checklist tells the maintainer to expect.
+mod milestone_4 {
+    use doc::{Command, Cut, Document, Editor, Engrave, Fill, Kind, Shading};
+    use post::Profile;
+    use std::path::Path;
+
+    fn sample(file: &str) -> Vec<u8> {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../docs/acceptance/samples")
+            .join(file);
+        std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+    }
+
+    /// The document of a sample with its first layer switched on to do this.
+    fn document(file: &str, kind: Kind) -> Document {
+        let bytes = sample(file);
+        let mut editor = Editor::new(Document::default());
+        let command = if file.ends_with(".svg") {
+            doc::import_svg(&mut editor, std::str::from_utf8(&bytes).unwrap()).unwrap()
+        } else {
+            doc::import_image(&mut editor, &bytes).unwrap()
+        };
+        editor.apply(command).unwrap();
+        let mut layer = editor.document().layers[0].clone();
+        layer.cut = Cut {
+            enabled: true,
+            power_percent: 20.0,
+            feed: 600.0,
+            passes: 1,
+            kind,
+        };
+        editor.apply(Command::UpdateLayer(layer)).unwrap();
+        editor.document().clone()
+    }
+
+    #[test]
+    fn the_spiral_is_a_job_of_many_lines_that_does_not_fit_into_the_machine() {
+        let toolpath = cam::plan_document(&document("spiral-long.svg", Kind::Cut)).unwrap();
+        let lines = post::gcode(&toolpath, &Profile::default()).unwrap();
+
+        assert!(lines.len() > 700, "only {} lines", lines.len());
+        // It stays within its 60 mm square, about 2 mm from its edges.
+        let outline = post::outline(&toolpath, &Profile::default())
+            .unwrap()
+            .unwrap();
+        let number = |line: &str, axis: char| -> f64 {
+            let word = line.split_whitespace().find(|w| w.starts_with(axis));
+            word.unwrap_or_else(|| panic!("no {axis} in {line}"))[1..]
+                .parse()
+                .unwrap()
+        };
+        let (left, top) = (number(&outline[4], 'X'), number(&outline[4], 'Y'));
+        let (right, bottom) = (number(&outline[5], 'X'), number(&outline[6], 'Y'));
+        for near_edge in [left, top, 60.0 - right, 60.0 - bottom] {
+            assert!((1.5..4.5).contains(&near_edge), "{outline:?}");
+        }
+    }
+
+    #[test]
+    fn the_image_is_40_by_20_mm_and_its_outline_is_the_frame_of_what_burns() {
+        let engrave = Engrave {
+            lines_per_mm: 10.0,
+            shading: Shading::Dither,
+            overscan: 2.5,
+        };
+        let document = document("shades-40x20.png", Kind::Engrave(engrave));
+        let image = document.objects[0].image.as_ref().unwrap();
+        assert_eq!((image.width_mm, image.height_mm), (40.0, 20.0));
+
+        let toolpath = cam::plan_document(&document).unwrap();
+        let outline = post::outline(&toolpath, &Profile::default())
+            .unwrap()
+            .unwrap();
+
+        // The left half is a ramp from black, the right half is dark at its edges: the engraving
+        // reaches from the left edge to the right one, and from the first line to the last.
+        assert_eq!(
+            outline[4..],
+            ["G0 X0 Y0.05", "G0 X40", "G0 Y19.95", "G0 X0", "G0 Y0.05"]
+        );
+        // 200 lines, each with its overscan.
+        let rapids = post::gcode(&toolpath, &Profile::default())
+            .unwrap()
+            .iter()
+            .filter(|line| line.starts_with("G0"))
+            .count();
+        assert_eq!(rapids, 200);
+    }
+
+    #[test]
+    fn the_letters_are_filled_and_their_holes_are_not() {
+        let fill = Kind::Fill(Fill {
+            gap: 0.2,
+            angle: 0.0,
+        });
+        let toolpath = cam::plan_document(&document("letters.svg", fill)).unwrap();
+        let lines = post::gcode(&toolpath, &Profile::default()).unwrap();
+
+        // No cut crosses the middle of the hole of the O, at (7, 7).
+        let mut at = (0.0_f64, 0.0_f64);
+        for line in lines
+            .iter()
+            .filter(|l| l.starts_with("G0") || l.starts_with("G1"))
+        {
+            let from = at;
+            for word in line.split_whitespace() {
+                match (word.chars().next(), word[1..].parse::<f64>()) {
+                    (Some('X'), Ok(v)) => at.0 = v,
+                    (Some('Y'), Ok(v)) => at.1 = v,
+                    _ => {}
+                }
+            }
+            let through = line.starts_with("G1")
+                && (at.1 - 7.0).abs() < 2.0
+                && from.0.min(at.0) < 7.0
+                && from.0.max(at.0) > 7.0;
+            assert!(!through, "{line} from {from:?} burns the hole of the O");
+        }
+        assert!(lines.len() > 150, "only {} lines", lines.len());
+    }
+}
+
+/// Part 8 of the checklist of milestone 4: when the letters are cut, each hole comes before the
+/// letter around it.
+#[test]
+fn the_holes_of_the_letters_are_cut_before_the_letters() {
+    let lines = gcode("letters.svg", "text", 10.0, &Profile::default());
+
+    // Every path starts with a rapid: the hole of the O at (7, 4.5) and then the O at (7, 2), where
+    // only y changes; the hole of the A at (18.8, 8) and then the A at (15, 12); and the I.
+    let starts: Vec<&str> = lines
+        .iter()
+        .filter(|l| l.starts_with("G0"))
+        .map(String::as_str)
+        .collect();
+    assert_eq!(
+        starts,
+        [
+            "G0 X7 Y4.5",
+            "G0 Y2",
+            "G0 X18.8 Y8",
+            "G0 X15 Y12",
+            "G0 X28 Y2"
+        ]
+    );
+}

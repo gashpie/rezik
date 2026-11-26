@@ -1,0 +1,190 @@
+# Milestone 4 acceptance: engraving and the finished laser
+
+Done by the maintainer, on the real laser, with the application. Fill in every `___`. The milestone is
+done when every part passes or its record is turned into a task.
+
+The laser is Grbl_ESP32 `1.5C.20220217` (see `docs/machines/laser.md`): diode, no homing, no limit
+switches, no air assist, `$30=1000`, `$32=1` (laser mode), a table of 810 × 460 mm. Its profile has
+`invert_y = true` since the check of milestone 2.
+
+| | |
+| --- | --- |
+| Date | ___ |
+| Archive (date of the CI run, or the commit) | ___ |
+| Material used for the tests | ___ |
+
+## 1. Rules of safety (read before part 2)
+
+- **Eye protection** for the wavelength of the diode, on everybody who is near the laser, from the first
+  step to the last.
+- Burn only **scrap**, fixed to the table. Keep water or an extinguisher at hand. Never leave the laser alone:
+  an engraving takes minutes and wood can catch fire.
+- Know where the **power switch of the machine** is and keep a hand near it. The Stop button of the
+  application is a soft stop over the USB line, so it is **not an emergency stop**.
+- **What is new since milestone 2:** a job no longer starts where the head stands. It starts from the
+  **origin**, which you set with "Set origin" where the head stands at that moment. The top-left corner of
+  the drawing (the cross in the preview) is the origin. The head **moves to the job on its own** when you
+  press Start or Outline, also when it stands somewhere else. Keep the way free.
+- An engraving runs the head **2.5 mm past both sides of the image** (the overscan), with the laser dark.
+  The table must be free there too.
+- The laser has no limit switches: **no homing**. The configuration must not have `homing = true`, and the
+  application then has no button for it.
+- Start with a **low power** and raise it only on scrap.
+
+## 2. Preparation
+
+1. Get the archive (`gh workflow run package.yml`, then `gh run download`) and unpack it on the laser
+   computer. Keep your `vojeto.toml` and the `run.sh` with `WEBKIT_DISABLE_DMABUF_RENDERER=1` from milestone 2.
+2. `./check-app.sh /dev/ttyUSB1` (or the port you have) until it says "Everything is in order."
+3. Start the application and connect as in milestone 2: Connect, then Unlock until the state is Idle.
+
+**Expect** Under the state of the machine: "Move the head to the corner of the sheet and set the origin
+there.", the buttons "Set origin" and "Go to origin" (the second one not possible yet), and four arrows
+with a step.
+
+| Record | |
+| --- | --- |
+| The window opens and draws on the NVIDIA card | ___ |
+| Is there a button for homing? (there must not be) | ___ |
+
+## 3. The editor on the laser computer
+
+The editor was checked on the workstation only (milestone 3). Here, on the NVIDIA card:
+
+**Do** `VOJETO_MODE=bench-editor:5 ./run.sh` (or the same with `./vojeto-app`). It draws 10,000 paths and drags
+100 of them for a few seconds, prints its numbers and ends.
+**Expect** At least 30 frames per second.
+
+**Do** Start the application, import `samples/orientation.svg`, select it, move it, resize it by a corner
+near the grid, undo.
+**Expect** As on the workstation. New: while a corner is dragged it **snaps** to the grid and to the edges of
+other objects, with the magenta guide.
+
+| Record | |
+| --- | --- |
+| Frames per second of `bench-editor`, and the 99th percentile | ___ |
+| Moving, resizing with a snap, undo | ___ |
+
+## 4. Jogging and the origin (laser dark)
+
+**Do** With the state Idle, choose the step 10 mm and click each arrow once. Then the step 1 mm and 0.1 mm.
+**Expect** Every click moves the head by the step: ▶ to the right and ◀ to the left **as you look at the drawing
+on the table**, ▲ away from you or towards you so that it matches "up" of the drawing as it is cut (the
+profile turns the arrows as it turns the drawing). The laser stays dark. The position in the panel changes
+by the step.
+
+**Do** Choose 10 mm, **hold** ▶ for about two seconds with free table to the right, and let it go.
+**Expect** The head keeps moving while the arrow is held and **stops at once** when it is let go, not at the
+end of the steps that were sent.
+
+**Do** Jog the head to the top-left corner of a sheet of scrap and press "Set origin".
+**Expect** "The origin is set." and "From the origin: 0.0, 0.0, 0.0 mm". The head does not move.
+
+**Do** Jog away by 30 mm ▶ and 20 mm ▼, then press "Go to origin".
+**Expect** "From the origin" follows the jogs (the signs are those of the machine, so ▼ may show as a
+negative y), and "Go to origin" brings the head back onto the corner of the sheet, to the eye exactly.
+
+| Record | |
+| --- | --- |
+| Do the four arrows match the drawing on the table? | ___ |
+| Did the held arrow stop at once? How far did it run on? | ___ |
+| Did "Go to origin" return to the corner? Error, in mm | ___ |
+
+## 5. Start needs the origin of this connection
+
+**Do** Press Disconnect and Connect again (Unlock if needed). Import `samples/rectangle-100x50.svg`, switch
+its layer on at a low power, press Prepare.
+**Expect** Start and Outline are **not** possible, although the machine remembers the origin of part 4: the
+application asks for it again in every connection.
+
+**Do** Jog to the corner of the sheet, "Set origin". Press **Outline**.
+**Expect** The head runs once around the rectangle of 100 × 50 mm with the **laser dark**, and stops at its
+first corner. The job stays "Prepared". The rectangle lies on the sheet where you want it.
+
+**Do** Press Start and confirm. When it has finished, press Start again without touching anything.
+**Expect** The rectangle is cut, 100 × 50 mm as in milestone 2, and the second cut lies **exactly on the
+first one**: a job is repeated on the same place.
+
+| Record | |
+| --- | --- |
+| Was Start possible before the origin was set? (it must not be) | ___ |
+| Was the laser dark during the outline? | ___ |
+| Size of the rectangle, in mm | ___ |
+| Does the second cut lie on the first one? | ___ |
+
+## 6. Engraving an image
+
+**Do** New project. Import `samples/shades-40x20.png`. It comes on the layer `image`, which engraves (10 lines
+per mm, "Dots (dithering)", overscan 2.5 mm), 40 × 20 mm. Switch the layer on. Set a power and a speed for your
+material (on plywood for a start: 30 %, 3000 mm/min). Set the origin on scrap with at least 5 mm of free table to the
+left and to the right of the 40 mm. Prepare, Outline, then Start.
+**Expect** 200 lines, back and forth. The left half is an even ramp from dark at the left to light at the
+middle; the right half is light in its centre and dark at its corners. No burnt marks beside the image, where the
+head turns round. The picture is 40 × 20 mm.
+
+**Do** The same image with "Shades as power", beside the first one.
+**Expect** The same picture, in real shades instead of dots.
+
+| Record | |
+| --- | --- |
+| Material, power and speed that gave a good picture | ___ |
+| Size of the engraving, in mm | ___ |
+| Are the lines of the two directions in step (no comb at the vertical edges)? If not, by how much | ___ |
+| Marks outside of the image? | ___ |
+| Dots or shades: which is better on this material | ___ |
+| Time of the job | ___ |
+
+If the lines of the two directions are out of step, write by how much: that is the delay of the laser, and
+a correction for it becomes a task.
+
+## 7. Filling a text
+
+**Do** New project. Import `samples/letters.svg` (the letters O, A and I as curves). On its layer choose
+"Fill the shapes", gap 0.2 mm, angle 0. Engrave it on scrap. Then with the angle 45.
+**Expect** The letters are filled with lines; the holes of the O and of the A stay clean. With 45 the lines
+are slanted.
+
+| Record | |
+| --- | --- |
+| Are the holes clean and the edges of the letters sharp? | ___ |
+| A gap that gives an even fill on this material | ___ |
+
+## 8. The order of cutting
+
+**Do** With the letters of part 7 on a fresh place: set the layer back to "Cut along the curves" and cut them
+at a low power. Watch the order.
+**Expect** The hole of the O is cut before the O around it, and the hole of the A before the A: an inner shape
+always comes first, so that it is cut while the sheet still holds it. Between the letters the head takes the
+short way.
+
+| Record | |
+| --- | --- |
+| Was each hole cut before the letter around it? | ___ |
+
+## 9. A cable pulled out in the middle of a long job
+
+Left open in milestone 2: there the whole drawing was already in the machine when the cable was pulled, and the
+machine finished it.
+
+**Do** New project. Import `samples/spiral-long.svg` (a spiral of 720 short lines, about 0.75 m), a low power,
+600 mm/min. Set the origin with 60 × 60 mm free, Start. After about 20 seconds **pull the USB cable**. Keep the
+hand at the power switch.
+**Expect** The application says that the machine is lost, with a reason, and the job has failed. Write down
+what the **machine** does: it has no more lines than fit into its buffers, so it should stop within a few
+centimetres, and the question is whether the laser stays lit when it stops.
+
+| Record | |
+| --- | --- |
+| How far did the head go on after the cable was pulled? | ___ |
+| **Did the laser stay lit when the head stopped?** | ___ |
+| What the application said | ___ |
+| After connecting again: state, and was Start possible before the origin was set again? | ___ |
+
+If the laser stays lit when the head stands, switch the machine off at once. That is then the most important
+finding of this check.
+
+## 10. Finish
+
+- Findings to fix now, and the ones to take into the next milestone: ___
+- Values to keep for the laser (power and speed for engraving and for filling on the materials tried): ___
+- Signed (date, name): ___
