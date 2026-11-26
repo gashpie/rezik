@@ -48,7 +48,7 @@ fn every_message_of_the_server_has_a_fixed_shape() {
     };
     assert_eq!(
         json(&hello),
-        r#"{"type":"Hello","protocol":2,"server":"rezik 0.0.0"}"#
+        r#"{"type":"Hello","protocol":3,"server":"rezik 0.0.0"}"#
     );
 
     let ports = ServerMessage::Ports {
@@ -84,6 +84,7 @@ fn every_message_of_the_server_has_a_fixed_shape() {
             origin_set: true,
             alarm: Some(9),
             homing_allowed: false,
+            settings: Snapshot::default().settings,
         },
     };
     assert_eq!(
@@ -91,7 +92,7 @@ fn every_message_of_the_server_has_a_fixed_shape() {
         concat!(
             r#"{"type":"State","snapshot":{"connection":{"type":"Connected","port":"fake:laser","version":"1.5C"},"#,
             r#""status":{"state":"Run","position":[1.5,0.0,0.0],"work_position":[0.5,-1.0,0.0]},"#,
-            r#""job":{"type":"Running","acked":3,"total":10,"paused":false},"origin_set":true,"alarm":9,"homing_allowed":false}}"#
+            r#""job":{"type":"Running","acked":3,"total":10,"paused":false},"origin_set":true,"alarm":9,"homing_allowed":false,"settings":{"port":null,"baud":115200,"swap_xy":false,"invert_x":false,"invert_y":false,"scale_x":1.0,"scale_y":1.0,"power_max":1000,"jog_feed":3000.0,"homing":false}}}"#
         )
     );
 }

@@ -1,6 +1,6 @@
 //! G-code and HPGL postprocessors, output transform. For now: G-code for a GRBL laser.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::fmt;
 use toolpath::{Op, Point, RasterLine, Toolpath};
 
@@ -9,7 +9,7 @@ use toolpath::{Op, Point, RasterLine, Toolpath};
 /// The axes are first swapped, then inverted, then scaled, in this order:
 /// `(a, b)` is `(y, x)` if `swap_xy`, else `(x, y)`; the output `x` is `±a * scale_x`
 /// and the output `y` is `±b * scale_y`. A field that is missing in a file is the identity.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Profile {
     pub swap_xy: bool,

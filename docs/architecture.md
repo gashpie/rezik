@@ -157,6 +157,13 @@ Names are working names.
   the version of the protocol. `ui/src/lib/protocol.ts` is made from the Rust types and guarded
   as a snapshot. Fake machines (`fake:laser`, `fake:mill`, with test options after a `?`) are
   offered and accepted only when the configuration says `fake = true`.
+- **The settings of the machine belong to the server** (milestone 5, version 3 of the protocol): the
+  port and its speed, the directions of the axes, the scale, the full power, the speed of jogging and
+  whether it may home. The state holds them, a client changes them with `SetSettings`, and the server
+  writes them into the configuration file that it was started with before it uses them. The file is
+  then written by the application, and comments added by hand are lost. A change is refused while a job
+  runs and drops an uploaded job, whose G-code was made for the old settings. A test run of the
+  application never writes the file.
 - **The desktop application embeds the server** (`ui/src-tauri`): it starts it on a free port of
   the loopback address and tells the UI where it is (`server.address`). The configuration is
   `REZIK_CONFIG` or `rezik.toml` in the configuration folder of the application, and a file

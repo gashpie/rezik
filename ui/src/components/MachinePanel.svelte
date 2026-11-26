@@ -6,6 +6,9 @@
   import { alarmText } from "../lib/alarms";
   import { t } from "../lib/i18n";
   import { JOG_STEPS, type Direction } from "../lib/jog";
+  import SettingsDialog from "./SettingsDialog.svelte";
+
+  let settings: SettingsDialog;
 
   const connection = $derived($snapshot.connection);
   const status = $derived($snapshot.status);
@@ -40,6 +43,7 @@
     <button data-test="disconnect" onclick={disconnectPort} disabled={!$buttons.canDisconnect}>
       {$t("Disconnect")}
     </button>
+    <button data-test="open-settings" onclick={() => settings.open()}>{$t("Settings")}</button>
   </p>
   <p data-test="connection" data-state={connection.type}>
     {#if connection.type === "Connected"}
@@ -114,6 +118,7 @@
     </p>
   {/if}
 </section>
+<SettingsDialog bind:this={settings} />
 
 <style>
   .position {

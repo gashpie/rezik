@@ -13,15 +13,18 @@ import { cutIsPossible } from "./layers";
 import { scaleAbout, translate, union, type Box, type Matrix } from "./matrix";
 import { angleOf, reframe, turnTo, type Frame } from "./panel";
 import type { Grid } from "./snap";
-import type { Snapshot } from "./protocol";
+import type { MachineSettings, Snapshot } from "./protocol";
+import { DEFAULT_SETTINGS } from "./settings";
 import type { Server } from "./server";
 
-const DISCONNECTED: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, alarm: null, homing_allowed: false };
+const DISCONNECTED: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, alarm: null, homing_allowed: false, settings: DEFAULT_SETTINGS };
 const NO_CONTROLS: Controls = {
   canConnect: false,
   canDisconnect: false,
   canPrepare: false,
   canStart: false,
+  startNeeds: null,
+  canSetSettings: false,
   canPause: false,
   canResume: false,
   canStop: false,
@@ -221,6 +224,13 @@ export function disconnectPort(): void {
   if (server === null || !get(buttons).canDisconnect) return;
   notice.set(null);
   server.send({ type: "Disconnect" });
+}
+
+/** Changes the settings of the machine. The server keeps them and drops a prepared job. */
+export function saveSettings(settings: MachineSettings): void {
+  if (server === null || !get(buttons).canSetSettings) return;
+  notice.set(null);
+  server.send({ type: "SetSettings", settings });
 }
 
 /** The first step of Start: the user is asked to confirm. */

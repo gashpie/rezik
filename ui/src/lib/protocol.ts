@@ -1,9 +1,35 @@
 // Generated from crates/server/src/protocol.rs by `UPDATE_SNAPSHOTS=1 cargo test -p server --test protocol`.
 // Do not edit by hand.
 
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
-export type ClientMessage = { "type": "ListPorts" } | { "type": "Connect", port: string, } | { "type": "Disconnect" } | { "type": "Start" } | { "type": "Pause" } | { "type": "Resume" } | { "type": "Stop" } | { "type": "Unlock" } | { "type": "SetOrigin" } | { "type": "Jog", dx: number, dy: number, } | { "type": "JogCancel" } | { "type": "Outline" } | { "type": "GoToOrigin" } | { "type": "Home" };
+export type ClientMessage = { "type": "ListPorts" } | { "type": "Connect", port: string, } | { "type": "Disconnect" } | { "type": "Start" } | { "type": "Pause" } | { "type": "Resume" } | { "type": "Stop" } | { "type": "Unlock" } | { "type": "SetOrigin" } | { "type": "Jog", dx: number, dy: number, } | { "type": "JogCancel" } | { "type": "Outline" } | { "type": "GoToOrigin" } | { "type": "Home" } | { "type": "SetSettings", settings: MachineSettings, };
+
+export type MachineSettings = { 
+/**
+ * The port that is offered first.
+ */
+port: string | null, baud: number, 
+/**
+ * The drawing is turned for the machine: the axes swapped, then inverted, then scaled.
+ */
+swap_xy: boolean, invert_x: boolean, invert_y: boolean, 
+/**
+ * 1.01 makes the machine go 1 % further.
+ */
+scale_x: number, scale_y: number, 
+/**
+ * The value of `S` for the full power, for GRBL the setting `$30`.
+ */
+power_max: number, 
+/**
+ * The speed of jogging, in mm/min.
+ */
+jog_feed: number, 
+/**
+ * The machine has limit switches that work and may home.
+ */
+homing: boolean, };
 
 export type ServerMessage = { "type": "Hello", protocol: number, server: string, } | { "type": "Ports", ports: Array<string>, } | { "type": "State", snapshot: Snapshot, } | { "type": "Uploaded", lines: number, } | { "type": "Error", message: string, };
 
@@ -32,6 +58,7 @@ origin_set: boolean,
  */
 alarm: number | null, 
 /**
- * The configuration says that this machine may home (`homing = true`).
+ * The configuration says that this machine may home (`homing = true`). The same as
+ * `settings.homing`.
  */
-homing_allowed: boolean, };
+homing_allowed: boolean, settings: MachineSettings, };

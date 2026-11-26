@@ -1,4 +1,5 @@
 import { get } from "svelte/store";
+import { DEFAULT_SETTINGS } from "./settings";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as app from "./app";
 import { setTransport } from "./core";
@@ -6,7 +7,7 @@ import type { Change } from "./document";
 import type { ClientMessage, Snapshot } from "./protocol";
 import type { Server } from "./server";
 
-const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, alarm: null, homing_allowed: false };
+const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, alarm: null, homing_allowed: false, settings: DEFAULT_SETTINGS };
 const ready: Snapshot = {
   connection: { type: "Connected", port: "fake:laser", version: "1.5C" },
   status: { state: "Idle", position: null, work_position: null },
@@ -14,6 +15,7 @@ const ready: Snapshot = {
   origin_set: true,
   alarm: null,
   homing_allowed: false,
+  settings: DEFAULT_SETTINGS,
 };
 
 class FakeServer implements Server {
@@ -530,5 +532,26 @@ describe("a new connection to the server", () => {
     // And the old server is not listened to any more.
     server.fail("old");
     expect(get(app.notice)).toBe(null);
+  });
+});
+
+describe("the settings of the machine", () => {
+  const changed = { ...DEFAULT_SETTINGS, invert_y: true, jog_feed: 1500 };
+
+  it("are sent to the server, also with no machine connected", () => {
+    server.emit(idle);
+    app.saveSettings(changed);
+    expect(server.sent).toEqual([{ type: "SetSettings", settings: changed }]);
+  });
+
+  it("are not sent while a job runs", () => {
+    server.emit({ ...ready, status: { state: "Run", position: null, work_position: null }, job: { type: "Running", acked: 1, total: 9, paused: false } });
+    app.saveSettings(changed);
+    expect(server.sent).toEqual([]);
+  });
+
+  it("of the server are what the application shows", () => {
+    server.emit({ ...idle, settings: changed });
+    expect(get(app.snapshot).settings).toEqual(changed);
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_SETTINGS } from "./settings";
 import { PROTOCOL_VERSION, type ServerMessage, type Snapshot } from "./protocol";
 import { connectServer, type Socket } from "./server";
 
@@ -27,7 +28,7 @@ class FakeSocket implements Socket {
   }
 }
 
-const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, alarm: null, homing_allowed: false };
+const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, alarm: null, homing_allowed: false, settings: DEFAULT_SETTINGS };
 const hello = (protocol = PROTOCOL_VERSION): ServerMessage => ({ type: "Hello", protocol, server: "rezik test" });
 const state = (snapshot: Snapshot): ServerMessage => ({ type: "State", snapshot });
 

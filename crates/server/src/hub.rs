@@ -2,8 +2,8 @@
 //! every client sees. Clients ask it to do things through [`Request`]s and read the state from a
 //! `watch` channel, so that a client that joins late has the current state at once.
 
-use crate::config::Config;
-use crate::protocol::{Connection, Job, MachineStatus, Snapshot};
+use crate::config::{Config, MachineConfig};
+use crate::protocol::{Connection, Job, MachineSettings, MachineStatus, Snapshot};
 use machine::fake::{FakeGrbl, Faults, Profile};
 use machine::grbl::{self, Command, Driver, Event};
 use machine::status::{State, Status};
@@ -32,6 +32,7 @@ pub enum Action {
     Outline,
     GoToOrigin,
     Home,
+    SetSettings(MachineSettings),
 }
 
 pub struct Request {
@@ -51,18 +52,22 @@ pub struct Handle {
 
 pub fn spawn(config: Arc<Config>) -> (Handle, impl Future<Output = ()>) {
     let (requests_tx, requests_rx) = mpsc::channel(32);
-    let (state_tx, state_rx) = watch::channel(Snapshot::default());
+    let snapshot = Snapshot {
+        homing_allowed: config.machine.homing,
+        settings: MachineSettings::from(&config.machine),
+        ..Snapshot::default()
+    };
+    // The first state already has what the configuration says, for a client that comes before
+    // anything happens.
+    let (state_tx, state_rx) = watch::channel(snapshot.clone());
     let (errors, _) = broadcast::channel(16);
     let handle = Handle {
         requests: requests_tx,
         state: state_rx,
         errors: errors.clone(),
     };
-    let snapshot = Snapshot {
-        homing_allowed: config.machine.homing,
-        ..Snapshot::default()
-    };
     let hub = Hub {
+        machine: config.machine.clone(),
         config,
         state: state_tx,
         errors,
@@ -80,7 +85,10 @@ pub fn spawn(config: Arc<Config>) -> (Handle, impl Future<Output = ()>) {
 }
 
 struct Hub {
+    /// As the server was started; the settings of the machine may have changed since.
     config: Arc<Config>,
+    /// The settings of the machine of now.
+    machine: MachineConfig,
     state: watch::Sender<Snapshot>,
     errors: broadcast::Sender<String>,
     snapshot: Snapshot,
@@ -164,9 +172,9 @@ impl Hub {
                 }
                 let toolpath =
                     toolpath::from_bytes(&bytes).map_err(|e| format!("not a toolpath: {e}"))?;
-                let lines = post::gcode(&toolpath, &self.config.machine.profile)
+                let lines = post::gcode(&toolpath, &self.machine.profile)
                     .map_err(|e| format!("cannot make G-code of the toolpath: {e}"))?;
-                let outline = post::outline(&toolpath, &self.config.machine.profile)
+                let outline = post::outline(&toolpath, &self.machine.profile)
                     .map_err(|e| format!("cannot make G-code of the toolpath: {e}"))?;
                 let count = lines.len() as u32;
                 self.snapshot.job = Job::Loaded { lines: count };
@@ -207,7 +215,7 @@ impl Hub {
                         "a jog must be more than 0 and at most {LONGEST_JOG} mm"
                     ));
                 }
-                let (x, y) = post::jog(dx, dy, &self.config.machine.profile);
+                let (x, y) = post::jog(dx, dy, &self.machine.profile);
                 self.jog(x, y, true)
             }
             Action::GoToOrigin => {
@@ -224,13 +232,33 @@ impl Hub {
                     return Err("a job is running".to_string());
                 }
                 self.driver()?;
-                if !self.config.machine.homing {
+                if !self.machine.homing {
                     return Err(
                         "homing is not allowed for this machine: if it has limit switches that work, set homing = true in the configuration"
                             .to_string(),
                     );
                 }
                 self.send(Command::Home).map(|()| None)
+            }
+            Action::SetSettings(settings) => {
+                if self.running() {
+                    return Err("a job is running".to_string());
+                }
+                let machine = MachineConfig::from(settings);
+                machine.check().map_err(|e| e.to_string())?;
+                // Written first: settings that could not be kept are not used either.
+                let mut file = (*self.config).clone();
+                file.machine = machine.clone();
+                file.save()
+                    .map_err(|e| format!("cannot write the configuration: {e}"))?;
+                self.snapshot.homing_allowed = machine.homing;
+                self.snapshot.settings = MachineSettings::from(&machine);
+                self.machine = machine;
+                // The G-code of the job was made for the old settings.
+                self.lines = None;
+                self.outline = None;
+                self.snapshot.job = Job::None;
+                Ok(None)
             }
             Action::Pause => self.send(Command::Pause).map(|()| None),
             Action::Resume => self.send(Command::Resume).map(|()| None),
@@ -258,7 +286,7 @@ impl Hub {
     }
 
     fn jog(&self, x: f64, y: f64, relative: bool) -> Result<Option<u32>, String> {
-        let feed = self.config.machine.jog_feed;
+        let feed = self.machine.jog_feed;
         self.send(Command::Jog {
             x,
             y,
@@ -319,7 +347,7 @@ impl Hub {
             let (device, _) = FakeGrbl::spawn(profile, faults);
             grbl::connect(device, config)
         } else {
-            let device = machine::serial::open(port, self.config.machine.baud)
+            let device = machine::serial::open(port, self.machine.baud)
                 .map_err(|e| format!("cannot open {port}: {e}"))?;
             grbl::connect(device, config)
         };

@@ -22,6 +22,8 @@ export interface Controls {
   /** Move the head with the arrows. */
   canJog: boolean;
   canGoToOrigin: boolean;
+  /** Change the settings of the machine: not while a job runs. */
+  canSetSettings: boolean;
 }
 
 /**
@@ -54,5 +56,6 @@ export function controls(snapshot: Snapshot, prepared: boolean, cutPossible: boo
     canHome: connected && !running && snapshot.homing_allowed && (state === "Idle" || state === "Alarm"),
     canJog: connected && !running && (state === "Idle" || state === "Jog"),
     canGoToOrigin: connected && state === "Idle" && !running && snapshot.origin_set,
+    canSetSettings: !running,
   };
 }

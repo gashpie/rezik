@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_SETTINGS } from "./settings";
 import { controls } from "./controls";
 import type { Connection, Job, Snapshot } from "./protocol";
 
@@ -6,7 +7,7 @@ const connected: Connection = { type: "Connected", port: "fake:laser", version: 
 
 function snapshot(connection: Connection, state: string | null, job: Job = { type: "None" }, origin_set = true): Snapshot {
   const status = state === null ? null : { state, position: null, work_position: null };
-  return { connection, status, job, origin_set, alarm: null, homing_allowed: false };
+  return { connection, status, job, origin_set, alarm: null, homing_allowed: false, settings: DEFAULT_SETTINGS };
 }
 
 const running = (paused = false): Job => ({ type: "Running", acked: 1, total: 10, paused });

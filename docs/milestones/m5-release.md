@@ -55,10 +55,10 @@ Tick a package when its check passes.
 
 ### P2: The settings of the machine
 
-- [ ] Messages of the protocol to read and to change the settings, saved into `rezik.toml`.
-- [ ] A window in the application: the directions of the axes, the scale, the full power, the speed
+- [x] Messages of the protocol to read and to change the settings, saved into `rezik.toml`.
+- [x] A window in the application: the directions of the axes, the scale, the full power, the speed
       of jogging, homing, the port and its speed.
-- [ ] A change is possible only while no job runs, and it drops a prepared job, because its G-code
+- [x] A change is possible only while no job runs, and it drops a prepared job, because its G-code
       was made with the old profile.
 - Verified by: tests of the server (a change, saved, read again after a restart, refused during a
   job, a prepared job dropped) and the smoke test through the DOM.

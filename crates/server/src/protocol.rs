@@ -5,10 +5,11 @@
 //! message of the server is [`ServerMessage::Hello`], with the version of the protocol, and then
 //! comes the current [`Snapshot`], so that a client that joins late knows everything.
 
+use crate::config::MachineConfig;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-pub const PROTOCOL_VERSION: u32 = 2;
+pub const PROTOCOL_VERSION: u32 = 3;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "type")]
@@ -43,10 +44,74 @@ pub enum ClientMessage {
     GoToOrigin,
     /// Runs the homing cycle. Refused unless the configuration of the machine allows it.
     Home,
+    /// Changes the settings of the machine and writes them to the configuration file. Refused
+    /// while a job runs. A job that was uploaded is dropped: its G-code was made for the old ones.
+    SetSettings {
+        settings: MachineSettings,
+    },
+}
+
+/// What is particular to the machine, as `[machine]` of the configuration file has it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct MachineSettings {
+    /// The port that is offered first.
+    pub port: Option<String>,
+    pub baud: u32,
+    /// The drawing is turned for the machine: the axes swapped, then inverted, then scaled.
+    pub swap_xy: bool,
+    pub invert_x: bool,
+    pub invert_y: bool,
+    /// 1.01 makes the machine go 1 % further.
+    pub scale_x: f64,
+    pub scale_y: f64,
+    /// The value of `S` for the full power, for GRBL the setting `$30`.
+    pub power_max: u32,
+    /// The speed of jogging, in mm/min.
+    pub jog_feed: f64,
+    /// The machine has limit switches that work and may home.
+    pub homing: bool,
+}
+
+impl From<&MachineConfig> for MachineSettings {
+    fn from(machine: &MachineConfig) -> Self {
+        MachineSettings {
+            port: machine.port.clone(),
+            baud: machine.baud,
+            swap_xy: machine.profile.swap_xy,
+            invert_x: machine.profile.invert_x,
+            invert_y: machine.profile.invert_y,
+            scale_x: machine.profile.scale_x,
+            scale_y: machine.profile.scale_y,
+            power_max: machine.profile.power_max,
+            jog_feed: machine.jog_feed,
+            homing: machine.homing,
+        }
+    }
+}
+
+impl From<MachineSettings> for MachineConfig {
+    fn from(settings: MachineSettings) -> Self {
+        MachineConfig {
+            port: settings.port,
+            baud: settings.baud,
+            profile: post::Profile {
+                swap_xy: settings.swap_xy,
+                invert_x: settings.invert_x,
+                invert_y: settings.invert_y,
+                scale_x: settings.scale_x,
+                scale_y: settings.scale_y,
+                power_max: settings.power_max,
+            },
+            jog_feed: settings.jog_feed,
+            homing: settings.homing,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "type")]
+// A message is made, written as JSON and dropped, so the size of the state in it costs nothing.
+#[allow(clippy::large_enum_variant)]
 pub enum ServerMessage {
     Hello {
         protocol: u32,
@@ -124,8 +189,10 @@ pub struct Snapshot {
     pub origin_set: bool,
     /// The number of the alarm that the machine went into (`ALARM:9`), until it leaves the alarm.
     pub alarm: Option<u8>,
-    /// The configuration says that this machine may home (`homing = true`).
+    /// The configuration says that this machine may home (`homing = true`). The same as
+    /// `settings.homing`.
     pub homing_allowed: bool,
+    pub settings: MachineSettings,
 }
 
 impl Default for Snapshot {
@@ -137,6 +204,7 @@ impl Default for Snapshot {
             origin_set: false,
             alarm: None,
             homing_allowed: false,
+            settings: MachineSettings::from(&MachineConfig::default()),
         }
     }
 }
@@ -146,6 +214,7 @@ pub fn typescript() -> String {
     let cfg = ts_rs::Config::default();
     let declarations = [
         ClientMessage::decl(&cfg),
+        MachineSettings::decl(&cfg),
         ServerMessage::decl(&cfg),
         Connection::decl(&cfg),
         MachineStatus::decl(&cfg),

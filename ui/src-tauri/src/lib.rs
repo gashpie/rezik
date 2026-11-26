@@ -48,13 +48,18 @@ fn config_path(app: &tauri::App) -> Option<PathBuf> {
 /// is) and starts the server on a free port of the loopback address.
 fn start_server(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let explicit = std::env::var_os("REZIK_CONFIG").is_some();
-    let text = match config_path(app) {
+    let path = config_path(app);
+    let text = match &path {
         Some(path) if explicit || path.exists() => {
-            Some(std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?)
+            Some(std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?)
         }
         _ => None,
     };
-    let config = build_config(text.as_deref(), commands::mode().is_some())?;
+    let mut config = build_config(text.as_deref(), commands::mode().is_some())?;
+    // Settings changed in the application go back into the file. A test run never writes one.
+    if commands::mode().is_none() {
+        config.file = path;
+    }
     let (address, _task) = tauri::async_runtime::block_on(server::serve(config))?;
     eprintln!("server: listening on {address}");
     commands::set_server_address(address);

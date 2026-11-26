@@ -141,6 +141,7 @@ async fn handle(message: Message, shared: &Shared) -> Option<ServerMessage> {
             Ok(ClientMessage::Outline) => Action::Outline,
             Ok(ClientMessage::GoToOrigin) => Action::GoToOrigin,
             Ok(ClientMessage::Home) => Action::Home,
+            Ok(ClientMessage::SetSettings { settings }) => Action::SetSettings(settings),
         },
         _ => return None,
     };

@@ -45,7 +45,39 @@ function importFile(name: string, content: BlobPart, type = "image/svg+xml"): vo
   input.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
+/** The field of the settings window with this name. */
+const setting = (name: string) => find<HTMLInputElement>(`settings-${name}`);
+
+/** The settings of the machine go to the server and come back: a speed of jogging that is typed is there when the window opens again. */
+async function settings(): Promise<void> {
+  (await until("the Settings button", button("open-settings"))).click();
+  const feed = await until("the settings window", () => (find<HTMLDialogElement>("settings")?.open ? setting("jog-feed") : null));
+  const save = find<HTMLButtonElement>("settings-save")!;
+  // What is not a number cannot be saved.
+  feed.value = "fast";
+  feed.dispatchEvent(new Event("input", { bubbles: true }));
+  await until("Save refused for a speed that is no number", () => save.disabled);
+  feed.value = "2500";
+  feed.dispatchEvent(new Event("input", { bubbles: true }));
+  await until("Save allowed again", () => !save.disabled);
+  save.click();
+  await until("the settings window closed", () => find<HTMLDialogElement>("settings")?.open === false);
+  // The window shows what the server holds, so it is asked until the server has answered.
+  // It is opened again and read at the next look, when it has been drawn: at once the field would still
+  // hold what was typed.
+  let reopened = false;
+  await until("the saved speed of jogging", () => {
+    if (reopened && setting("jog-feed")?.value === "2500") return true;
+    find<HTMLButtonElement>("settings-cancel")!.click();
+    find<HTMLButtonElement>("open-settings")!.click();
+    reopened = true;
+    return false;
+  });
+  find<HTMLButtonElement>("settings-cancel")!.click();
+}
+
 export async function smoke(): Promise<void> {
+  await settings();
   // Open the drawing as if the user had chosen the file.
   await until("the file input", () => find<HTMLInputElement>("file"));
   importFile("square.svg", SVG);
