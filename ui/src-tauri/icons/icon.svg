@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- The icon of Rezik: a shape that is being cut, with the beam at the place where the cut is now. -->
+  <rect width="1024" height="1024" rx="200" fill="#1e293b"/>
+  <path d="M 640 760 H 300 Q 264 760 264 724 V 388 Q 264 352 300 352 H 724 Q 760 352 760 388 V 640"
+        fill="none" stroke="#f1f5f9" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 760 640 L 836 196" fill="none" stroke="#fb923c" stroke-width="28" stroke-linecap="round" opacity="0.85"/>
+  <circle cx="760" cy="640" r="62" fill="#fb923c"/>
+  <circle cx="760" cy="640" r="26" fill="#fff7ed"/>
+</svg>

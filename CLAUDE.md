@@ -27,6 +27,10 @@ a diode laser and a CNC mill. Rust core, Svelte UI, Tauri 2 desktop shell.
 - Desktop shell (its own Cargo workspace in `ui/src-tauri`, so `--workspace` does not build it):
   `cargo test --manifest-path ui/src-tauri/Cargo.toml`
 - Application for another computer (release build and archive): `scripts/package-app.sh`; the same as a manual CI run: `gh workflow run package.yml`
+- Packages of a release (AppImage, .deb, .rpm; the installer for Windows only in CI): `scripts/third-party-licenses.sh`
+  (needs `cargo install cargo-about --locked --features cli`), then in `ui/`:
+  `npx tauri build --bundles appimage,deb,rpm --config src-tauri/tauri.release.conf.json`. The same and a try of every
+  package, without a release: `gh workflow run release.yml`. A tag `v*` makes a draft release; tags are pushed by the maintainer
 - Measurement of the editor (10,000 paths, 100 dragged, at least 30 fps): `REZIK_MODE=bench-editor:5 xvfb-run -a ui/src-tauri/target/debug/rezik-app`
 - In a Wayland session put `env -u WAYLAND_DISPLAY GDK_BACKEND=x11` before both `xvfb-run` commands here, or the
   window opens on the real screen instead of the virtual one

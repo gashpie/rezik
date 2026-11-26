@@ -4,3 +4,4 @@
 /ui/src-tauri/target
 /ui/src-tauri/gen
 /experiments/e2-wasm/target
+THIRD-PARTY-LICENSES.txt

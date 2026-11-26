@@ -1,0 +1,22 @@
+THIRD-PARTY LICENSES
+
+Rezik is licensed under MIT OR Apache-2.0 (see LICENSE-MIT and LICENSE-APACHE). It is built of the
+libraries below, each under its own licence. On Linux it also uses the GTK 3 and WebKitGTK of the
+system (LGPL), which are not part of this package; on Windows it uses the WebView2 runtime of
+Microsoft.
+
+================================================================================
+Rust libraries
+================================================================================
+{{#each licenses}}
+
+--------------------------------------------------------------------------------
+{{{name}}}
+--------------------------------------------------------------------------------
+Used by:
+{{#each used_by}}
+  {{{crate.name}}} {{{crate.version}}}{{#if crate.repository}}  {{{crate.repository}}}{{/if}}
+{{/each}}
+
+{{{text}}}
+{{/each}}

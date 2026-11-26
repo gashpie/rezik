@@ -1,0 +1,14 @@
+# The licences that a dependency of Rezik may have, for `cargo about` (scripts/third-party-licenses.sh).
+# A dependency under any other licence stops the making of a release. GPL is not here on purpose:
+# a package that offers GPL beside another licence is used under the other one.
+accepted = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "MPL-2.0",
+]

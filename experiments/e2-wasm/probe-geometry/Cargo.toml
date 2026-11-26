@@ -12,4 +12,4 @@ cavalier_contours = "0.9.0"
 i_overlay = "9.2.0"
 kurbo = "0.13.1"
 rstar = "0.14.0"
-toolpath = { version = "0.0.0", path = "../../../crates/toolpath" }
+toolpath = { version = "0.1.0", path = "../../../crates/toolpath" }

@@ -34,3 +34,27 @@ fn every_package_states_the_licence_of_the_project() {
             && read("LICENSE-APACHE").contains("Version 2.0")
     );
 }
+
+/// One version for the core, the shell and the UI: a release is made of all three.
+#[test]
+fn the_core_the_shell_and_the_ui_have_one_version() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let read =
+        |path: &str| fs::read_to_string(root.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
+    let version = env!("CARGO_PKG_VERSION");
+
+    assert!(read("Cargo.toml").contains(&format!("\nversion = \"{version}\"\n")));
+    assert!(read("ui/src-tauri/Cargo.toml").contains(&format!("\nversion = \"{version}\"\n")));
+    assert!(read("ui/src-tauri/tauri.conf.json").contains(&format!("\"version\": \"{version}\"")));
+    assert!(read("ui/package.json").contains(&format!("\"version\": \"{version}\"")));
+    // The first line of the newest entry of the changelog is this version.
+    let changelog = read("CHANGELOG.md");
+    let newest = changelog
+        .lines()
+        .find(|line| line.starts_with("## "))
+        .expect("the changelog has an entry");
+    assert!(
+        newest.contains(version),
+        "the changelog starts with {newest:?}, the version is {version}"
+    );
+}
