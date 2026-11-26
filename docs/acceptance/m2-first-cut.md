@@ -187,9 +187,14 @@ two cuts of this part, on the right and on the left of the table, were looked at
   ```
 - Findings to fix or to take into milestones 3 and 4 (for example, a laser that does not go dark on Stop):
   1. On an NVIDIA card the window stays empty unless `WEBKIT_DISABLE_DMABUF_RENDERER=1` is set. The package
-     should set it (in a start script, or the application itself on Linux).
+     should set it (in a start script, or the application itself on Linux). Done after the run: the
+     application sets it on Linux when it finds an NVIDIA display controller and the variable is not set
+     (`ui/src-tauri/src/graphics.rs`).
   2. A pulled cable shows as a failed job ("cannot read from the port: Broken pipe"). The text that the
      checklist expected, "The machine is lost", was not reported; check that the panel of the machine says it too.
+     Checked after the run: the server reports the lost machine and the failed job with the same reason
+     (`crates/server/tests/server.rs`), and the smoke test sees "The machine is lost" in the panel of the
+     machine of the real interface (`ui/src/smoke.ts`).
   3. Not tested: a pulled cable during a job that does not fit into the machine. By the design the machine
      should cut what it already has (at most 128 bytes of lines plus its planner), stop, and stay dark because
      `M4` gives no power to a head that stands, but it does not get its final `M5`. To be tried with a drawing

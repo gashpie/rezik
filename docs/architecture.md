@@ -125,6 +125,9 @@ Names are working names.
   come through `core_call_bytes` as they are, not as JSON) are all that the UI needs from the
   core; the rest it asks of the server over the protocol. `ui/src/lib/server.ts` is the only
   place that opens a WebSocket, and a test guards it.
+- **Graphics on Linux:** with an NVIDIA card WebKitGTK cannot make its DMA-BUF buffers and the window
+  stays empty, so the application sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` when it finds an NVIDIA display
+  controller in `/sys/bus/pci/devices` and the variable is not set (found on the laser computer).
 - **The UI of the first cut** keeps its logic out of the components, in modules that are tested
   without a DOM: `lib/controls.ts` is the one place that decides what may be pressed (Start only
   for a connected machine that is idle, with a job that was prepared from what is on the screen),

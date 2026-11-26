@@ -295,9 +295,21 @@ async fn a_machine_that_hangs_up_is_reported_as_lost_and_can_be_connected_again(
         .await;
 
     client.send(ClientMessage::Start).await;
-    client
-        .state_until(|s| matches!(s.connection, Connection::Lost { .. }))
+    // Both are said: the machine is lost, and the job that was running has failed, with the reason.
+    // (On the real laser, with a pulled cable, the user saw only the failed job and asked.)
+    let lost = client
+        .state_until(|s| {
+            matches!(s.connection, Connection::Lost { .. }) && matches!(s.job, Job::Failed { .. })
+        })
         .await;
+    let (Connection::Lost { reason: why_lost }, Job::Failed { reason: why_failed }) =
+        (&lost.connection, &lost.job)
+    else {
+        unreachable!()
+    };
+    assert!(why_lost.contains("closed the connection"), "{why_lost}");
+    assert_eq!(why_lost, why_failed);
+    assert_eq!(lost.status, None, "no state of a machine that is gone");
 
     client.connect_machine("fake:laser").await;
 }

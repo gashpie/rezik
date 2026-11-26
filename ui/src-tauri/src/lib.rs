@@ -1,4 +1,5 @@
 mod commands;
+mod graphics;
 
 use server::config::Config;
 use std::path::PathBuf;
@@ -60,6 +61,8 @@ fn start_server(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 pub fn run() {
+    // Before any thread: it may set a variable of the environment.
+    graphics::apply();
     if let Some(mode) = commands::mode() {
         // Exit with code 2 when the UI never finishes, so that a test cannot hang.
         std::thread::spawn(move || {
