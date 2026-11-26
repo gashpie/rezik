@@ -65,3 +65,24 @@ $134=460.000
 $135=460.000
 ok
 ```
+
+## Calibration (milestone 2, 2026-11-26)
+
+From `docs/acceptance/m2-first-cut.md`, measured by the maintainer on the real machine:
+
+- The drawing's y (down in an SVG) moves the head **away from the operator**, and its x moves it to
+  the right. So the profile has `invert_y = true`; x and the axes are not changed.
+- A rectangle of 100 × 50 mm measured 99.77 × 49.76 mm on paper with a caliper, within the accepted
+  0.5 mm, so the scale stays 1.0 (`scale_x = 1.0023`, `scale_y = 1.0048` would correct it, to be measured
+  again on a stiff material).
+- Stop in a cut and in a hold leaves the laser dark at once and the machine idle, and a pause burns no dot.
+
+```toml
+[machine]
+port = "/dev/ttyUSB1"
+baud = 115200
+
+[machine.profile]
+power_max = 1000
+invert_y = true
+```

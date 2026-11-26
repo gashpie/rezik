@@ -99,8 +99,8 @@ Tick a package when its check passes. Write the real time next to it (see "Time"
 
 ### P6: Calibration and the first real cut (maintainer, on real hardware)
 
-- [ ] Find out the directions of the axes and the scale of the laser, and write them into the profile.
-- [ ] Go through the checklist of safety and measuring: park the head, a low power on scrap,
+- [x] Find out the directions of the axes and the scale of the laser, and write them into the profile.
+- [x] Go through the checklist of safety and measuring: park the head, a low power on scrap,
       eye protection, Stop in the middle of a job, pulling out the cable.
 - The application for the laser computer (Manjaro) is made by `scripts/package-app.sh` or by the manual workflow
   `package.yml` (`gh workflow run package.yml`, then `gh run download`). It holds `check-app.sh`, an
