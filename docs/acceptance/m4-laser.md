@@ -62,7 +62,7 @@ other objects, with the magenta guide.
 
 | Record | |
 | --- | --- |
-| Frames per second of `bench-editor`, and the 99th percentile | ___ |
+| Frames per second of `bench-editor`, and the 99th percentile | 32.2 fps, p99 32.0 ms, 1 frame of 162 slower than 1/30 s (window 1280 × 820 px, commit `d36a5ec`). Before, with `8ad857b`: 18.3 fps, p99 61.0 ms, a FAIL; fixed by keeping the unselected paths in a bitmap. WebKitGTK draws on the processor here ("MESA-EGL: failed to create dri2 screen"). |
 | Moving, resizing with a snap, undo | ___ |
 
 ## 4. Jogging and the origin (laser dark)
