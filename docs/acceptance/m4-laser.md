@@ -45,7 +45,7 @@ with a step.
 | Record | |
 | --- | --- |
 | The window opens and draws on the NVIDIA card | ___ |
-| Is there a button for homing? (there must not be) | ___ |
+| Is there a button for homing? (there must not be) | No, there is none. `check-app.sh` said "Everything is in order." (Linux 6.18.55-1-MANJARO, glibc 2.44; the laser was on `/dev/ttyUSB0` this time, the name changes between restarts) |
 
 ## 3. The editor on the laser computer
 
@@ -86,8 +86,8 @@ negative y), and "Go to origin" brings the head back onto the corner of the shee
 
 | Record | |
 | --- | --- |
-| Do the four arrows match the drawing on the table? | ___ |
-| Did the held arrow stop at once? How far did it run on? | ___ |
+| Do the four arrows match the drawing on the table? | Yes |
+| Did the held arrow stop at once? How far did it run on? | It stopped at once |
 | Did "Go to origin" return to the corner? Error, in mm | ___ |
 
 ## 5. Start needs the origin of this connection
