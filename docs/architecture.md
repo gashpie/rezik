@@ -72,7 +72,12 @@ Names are working names.
   Text comes with `rustybuzz`.
 - **Document model lives in the Rust core.** The UI only draws it. An object is
   its original curves plus an affine matrix; the matrix is baked in only for CAM.
-- **Every edit is a command with an inverse**, which gives undo and redo.
+- **Every edit is a command with an inverse**, which gives undo and redo. One gesture of the mouse
+  is one step of undo: the UI draws the gesture on its own and sends the command when it ends.
+- **Curves are divided into segments only after the matrix is applied**, so that the tolerance of
+  0.01 mm holds for an object at any size. The order of the layers is the order of cutting.
+- **A project is one JSON file** (`"format": "vojeto-project"`, with a version) with the layers and
+  the objects, curves as SVG path data. The machine profile is not in it; it is in `vojeto.toml`.
 - **One core-call layer in the UI.** Behind it can be Tauri or WebAssembly, so the
   same UI can run in a browser. It is `ui/src/lib/core.ts`, the only file that imports
   Tauri; a test guards that.
