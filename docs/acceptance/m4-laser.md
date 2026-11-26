@@ -107,8 +107,8 @@ first one**: a job is repeated on the same place.
 
 | Record | |
 | --- | --- |
-| Was Start possible before the origin was set? (it must not be) | ___ |
-| Was the laser dark during the outline? | ___ |
+| Was Start possible before the origin was set? (it must not be) | No, neither Start nor Outline |
+| Was the laser dark during the outline? | Yes, and the head stopped at the first corner |
 | Size of the rectangle, in mm | ___ |
 | Does the second cut lie on the first one? | ___ |
 
