@@ -159,7 +159,7 @@ short way.
 
 | Record | |
 | --- | --- |
-| Was each hole cut before the letter around it? | ___ |
+| Was each hole cut before the letter around it? | Yes, both holes before the outlines of their letters |
 
 ## 9. A cable pulled out in the middle of a long job
 
