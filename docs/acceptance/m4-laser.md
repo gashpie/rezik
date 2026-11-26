@@ -9,8 +9,8 @@ switches, no air assist, `$30=1000`, `$32=1` (laser mode), a table of 810 × 460
 
 | | |
 | --- | --- |
-| Date | ___ |
-| Archive (date of the CI run, or the commit) | ___ |
+| Date | 2026-11-26 |
+| Archive (date of the CI run, or the commit) | Built on the workstation with `scripts/package-app.sh`: commit `8ad857b` at the start, `d36a5ec` from the measurement of part 3 on, `d0db3f2` from part 6 on |
 | Material used for the tests | Paper |
 
 ## 1. Rules of safety (read before part 2)
@@ -44,7 +44,7 @@ with a step.
 
 | Record | |
 | --- | --- |
-| The window opens and draws on the NVIDIA card | ___ |
+| The window opens and draws on the NVIDIA card | Yes, the whole check was done in it (with `WEBKIT_DISABLE_DMABUF_RENDERER=1`; it draws on the processor, see part 3) |
 | Is there a button for homing? (there must not be) | No, there is none. `check-app.sh` said "Everything is in order." (Linux 6.18.55-1-MANJARO, glibc 2.44; the laser was on `/dev/ttyUSB0` this time, the name changes between restarts) |
 
 ## 3. The editor on the laser computer
@@ -63,7 +63,7 @@ other objects, with the magenta guide.
 | Record | |
 | --- | --- |
 | Frames per second of `bench-editor`, and the 99th percentile | 32.2 fps, p99 32.0 ms, 1 frame of 162 slower than 1/30 s (window 1280 × 820 px, commit `d36a5ec`). Before, with `8ad857b`: 18.3 fps, p99 61.0 ms, a FAIL; fixed by keeping the unselected paths in a bitmap. WebKitGTK draws on the processor here ("MESA-EGL: failed to create dri2 screen"). |
-| Moving, resizing with a snap, undo | ___ |
+| Moving, resizing with a snap, undo | All work; the corner snaps with the magenta guide |
 
 ## 4. Jogging and the origin (laser dark)
 
@@ -185,6 +185,23 @@ finding of this check.
 
 ## 10. Finish
 
-- Findings to fix now, and the ones to take into the next milestone: ___
-- Values to keep for the laser (power and speed for engraving and for filling on the materials tried): ___
-- Signed (date, name): ___
+- Findings to fix now, and the ones to take into the next milestone:
+  - Fixed during the check: the editor drew 18.3 frames per second on this computer (`d36a5ec`, now 32.2);
+    the import dialog showed the SVG files only, so an image could not be chosen (`d0db3f2`, an image was
+    imported with it in part 6); a prepared job did not say why Start was not possible, here the missing
+    origin after a restart of the application (`4a122f1`, not yet seen on the laser computer).
+  - For later: the name of the port changes between restarts (`/dev/ttyUSB0` or `1`); `/dev/serial/by-id/`
+    is described in the example configuration, the configuration of the laser still has the short name.
+  - For later: the reason of a lost machine is shown in English and is technical ("cannot read from the
+    port: Broken pipe").
+  - For later: the editor passes the 30 frames per second with a small margin on this computer, and moving
+    or zooming the view of 10,000 paths is not faster than before.
+  - For later: on the Wayland session of the workstation the smoke test fails at the outline ("the head
+    back at the corner of the job"), while it passes under Xvfb and the outline is right on the real laser.
+    The cause is not known.
+  - The maintainer noticed nothing else.
+- Values to keep for the laser (power and speed for engraving and for filling on the materials tried):
+  paper, 30 %, 3000 mm/min, 10 lines per mm, dots (dithering) rather than shades as power; a fill with a
+  gap of 0.2 mm. No correction of the delay of the laser is needed at 3000 mm/min.
+- Signed (date, name): 2026-11-26, Ján Gašpar. The answers were given in a conversation at the laser and
+  written down by Claude.

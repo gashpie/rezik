@@ -98,7 +98,7 @@ Tick a package when its check passes.
 
 ### P7: The maintainer's check on the laser
 
-- [ ] Go through `docs/acceptance/m4-laser.md` on the real laser.
+- [x] Go through `docs/acceptance/m4-laser.md` on the real laser.
 - Verified by: the list, filled in with what was measured.
 - The list and its samples (`docs/acceptance/samples/`: an image of 40 × 20 mm, letters as curves, a long
   spiral for the pulled cable) are ready and go into the archive of `scripts/package-app.sh`. The numbers
@@ -128,3 +128,8 @@ This order is a suggestion, not part of the agreed plan.
   announced when they are made.
 - Left from milestone 2: a pulled cable during a job that does not fit into the machine was never
   tried on the real laser. It joins the checklist of P7.
+- The check of P7 (2026-11-26, on paper): every part passed, the records are in
+  `docs/acceptance/m4-laser.md`. With a pulled cable the machine burnt on for a moment, stopped and
+  went dark. Three findings were fixed during the check (the speed of the editor on the laser
+  computer, the import dialog, a Start button that did not say what it waited for); the ones left
+  for later are listed in part 10 of the checklist.
