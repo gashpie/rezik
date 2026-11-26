@@ -82,6 +82,12 @@ fn kind(random: &mut Random) -> Kind {
     if random.chance(60) {
         return Kind::Cut;
     }
+    if random.chance(30) {
+        return Kind::Fill(doc::Fill {
+            gap: random.number().abs() + 0.05,
+            angle: random.number(),
+        });
+    }
     Kind::Engrave(Engrave {
         lines_per_mm: random.number().abs() + 0.5,
         shading: [Shading::Grey, Shading::Threshold, Shading::Dither][random.below(3)],

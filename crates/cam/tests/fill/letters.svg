@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40mm" height="14mm" viewBox="0 0 40 14">
+  <!-- Letters as curves, as a drawing program writes a text that was turned into paths: an O with
+       its hole, an A with its hole, and an I. -->
+  <g id="text">
+    <path d="M 7 2 C 10 2 12 4 12 7 C 12 10 10 12 7 12 C 4 12 2 10 2 7 C 2 4 4 2 7 2 Z
+             M 7 4.5 C 5.5 4.5 4.5 5.5 4.5 7 C 4.5 8.5 5.5 9.5 7 9.5 C 8.5 9.5 9.5 8.5 9.5 7 C 9.5 5.5 8.5 4.5 7 4.5 Z"/>
+    <path d="M 15 12 L 19 2 L 21 2 L 25 12 L 22.8 12 L 22 10 L 18 10 L 17.2 12 Z
+             M 18.8 8 L 21.2 8 L 20 5 Z"/>
+    <path d="M 28 2 H 30 V 12 H 28 Z"/>
+  </g>
+</svg>

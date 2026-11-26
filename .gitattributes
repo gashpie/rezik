@@ -7,3 +7,4 @@ crates/cam/tests/images/*.txt text eol=lf
 crates/post/tests/expected-raster/** text eol=lf
 *.png binary
 *.jpg binary
+crates/cam/tests/fill/*.txt text eol=lf

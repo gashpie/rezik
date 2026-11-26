@@ -34,6 +34,8 @@ pub enum PlanError {
     UnknownLayer(String),
     /// The settings of a layer that engraves cannot be used, and why.
     BadEngraving(String),
+    /// The settings of a layer that fills cannot be used, and why.
+    BadFill(String),
 }
 
 impl fmt::Display for PlanError {
@@ -41,6 +43,7 @@ impl fmt::Display for PlanError {
         match self {
             PlanError::UnknownLayer(name) => write!(f, "no path on the layer {name:?}"),
             PlanError::BadEngraving(why) => write!(f, "cannot engrave: {why}"),
+            PlanError::BadFill(why) => write!(f, "cannot fill: {why}"),
         }
     }
 }
@@ -168,9 +171,67 @@ pub fn plan_document(document: &doc::Document) -> Result<Toolpath, PlanError> {
                     }
                 }
             }
+            doc::Kind::Fill(fill) => {
+                for object in own {
+                    let once = filled(object, fill, power(power_percent), feed)?;
+                    for _ in 0..passes {
+                        ops.extend(once.iter().cloned());
+                    }
+                }
+            }
         }
     }
     Ok(Toolpath { ops })
+}
+
+/// The moves that fill the closed shapes of one object: a rapid to every line and a cut along it.
+/// The curves are divided after the matrix, so the gap is in mm of the drawing at any size.
+fn filled(
+    object: &doc::Object,
+    fill: &doc::Fill,
+    power: u8,
+    feed: f64,
+) -> Result<Vec<Op>, PlanError> {
+    let bad = |why: &str| PlanError::BadFill(why.to_string());
+    if !fill.gap.is_finite() || fill.gap <= 0.0 || !fill.angle.is_finite() {
+        return Err(bad(
+            "the gap must be a length above zero, and the angle a number",
+        ));
+    }
+    let paths: Vec<Path> = object
+        .paths
+        .iter()
+        .flat_map(|path| geom::flatten_transformed(path, object.transform, ""))
+        .collect();
+    // No line count can be more than the diagonal of the object over the gap.
+    let (mut low, mut high) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+    for point in paths.iter().flat_map(|path| &path.points) {
+        for k in 0..2 {
+            low[k] = low[k].min(point[k]);
+            high[k] = high[k].max(point[k]);
+        }
+    }
+    if (high[0] - low[0]).hypot(high[1] - low[1]) / fill.gap > 1_000_000.0 {
+        return Err(bad("the gap is too small for the size of the shape"));
+    }
+    let at = |p: [f64; 2]| Point {
+        x: p[0],
+        y: p[1],
+        z: 0.0,
+    };
+    Ok(geom::hatch::hatch(&paths, fill.gap, fill.angle)
+        .into_iter()
+        .flat_map(|line| {
+            [
+                Op::Rapid(at(line[0])),
+                Op::Feed {
+                    to: at(line[1]),
+                    power,
+                    feed,
+                },
+            ]
+        })
+        .collect())
 }
 
 /// Why a drawing and its operations are not a document.

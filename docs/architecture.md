@@ -71,6 +71,10 @@ Names are working names.
   last, and every other line runs back. With an overscan the head runs past both ends with the laser
   dark. The G-code of a line is one `G1` for every run of cells of equal power, dark ones too, with
   `M4`, so that the power follows the speed at the ends of a line.
+- **Filling** (`geom::hatch`): the closed shapes of one object are filled with parallel lines by the
+  even-odd rule, so a path inside another of the same object is a hole (the letter O), and two
+  objects that overlap are each filled whole. The lines lie on a grid from the zero of the drawing,
+  not from the shape, so shapes that touch are filled as one. Every other line runs back.
 - **Homing is sent only where the configuration allows it** (`homing = true`, off by default) and
   after a confirmation, because none of the maintainer's machines has working limit switches.
 - **The protocol between the UI and the server** is JSON for control messages, with TypeScript types

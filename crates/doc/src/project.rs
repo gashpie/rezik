@@ -14,12 +14,12 @@
 //! last bit. An image is its shades of grey as base64. The machine profile is not part of a
 //! project.
 //!
-//! Version 2 added the kind of a layer (`cut` or `engrave`) and images. A file of version 1 is
+//! Version 2 added the kind of a layer (`cut`, `engrave` or `fill`) and images. A file of version 1 is
 //! still read: its layers cut and it has no images.
 
 use crate::base64;
 use crate::model::{
-    Cut, Document, Engrave, Image, Kind, Layer, LayerId, Object, ObjectId, Shading,
+    Cut, Document, Engrave, Fill, Image, Kind, Layer, LayerId, Object, ObjectId, Shading,
 };
 use kurbo::{Affine, BezPath};
 use serde::{Deserialize, Serialize};
@@ -132,6 +132,10 @@ enum KindFile {
         shading: ShadingFile,
         overscan: f64,
     },
+    Fill {
+        gap: f64,
+        angle: f64,
+    },
 }
 
 #[derive(Serialize, Deserialize)]
@@ -186,6 +190,10 @@ fn kind_file(kind: &Kind) -> KindFile {
             },
             overscan: engrave.overscan,
         },
+        Kind::Fill(fill) => KindFile::Fill {
+            gap: fill.gap,
+            angle: fill.angle,
+        },
     }
 }
 
@@ -205,6 +213,7 @@ fn kind_of(file: KindFile) -> Kind {
             },
             overscan,
         }),
+        KindFile::Fill { gap, angle } => Kind::Fill(Fill { gap, angle }),
     }
 }
 

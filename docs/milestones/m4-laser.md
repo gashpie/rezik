@@ -59,7 +59,7 @@ Tick a package when its check passes.
 
 ### P2: Filling vector shapes
 
-- [ ] Hatching of closed shapes with holes (gap, angle), and the operation "fill" of a layer.
+- [x] Hatching of closed shapes with holes (gap, angle), and the operation "fill" of a layer.
 - Verified by: the lines lie inside the shape and outside of its holes, the gap and the angle are
   exact, and a snapshot of a sample with a text as curves.
 

@@ -3,8 +3,8 @@ mod common;
 use common::random_document;
 use doc::project::{self, ProjectError};
 use doc::{
-    Affine, Command, Cut, Document, Editor, Engrave, Image, Kind, Layer, LayerId, Object, ObjectId,
-    Shading, import_svg,
+    Affine, Command, Cut, Document, Editor, Engrave, Fill, Image, Kind, Layer, LayerId, Object,
+    ObjectId, Shading, import_svg,
 };
 
 const DRAWING: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100">
@@ -207,6 +207,27 @@ fn an_image_and_the_way_its_layer_engraves_come_back_exactly() {
     assert_eq!(project::load(&text).unwrap(), document);
     assert!(text.contains("\"type\": \"engrave\""), "{text}");
     assert!(text.contains("\"shading\": \"grey\""), "{text}");
+}
+
+#[test]
+fn a_layer_that_fills_comes_back_exactly() {
+    let mut document = drawing();
+    document.layers[0].cut.kind = Kind::Fill(Fill {
+        gap: 0.15,
+        angle: 45.0,
+    });
+
+    let text = project::save(&document);
+
+    assert_eq!(project::load(&text).unwrap(), document);
+    assert!(text.contains("\"type\": \"fill\""), "{text}");
+    assert_eq!(
+        Fill::default(),
+        Fill {
+            gap: 0.1,
+            angle: 0.0
+        }
+    );
 }
 
 #[test]

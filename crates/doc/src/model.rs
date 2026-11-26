@@ -39,6 +39,24 @@ impl Default for Engrave {
     }
 }
 
+/// How the closed shapes of a layer are filled with lines.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Fill {
+    /// Between two lines, in mm.
+    pub gap: f64,
+    /// Of the lines to the x axis, in degrees.
+    pub angle: f64,
+}
+
+impl Default for Fill {
+    fn default() -> Self {
+        Fill {
+            gap: 0.1,
+            angle: 0.0,
+        }
+    }
+}
+
 /// What a layer does with its objects.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub enum Kind {
@@ -47,6 +65,9 @@ pub enum Kind {
     Cut,
     /// Engraves the images, line by line. Curves of the layer are left out.
     Engrave(Engrave),
+    /// Fills the closed shapes of every object with parallel lines; a path inside another is a
+    /// hole. Open paths and images of the layer are left out.
+    Fill(Fill),
 }
 
 /// How a layer is cut.
