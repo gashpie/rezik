@@ -1,5 +1,6 @@
 //! Laser, plotter and mill operations, nesting. For now: cutting along paths with a laser.
 
+mod order;
 pub mod raster;
 
 use geom::Path;
@@ -63,12 +64,47 @@ fn at(point: [f64; 2]) -> Point {
     }
 }
 
+/// Where the head is after the moves: the end of the last one, or the origin.
+fn head(ops: &[Op]) -> [f64; 2] {
+    ops.iter()
+        .rev()
+        .find_map(|op| match op {
+            Op::Rapid(to) | Op::Feed { to, .. } => Some([to.x, to.y]),
+            Op::Raster(line) => Some([line.end.x, line.end.y]),
+            Op::Tool(_) => None,
+        })
+        .unwrap_or([0.0, 0.0])
+}
+
+/// Adds the cut of the paths of one layer, in the order of [`order::order`], from where the head
+/// is. A pass is a rapid move to the start of the path (laser off) and a cut through its other
+/// points, and back to the first one if the path is closed.
+fn cut(ops: &mut Vec<Op>, paths: &[&Path], power: u8, feed: f64, passes: u32) {
+    for (index, reversed) in order::order(paths, head(ops)) {
+        let path = paths[index];
+        let mut points = path.points.clone();
+        if reversed {
+            points.reverse();
+        }
+        for _ in 0..passes {
+            ops.push(Op::Rapid(at(points[0])));
+            let back = path.closed.then_some(&points[0]);
+            for point in points[1..].iter().chain(back) {
+                ops.push(Op::Feed {
+                    to: at(*point),
+                    power,
+                    feed,
+                });
+            }
+        }
+    }
+}
+
 /// Makes the toolpath of the drawing.
 ///
-/// Algorithm: the operations run in the order given, and each goes over the paths of its layer in
-/// the order of the drawing. A pass is a rapid move to the first point of the path (laser off)
-/// and a cut through the other points, and back to the first one if the path is closed. Layers
-/// with no operation are not cut. The order of the paths is not optimised.
+/// Algorithm: the operations run in the order given, and each cuts the paths of its layer, inner
+/// shapes before the ones around them and otherwise the nearest next (see [`order::order`]). Layers
+/// with no operation are not cut.
 pub fn plan(paths: &[Path], operations: &[Operation]) -> Result<Toolpath, PlanError> {
     let mut ops = Vec::new();
     for operation in operations {
@@ -79,40 +115,18 @@ pub fn plan(paths: &[Path], operations: &[Operation]) -> Result<Toolpath, PlanEr
         if own.is_empty() {
             return Err(PlanError::UnknownLayer(operation.layer.clone()));
         }
-        match &operation.kind {
-            Kind::Cut {
-                power_percent,
-                feed,
-                passes,
-            } => {
-                let power = power(*power_percent);
-                for path in own {
-                    for _ in 0..*passes {
-                        ops.push(Op::Rapid(at(path.points[0])));
-                        for point in &path.points[1..] {
-                            ops.push(Op::Feed {
-                                to: at(*point),
-                                power,
-                                feed: *feed,
-                            });
-                        }
-                        if path.closed {
-                            ops.push(Op::Feed {
-                                to: at(path.points[0]),
-                                power,
-                                feed: *feed,
-                            });
-                        }
-                    }
-                }
-            }
-        }
+        let Kind::Cut {
+            power_percent,
+            feed,
+            passes,
+        } = operation.kind;
+        cut(&mut ops, &own, power(power_percent), feed, passes);
     }
     Ok(Toolpath { ops })
 }
 
 /// Makes the toolpath of a document: the layers that are switched on, in the order of the layers,
-/// and on each its objects in their order, with their matrix. A layer that cuts follows its curves,
+/// with the matrix of every object. A layer that cuts follows its curves in the order of cutting,
 /// which are divided after the matrix, so the tolerance holds at any size, and leaves its images
 /// out. A layer that engraves does its images and leaves its curves out. A layer with nothing to
 /// do is left out.
@@ -131,30 +145,17 @@ pub fn plan_document(document: &doc::Document) -> Result<Toolpath, PlanError> {
         } = layer.cut;
         match &layer.cut.kind {
             doc::Kind::Cut => {
-                // The id names the layer for `plan`: two layers may have the same name.
-                let key = layer.id.0.to_string();
                 let paths: Vec<Path> = own
                     .flat_map(|object| {
                         object
                             .paths
                             .iter()
-                            .flat_map(|path| {
-                                geom::flatten_transformed(path, object.transform, &key)
-                            })
+                            .flat_map(|path| geom::flatten_transformed(path, object.transform, ""))
                             .collect::<Vec<_>>()
                     })
                     .collect();
-                if !paths.is_empty() {
-                    let operation = Operation {
-                        layer: key,
-                        kind: Kind::Cut {
-                            power_percent,
-                            feed,
-                            passes,
-                        },
-                    };
-                    ops.extend(plan(&paths, &[operation])?.ops);
-                }
+                let paths: Vec<&Path> = paths.iter().collect();
+                cut(&mut ops, &paths, power(power_percent), feed, passes);
             }
             doc::Kind::Engrave(settings) => {
                 for object in own {

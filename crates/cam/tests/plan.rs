@@ -108,7 +108,9 @@ fn operations_run_in_the_order_given_each_over_the_paths_of_its_layer() {
             _ => None,
         })
         .collect();
-    assert_eq!(starts, [at(5.0, 5.0), at(0.0, 0.0), at(2.0, 2.0)]);
+    // The layer `second` first; then the paths of `first`, the nearer one first and each from
+    // its nearer end (see `tests/order.rs`).
+    assert_eq!(starts, [at(5.0, 5.0), at(3.0, 2.0), at(1.0, 0.0)]);
 }
 
 #[test]

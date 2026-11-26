@@ -75,6 +75,10 @@ Names are working names.
   even-odd rule, so a path inside another of the same object is a hole (the letter O), and two
   objects that overlap are each filled whole. The lines lie on a grid from the zero of the drawing,
   not from the shape, so shapes that touch are filled as one. Every other line runs back.
+- **The order of cutting** (`cam::order`): within a layer a path that lies inside a closed one is
+  cut before it, so that a hole is cut while the sheet still holds the part, and of the paths that
+  are free the one that starts nearest to the head is next. An open path is cut from its nearer end;
+  a closed one always starts at its first point. The order of the layers is the user's and is kept.
 - **Homing is sent only where the configuration allows it** (`homing = true`, off by default) and
   after a confirmation, because none of the maintainer's machines has working limit switches.
 - **The protocol between the UI and the server** is JSON for control messages, with TypeScript types

@@ -129,7 +129,7 @@ fn the_head_ends_where_the_toolpath_ends(name: &str, profile: post::Profile, exp
             .unwrap();
         let (lines, last) = common::job_of(&sample, &profile, Some(6000.0));
         assert!(
-            (last.0 - 50.0).abs() < 1e-3 && (last.1 - 10.0).abs() < 1e-3,
+            (last.0 - 45.0).abs() < 1e-3 && (last.1 - 10.0).abs() < 1e-3,
             "the sample has changed: {last:?}"
         );
         let (mut conn, _socat) = start(name);
@@ -152,14 +152,14 @@ fn postprocessed_job_ends_where_the_toolpath_ends() {
     the_head_ends_where_the_toolpath_ends(
         "grbl-sim-post-identity",
         post::Profile::default(),
-        (50.0, 10.0),
+        (45.0, 10.0),
     );
 }
 
 #[test]
 #[ignore = "needs socat and grbl-sim: run scripts/build-grbl-sim.sh and set GRBL_SIM"]
 fn postprocessed_job_ends_where_the_profile_sends_it() {
-    // Swapped, then y inverted: (50, 10) is (10, 50), then (10, -50), then scaled by 1.1 and 0.5.
+    // Swapped, then y inverted: (45, 10) is (10, 45), then (10, -45), then scaled by 1.1 and 0.5.
     let profile = post::Profile {
         swap_xy: true,
         invert_y: true,
@@ -167,7 +167,7 @@ fn postprocessed_job_ends_where_the_profile_sends_it() {
         scale_y: 0.5,
         ..post::Profile::default()
     };
-    the_head_ends_where_the_toolpath_ends("grbl-sim-post-profile", profile, (11.0, -25.0));
+    the_head_ends_where_the_toolpath_ends("grbl-sim-post-profile", profile, (11.0, -22.5));
 }
 
 /// The driver on the simulator: the port that `start` has set up is handed to it.

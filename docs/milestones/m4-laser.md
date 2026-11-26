@@ -35,8 +35,9 @@ machines with limit switches there are homing and an explanation of every alarm.
 - **The G-code of a raster**: a line of the image is cut into runs of equal power (`G1` with `S`),
   with `M4` so that the power follows the speed, and the overscan outside of the image has `S0`.
 - **The order of cutting**: within a layer an inner closed shape comes before the one that
-  contains it, and otherwise the nearest shape comes next. It is on by default. The change of the
-  snapshots of the samples is announced and explained.
+  contains it, and otherwise the nearest shape comes next. It is always on: there is no switch for
+  the order of the drawing until somebody needs one. The change of the snapshots of the samples is
+  announced and explained.
 - **Homing only where it is allowed.** `$H` is sent only when the configuration of the machine says
   `homing = true` (off by default), and after a confirmation. The laser has `$22=1` and no switches,
   and `$H` drives the mill into its stops, so the application never homes on its own. It is checked
@@ -65,7 +66,7 @@ Tick a package when its check passes.
 
 ### P3: The order of cutting
 
-- [ ] Inner shapes before outer ones, then the nearest next shape.
+- [x] Inner shapes before outer ones, then the nearest next shape.
 - Verified by: an inner shape always comes before the one that contains it, the moves between
   shapes of the samples get shorter, and the announced change of the snapshots.
 
