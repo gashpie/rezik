@@ -11,7 +11,7 @@ switches, no air assist, `$30=1000`, `$32=1` (laser mode), a table of 810 × 460
 | --- | --- |
 | Date | ___ |
 | Archive (date of the CI run, or the commit) | ___ |
-| Material used for the tests | ___ |
+| Material used for the tests | Paper |
 
 ## 1. Rules of safety (read before part 2)
 
@@ -127,12 +127,12 @@ head turns round. The picture is 40 × 20 mm.
 
 | Record | |
 | --- | --- |
-| Material, power and speed that gave a good picture | ___ |
-| Size of the engraving, in mm | ___ |
-| Are the lines of the two directions in step (no comb at the vertical edges)? If not, by how much | ___ |
-| Marks outside of the image? | ___ |
-| Dots or shades: which is better on this material | ___ |
-| Time of the job | ___ |
+| Material, power and speed that gave a good picture | Paper, 30 %, 3000 mm/min |
+| Size of the engraving, in mm | 40 × 20 |
+| Are the lines of the two directions in step (no comb at the vertical edges)? If not, by how much | Yes, the vertical edges are straight, no comb (at 3000 mm/min) |
+| Marks outside of the image? | None |
+| Dots or shades: which is better on this material | Dots: their ramps are nicer and smoother. Shades as power give more contrast and less smooth ramps (paper answers to the power in a narrow range) |
+| Time of the job | About 3 to 4 minutes |
 
 If the lines of the two directions are out of step, write by how much: that is the delay of the laser, and
 a correction for it becomes a task.
