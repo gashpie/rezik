@@ -6,7 +6,11 @@ import { derived, get, writable } from "svelte/store";
 import { callBytes, call } from "./core";
 import { controls, type Controls } from "./controls";
 import { applyChange, isCancelled, type Cancelled, type Change, type Cut, type DocumentState } from "./document";
+import type { Action } from "./keys";
 import { cutIsPossible } from "./layers";
+import { scaleAbout, translate, union, type Box, type Matrix } from "./matrix";
+import { angleOf, reframe, turnTo, type Frame } from "./panel";
+import type { Grid } from "./snap";
 import type { Snapshot } from "./protocol";
 import type { Server } from "./server";
 
@@ -24,6 +28,24 @@ const NO_CONTROLS: Controls = {
 
 /** The document as the core last showed it, or null before the first answer. */
 export const document = writable<DocumentState | null>(null);
+
+export type Tool = "select" | "rectangle" | "ellipse" | "line";
+
+/** The ids of the selected objects, in the order they were selected. */
+export const selection = writable<number[]>([]);
+export const tool = writable<Tool>("select");
+/** The layer that new shapes go on. */
+export const activeLayer = writable<number | null>(null);
+export const grid = writable<Grid & { show: boolean }>({ size: 10, snap: true, show: true });
+
+/** The bounds of the selected objects together. */
+export const selectionBox = derived([document, selection], ([$document, $selection]) =>
+  union(
+    $selection
+      .map((id) => $document?.objects.get(id)?.bounds ?? null)
+      .filter((box): box is Box => box !== null),
+  ),
+);
 export const snapshot = writable<Snapshot>(DISCONNECTED);
 export const ports = writable<string[]>([]);
 export const selectedPort = writable("");
@@ -84,6 +106,9 @@ export function reset(): void {
   detach = [];
   server = null;
   document.set(null);
+  selection.set([]);
+  tool.set("select");
+  activeLayer.set(null);
   snapshot.set(DISCONNECTED);
   ports.set([]);
   selectedPort.set("");
@@ -103,6 +128,12 @@ async function edit(command: string, args?: unknown): Promise<Change | null> {
     const answer = await call<Change | Cancelled>(command, args);
     if (isCancelled(answer)) return null;
     document.update((state) => applyChange(state, answer));
+    // What a command made is selected, and what is gone is not.
+    if (answer.created.length > 0) selection.set(answer.created);
+    else selection.update((ids) => ids.filter((id) => answer.order.includes(id)));
+    if (!answer.layers.some((layer) => layer.id === get(activeLayer))) {
+      activeLayer.set(answer.layers[0]?.id ?? null);
+    }
     // A change of the document, of any kind, makes the question about Start out of date.
     confirming.set(false);
     return answer;
@@ -211,3 +242,136 @@ export async function sendDialogTexts(translate: (text: string) => string): Prom
   const texts = Object.fromEntries(DIALOG_TEXTS.map((text) => [text, translate(text)]));
   await call("app.texts", { texts }).catch(() => {});
 }
+
+/** Selects these objects, or adds them to the selection and takes away those that were in it. */
+export function select(ids: number[], additive = false): void {
+  if (!additive) {
+    selection.set(ids);
+    return;
+  }
+  selection.update((now) => {
+    const toggled = ids.filter((id) => !now.includes(id));
+    return [...now.filter((id) => !ids.includes(id)), ...toggled];
+  });
+}
+
+export function selectAll(): void {
+  selection.set(get(document)?.order ?? []);
+}
+
+/** Selects the object on top under the point (mm), with `additive` like Shift. A click on nothing clears the selection. */
+export async function pickAt(x: number, y: number, tolerance: number, additive: boolean): Promise<number | null> {
+  try {
+    const hit = await call<number | null>("doc.pick", { x, y, tolerance });
+    if (hit === null) {
+      if (!additive) selection.set([]);
+    } else {
+      select([hit], additive);
+    }
+    return hit;
+  } catch (failure) {
+    notice.set(messageOf(failure));
+    return null;
+  }
+}
+
+/** Selects the objects that lie wholly inside the box. */
+export async function pickInside([x0, y0, x1, y1]: Box, additive: boolean): Promise<void> {
+  try {
+    const ids = await call<number[]>("doc.pick_inside", { x0, y0, x1, y1 });
+    if (additive) selection.update((now) => [...now, ...ids.filter((id) => !now.includes(id))]);
+    else selection.set(ids);
+  } catch (failure) {
+    notice.set(messageOf(failure));
+  }
+}
+
+/** The selected objects with this matrix after the one each has, as one step of undo. */
+export async function transformSelection(matrix: Matrix): Promise<void> {
+  const ids = get(selection);
+  if (ids.length > 0) await edit("doc.transform", { ids, matrix });
+}
+
+export const nudge = (dx: number, dy: number) => transformSelection(translate(dx, dy));
+
+/** Mirrors the selection about its middle: `horizontal` swaps left and right. */
+export async function mirror(direction: "horizontal" | "vertical"): Promise<void> {
+  const box = get(selectionBox);
+  if (box === null) return;
+  const [cx, cy] = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+  await transformSelection(direction === "horizontal" ? scaleAbout(-1, 1, cx, cy) : scaleAbout(1, -1, cx, cy));
+}
+
+/** A new place or size of the selection, from the panel. A size of nothing is refused. */
+export async function setFrame(patch: Partial<Frame>, keepRatio: boolean): Promise<void> {
+  const box = get(selectionBox);
+  const matrix = box === null ? null : reframe(box, patch, keepRatio);
+  if (matrix !== null) await transformSelection(matrix);
+}
+
+/** The angle of the selection: of its one object, or 0 for several. */
+export const selectionAngle = derived([document, selection], ([$document, $selection]) => {
+  const only = $selection.length === 1 ? $document?.objects.get($selection[0]) : undefined;
+  return only === undefined ? 0 : angleOf(only.transform);
+});
+
+/** Turns the selection about its middle to this angle in degrees. */
+export async function setAngle(degrees: number): Promise<void> {
+  const box = get(selectionBox);
+  if (box === null || !Number.isFinite(degrees)) return;
+  await transformSelection(turnTo(box, get(selectionAngle), degrees));
+}
+
+export async function deleteSelection(): Promise<void> {
+  const ids = get(selection);
+  if (ids.length > 0) await edit("doc.remove", { ids });
+}
+
+/** Copies of the selection in the same place, which are then selected. */
+export async function duplicateSelection(): Promise<void> {
+  const ids = get(selection);
+  if (ids.length > 0) await edit("doc.duplicate", { ids });
+}
+
+export type Alignment = "left" | "centerx" | "right" | "top" | "centery" | "bottom";
+
+export async function alignSelection(how: Alignment): Promise<void> {
+  const ids = get(selection);
+  if (ids.length > 0) await edit("doc.align", { ids, how });
+}
+
+export async function distributeSelection(axis: "horizontal" | "vertical"): Promise<void> {
+  const ids = get(selection);
+  if (ids.length > 0) await edit("doc.distribute", { ids, axis });
+}
+
+/** A shape on the active layer, which is made first if the project has none. The new shape is selected. */
+export async function addShape(shape: Exclude<Tool, "select">, x: number, y: number, width: number, height: number): Promise<void> {
+  if (get(activeLayer) === null && (await edit("doc.add_layer", { name: "Layer 1" })) === null) return;
+  await edit("doc.add_shape", { shape, layer: get(activeLayer), x, y, width, height });
+  tool.set("select");
+}
+
+export const addLayer = (name: string) => edit("doc.add_layer", { name });
+export const moveLayer = (id: number, to: number) => edit("doc.move_layer", { id, to });
+export const removeLayer = (id: number) => edit("doc.remove_layer", { id });
+
+export async function moveSelectionToLayer(layer: number): Promise<void> {
+  const ids = get(selection);
+  if (ids.length > 0) await edit("doc.move_to_layer", { ids, layer });
+}
+
+/** Does what a key says; see `actionOf`. */
+export async function runKey(action: Action): Promise<void> {
+  if (action === "undo") await undo();
+  else if (action === "redo") await redo();
+  else if (action === "delete") await deleteSelection();
+  else if (action === "duplicate") await duplicateSelection();
+  else if (action === "select-all") selectAll();
+  else if (action === "escape") {
+    selection.set([]);
+    tool.set("select");
+  } else await nudge(action.nudge[0], action.nudge[1]);
+}
+
+
