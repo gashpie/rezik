@@ -175,10 +175,10 @@ centimetres, and the question is whether the laser stays lit when it stops.
 
 | Record | |
 | --- | --- |
-| How far did the head go on after the cable was pulled? | ___ |
-| **Did the laser stay lit when the head stopped?** | ___ |
-| What the application said | ___ |
-| After connecting again: state, and was Start possible before the origin was set again? | ___ |
+| How far did the head go on after the cable was pulled? | It burnt on for a moment (the lines that were already in the machine), then stopped and went dark; the distance was not measured |
+| **Did the laser stay lit when the head stopped?** | No, it went dark |
+| What the application said | The machine: "The machine is lost: cannot read from the port: Broken pipe". The job: "Failed: cannot read from the port: Broken pipe" (in the Slovak interface the reason stays in English) |
+| After connecting again: state, and was Start possible before the origin was set again? | Idle; Start was not possible |
 
 If the laser stays lit when the head stands, switch the machine off at once. That is then the most important
 finding of this check.
