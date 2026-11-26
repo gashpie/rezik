@@ -4,6 +4,7 @@
 // machine.
 import { derived, get, writable } from "svelte/store";
 import { callBytes, call } from "./core";
+import { profileOf, type Pattern, type Profile, type Seen } from "./calibration";
 import { controls, type Controls } from "./controls";
 import { applyChange, isCancelled, type Cancelled, type Change, type Cut, type DocumentState } from "./document";
 import { toBase64 } from "./images";
@@ -231,6 +232,53 @@ export function saveSettings(settings: MachineSettings): void {
   if (server === null || !get(buttons).canSetSettings) return;
   notice.set(null);
   server.send({ type: "SetSettings", settings });
+}
+
+/** The test pattern of the calibration guide and the ways in which it can lie. */
+export const calibrationPattern = () => call<Pattern>("calibration.pattern");
+
+/** Whether a calibration cut may start, and if not, what it waits for (a text for the user). */
+export function calibrationNeeds(): string | null {
+  if (server === null || !get(serverUp)) return "The server is not connected.";
+  const ready = controls(get(snapshot), true, true);
+  if (ready.canStart) return null;
+  return ready.startNeeds ?? "A job is running.";
+}
+
+/**
+ * Cuts the test pattern of the calibration guide. It takes the place of the job of the drawing,
+ * which must be prepared again. The answer is what went wrong, or null.
+ */
+export async function cutCalibrationPattern(power_percent: number, feed: number): Promise<string | null> {
+  const needs = calibrationNeeds();
+  if (needs !== null) return needs;
+  try {
+    const bytes = await callBytes("calibration.toolpath", { power_percent, feed });
+    sentRevision.set(null);
+    await server!.upload(bytes);
+    // The answer to the upload comes before the state: wait until the state shows this job, so that
+    // nobody takes the end of an earlier job for the end of this one.
+    await server!.waitFor((state) => state.job.type === "Loaded");
+    // The state may have changed while the pattern was made.
+    if (calibrationNeeds() !== null) return calibrationNeeds();
+    server!.send({ type: "Start" });
+    return null;
+  } catch (failure) {
+    return messageOf(failure);
+  }
+}
+
+/** Computes the settings from what the user saw and measured, and saves them. The answer is what went wrong, or null. */
+export async function applyCalibration(seen: Seen, long: number, short: number): Promise<string | null> {
+  const settings = get(snapshot).settings;
+  if (server === null || !get(buttons).canSetSettings) return "A job is running.";
+  try {
+    const profile = await call<Profile>("calibration.solve", { profile: profileOf(settings), seen, long, short });
+    saveSettings({ ...settings, ...profile });
+    return null;
+  } catch (failure) {
+    return messageOf(failure);
+  }
 }
 
 /** The first step of Start: the user is asked to confirm. */

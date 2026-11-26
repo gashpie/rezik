@@ -1,0 +1,161 @@
+//! The calibration guide: its test pattern as a job, and the profile from what the user saw.
+//! The computation is `post::calibrate`.
+
+use post::calibrate::{self, LONG, PATTERN_LAYER, PATTERN_PATH, SHORT, Seen};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+/// What the UI draws: the pattern, its size, and the eight ways in which it can lie on the table.
+pub fn pattern() -> Value {
+    let pictures: Vec<Value> = calibrate::pictures()
+        .into_iter()
+        .map(|(seen, matrix)| json!({ "seen": seen, "matrix": matrix }))
+        .collect();
+    json!({ "path": PATTERN_PATH, "long": LONG, "short": SHORT, "pictures": pictures })
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Solve {
+    /// The profile that the pattern was cut with.
+    profile: post::Profile,
+    seen: Seen,
+    long: f64,
+    short: f64,
+}
+
+/// The profile with which the table shows the screen.
+pub fn solve(args: Value) -> Result<Value, String> {
+    let args: Solve = serde_json::from_value(args).map_err(|e| format!("bad arguments: {e}"))?;
+    let profile = calibrate::calibrate(&args.profile, args.seen, args.long, args.short)
+        .map_err(|e| e.to_string())?;
+    Ok(json!(profile))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Cut {
+    power_percent: f64,
+    feed: f64,
+}
+
+/// The pattern as the bytes of a toolpath, cut once with this power and speed.
+pub fn toolpath(args: Value) -> Result<Vec<u8>, String> {
+    let Cut {
+        power_percent,
+        feed,
+    } = serde_json::from_value(args).map_err(|e| format!("bad arguments: {e}"))?;
+    if !(power_percent > 0.0 && power_percent <= 100.0) {
+        return Err(format!(
+            "the power must be more than 0 and at most 100 %, it is {power_percent}"
+        ));
+    }
+    if !(feed.is_finite() && feed > 0.0) {
+        return Err(format!("the speed must be more than 0, it is {feed}"));
+    }
+    let paths = geom::svg::import(&calibrate::pattern_svg()).map_err(|e| e.to_string())?;
+    let operation = cam::Operation {
+        layer: PATTERN_LAYER.to_string(),
+        kind: cam::Kind::Cut {
+            power_percent,
+            feed,
+            passes: 1,
+        },
+    };
+    let toolpath = cam::plan(&paths, &[operation]).map_err(|e| e.to_string())?;
+    toolpath::to_bytes(&toolpath).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_pattern_is_a_job_of_the_size_that_the_user_is_asked_to_measure() {
+        let bytes = toolpath(json!({ "power_percent": 10, "feed": 600 })).unwrap();
+        let toolpath = toolpath::from_bytes(&bytes).unwrap();
+        let lines = post::gcode(&toolpath, &post::Profile::default()).unwrap();
+
+        // Every coordinate of the G-code, which is in mm from the origin.
+        let mut x = Vec::new();
+        let mut y = Vec::new();
+        for word in lines.iter().flat_map(|line| line.split_whitespace()) {
+            match word.split_at(1) {
+                ("X", value) => x.push(value.parse::<f64>().unwrap()),
+                ("Y", value) => y.push(value.parse::<f64>().unwrap()),
+                _ => {}
+            }
+        }
+        let range = |v: &[f64]| {
+            (
+                v.iter().copied().fold(f64::MAX, f64::min),
+                v.iter().copied().fold(f64::MIN, f64::max),
+            )
+        };
+        assert_eq!(range(&x), (0.0, LONG));
+        assert_eq!(range(&y), (0.0, SHORT));
+        // One pass at the power that was asked for: a toolpath has 256 steps of power, so 10 % is
+        // step 26, which is S102 of S1000.
+        assert!(lines.iter().any(|line| line.contains("S102")), "{lines:?}");
+        assert!(lines.iter().any(|line| line.contains("F600")), "{lines:?}");
+    }
+
+    #[test]
+    fn a_power_or_a_speed_that_cannot_be_cut_is_refused() {
+        for (power, feed) in [
+            (0.0, 600.0),
+            (101.0, 600.0),
+            (-5.0, 600.0),
+            (10.0, 0.0),
+            (10.0, -1.0),
+        ] {
+            assert!(
+                toolpath(json!({ "power_percent": power, "feed": feed })).is_err(),
+                "{power} {feed}"
+            );
+        }
+        assert!(toolpath(json!({ "power_percent": 10 })).is_err());
+    }
+
+    #[test]
+    fn the_ui_gets_the_pattern_and_eight_pictures_of_it() {
+        let pattern = pattern();
+
+        assert_eq!(pattern["long"], 100.0);
+        assert_eq!(pattern["short"], 50.0);
+        assert!(pattern["path"].as_str().unwrap().starts_with("M 0 0"));
+        let pictures = pattern["pictures"].as_array().unwrap();
+        assert_eq!(pictures.len(), 8);
+        assert_eq!(
+            pictures[0],
+            json!({ "seen": { "swapped": false, "mirrored_x": false, "mirrored_y": false }, "matrix": [1, 0, 0, 1] })
+        );
+    }
+
+    #[test]
+    fn an_upside_down_pattern_gives_a_profile_with_y_inverted() {
+        let profile = solve(json!({
+            "profile": { "power_max": 255 },
+            "seen": { "swapped": false, "mirrored_x": false, "mirrored_y": true },
+            "long": 100.0, "short": 50.0,
+        }))
+        .unwrap();
+
+        assert_eq!(
+            profile,
+            json!({ "swap_xy": false, "invert_x": false, "invert_y": true, "scale_x": 1.0, "scale_y": 1.0, "power_max": 255 })
+        );
+    }
+
+    #[test]
+    fn a_measure_that_is_no_length_is_an_error_that_names_the_side() {
+        let error = solve(json!({
+            "profile": {},
+            "seen": { "swapped": false, "mirrored_x": false, "mirrored_y": false },
+            "long": 100.0, "short": 0.0,
+        }))
+        .unwrap_err();
+
+        assert!(error.contains("short side"), "{error}");
+    }
+}

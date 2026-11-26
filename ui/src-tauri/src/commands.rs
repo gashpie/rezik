@@ -60,6 +60,8 @@ pub fn dispatch(command: &str, args: Value, dialogs: &dyn Dialogs) -> Result<Val
             Ok(Value::Null)
         }
         "app.mode" => Ok(json!(mode())),
+        "calibration.pattern" => Ok(crate::calibration::pattern()),
+        "calibration.solve" => crate::calibration::solve(args),
         "app.report" => {
             if mode().is_none() {
                 return Err("app.report is only available in a test mode".to_string());
@@ -83,6 +85,8 @@ pub fn dispatch_bytes(command: &str, args: Value) -> Result<Vec<u8>, String> {
         "doc.image" => SESSION.lock().unwrap().image_pixels(&args),
         // The toolpath of the open project.
         "cam.plan" => SESSION.lock().unwrap().plan(),
+        // The test pattern of the calibration guide, which is not part of the project.
+        "calibration.toolpath" => crate::calibration::toolpath(args),
         other => Err(format!("unknown command {other}")),
     }
 }

@@ -1,3 +1,4 @@
+mod calibration;
 mod commands;
 mod graphics;
 mod session;

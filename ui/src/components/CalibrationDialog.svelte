@@ -1,0 +1,225 @@
+<script lang="ts">
+  import { applyCalibration, calibrationNeeds, calibrationPattern, cutCalibrationPattern, snapshot, stop } from "../lib/app";
+  import { pictureBox, svgMatrix, type Pattern } from "../lib/calibration";
+  import { t } from "../lib/i18n";
+  import { number } from "../lib/settings";
+
+  type Step = "prepare" | "confirm" | "cutting" | "look" | "done";
+
+  let dialog: HTMLDialogElement;
+  let step = $state<Step>("prepare");
+  let pattern = $state<Pattern | null>(null);
+  let power = $state("10");
+  let feed = $state("600");
+  let chosen = $state<number | null>(null);
+  let long = $state("");
+  let short = $state("");
+  let problem = $state<string | null>(null);
+
+  const job = $derived($snapshot.job);
+  // Follows the state of the machine: the text says what a cut still waits for.
+  const needs = $derived(($snapshot, calibrationNeeds()));
+  const cutValid = $derived(number(power) > 0 && number(power) <= 100 && number(feed) > 0 && Number.isFinite(number(feed)));
+  const measured = $derived(number(long) > 0 && number(short) > 0);
+
+  // This cut was seen as loaded or running, so its end is not the end of an earlier job.
+  let seenGoing = false;
+
+  // The cut has ended: look at it, or say why it did not end well.
+  $effect(() => {
+    if (step !== "cutting") {
+      seenGoing = false;
+      return;
+    }
+    if (job.type === "Loaded" || job.type === "Running") seenGoing = true;
+    if (!seenGoing) return;
+    if (job.type === "Finished") step = "look";
+    else if (job.type === "Stopped" || job.type === "Failed") {
+      problem = job.type === "Failed" ? job.reason : "The cut was stopped.";
+      step = "prepare";
+    }
+  });
+
+  /** Opens the guide at its first step. */
+  export async function open() {
+    step = "prepare";
+    problem = null;
+    chosen = null;
+    dialog.showModal();
+    try {
+      pattern ??= await calibrationPattern();
+      long = String(pattern.long);
+      short = String(pattern.short);
+    } catch (failure) {
+      problem = failure instanceof Error ? failure.message : String(failure);
+    }
+  }
+
+  async function cut() {
+    problem = await cutCalibrationPattern(number(power), number(feed));
+    step = problem === null ? "cutting" : "prepare";
+  }
+
+  async function apply() {
+    if (pattern === null || chosen === null) return;
+    problem = await applyCalibration(pattern.pictures[chosen].seen, number(long), number(short));
+    if (problem === null) step = "done";
+  }
+
+  function again() {
+    chosen = null;
+    problem = null;
+    step = "prepare";
+  }
+</script>
+
+<dialog bind:this={dialog} data-test="calibration" data-step={step}>
+  <h2>{$t("Calibration of the machine")}</h2>
+
+  {#if step === "prepare" || step === "confirm"}
+    <p>{$t("The machine cuts a test pattern: a rectangle of 100 × 50 mm with a letter F. From how it lies on the table and what it measures, the directions of the axes and the scale are set.")}</p>
+    <ol>
+      <li>{$t("Put on eye protection and fix a piece of scrap on the table.")}</li>
+      <li><strong>{$t("Move the head to a place with at least 110 mm of free table in every direction: it is not known yet which way the machine will go.")}</strong></li>
+      <li>{$t("Set the origin there, in the panel of the machine.")}</li>
+      <li>{$t("Choose a low power that only marks the scrap.")}</li>
+    </ol>
+    <label>{$t("Power %")}
+      <input data-test="calibration-power" bind:value={power} inputmode="decimal" />
+    </label>
+    <label>{$t("Speed mm/min")}
+      <input data-test="calibration-feed" bind:value={feed} inputmode="decimal" />
+    </label>
+    {#if needs !== null}
+      <p class="warn" data-test="calibration-needs">{$t(needs)}</p>
+    {/if}
+    {#if step === "confirm"}
+      <div class="confirm">
+        <p>{$t("Start cutting? The laser will move and switch on.")}</p>
+        <button data-test="calibration-confirm" class="danger" onclick={cut} disabled={needs !== null || !cutValid}>{$t("Start cutting")}</button>
+        <button onclick={() => (step = "prepare")}>{$t("Cancel")}</button>
+      </div>
+    {:else}
+      <p class="buttons">
+        <button data-test="calibration-cut" onclick={() => (step = "confirm")} disabled={needs !== null || !cutValid}>{$t("Cut the test pattern")}</button>
+        <button data-test="calibration-close" onclick={() => dialog.close()}>{$t("Close")}</button>
+      </p>
+    {/if}
+  {:else if step === "cutting"}
+    <p data-test="calibration-progress">
+      {$t("Cutting the test pattern")}
+      {#if job.type === "Running"}: {job.acked} / {job.total}{/if}
+    </p>
+    <p class="buttons">
+      <button data-test="calibration-stop" class="stop" onclick={stop}>{$t("Stop")}</button>
+    </p>
+  {:else if step === "look" && pattern !== null}
+    <p>{$t("Stand where you stand when you work at the machine. Which picture shows the pattern as it lies on the table? The top of a picture is the far side of the table, and the dot is where the head started.")}</p>
+    <div class="pictures">
+      {#each pattern.pictures as picture, i (i)}
+        <button data-test="calibration-picture-{i}" class="picture" class:chosen={chosen === i} onclick={() => (chosen = i)} aria-pressed={chosen === i}>
+          <svg viewBox={pictureBox(pattern.long, pattern.short)} role="img" aria-label="{$t('Picture')} {i + 1}">
+            <path d={pattern.path} transform={svgMatrix(picture.matrix)} fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" />
+            <circle cx="0" cy="0" r="5" />
+          </svg>
+        </button>
+      {/each}
+    </div>
+    <p>{$t("Measure the rectangle on the table, in mm.")}</p>
+    <label>{$t("The long side (drawn 100 mm)")}
+      <input data-test="calibration-long" bind:value={long} inputmode="decimal" />
+    </label>
+    <label>{$t("The short side (drawn 50 mm)")}
+      <input data-test="calibration-short" bind:value={short} inputmode="decimal" />
+    </label>
+    <p class="buttons">
+      <button data-test="calibration-apply" onclick={apply} disabled={chosen === null || !measured}>{$t("Save the calibration")}</button>
+      <button onclick={() => dialog.close()}>{$t("Cancel")}</button>
+    </p>
+  {:else if step === "done"}
+    <p data-test="calibration-done">{$t("The calibration is saved. Cut the pattern once more to check it: now it should lie as on the screen (the first picture) and measure 100 × 50 mm.")}</p>
+    <p class="buttons">
+      <button data-test="calibration-again" onclick={again}>{$t("Cut it once more")}</button>
+      <button data-test="calibration-finish" onclick={() => dialog.close()}>{$t("Close")}</button>
+    </p>
+  {/if}
+
+  {#if problem !== null}
+    <p class="bad" data-test="calibration-problem">{$t(problem)}</p>
+  {/if}
+</dialog>
+
+<style>
+  dialog {
+    width: min(40rem, 92vw);
+    max-height: 92vh;
+    border: 1px solid #999;
+    border-radius: 6px;
+    padding: 1rem 1.25rem;
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 35%);
+  }
+  h2 {
+    margin: 0 0 0.5rem;
+  }
+  ol {
+    padding-left: 1.25rem;
+  }
+  label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin: 0.25rem 0;
+  }
+  input {
+    width: 10rem;
+  }
+  .pictures {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.5rem;
+  }
+  .picture {
+    padding: 0.25rem;
+    background: white;
+    border: 2px solid #ccc;
+    border-radius: 4px;
+    color: #222;
+    cursor: pointer;
+  }
+  .picture.chosen {
+    border-color: #1f77b4;
+    background: #e8f1fa;
+  }
+  .picture svg {
+    display: block;
+    width: 100%;
+  }
+  .picture circle {
+    fill: #d62728;
+  }
+  .confirm {
+    border: 1px solid #c62828;
+    border-radius: 4px;
+    padding: 0.5rem 0.75rem;
+  }
+  .danger,
+  .stop {
+    background: #c62828;
+    color: white;
+  }
+  .warn {
+    color: #b45309;
+  }
+  .bad {
+    color: #c62828;
+  }
+  .buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin: 1rem 0 0;
+  }
+</style>

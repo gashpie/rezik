@@ -63,17 +63,44 @@ async function settings(): Promise<void> {
   save.click();
   await until("the settings window closed", () => find<HTMLDialogElement>("settings")?.open === false);
   // The window shows what the server holds, so it is asked until the server has answered.
-  // It is opened again and read at the next look, when it has been drawn: at once the field would still
-  // hold what was typed.
+  await settingShown("the saved speed of jogging", "jog-feed", (field) => field.value === "2500");
+}
+
+/**
+ * Waits until the settings window shows what the server holds. The window is opened again and read at
+ * the next look, when it has been drawn: at once a field would still hold what was typed.
+ */
+async function settingShown(what: string, name: string, wanted: (field: HTMLInputElement) => boolean): Promise<void> {
   let reopened = false;
-  await until("the saved speed of jogging", () => {
-    if (reopened && setting("jog-feed")?.value === "2500") return true;
+  await until(what, () => {
+    const field = setting(name);
+    if (reopened && field !== null && wanted(field)) return true;
     find<HTMLButtonElement>("settings-cancel")!.click();
     find<HTMLButtonElement>("open-settings")!.click();
     reopened = true;
     return false;
   });
   find<HTMLButtonElement>("settings-cancel")!.click();
+}
+
+/** One run of the calibration guide on the fake machine: the pattern is cut, and the answer is that it lies upside down. */
+async function calibrateUpsideDown(): Promise<void> {
+  const step = () => find("calibration")?.getAttribute("data-step");
+  (await until("the Calibrate button", button("open-calibration"))).click();
+  (await until("the button that cuts the pattern", button("calibration-cut"))).click();
+  (await until("the confirmation of the pattern", button("calibration-confirm"))).click();
+  await until("the pattern cut and the pictures", () => step() === "look" && find("calibration-picture-7") !== null, 30_000);
+  // Nothing is saved before a picture is chosen.
+  if (!find<HTMLButtonElement>("calibration-apply")!.disabled) throw new Error("smoke test: a calibration can be saved without a picture");
+  // The third picture is the pattern mirrored top to bottom.
+  find<HTMLButtonElement>("calibration-picture-2")!.click();
+  (await until("the button that saves the calibration", button("calibration-apply"))).click();
+  await until("the calibration saved", () => {
+    const problem = find("calibration-problem")?.textContent?.trim();
+    if (problem) throw new Error(`smoke test: the calibration says: ${problem}`);
+    return step() === "done";
+  });
+  find<HTMLButtonElement>("calibration-finish")!.click();
 }
 
 export async function smoke(): Promise<void> {
@@ -183,6 +210,13 @@ export async function smoke(): Promise<void> {
   await until("the head 10 mm to the right", fromOrigin("10.0", "0.0"));
   (await until("the Go to origin button", button("go-to-origin"))).click();
   await until("the head at the origin again", fromOrigin("0.0", "0.0"));
+
+  // The calibration guide: a pattern that lies upside down inverts y, and the same answer once more
+  // (the machine now really cuts upside down) turns it back.
+  await calibrateUpsideDown();
+  await settingShown("y inverted by the calibration", "invert-y", (field) => field.checked);
+  await calibrateUpsideDown();
+  await settingShown("y as before after the second calibration", "invert-y", (field) => !field.checked);
 
   // An image is imported: it comes on a layer of its own that engraves, and is off.
   importFile("shades.png", Uint8Array.from(atob(PNG), (c) => c.charCodeAt(0)), "image/png");

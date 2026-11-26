@@ -1,5 +1,7 @@
 //! G-code and HPGL postprocessors, output transform. For now: G-code for a GRBL laser.
 
+pub mod calibrate;
+
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use toolpath::{Op, Point, RasterLine, Toolpath};

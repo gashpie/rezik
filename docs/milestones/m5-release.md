@@ -65,7 +65,7 @@ Tick a package when its check passes.
 
 ### P3: The calibration guide
 
-- [ ] The test pattern, the questions, the computed profile, saved through P2.
+- [x] The test pattern, the questions, the computed profile, saved through P2.
 - Verified by: tests of the computation for all eight orientations and for the scale; on the fake
   device the G-code after a calibration matches the answers; the smoke test.
 
@@ -129,5 +129,9 @@ This order is a suggestion, not part of the agreed plan.
   P5, with their licence: `@tauri-apps/cli` (MIT OR Apache-2.0) for the packages, and a tool for the
   list of licences (for example `cargo-about`, MIT OR Apache-2.0). Writing TOML uses `toml`, which the
   server already has.
+- The calibration guide (P3) asks for the long and the short side of the rectangle and not for its width
+  and height, because a pattern that lies turned by a quarter has them the other way round. A side may
+  differ from the drawn one by a factor of 2 at most. The guide was looked at by tests and by the smoke
+  test only; how its window and its eight pictures look is first seen by the maintainer in P7.
 - From the check of milestone 4: on the laser computer the editor passes 30 frames per second with a
   small margin (32.2), because WebKitGTK draws on the processor there. It is a note, not a package.

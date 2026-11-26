@@ -164,6 +164,12 @@ Names are working names.
   then written by the application, and comments added by hand are lost. A change is refused while a job
   runs and drops an uploaded job, whose G-code was made for the old settings. A test run of the
   application never writes the file.
+- **The calibration guide** (milestone 5) cuts a test pattern with the profile of now, and the user says
+  which of eight pictures shows how it lies on the table and what its two sides measure. The new
+  profile is `profile · seen⁻¹`, computed by `post::calibrate`, which also gives the UI the pattern and
+  the pictures, so that a picture cannot mean something else to the UI than to the core. The pattern is
+  a job of its own that takes the place of the job of the drawing. A scale belongs to an axis of the
+  machine, so with swapped axes the long side corrects the scale of y.
 - **The desktop application embeds the server** (`ui/src-tauri`): it starts it on a free port of
   the loopback address and tells the UI where it is (`server.address`). The configuration is
   `REZIK_CONFIG` or `rezik.toml` in the configuration folder of the application, and a file

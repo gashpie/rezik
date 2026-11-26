@@ -32,7 +32,7 @@ export function toForm(settings: MachineSettings): SettingsForm {
 }
 
 /** A decimal comma is accepted, as people of many countries type it. */
-function number(text: string): number {
+export function number(text: string): number {
   const trimmed = text.trim().replace(",", ".");
   return trimmed === "" ? NaN : Number(trimmed);
 }

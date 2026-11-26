@@ -6,9 +6,11 @@
   import { alarmText } from "../lib/alarms";
   import { t } from "../lib/i18n";
   import { JOG_STEPS, type Direction } from "../lib/jog";
+  import CalibrationDialog from "./CalibrationDialog.svelte";
   import SettingsDialog from "./SettingsDialog.svelte";
 
   let settings: SettingsDialog;
+  let calibration: CalibrationDialog;
 
   const connection = $derived($snapshot.connection);
   const status = $derived($snapshot.status);
@@ -44,6 +46,7 @@
       {$t("Disconnect")}
     </button>
     <button data-test="open-settings" onclick={() => settings.open()}>{$t("Settings")}</button>
+    <button data-test="open-calibration" onclick={() => calibration.open()}>{$t("Calibrate")}</button>
   </p>
   <p data-test="connection" data-state={connection.type}>
     {#if connection.type === "Connected"}
@@ -119,6 +122,7 @@
   {/if}
 </section>
 <SettingsDialog bind:this={settings} />
+<CalibrationDialog bind:this={calibration} />
 
 <style>
   .position {
