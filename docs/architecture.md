@@ -89,7 +89,13 @@ Names are working names.
   are free the one that starts nearest to the head is next. An open path is cut from its nearer end;
   a closed one always starts at its first point. The order of the layers is the user's and is kept.
 - **Homing is sent only where the configuration allows it** (`homing = true`, off by default) and
-  after a confirmation, because none of the maintainer's machines has working limit switches.
+  after a confirmation, because none of the maintainer's machines has working limit switches. The
+  server refuses it otherwise, and the UI does not show the button. GRBL says nothing while it
+  homes, not even to `?`, so the driver does not take that silence as a lost machine (for up to
+  three minutes). After homing the origin must be set again.
+- **An alarm** (`ALARM:9`) is passed on with its number, which the state of the server holds for as
+  long as the machine is in the alarm, and the UI says in words what it means
+  (`ui/src/lib/alarms.ts`). An alarm during a job ends the job as failed, with a reset.
 - **The protocol between the UI and the server** is JSON for control messages, with TypeScript types
   made by `ts-rs`, and a binary frame for a toolpath in the format of the `toolpath` crate. One job runs
   at a time, and it goes on when the client disconnects.

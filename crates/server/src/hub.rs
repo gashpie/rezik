@@ -31,6 +31,7 @@ pub enum Action {
     JogCancel,
     Outline,
     GoToOrigin,
+    Home,
 }
 
 pub struct Request {
@@ -57,11 +58,15 @@ pub fn spawn(config: Arc<Config>) -> (Handle, impl Future<Output = ()>) {
         state: state_rx,
         errors: errors.clone(),
     };
+    let snapshot = Snapshot {
+        homing_allowed: config.machine.homing,
+        ..Snapshot::default()
+    };
     let hub = Hub {
         config,
         state: state_tx,
         errors,
-        snapshot: Snapshot::default(),
+        snapshot,
         driver: None,
         generation: 0,
         port: String::new(),
@@ -214,6 +219,19 @@ impl Hub {
                 self.jog(0.0, 0.0, false)
             }
             Action::JogCancel => self.send(Command::JogCancel).map(|()| None),
+            Action::Home => {
+                if self.running() {
+                    return Err("a job is running".to_string());
+                }
+                self.driver()?;
+                if !self.config.machine.homing {
+                    return Err(
+                        "homing is not allowed for this machine: if it has limit switches that work, set homing = true in the configuration"
+                            .to_string(),
+                    );
+                }
+                self.send(Command::Home).map(|()| None)
+            }
             Action::Pause => self.send(Command::Pause).map(|()| None),
             Action::Resume => self.send(Command::Resume).map(|()| None),
             Action::Stop => self.send(Command::Stop).map(|()| None),
@@ -254,6 +272,7 @@ impl Hub {
     fn forget_machine(&mut self) {
         self.snapshot.status = None;
         self.snapshot.origin_set = false;
+        self.snapshot.alarm = None;
         self.position = None;
         self.offset = None;
         self.outlining = false;
@@ -323,9 +342,16 @@ impl Hub {
                 self.show_status();
             }
             Event::Status(status) => {
+                // The number of an alarm is shown for as long as the machine is in it.
+                if status.state != State::Alarm {
+                    self.snapshot.alarm = None;
+                }
                 self.position = Some(status);
                 self.show_status();
             }
+            Event::Alarm(code) => self.snapshot.alarm = Some(code),
+            // The zero of the machine has moved, and the origin with it.
+            Event::Homed => self.snapshot.origin_set = false,
             Event::Offset(offset) => {
                 self.offset = Some(offset);
                 self.show_status();
@@ -407,8 +433,8 @@ fn convert(status: &Status) -> MachineStatus {
 }
 
 /// `laser` or `mill`, and after a `?` the faults of a machine made for a test, as in
-/// `laser?line_ms=100&drop=3`: the time of the planner per line, and the replies after which the
-/// connection is closed.
+/// `laser?line_ms=100&drop=3`: the time of the planner per line, the replies after which the
+/// connection is closed, a homing that finds no switch, and a line that ends in an alarm.
 fn parse_fake(text: &str) -> Result<(Profile, Faults), String> {
     let (name, options) = text.split_once('?').unwrap_or((text, ""));
     let profile = match name {
@@ -426,6 +452,14 @@ fn parse_fake(text: &str) -> Result<(Profile, Faults), String> {
         match option.split_once('=') {
             Some(("line_ms", value)) => faults.line_time = Duration::from_millis(number(value)?),
             Some(("drop", value)) => faults.drop_after_lines = Some(number(value)? as usize),
+            Some(("home_fails", value)) => faults.home_fails = number(value)? != 0,
+            // `alarm_on=6:2`: the sixth line is answered with ALARM:2.
+            Some(("alarm_on", value)) => {
+                let (line, code) = value
+                    .split_once(':')
+                    .ok_or_else(|| format!("bad option {option:?}"))?;
+                faults.alarm_on_line = Some((number(line)? as usize, number(code)? as u8));
+            }
             _ => return Err(format!("bad option {option:?}")),
         }
     }

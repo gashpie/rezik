@@ -6,12 +6,14 @@ import type { Change } from "./document";
 import type { ClientMessage, Snapshot } from "./protocol";
 import type { Server } from "./server";
 
-const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false };
+const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, alarm: null, homing_allowed: false };
 const ready: Snapshot = {
   connection: { type: "Connected", port: "fake:laser", version: "1.5C" },
   status: { state: "Idle", position: null, work_position: null },
   job: { type: "None" },
   origin_set: true,
+  alarm: null,
+  homing_allowed: false,
 };
 
 class FakeServer implements Server {
@@ -332,6 +334,48 @@ describe("Start", () => {
     server.emit({ ...ready, job: { type: "Loaded", lines: 9 }, status: { state: "Door", position: null, work_position: null } });
     expect(get(app.confirming)).toBe(false);
     app.confirmStart();
+    expect(server.sent).toEqual([]);
+  });
+});
+
+describe("homing", () => {
+  const homing: Snapshot = { ...ready, homing_allowed: true };
+
+  it("is asked for first and sent only after the confirmation", () => {
+    server.emit(homing);
+
+    app.confirmHome();
+    expect(server.sent).toEqual([]);
+
+    app.askHome();
+    expect(get(app.confirmingHome)).toBe(true);
+    expect(server.sent).toEqual([]);
+    app.confirmHome();
+    expect(server.sent).toEqual([{ type: "Home" }]);
+    expect(get(app.confirmingHome)).toBe(false);
+  });
+
+  it("is not asked for, and not sent, for a machine that may not home", () => {
+    server.emit(ready);
+
+    app.askHome();
+    app.confirmHome();
+
+    expect(get(app.confirmingHome)).toBe(false);
+    expect(server.sent).toEqual([]);
+  });
+
+  it("can be cancelled, and the question goes away when the machine starts to move", () => {
+    server.emit(homing);
+    app.askHome();
+    app.cancelHome();
+    app.confirmHome();
+    expect(server.sent).toEqual([]);
+
+    app.askHome();
+    server.emit({ ...homing, status: { state: "Jog", position: null, work_position: null } });
+    expect(get(app.confirmingHome)).toBe(false);
+    app.confirmHome();
     expect(server.sent).toEqual([]);
   });
 });

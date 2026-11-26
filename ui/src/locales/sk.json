@@ -104,5 +104,18 @@
   "Set origin": "Nastaviť počiatok",
   "The origin is set.": "Počiatok je nastavený.",
   "From the origin": "Od počiatku",
-  "Move the head to the corner of the sheet and set the origin there.": "Presuňte hlavu na roh materiálu a nastavte tam počiatok."
+  "Move the head to the corner of the sheet and set the origin there.": "Presuňte hlavu na roh materiálu a nastavte tam počiatok.",
+  "A limit switch was hit while the machine moved. It stopped at once and has probably lost its position.": "Počas pohybu stroj narazil na koncový spínač. Okamžite zastavil a pravdepodobne stratil polohu.",
+  "The move would have left the working area of the machine. Nothing moved and the position is kept.": "Pohyb by opustil pracovnú plochu stroja. Nič sa nepohlo a poloha ostala zachovaná.",
+  "The machine was reset while it moved. It has probably lost its position.": "Stroj bol resetovaný počas pohybu. Pravdepodobne stratil polohu.",
+  "The probe was already touching before the probing move started.": "Sonda bola zopnutá ešte pred začiatkom merania.",
+  "The probe did not touch anything within the distance of the probing move.": "Sonda sa počas meracieho pohybu ničoho nedotkla.",
+  "The machine was reset during homing.": "Stroj bol resetovaný počas hľadania referencie.",
+  "The safety door was opened during homing.": "Počas hľadania referencie sa otvorili bezpečnostné dvere.",
+  "Homing could not move off a limit switch. Check the switch and its wiring.": "Pri hľadaní referencie sa nepodarilo odísť z koncového spínača. Skontrolujte spínač a jeho zapojenie.",
+  "Homing found no limit switch within its search distance. A machine with no limit switches cannot home.": "Hľadanie referencie nenašlo koncový spínač v hľadanej vzdialenosti. Stroj bez koncových spínačov referenciu nájsť nemôže.",
+  "Homing found only one of the two limit switches of an axis with two motors.": "Hľadanie referencie našlo len jeden z dvoch koncových spínačov osi s dvoma motormi.",
+  "The machine reported an alarm that this program does not know.": "Stroj ohlásil alarm, ktorý tento program nepozná.",
+  "Home the machine? It will move to its limit switches.": "Nájsť referenciu? Stroj sa presunie ku koncovým spínačom.",
+  "Home": "Referencia"
 }

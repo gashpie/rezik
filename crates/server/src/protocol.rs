@@ -41,6 +41,8 @@ pub enum ClientMessage {
     Outline,
     /// Moves the head to the origin.
     GoToOrigin,
+    /// Runs the homing cycle. Refused unless the configuration of the machine allows it.
+    Home,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -120,6 +122,10 @@ pub struct Snapshot {
     pub job: Job,
     /// The origin was set in this connection to the machine, so a job may start.
     pub origin_set: bool,
+    /// The number of the alarm that the machine went into (`ALARM:9`), until it leaves the alarm.
+    pub alarm: Option<u8>,
+    /// The configuration says that this machine may home (`homing = true`).
+    pub homing_allowed: bool,
 }
 
 impl Default for Snapshot {
@@ -129,6 +135,8 @@ impl Default for Snapshot {
             status: None,
             job: Job::None,
             origin_set: false,
+            alarm: None,
+            homing_allowed: false,
         }
     }
 }

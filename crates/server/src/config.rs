@@ -27,6 +27,9 @@ pub struct MachineConfig {
     pub profile: post::Profile,
     /// The speed of jogging and of the way to the origin, in mm/min.
     pub jog_feed: f64,
+    /// The machine has limit switches that work and may run its homing cycle (`$H`). Off unless
+    /// it is set: a machine with no switches runs into its frame.
+    pub homing: bool,
 }
 
 impl Default for MachineConfig {
@@ -36,6 +39,7 @@ impl Default for MachineConfig {
             baud: 115_200,
             profile: post::Profile::default(),
             jog_feed: 3000.0,
+            homing: false,
         }
     }
 }

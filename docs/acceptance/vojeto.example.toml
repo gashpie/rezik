@@ -8,6 +8,8 @@ port = "/dev/ttyUSB1"
 baud = 115200
 # The speed of jogging and of the way to the origin, in mm/min.
 #jog_feed = 3000
+# Homing ($H). Leave it off for the laser: it has no limit switches and would run into its frame.
+#homing = false
 
 [machine.profile]
 # The value of S for full power: the setting $30 of the laser (it is 1000 on this one).

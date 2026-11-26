@@ -83,7 +83,7 @@ Tick a package when its check passes.
 
 ### P5: Homing and alarms
 
-- [ ] `$H` only with `homing = true` and a confirmation. The alarms of GRBL (`ALARM:1` to
+- [x] `$H` only with `homing = true` and a confirmation. The alarms of GRBL (`ALARM:1` to
       `ALARM:10`) explained in the UI.
 - Verified by: the fake device with homing and alarms, and `$H` cannot be sent without the permission.
 

@@ -596,3 +596,143 @@ fn an_error_of_the_machine_to_a_jog_is_reported() {
     let event = session.until(|e| matches!(e, Event::Rejected { .. }));
     assert!(matches!(event, Event::Rejected { reason } if reason.contains("error:15")));
 }
+
+fn at_zero(e: &Event) -> bool {
+    matches!(e, Event::Status(s) if s.position == Some((0.0, 0.0, 0.0)) && s.state == State::Idle)
+}
+
+#[test]
+fn homing_takes_the_head_to_the_zero_of_the_machine() {
+    let mut session = Session::new(Profile::mill(), Faults::default());
+    session.connected();
+    session.driver.send(jog(10.0, 5.0));
+    session.until(|e| matches!(e, Event::Status(s) if s.position == Some((10.0, 5.0, 0.0)) && s.state == State::Idle));
+
+    session.driver.send(Command::Home);
+
+    session.until(|e| is(e, &Event::Homed));
+    session.until(at_zero);
+    assert!(
+        !session
+            .seen
+            .iter()
+            .any(|e| matches!(e, Event::Rejected { .. } | Event::Alarm(_)))
+    );
+}
+
+#[test]
+fn homing_clears_the_lock_of_a_machine_that_starts_in_alarm() {
+    let alarm = Faults {
+        alarm: true,
+        ..Faults::default()
+    };
+    let mut session = Session::new(Profile::mill(), alarm);
+    assert_eq!(session.connected().1, State::Alarm);
+
+    session.driver.send(Command::Home);
+
+    session.until(|e| is(e, &Event::Homed));
+    session.until(|e| matches!(e, Event::Status(s) if s.state == State::Idle));
+}
+
+#[test]
+fn a_machine_that_is_silent_while_it_homes_is_not_taken_as_lost() {
+    // Homing takes longer than the silence that loses a machine (a second in these tests), and
+    // GRBL answers nothing during it, not even `?`.
+    let slow = Faults {
+        line_time: Duration::from_millis(1800),
+        ..Faults::default()
+    };
+    let mut session = Session::new(Profile::mill(), slow);
+    session.connected();
+
+    session.driver.send(Command::Home);
+
+    session.until(|e| is(e, &Event::Homed));
+    assert!(
+        !session.seen.iter().any(|e| matches!(e, Event::Lost { .. })),
+        "{:#?}",
+        session.seen
+    );
+    // And after it the silence counts again: the machine is still there.
+    thread::sleep(Duration::from_millis(1200));
+    session.driver.send(jog(1.0, 0.0));
+    session.until(|e| matches!(e, Event::Status(s) if s.position == Some((1.0, 0.0, 0.0))));
+}
+
+#[test]
+fn homing_that_finds_no_switch_ends_in_an_alarm_that_is_reported() {
+    let no_switches = Faults {
+        home_fails: true,
+        ..Faults::default()
+    };
+    let mut session = Session::new(Profile::laser(), no_switches);
+    session.connected();
+
+    session.driver.send(Command::Home);
+
+    session.until(|e| *e == Event::Alarm(9));
+    session.until(|e| matches!(e, Event::Status(s) if s.state == State::Alarm));
+    assert!(!session.seen.iter().any(|e| is(e, &Event::Homed)));
+}
+
+#[test]
+fn homing_is_stopped_by_stop_and_refused_while_a_job_runs() {
+    let slow = Faults {
+        line_time: Duration::from_millis(3000),
+        ..Faults::default()
+    };
+    let mut session = Session::new(Profile::mill(), slow);
+    session.connected();
+    session.driver.send(Command::Home);
+    thread::sleep(Duration::from_millis(200));
+
+    session.driver.send(Command::Stop);
+
+    // The driver is still there after the reset, and the homing never ends.
+    session.driver.send(jog(1.0, 0.0));
+    session.until(|e| matches!(e, Event::Status(s) if s.position == Some((1.0, 0.0, 0.0))));
+    assert_eq!(session.stats.snapshot().resets, 1);
+    assert!(
+        !session
+            .seen
+            .iter()
+            .any(|e| is(e, &Event::Homed) || matches!(e, Event::Lost { .. })),
+        "{:#?}",
+        session.seen
+    );
+
+    let busy_faults = Faults {
+        line_time: Duration::from_millis(20),
+        ..Faults::default()
+    };
+    let mut busy = Session::new(Profile::mill(), busy_faults);
+    busy.connected();
+    busy.start(&job(200));
+    busy.until(|e| is(e, &Event::JobStarted { lines: 0 }));
+    busy.driver.send(Command::Home);
+    busy.until(|e| matches!(e, Event::Rejected { .. }));
+    busy.driver.send(Command::Stop);
+    busy.until(|e| is(e, &Event::Stopped));
+}
+
+#[test]
+fn an_alarm_during_a_job_fails_the_job_and_says_which_alarm_it_is() {
+    // The machine hits a limit switch at its 20th line (the first is `$I`).
+    let limit = Faults {
+        alarm_on_line: Some((20, 1)),
+        ..Faults::default()
+    };
+    let mut session = Session::new(Profile::mill(), limit);
+    session.connected();
+
+    session.start(&job(200));
+
+    session.until(|e| *e == Event::Alarm(1));
+    let failed = session.until(|e| matches!(e, Event::Failed { .. }));
+    assert!(matches!(failed, Event::Failed { reason } if reason.contains("alarm 1")));
+    assert!(
+        session.stats.snapshot().lines < 150,
+        "the job went on after the alarm"
+    );
+}

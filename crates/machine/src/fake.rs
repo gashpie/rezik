@@ -74,8 +74,15 @@ pub struct Faults {
     /// Go completely silent after this many lines (counted from 1): no reply to anything, not
     /// even to `?`, while the connection stays open, as a machine that hangs does.
     pub mute_after_lines: Option<usize>,
-    /// Time the planner needs per G-code line. The receive buffer drains at this pace.
+    /// Time the planner needs per G-code line. The receive buffer drains at this pace. Homing
+    /// (`$H`) takes this long too.
     pub line_time: Duration,
+    /// Homing finds no switch, as on a machine that has none: `$H` ends with `ALARM:9` and the
+    /// machine is locked.
+    pub home_fails: bool,
+    /// Answer line number `n` (counted from 1) with `ALARM:code` and lock the machine, as a limit
+    /// switch that is hit does.
+    pub alarm_on_line: Option<(usize, u8)>,
 }
 
 /// What the device has seen so far.
@@ -183,6 +190,7 @@ impl FakeGrbl {
             received: 0,
             answered: 0,
             locked,
+            alarmed: false,
             door,
             held: false,
             held_since: None,
@@ -237,6 +245,8 @@ struct Device {
     answered: usize,
     /// In alarm: G-code is refused until `$X`.
     locked: bool,
+    /// The alarm is one that the machine went into while it ran, which a reset does not clear.
+    alarmed: bool,
     /// In the door state: lines are ignored until a soft reset.
     door: bool,
     /// In feed hold: the planner stands until `~`.
@@ -309,6 +319,8 @@ impl Device {
             return true;
         }
         match byte {
+            // GRBL answers nothing while it homes.
+            b'?' if self.queue.iter().any(|q| q.text == "$H") => true,
             b'?' => self.send(self.status().into_bytes()),
             b'!' => {
                 if !self.held {
@@ -348,7 +360,8 @@ impl Device {
                 self.queue.clear();
                 self.replies.clear();
                 self.door = false;
-                self.locked = self.faults.alarm && !self.faults.door_on_unlock;
+                // A reset does not clear an alarm that the machine went into: only `$X` or homing do.
+                self.locked = self.alarmed || (self.faults.alarm && !self.faults.door_on_unlock);
                 self.send_banner()
             }
             _ => {
@@ -408,12 +421,24 @@ impl Device {
             return;
         }
         let text = String::from_utf8_lossy(&self.line).trim().to_string();
+        let alarm = self
+            .faults
+            .alarm_on_line
+            .filter(|(n, _)| *n == self.received)
+            .map(|(_, code)| code);
         let reply = match (self.faults.error_on_line, text.as_str()) {
             (Some((n, code)), _) if n == self.received => format!("error:{code}\r\n"),
+            _ if alarm.is_some() => {
+                self.locked = true;
+                self.alarmed = true;
+                format!("ALARM:{}\r\n", alarm.unwrap_or(0))
+            }
+            (_, "$H") if self.faults.home_fails => "ALARM:9\r\n".to_string(),
             (_, "$I") => Self::with_ok(self.profile.info),
             (_, "$$") => Self::with_ok(self.profile.settings),
             (_, "$X") => {
                 self.locked = false;
+                self.alarmed = false;
                 self.door = self.faults.door_on_unlock;
                 "[MSG:Caution: Unlocked]\r\nok\r\n".to_string()
             }
@@ -423,8 +448,8 @@ impl Device {
             _ => "ok\r\n".to_string(),
         };
         // System commands are answered without the planner, but still in order. A jog is a move.
-        let refused = reply.starts_with("error");
-        let cost = if (text.starts_with('$') && !is_jog(&text)) || refused {
+        let refused = reply.starts_with("error") || alarm.is_some();
+        let cost = if (text.starts_with('$') && !is_jog(&text) && text != "$H") || refused {
             Duration::ZERO
         } else {
             self.faults.line_time
@@ -463,6 +488,15 @@ impl Device {
     /// zero or from where the head is; in a jog (`$J=`) they hold for that line only. `G10 L20`
     /// moves no head: it puts the work zero so that the head is at the `X` and `Y` given.
     fn carry_out(&mut self, line: &str) {
+        if line == "$H" {
+            // Homing ends at the zero of the machine and clears a lock, or finds no switch.
+            self.locked = self.faults.home_fails;
+            self.alarmed = self.faults.home_fails;
+            if !self.faults.home_fails {
+                self.position = (0.0, 0.0);
+            }
+            return;
+        }
         let jog = is_jog(line);
         let words: Vec<&str> = line.trim_start_matches("$J=").split_whitespace().collect();
         let mut relative = self.relative;

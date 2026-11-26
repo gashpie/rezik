@@ -140,6 +140,7 @@ async fn handle(message: Message, shared: &Shared) -> Option<ServerMessage> {
             Ok(ClientMessage::JogCancel) => Action::JogCancel,
             Ok(ClientMessage::Outline) => Action::Outline,
             Ok(ClientMessage::GoToOrigin) => Action::GoToOrigin,
+            Ok(ClientMessage::Home) => Action::Home,
         },
         _ => return None,
     };

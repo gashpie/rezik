@@ -523,3 +523,116 @@ async fn a_jog_that_is_not_a_distance_is_refused() {
         client.error().await;
     }
 }
+
+fn with_homing() -> Config {
+    Config::from_toml("fake = true\n[machine]\nhoming = true").unwrap()
+}
+
+#[tokio::test]
+async fn homing_is_refused_unless_the_configuration_allows_it_for_this_machine() {
+    assert!(
+        !Config::default().machine.homing,
+        "homing is off unless it is asked for"
+    );
+    let address = start(true).await;
+    let mut client = Client::connect(address).await;
+    client.connect_machine("fake:mill").await;
+    client.send(ClientMessage::Jog { dx: 10.0, dy: 5.0 }).await;
+    let moved = client.state_until(idle_at(10.0, 5.0)).await;
+    assert!(!moved.homing_allowed);
+
+    client.send(ClientMessage::Home).await;
+
+    assert!(client.error().await.contains("homing = true"));
+    // Nothing was sent to the machine: the head is where it was.
+    client.send(ClientMessage::Jog { dx: 1.0, dy: 0.0 }).await;
+    client.state_until(idle_at(11.0, 5.0)).await;
+}
+
+#[tokio::test]
+async fn homing_takes_the_head_home_and_the_origin_must_be_set_again() {
+    let address = start_with(with_homing()).await;
+    let mut client = Client::connect(address).await;
+    client.send(ClientMessage::Home).await;
+    assert!(client.error().await.contains("not connected"));
+    client.connect_machine("fake:mill").await;
+    client.send(ClientMessage::Jog { dx: 10.0, dy: 5.0 }).await;
+    let moved = client.state_until(idle_at(10.0, 5.0)).await;
+    assert!(moved.homing_allowed);
+    client.set_origin().await;
+
+    client.send(ClientMessage::Home).await;
+
+    let home = client
+        .state_until(|s| idle_at(0.0, 0.0)(s) && !s.origin_set)
+        .await;
+    assert_eq!(home.alarm, None);
+}
+
+#[tokio::test]
+async fn an_alarm_is_shown_with_its_number_until_the_machine_is_unlocked() {
+    let address = start_with(with_homing()).await;
+    let mut client = Client::connect(address).await;
+    // A machine with no limit switches, as the laser is.
+    client.connect_machine("fake:laser?home_fails=1").await;
+
+    client.send(ClientMessage::Home).await;
+
+    let alarm = client.state_until(|s| s.alarm.is_some()).await;
+    assert_eq!(alarm.alarm, Some(9));
+    client
+        .state_until(|s| {
+            s.status
+                .as_ref()
+                .is_some_and(|status| status.state == "Alarm")
+        })
+        .await;
+
+    client.send(ClientMessage::Unlock).await;
+    let unlocked = client
+        .state_until(|s| {
+            s.status
+                .as_ref()
+                .is_some_and(|status| status.state == "Idle")
+        })
+        .await;
+    assert_eq!(unlocked.alarm, None);
+}
+
+#[tokio::test]
+async fn an_alarm_in_the_middle_of_a_job_fails_it_and_is_shown() {
+    let address = start(true).await;
+    let mut client = Client::connect(address).await;
+    // The 6th line that the machine gets is answered with an alarm: `$I`, the origin, and the
+    // fourth line of the job.
+    client.connect_machine("fake:laser?alarm_on=6:2").await;
+    client.set_origin().await;
+    let (bytes, _) = square();
+    client.upload(bytes).await;
+    client.uploaded().await;
+
+    client.send(ClientMessage::Start).await;
+
+    let failed = client
+        .state_until(|s| matches!(s.job, Job::Failed { .. }))
+        .await;
+    assert!(
+        matches!(&failed.job, Job::Failed { reason } if reason.contains("alarm 2")),
+        "{:?}",
+        failed.job
+    );
+    // The reset that ends the job does not clear the alarm: it is shown until the machine is
+    // unlocked.
+    let alarm_in = |state: &'static str, alarm: Option<u8>| {
+        move |s: &Snapshot| {
+            s.alarm == alarm
+                && s.status
+                    .as_ref()
+                    .is_some_and(|status| status.state == state)
+        }
+    };
+    let locked = client.state_until(alarm_in("Alarm", Some(2))).await;
+    assert!(matches!(locked.job, Job::Failed { .. }));
+    client.send(ClientMessage::Unlock).await;
+    client.state_until(alarm_in("Idle", None)).await;
+}

@@ -6,7 +6,7 @@ const connected: Connection = { type: "Connected", port: "fake:laser", version: 
 
 function snapshot(connection: Connection, state: string | null, job: Job = { type: "None" }, origin_set = true): Snapshot {
   const status = state === null ? null : { state, position: null, work_position: null };
-  return { connection, status, job, origin_set };
+  return { connection, status, job, origin_set, alarm: null, homing_allowed: false };
 }
 
 const running = (paused = false): Job => ({ type: "Running", acked: 1, total: 10, paused });
@@ -111,5 +111,22 @@ describe("the origin", () => {
     }
     expect(can(snapshot(connected, "Idle", running()))).toBe(false);
     expect(can(snapshot({ type: "Disconnected" }, null))).toBe(false);
+  });
+});
+
+describe("homing", () => {
+  const can = (s: Snapshot) => controls(s, false, false).canHome;
+  const allowed = (state: string | null, job?: Job): Snapshot => ({ ...snapshot(connected, state, job), homing_allowed: true });
+
+  it("is never offered for a machine whose configuration does not allow it", () => {
+    for (const state of ["Idle", "Alarm"]) expect(can(snapshot(connected, state))).toBe(false);
+  });
+
+  it("is offered for an allowed machine that is idle or in alarm, with no job running", () => {
+    expect(can(allowed("Idle"))).toBe(true);
+    expect(can(allowed("Alarm"))).toBe(true);
+    for (const state of ["Run", "Hold", "Door", "Jog", "Home"]) expect(can(allowed(state))).toBe(false);
+    expect(can(allowed("Idle", running()))).toBe(false);
+    expect(can({ ...allowed(null), connection: { type: "Disconnected" } })).toBe(false);
   });
 });

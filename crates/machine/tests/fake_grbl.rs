@@ -316,3 +316,39 @@ fn a_locked_machine_refuses_a_jog() {
     assert_eq!(conn.reply(), "error:9");
     assert!(report(&mut conn).contains("MPos:0.000,0.000"));
 }
+
+#[test]
+fn homing_zeroes_the_position_and_answers_nothing_until_it_is_done() {
+    let faults = Faults {
+        line_time: Duration::from_millis(300),
+        ..Faults::default()
+    };
+    let (mut conn, _) = connect(Profile::mill(), faults);
+    conn.send("$J=G91 G21 X8 Y3 F1000\n");
+    assert_eq!(conn.reply(), "ok");
+
+    let started = Instant::now();
+    conn.send("$H\n");
+    conn.send("?");
+
+    // The first thing that comes is the `ok` of the homing, and the `?` is lost.
+    assert_eq!(conn.line().unwrap(), "ok");
+    assert!(started.elapsed() >= Duration::from_millis(300));
+    assert!(report(&mut conn).starts_with("<Idle|MPos:0.000,0.000,0.000"));
+}
+
+#[test]
+fn homing_with_no_switches_is_alarm_9() {
+    let faults = Faults {
+        home_fails: true,
+        ..Faults::default()
+    };
+    let (mut conn, _) = connect(Profile::laser(), faults);
+
+    conn.send("$H\n");
+
+    assert_eq!(conn.line().unwrap(), "ALARM:9");
+    assert!(report(&mut conn).starts_with("<Alarm|"));
+    conn.send("G0 X1\n");
+    assert_eq!(conn.reply(), "error:9");
+}

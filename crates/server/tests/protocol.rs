@@ -29,6 +29,7 @@ fn every_message_of_the_client_has_a_fixed_shape() {
         (ClientMessage::JogCancel, r#"{"type":"JogCancel"}"#),
         (ClientMessage::Outline, r#"{"type":"Outline"}"#),
         (ClientMessage::GoToOrigin, r#"{"type":"GoToOrigin"}"#),
+        (ClientMessage::Home, r#"{"type":"Home"}"#),
     ];
     for (message, text) in cases {
         assert_eq!(json(&message), text);
@@ -81,6 +82,8 @@ fn every_message_of_the_server_has_a_fixed_shape() {
                 paused: false,
             },
             origin_set: true,
+            alarm: Some(9),
+            homing_allowed: false,
         },
     };
     assert_eq!(
@@ -88,7 +91,7 @@ fn every_message_of_the_server_has_a_fixed_shape() {
         concat!(
             r#"{"type":"State","snapshot":{"connection":{"type":"Connected","port":"fake:laser","version":"1.5C"},"#,
             r#""status":{"state":"Run","position":[1.5,0.0,0.0],"work_position":[0.5,-1.0,0.0]},"#,
-            r#""job":{"type":"Running","acked":3,"total":10,"paused":false},"origin_set":true}}"#
+            r#""job":{"type":"Running","acked":3,"total":10,"paused":false},"origin_set":true,"alarm":9,"homing_allowed":false}}"#
         )
     );
 }

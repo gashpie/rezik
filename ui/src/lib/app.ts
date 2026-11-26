@@ -14,7 +14,7 @@ import type { Grid } from "./snap";
 import type { Snapshot } from "./protocol";
 import type { Server } from "./server";
 
-const DISCONNECTED: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false };
+const DISCONNECTED: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, alarm: null, homing_allowed: false };
 const NO_CONTROLS: Controls = {
   canConnect: false,
   canDisconnect: false,
@@ -25,6 +25,7 @@ const NO_CONTROLS: Controls = {
   canStop: false,
   canUnlock: false,
   canSetOrigin: false,
+  canHome: false,
 };
 
 /** The document as the core last showed it, or null before the first answer. */
@@ -60,6 +61,8 @@ export const serverUp = writable(false);
 const sentRevision = writable<number | null>(null);
 /** The user was asked whether to start, and has not answered yet. */
 export const confirming = writable(false);
+/** The user was asked whether the machine should home. */
+export const confirmingHome = writable(false);
 
 export const cutPossible = derived(document, ($document) => cutIsPossible($document));
 
@@ -93,11 +96,13 @@ export function attach(next: Server): void {
       snapshot.set(state);
       // A question that was asked is of no use when the answer would not be allowed any more.
       if (!get(buttons).canStart) confirming.set(false);
+      if (!get(buttons).canHome) confirmingHome.set(false);
     }),
     next.onError((message) => notice.set(message)),
     next.onClose(() => {
       serverUp.set(false);
       confirming.set(false);
+      confirmingHome.set(false);
       notice.set("The connection to the server was lost.");
     }),
   ];
@@ -235,6 +240,22 @@ export const pause = () => command("Pause", "canPause");
 export const resume = () => command("Resume", "canResume");
 export const stop = () => command("Stop", "canStop");
 export const unlock = () => command("Unlock", "canUnlock");
+/** Homing moves the machine to its switches, so it is asked for first, like Start. */
+export function askHome(): void {
+  notice.set(null);
+  confirmingHome.set(get(buttons).canHome);
+}
+
+export function cancelHome(): void {
+  confirmingHome.set(false);
+}
+
+export function confirmHome(): void {
+  const allowed = server !== null && get(confirmingHome) && get(buttons).canHome;
+  confirmingHome.set(false);
+  if (allowed) server!.send({ type: "Home" });
+}
+
 /** The place of the head becomes the origin of the drawing. */
 export const setOrigin = () => command("SetOrigin", "canSetOrigin");
 

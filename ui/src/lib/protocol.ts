@@ -3,7 +3,7 @@
 
 export const PROTOCOL_VERSION = 2;
 
-export type ClientMessage = { "type": "ListPorts" } | { "type": "Connect", port: string, } | { "type": "Disconnect" } | { "type": "Start" } | { "type": "Pause" } | { "type": "Resume" } | { "type": "Stop" } | { "type": "Unlock" } | { "type": "SetOrigin" } | { "type": "Jog", dx: number, dy: number, } | { "type": "JogCancel" } | { "type": "Outline" } | { "type": "GoToOrigin" };
+export type ClientMessage = { "type": "ListPorts" } | { "type": "Connect", port: string, } | { "type": "Disconnect" } | { "type": "Start" } | { "type": "Pause" } | { "type": "Resume" } | { "type": "Stop" } | { "type": "Unlock" } | { "type": "SetOrigin" } | { "type": "Jog", dx: number, dy: number, } | { "type": "JogCancel" } | { "type": "Outline" } | { "type": "GoToOrigin" } | { "type": "Home" };
 
 export type ServerMessage = { "type": "Hello", protocol: number, server: string, } | { "type": "Ports", ports: Array<string>, } | { "type": "State", snapshot: Snapshot, } | { "type": "Uploaded", lines: number, } | { "type": "Error", message: string, };
 
@@ -26,4 +26,12 @@ export type Snapshot = { connection: Connection, status: MachineStatus | null, j
 /**
  * The origin was set in this connection to the machine, so a job may start.
  */
-origin_set: boolean, };
+origin_set: boolean, 
+/**
+ * The number of the alarm that the machine went into (`ALARM:9`), until it leaves the alarm.
+ */
+alarm: number | null, 
+/**
+ * The configuration says that this machine may home (`homing = true`).
+ */
+homing_allowed: boolean, };

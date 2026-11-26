@@ -1,5 +1,9 @@
 <script lang="ts">
-  import { buttons, connectPort, disconnectPort, ports, refreshPorts, selectedPort, setOrigin, snapshot, unlock } from "../lib/app";
+  import {
+    askHome, buttons, cancelHome, confirmHome, confirmingHome, connectPort, disconnectPort, ports, refreshPorts,
+    selectedPort, setOrigin, snapshot, unlock,
+  } from "../lib/app";
+  import { alarmText } from "../lib/alarms";
   import { t } from "../lib/i18n";
 
   const connection = $derived($snapshot.connection);
@@ -59,6 +63,22 @@
       <button data-test="set-origin" onclick={setOrigin} disabled={!$buttons.canSetOrigin}>{$t("Set origin")}</button>
     </p>
   {/if}
+  {#if $snapshot.alarm !== null}
+    <p class="warn" data-test="alarm" data-code={$snapshot.alarm}>
+      <strong>{$t("Alarm")} {$snapshot.alarm}:</strong> {$t(alarmText($snapshot.alarm))}
+    </p>
+  {/if}
+  {#if $snapshot.homing_allowed && connection.type === "Connected"}
+    <p>
+      {#if $confirmingHome}
+        {$t("Home the machine? It will move to its limit switches.")}
+        <button data-test="confirm-home" class="danger" onclick={confirmHome} disabled={!$buttons.canHome}>{$t("Home")}</button>
+        <button data-test="cancel-home" onclick={cancelHome}>{$t("Cancel")}</button>
+      {:else}
+        <button data-test="home" onclick={askHome} disabled={!$buttons.canHome}>{$t("Home")}</button>
+      {/if}
+    </p>
+  {/if}
   {#if $buttons.canUnlock}
     <p class="warn">
       {$t("The machine is locked.")}
@@ -75,5 +95,9 @@
   .warn {
     background: #fff3cd;
     padding: 0.4rem;
+  }
+  .danger {
+    background: #d62728;
+    color: white;
   }
 </style>

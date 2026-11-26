@@ -18,6 +18,9 @@ use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+/// How long a homing cycle may take, during which the machine says nothing.
+const HOMING_LIMIT: Duration = Duration::from_secs(180);
+
 /// The size of the receive buffer when the machine does not say it: the careful value of a
 /// classic GRBL.
 const DEFAULT_RX_BUFFER: usize = 128;
@@ -75,6 +78,9 @@ pub enum Command {
     },
     /// Stop the jogs (0x85), as when the button is let go. It does nothing to a job.
     JogCancel,
+    /// Run the homing cycle (`$H`). Only when the machine is idle or in alarm, and nothing runs.
+    /// The driver sends it whenever it is told to: whether a machine may home is decided above.
+    Home,
     /// End the driver. The machine is left as it is.
     Disconnect,
 }
@@ -112,6 +118,10 @@ pub enum Event {
     Unlocked,
     /// The work zero is where the head stands.
     OriginSet,
+    /// The homing cycle has ended and the machine knows where it is.
+    Homed,
+    /// The machine went into an alarm, with its number (`ALARM:9`).
+    Alarm(u8),
     /// Where the work zero is in the coordinates of the machine, when the machine says it and it
     /// is not what it was.
     Offset((f64, f64, f64)),
@@ -162,6 +172,7 @@ pub fn connect<P: Port>(port: P, config: Config) -> (Driver, Receiver<Event>) {
             offset: None,
             version: None,
             job: None,
+            homing: false,
             closed: false,
         };
         runner.run();
@@ -204,6 +215,8 @@ struct Runner<P: Port> {
     offset: Option<(f64, f64, f64)>,
     version: Option<Version>,
     job: Option<Job>,
+    /// A homing cycle runs. GRBL says nothing during it, not even to `?`.
+    homing: bool,
     /// Nobody receives the events any more.
     closed: bool,
 }
@@ -370,7 +383,12 @@ impl<P: Port> Runner<P> {
             self.line(&line)?;
         }
         self.progress(false);
-        if self.last_heard.elapsed() > self.config.silence_limit {
+        let limit = if self.homing {
+            HOMING_LIMIT
+        } else {
+            self.config.silence_limit
+        };
+        if self.last_heard.elapsed() > limit {
             return Err(Exit::Lost(format!(
                 "no answer from the machine: silence for {} ms",
                 self.last_heard.elapsed().as_millis()
@@ -403,7 +421,26 @@ impl<P: Port> Runner<P> {
         if reply.is_empty() {
             return Ok(());
         }
-        // Outside of a job only a jog is answered here, and its `ok` says nothing new.
+        if let Some(code) = reply.strip_prefix("ALARM:").and_then(|n| n.parse().ok()) {
+            self.emit(Event::Alarm(code));
+            self.homing = false;
+            if self.job.take().is_some() {
+                self.halt()?;
+                self.emit(Event::Failed {
+                    reason: format!("the machine went into alarm {code}"),
+                });
+            }
+            return Ok(());
+        }
+        // The answer to `$H` comes when the cycle is over.
+        if self.homing && (is_ok(reply) || reply.starts_with("error")) {
+            self.homing = false;
+            if is_ok(reply) {
+                self.emit(Event::Homed);
+                return Ok(());
+            }
+        }
+        // Outside of a job only a jog and homing are answered here, and an `ok` says nothing new.
         if self.job.is_none() && reply.starts_with("error") {
             self.reject(format!("the machine refused the command: {reply}"));
         }
@@ -491,6 +528,19 @@ impl<P: Port> Runner<P> {
                 }
             }
             Command::JogCancel => self.write(&[0x85])?,
+            Command::Home => {
+                let state = self.status.as_ref().map(|status| status.state.clone());
+                if self.job.is_some() {
+                    self.reject("a job is running".to_string());
+                } else if self.homing {
+                    self.reject("the machine is homing".to_string());
+                } else if !matches!(state, Some(State::Idle | State::Alarm)) {
+                    self.reject(format!("the machine is not idle ({state:?})"));
+                } else {
+                    self.write(b"$H\n")?;
+                    self.homing = true;
+                }
+            }
             Command::Disconnect => return Err(Exit::Disconnected),
         }
         Ok(())
@@ -533,6 +583,8 @@ impl<P: Port> Runner<P> {
     /// Stop in steps: feed hold, wait (at most a second) until the machine stands, then a soft reset,
     /// which also switches the laser off, wait for its banner, and look at the machine again.
     fn halt(&mut self) -> Run<()> {
+        // A reset ends a homing cycle too.
+        self.homing = false;
         self.write(b"!")?;
         let hold_by = Instant::now() + Duration::from_secs(1);
         loop {
