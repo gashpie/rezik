@@ -106,9 +106,11 @@ export interface Context {
 /**
  * Draws the objects: the images that are loaded, the cached paths of the others, then the selected
  * ones with the matrix of a gesture on top. The canvas has the view already, `scale` px per mm. A layer that is off is grey.
+ * `base` draws the others; it gets the function that strokes them.
  */
 export function drawObjects(
   ctx: Context, scene: Scene, live: Matrix, scale: number, bitmaps: Map<number, CanvasImageSource> = new Map(),
+  base: (stroke: (to: Context) => void) => void = (stroke) => stroke(ctx),
 ): void {
   // The images first, under every curve; each pixel as a square, as the laser burns it.
   ctx.imageSmoothingEnabled = false;
@@ -122,10 +124,13 @@ export function drawObjects(
     ctx.drawImage(bitmap, 0, 0, image.width_mm, image.height_mm);
     ctx.restore();
   }
-  ctx.lineWidth = 1 / scale;
-  scene.layers.forEach((layer, k) => {
-    ctx.strokeStyle = layer.cut.enabled ? layer.color : OFF_COLOR;
-    ctx.stroke(scene.base[k] as Path2D);
+  // The others are most of the work of a frame, so the editor gives `base` a bitmap that keeps them.
+  base((to) => {
+    to.lineWidth = 1 / scale;
+    scene.layers.forEach((layer, k) => {
+      to.strokeStyle = layer.cut.enabled ? layer.color : OFF_COLOR;
+      to.stroke(scene.base[k] as Path2D);
+    });
   });
   ctx.save();
   ctx.transform(live[0], live[1], live[2], live[3], live[4], live[5]);
@@ -138,3 +143,42 @@ export function drawObjects(
 }
 
 const OFF_COLOR = "#b0b0b0";
+
+/** What `baseCache` needs of a canvas. */
+export interface Surface {
+  width: number;
+  height: number;
+  getContext(kind: "2d"): unknown;
+}
+
+/**
+ * The `base` of `drawObjects` for one frame, which keeps the unselected paths in a bitmap. They are stroked
+ * again only when the scene, the view or the size changes, so a frame of a drag strokes the selected paths
+ * only. Without it 10,000 paths made 18 frames per second on the laser computer, where WebKitGTK draws
+ * the canvas on the processor.
+ */
+export function baseCache(
+  make: () => Surface = () => document.createElement("canvas"),
+): (ctx: CanvasRenderingContext2D, scene: Scene) => (stroke: (to: Context) => void) => void {
+  let cache: Surface | undefined;
+  let key: unknown[] = [];
+  return (ctx, scene) => (stroke) => {
+    const { width, height } = ctx.canvas;
+    const m = ctx.getTransform();
+    const now = [scene, width, height, m.a, m.d, m.e, m.f];
+    if (cache === undefined || now.some((value, i) => value !== key[i])) {
+      cache ??= make();
+      // Setting the size also clears the bitmap.
+      cache.width = width;
+      cache.height = height;
+      const to = cache.getContext("2d") as CanvasRenderingContext2D;
+      to.setTransform(m);
+      stroke(to);
+      key = now;
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(cache as CanvasImageSource, 0, 0);
+    ctx.restore();
+  };
+}

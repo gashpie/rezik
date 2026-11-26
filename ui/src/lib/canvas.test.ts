@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildScene, drawObjects, gridStep, rulerTicks } from "./canvas";
+import { baseCache, buildScene, drawObjects, gridStep, rulerTicks } from "./canvas";
 import { applyChange, type ObjectView } from "./document";
 
 class FakePath {
@@ -154,5 +154,39 @@ describe("an image", () => {
     calls.length = 0;
     drawObjects(ctx, buildScene(withImage, [], () => new FakePath()), live, 2, new Map());
     expect(calls.some((c) => c.startsWith("image"))).toBe(false);
+  });
+});
+
+describe("baseCache", () => {
+  it("strokes the others once and again only when the scene or the view changes", () => {
+    let strokes = 0;
+    const blits: unknown[] = [];
+    const inner = { setTransform: () => {} };
+    const surface = { width: 0, height: 0, getContext: () => inner };
+    let m = { a: 2, d: 2, e: 0, f: 0 };
+    const ctx = {
+      canvas: { width: 300, height: 200 },
+      getTransform: () => m,
+      setTransform: () => {},
+      save: () => {},
+      restore: () => {},
+      drawImage: (image: unknown) => blits.push(image),
+    } as unknown as CanvasRenderingContext2D;
+    const base = baseCache(() => surface);
+    const scene = buildScene(state, [11], () => new FakePath());
+    const stroke = () => strokes++;
+
+    base(ctx, scene)(stroke);
+    base(ctx, scene)(stroke);
+    expect(strokes).toBe(1);
+    expect([surface.width, surface.height]).toEqual([300, 200]);
+    expect(blits).toEqual([surface, surface]);
+
+    m = { a: 2, d: 2, e: 5, f: 0 };
+    base(ctx, scene)(stroke);
+    expect(strokes).toBe(2);
+
+    base(ctx, buildScene(state, [], () => new FakePath()))(stroke);
+    expect(strokes).toBe(3);
   });
 });

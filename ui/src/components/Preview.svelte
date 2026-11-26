@@ -3,7 +3,7 @@
   import {
     addShape, document, fitRequests, grid, pickAt, pickInside, selection, selectionBox, tool, transformSelection,
   } from "../lib/app";
-  import { buildScene, drawObjects, gridStep, rulerTicks } from "../lib/canvas";
+  import { baseCache, buildScene, drawObjects, gridStep, rulerTicks } from "../lib/canvas";
   import { bitmaps, loadImages } from "../lib/images";
   import { objectsInOrder } from "../lib/document";
   import { t } from "../lib/i18n";
@@ -107,6 +107,8 @@
     paint(ctx, window.devicePixelRatio || 1);
   });
 
+  const base = baseCache();
+
   function paint(ctx: CanvasRenderingContext2D, dpr: number) {
     const { scale } = view;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -133,7 +135,7 @@
     }
 
     // The selected objects with the matrix of the gesture on top of the view.
-    drawObjects(ctx, scene!, live, scale, $bitmaps);
+    drawObjects(ctx, scene!, live, scale, $bitmaps, base(ctx, scene!));
 
     // The origin, where the head stands when the job starts.
     const arm = 8 / scale;

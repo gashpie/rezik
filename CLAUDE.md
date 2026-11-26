@@ -28,6 +28,8 @@ a diode laser and a CNC mill. Rust core, Svelte UI, Tauri 2 desktop shell.
   `cargo test --manifest-path ui/src-tauri/Cargo.toml`
 - Application for another computer (release build and archive): `scripts/package-app.sh`; the same as a manual CI run: `gh workflow run package.yml`
 - Measurement of the editor (10,000 paths, 100 dragged, at least 30 fps): `VOJETO_MODE=bench-editor:5 xvfb-run -a ui/src-tauri/target/debug/vojeto-app`
+- In a Wayland session put `env -u WAYLAND_DISPLAY GDK_BACKEND=x11` before both `xvfb-run` commands here, or the
+  window opens on the real screen instead of the virtual one
 - Smoke test (UI calls the core, needs `xvfb-run` and the built `ui/dist`):
   `cargo build --manifest-path ui/src-tauri/Cargo.toml && VOJETO_MODE=smoke xvfb-run -a ui/src-tauri/target/debug/vojeto-app`
 

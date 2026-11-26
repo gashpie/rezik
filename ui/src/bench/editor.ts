@@ -1,7 +1,7 @@
 // The measurement of P5 of milestone 3: the editor draws 10,000 paths while 100 selected ones are
-// dragged, with the same code as the editor (`buildScene`, `drawObjects`). Like E1, it needs at
+// dragged, with the same code as the editor (`buildScene`, `drawObjects`, `baseCache`). Like E1, it needs at
 // least 30 frames per second.
-import { buildScene, drawObjects } from "../lib/canvas";
+import { baseCache, buildScene, drawObjects } from "../lib/canvas";
 import { applyChange, type LayerView, type ObjectView } from "../lib/document";
 import { IDENTITY, translate } from "../lib/matrix";
 import { makeScene } from "./scene";
@@ -51,6 +51,7 @@ export async function runEditorBench(seconds: number): Promise<{ report: string;
   const scene = buildScene(state, selected, () => new Path2D());
   const buildMs = performance.now() - built;
 
+  const base = baseCache();
   const times: number[] = [];
   await new Promise<void>((done) => {
     const start = performance.now();
@@ -60,7 +61,7 @@ export async function runEditorBench(seconds: number): Promise<{ report: string;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
-      drawObjects(ctx, scene, translate(40 * Math.cos(turn), 40 * Math.sin(turn)), scale);
+      drawObjects(ctx, scene, translate(40 * Math.cos(turn), 40 * Math.sin(turn)), scale, new Map(), base(ctx, scene));
       if (now - start < seconds * 1000) requestAnimationFrame(frame);
       else done();
     };
