@@ -88,7 +88,7 @@ negative y), and "Go to origin" brings the head back onto the corner of the shee
 | --- | --- |
 | Do the four arrows match the drawing on the table? | Yes |
 | Did the held arrow stop at once? How far did it run on? | It stopped at once |
-| Did "Go to origin" return to the corner? Error, in mm | ___ |
+| Did "Go to origin" return to the corner? Error, in mm | Yes, exactly, no error to the eye. "Set origin" said that the origin is set and showed 0.0, 0.0, 0.0 mm, and the head did not move |
 
 ## 5. Start needs the origin of this connection
 
