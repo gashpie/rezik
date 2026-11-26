@@ -56,7 +56,7 @@ fn the_laser_is_dark_outside_of_the_image_and_never_above_the_power_of_the_layer
             let before = x;
             for word in line.split_whitespace() {
                 if let Some(value) = word.strip_prefix('X') {
-                    x += value.parse::<f64>().unwrap();
+                    x = value.parse::<f64>().unwrap();
                 } else if let Some(value) = word.strip_prefix('S') {
                     power = value.parse().unwrap();
                 }

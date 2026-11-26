@@ -119,6 +119,12 @@ export async function smoke(): Promise<void> {
   (await until("the Connect button", button("connect"))).click();
   await until("the connection", () => find("connection")?.getAttribute("data-state") === "Connected");
 
+  // A job starts only from an origin that was set in this connection.
+  await until("the state of the machine", () => find("machine-state")?.getAttribute("data-state") === "Idle");
+  if (find<HTMLButtonElement>("start")?.disabled !== true) throw new Error("smoke test: Start is possible before the origin is set");
+  (await until("the Set origin button", button("set-origin"))).click();
+  await until("the origin", () => find("origin")?.getAttribute("data-state") === "set");
+
   // Start asks first, then cuts.
   (await until("the Start button", button("start"))).click();
   (await until("the confirmation", button("confirm"))).click();
@@ -136,6 +142,10 @@ export async function smoke(): Promise<void> {
   select.dispatchEvent(new Event("change", { bubbles: true }));
   (await until("the Connect button", button("connect"))).click();
   await until("the connection", () => find("connection")?.getAttribute("data-state") === "Connected");
+  // The new connection does not know the origin of the old one.
+  await until("no origin", () => find("origin")?.getAttribute("data-state") === "none");
+  (await until("the Set origin button", button("set-origin"))).click();
+  await until("the origin", () => find("origin")?.getAttribute("data-state") === "set");
   (await until("the Start button", button("start"))).click();
   (await until("the confirmation", button("confirm"))).click();
   const lost = await until("the lost machine", () => {

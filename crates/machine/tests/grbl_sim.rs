@@ -343,3 +343,118 @@ fn an_engraving_runs_on_grbl_sim_and_ends_where_its_last_line_ends() {
         );
     });
 }
+
+/// The status once the moves are over. The simulator is not asked while it moves: a dwell (`G4`)
+/// is answered only when all the motion before it is done, however long that takes. During a jog
+/// GRBL refuses G-code (`error:9`), so the dwell is tried until the jog is over.
+fn after_the_move(conn: &mut Conn<Port>) -> String {
+    let deadline = Instant::now() + Duration::from_secs(60);
+    loop {
+        conn.send("G4 P0.01\n");
+        match conn.reply().as_str() {
+            "ok" => break,
+            "error:9" => thread::sleep(Duration::from_millis(100)),
+            other => panic!("the dwell was answered with {other}"),
+        }
+        assert!(Instant::now() < deadline, "the jog did not end");
+    }
+    wait_until_idle(conn)
+}
+
+/// A simulator with a high acceleration, so that the moves of a test take a fraction of a second.
+fn start_quick(name: &str) -> (Conn<Port>, testkit::sim::Sim) {
+    let (mut conn, socat) = start(name);
+    for setting in ["$120=10000", "$121=10000"] {
+        conn.send(&format!("{setting}\n"));
+        assert_eq!(conn.reply(), "ok", "{setting}");
+    }
+    (conn, socat)
+}
+
+/// The origin and jogging on the simulator, as the driver sends them: a jog, the work zero where
+/// the head stands, an absolute move from it, and a jog that is cancelled on its way. The moves are
+/// fast and the status is asked for only after them, because the simulator (two threads that share
+/// their state with no lock) often goes silent when it is asked during a move.
+#[test]
+#[ignore = "needs socat and grbl-sim: run scripts/build-grbl-sim.sh and set GRBL_SIM"]
+fn a_jog_the_origin_and_a_cancelled_jog_on_grbl_sim() {
+    twice("jog and origin", || {
+        let (mut conn, _socat) = start_quick("grbl-sim-jog");
+        conn.send("$J=G91 G21 X20.000 Y10.000 F10000\n");
+        assert_eq!(conn.reply(), "ok");
+        let status = after_the_move(&mut conn);
+        assert!(status.contains("MPos:20.000,10.000,0.000"), "{status}");
+
+        conn.send("G10 L20 P1 X0 Y0\n");
+        assert_eq!(conn.reply(), "ok");
+        for line in ["G21", "G90", "G54", "G0 X5 Y5"] {
+            conn.send(&format!("{line}\n"));
+            assert_eq!(conn.reply(), "ok");
+        }
+        let status = after_the_move(&mut conn);
+        assert!(status.contains("MPos:25.000,15.000,0.000"), "{status}");
+        // The simulator says where the work zero is in one of its reports.
+        let mut offset = None;
+        for _ in 0..40 {
+            conn.send("?");
+            let report = std::iter::from_fn(|| conn.line())
+                .find(|l| l.starts_with('<'))
+                .unwrap();
+            offset = machine::status::parse_offset(&report).or(offset);
+        }
+        assert_eq!(offset, Some((20.0, 10.0, 0.0)));
+
+        // A long jog to the work zero and far past it, cancelled at once.
+        conn.send("$J=G90 G21 X-500.000 Y0.000 F10000\n");
+        assert_eq!(conn.reply(), "ok");
+        // 500 mm take three seconds.
+        thread::sleep(Duration::from_millis(300));
+        conn.port.write_all(&[0x85]).unwrap();
+        let status = after_the_move(&mut conn);
+        let x: f64 = status
+            .split("MPos:")
+            .nth(1)
+            .unwrap()
+            .split(',')
+            .next()
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert!(x < 25.0 && x > -400.0, "{status}");
+    });
+}
+
+/// The outline of a sample on the simulator, from a work zero that is not the zero of the machine:
+/// the head goes around what the job burns and ends at the corner where it began.
+#[test]
+#[ignore = "needs socat and grbl-sim: run scripts/build-grbl-sim.sh and set GRBL_SIM"]
+fn the_outline_of_a_job_runs_on_grbl_sim_from_the_origin() {
+    twice("outline", || {
+        let sample = common::samples()
+            .into_iter()
+            .find(|sample| sample.ends_with("open-and-closed"))
+            .unwrap();
+        let svg = std::fs::read_to_string(sample.join("input.svg")).unwrap();
+        let operations: Vec<cam::Operation> =
+            serde_json::from_str(&std::fs::read_to_string(sample.join("operations.json")).unwrap())
+                .unwrap();
+        let toolpath = cam::plan(&geom::svg::import(&svg).unwrap(), &operations).unwrap();
+        let lines = post::outline(&toolpath, &post::Profile::default())
+            .unwrap()
+            .expect("the sample burns something");
+        // The first corner of what the sample burns.
+        assert_eq!(lines[4], "G0 X5 Y5", "the sample has changed");
+        let (mut conn, _socat) = start_quick("grbl-sim-outline");
+        conn.send("$J=G91 G21 X30.000 Y20.000 F10000\n");
+        assert_eq!(conn.reply(), "ok");
+        after_the_move(&mut conn);
+        conn.send("G10 L20 P1 X0 Y0\n");
+        assert_eq!(conn.reply(), "ok");
+
+        let report = stream(&mut conn.port, &lines, Window::Counting(RX_BUFFER)).unwrap();
+
+        assert_eq!(report.oks, lines.len());
+        let status = after_the_move(&mut conn);
+        assert!(status.contains("MPos:35.000,25.000,0.000"), "{status}");
+    });
+}

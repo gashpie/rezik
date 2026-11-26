@@ -20,11 +20,12 @@ fn gcode(file: &str, layer: &str, power_percent: f64, profile: &Profile) -> Vec<
     post::gcode(&toolpath, profile).expect("the drawing is not G-code for a laser")
 }
 
-/// Where the head is after every move, from where it started (0, 0). The moves are relative.
+/// Where the head is after every move, from the work zero (0, 0), where it starts. The positions
+/// are absolute.
 fn positions(lines: &[String]) -> Vec<(f64, f64)> {
     assert!(
-        lines.iter().any(|l| l == "G91"),
-        "the moves are not relative"
+        lines.iter().any(|l| l == "G90") && !lines.iter().any(|l| l == "G91"),
+        "the positions are not absolute"
     );
     let (mut x, mut y) = (0.0, 0.0);
     let mut all = vec![(x, y)];
@@ -34,8 +35,8 @@ fn positions(lines: &[String]) -> Vec<(f64, f64)> {
     {
         for word in line.split_whitespace() {
             match (word.chars().next(), word[1..].parse::<f64>()) {
-                (Some('X'), Ok(value)) => x += value,
-                (Some('Y'), Ok(value)) => y += value,
+                (Some('X'), Ok(value)) => x = value,
+                (Some('Y'), Ok(value)) => y = value,
                 _ => {}
             }
         }

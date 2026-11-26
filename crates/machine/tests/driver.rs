@@ -442,3 +442,157 @@ fn disconnect_ends_the_driver_without_touching_the_machine() {
     assert_eq!((stats.resets, stats.feed_holds), (0, 0));
     let _ = session.state_now();
 }
+
+fn position_now(session: &Session) -> Option<(f64, f64, f64)> {
+    session.seen.iter().rev().find_map(|e| match e {
+        Event::Status(status) => status.position,
+        _ => None,
+    })
+}
+
+fn jog(x: f64, y: f64) -> Command {
+    Command::Jog {
+        x,
+        y,
+        feed: 3000.0,
+        relative: true,
+    }
+}
+
+#[test]
+fn a_jog_moves_the_head_and_the_origin_is_set_where_it_stands() {
+    let mut session = Session::new(Profile::laser(), Faults::default());
+    session.connected();
+
+    assert!(session.driver.send(jog(12.5, -3.0)));
+    session.until(|e| matches!(e, Event::Status(s) if s.position == Some((12.5, -3.0, 0.0)) && s.state == State::Idle));
+
+    assert!(session.driver.send(Command::SetOrigin));
+    session.until(|e| is(e, &Event::OriginSet));
+    session.until(|e| *e == Event::Offset((12.5, -3.0, 0.0)));
+
+    // To the work zero again from somewhere else, with an absolute jog.
+    assert!(session.driver.send(jog(5.0, 5.0)));
+    session.until(|e| matches!(e, Event::Status(s) if s.position == Some((17.5, 2.0, 0.0))));
+    assert!(session.driver.send(Command::Jog {
+        x: 0.0,
+        y: 0.0,
+        feed: 3000.0,
+        relative: false
+    }));
+    session.until(|e| matches!(e, Event::Status(s) if s.position == Some((12.5, -3.0, 0.0))));
+    assert!(
+        !session
+            .seen
+            .iter()
+            .any(|e| matches!(e, Event::Rejected { .. })),
+        "{:#?}",
+        session.seen
+    );
+}
+
+#[test]
+fn a_job_in_absolute_positions_ends_where_it_says_from_the_origin() {
+    let mut session = Session::new(Profile::laser(), Faults::default());
+    session.connected();
+    session.driver.send(jog(100.0, 50.0));
+    session.until(|e| matches!(e, Event::Status(s) if s.position == Some((100.0, 50.0, 0.0)) && s.state == State::Idle));
+    session.driver.send(Command::SetOrigin);
+    session.until(|e| is(e, &Event::OriginSet));
+
+    let lines: Vec<String> = [
+        "G21",
+        "G90",
+        "G54",
+        "M4 S0",
+        "G0 X5 Y5",
+        "G1 X15 S800 F600",
+        "G1 Y-2",
+        "M5",
+    ]
+    .map(String::from)
+    .to_vec();
+    session.start(&lines);
+    session.until(|e| is(e, &Event::Finished));
+
+    assert_eq!(position_now(&session), Some((115.0, 48.0, 0.0)));
+}
+
+#[test]
+fn a_jog_is_cancelled_when_the_button_is_let_go() {
+    let faults = Faults {
+        line_time: Duration::from_millis(300),
+        ..Faults::default()
+    };
+    let mut session = Session::new(Profile::laser(), faults);
+    session.connected();
+
+    for _ in 0..4 {
+        session.driver.send(jog(10.0, 0.0));
+    }
+    session.until(|e| matches!(e, Event::Status(s) if s.state == State::Other("Jog".to_string())));
+    session.driver.send(Command::JogCancel);
+    session.until(|e| matches!(e, Event::Status(s) if s.state == State::Idle));
+
+    let (x, _, _) = position_now(&session).unwrap();
+    assert!(x < 40.0, "the head went all the way: {x}");
+    // Still idle a while later: nothing of the jog is left.
+    thread::sleep(Duration::from_millis(400));
+    session.drain();
+    assert_eq!(session.state_now(), Some(State::Idle));
+    assert_eq!(position_now(&session).unwrap().0, x);
+}
+
+#[test]
+fn the_origin_and_a_jog_are_refused_when_the_machine_is_not_ready_for_them() {
+    let alarm = Faults {
+        alarm: true,
+        ..Faults::default()
+    };
+    let mut locked = Session::new(Profile::laser(), alarm);
+    locked.connected();
+    locked.driver.send(Command::SetOrigin);
+    locked.until(|e| matches!(e, Event::Rejected { .. }));
+    locked.driver.send(jog(1.0, 0.0));
+    locked.until(|e| matches!(e, Event::Rejected { .. }));
+    assert!(!locked.seen.iter().any(|e| is(e, &Event::OriginSet)));
+    assert_eq!(
+        locked.stats.snapshot().lines,
+        1,
+        "only `$I` of the handshake reached the machine"
+    );
+
+    // While a job runs.
+    let slow = Faults {
+        line_time: Duration::from_millis(20),
+        ..Faults::default()
+    };
+    let mut busy = Session::new(Profile::laser(), slow);
+    busy.connected();
+    busy.start(&job(200));
+    busy.until(|e| is(e, &Event::JobStarted { lines: 0 }));
+    busy.driver.send(jog(1.0, 0.0));
+    busy.until(|e| matches!(e, Event::Rejected { .. }));
+    busy.driver.send(Command::SetOrigin);
+    let before = busy.seen.len();
+    busy.until(|e| matches!(e, Event::Rejected { .. }));
+    assert!(busy.seen.len() > before);
+    busy.driver.send(Command::Stop);
+    busy.until(|e| is(e, &Event::Stopped));
+}
+
+#[test]
+fn an_error_of_the_machine_to_a_jog_is_reported() {
+    // The machine answers its second line, the jog, with an error (the first is `$I`).
+    let faults = Faults {
+        error_on_line: Some((2, 15)),
+        ..Faults::default()
+    };
+    let mut session = Session::new(Profile::laser(), faults);
+    session.connected();
+
+    session.driver.send(jog(1.0, 0.0));
+
+    let event = session.until(|e| matches!(e, Event::Rejected { .. }));
+    assert!(matches!(event, Event::Rejected { reason } if reason.contains("error:15")));
+}

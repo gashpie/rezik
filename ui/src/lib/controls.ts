@@ -13,6 +13,8 @@ export interface Controls {
   canStop: boolean;
   /** Clear an alarm or the door state. */
   canUnlock: boolean;
+  /** Make the place of the head the origin of the drawing. */
+  canSetOrigin: boolean;
 }
 
 /**
@@ -28,10 +30,12 @@ export function controls(snapshot: Snapshot, prepared: boolean, cutPossible: boo
     canConnect: !connected && !running,
     canDisconnect: connected && !running,
     canPrepare: cutPossible && !running,
-    canStart: connected && state === "Idle" && !running && prepared && cutPossible,
+    // The origin of this connection: the machine remembers an old one, which may be anywhere.
+    canStart: connected && state === "Idle" && !running && prepared && cutPossible && snapshot.origin_set,
     canPause: running && !paused,
     canResume: running && paused,
     canStop: connected,
     canUnlock: connected && !running && (state === "Alarm" || state === "Door"),
+    canSetOrigin: connected && state === "Idle" && !running,
   };
 }

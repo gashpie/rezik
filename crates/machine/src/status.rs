@@ -58,3 +58,17 @@ pub fn parse_status(text: &str) -> Option<Status> {
         position: fields.find_map(position),
     })
 }
+
+/// The offset of the work coordinates, if the report has it (`WCO:10.000,5.000,0.000`): where the
+/// work zero is in the coordinates of the machine. GRBL sends it now and then, and after a change.
+pub fn parse_offset(text: &str) -> Option<(f64, f64, f64)> {
+    let start = text.rfind('<')?;
+    let report = &text[start + 1..];
+    let report = &report[..report.find('>')?];
+    let numbers = report
+        .split('|')
+        .find_map(|field| field.strip_prefix("WCO:"))?;
+    let mut parts = numbers.split(',').map(|part| part.parse::<f64>().ok());
+    let offset = (parts.next()??, parts.next()??, parts.next()??);
+    parts.next().is_none().then_some(offset)
+}

@@ -100,5 +100,9 @@
   "Align right": "Zarovnať vpravo",
   "Align top": "Zarovnať hore",
   "Align centres vertically": "Zarovnať stredy zvisle",
-  "Align bottom": "Zarovnať dole"
+  "Align bottom": "Zarovnať dole",
+  "Set origin": "Nastaviť počiatok",
+  "The origin is set.": "Počiatok je nastavený.",
+  "From the origin": "Od počiatku",
+  "Move the head to the corner of the sheet and set the origin there.": "Presuňte hlavu na roh materiálu a nastavte tam počiatok."
 }

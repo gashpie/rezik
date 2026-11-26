@@ -90,6 +90,12 @@ impl Client {
         }
     }
 
+    /// Makes the place of the head the origin, which a job needs.
+    pub async fn set_origin(&mut self) {
+        self.send(ClientMessage::SetOrigin).await;
+        self.state_until(|s| s.origin_set).await;
+    }
+
     pub async fn connect_machine(&mut self, port: &str) {
         self.send(ClientMessage::Connect {
             port: port.to_string(),

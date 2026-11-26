@@ -3,8 +3,8 @@
 //! The device runs in its own thread and is reached through [`FakePort`], which
 //! behaves like a serial port (`Read + Write`). It answers like the real laser
 //! and mill, keeps count of its receive buffer like GRBL does, and can fail on
-//! purpose. G-code is not parsed, except that the moves of `X` and `Y` are added up, so that the
-//! position of the head can be reported.
+//! purpose. G-code is not parsed, except for what the position of the head needs: the words `X`
+//! and `Y` of moves and of jogs (`$J=`), `G90` and `G91`, and the work zero (`G10 L20`).
 
 use std::collections::VecDeque;
 use std::io::{self, ErrorKind, Read, Write};
@@ -189,6 +189,7 @@ impl FakeGrbl {
             muted: false,
             position: (0.0, 0.0),
             relative: false,
+            offset: (0.0, 0.0),
         };
         thread::spawn(move || device.run(device_rx));
         let port = FakePort {
@@ -200,6 +201,11 @@ impl FakeGrbl {
         };
         (port, FakeStats(stats))
     }
+}
+
+/// A jog: `$J=G91 G21 X10 F1000`.
+fn is_jog(line: &str) -> bool {
+    line.starts_with("$J=")
 }
 
 /// A line in the receive buffer that waits for the planner.
@@ -242,6 +248,8 @@ struct Device {
     /// Where the head is, from the moves that have been carried out, and whether they are relative.
     position: (f64, f64),
     relative: bool,
+    /// Where the work zero is, in the coordinates of the machine.
+    offset: (f64, f64),
 }
 
 impl Device {
@@ -315,6 +323,21 @@ impl Device {
                 self.stats.lock().unwrap().resumes += 1;
                 true
             }
+            // Jog cancel: the jogs that wait are dropped, where the head is, and answered.
+            0x85 => {
+                let now = Instant::now();
+                let (jogs, rest): (Vec<Queued>, Vec<Queued>) =
+                    self.queue.drain(..).partition(|q| is_jog(&q.text));
+                for jog in jogs {
+                    self.rx_used = self.rx_used.saturating_sub(jog.len);
+                    self.replies.push_back((now, jog.reply));
+                }
+                if rest.is_empty() {
+                    self.last_ready = now;
+                }
+                self.queue = rest.into();
+                true
+            }
             0x18 => {
                 self.stats.lock().unwrap().resets += 1;
                 self.held = false;
@@ -344,11 +367,14 @@ impl Device {
             "Hold:0"
         } else if self.queue.is_empty() {
             "Idle"
+        } else if self.queue.iter().all(|q| is_jog(&q.text)) {
+            "Jog"
         } else {
             "Run"
         };
         let (x, y) = self.position;
-        format!("<{state}|MPos:{x:.3},{y:.3},0.000|FS:0,0>\r\n")
+        let (ox, oy) = self.offset;
+        format!("<{state}|MPos:{x:.3},{y:.3},0.000|FS:0,0|WCO:{ox:.3},{oy:.3},0.000>\r\n")
     }
 
     /// A byte that goes into the receive buffer.
@@ -391,13 +417,14 @@ impl Device {
                 self.door = self.faults.door_on_unlock;
                 "[MSG:Caution: Unlocked]\r\nok\r\n".to_string()
             }
-            (_, t) if self.locked && !t.is_empty() && !t.starts_with('$') => {
+            (_, t) if self.locked && !t.is_empty() && (!t.starts_with('$') || is_jog(t)) => {
                 "error:9\r\n".to_string()
             }
             _ => "ok\r\n".to_string(),
         };
-        // System commands are answered without the planner, but still in order.
-        let cost = if text.starts_with('$') {
+        // System commands are answered without the planner, but still in order. A jog is a move.
+        let refused = reply.starts_with("error");
+        let cost = if (text.starts_with('$') && !is_jog(&text)) || refused {
             Duration::ZERO
         } else {
             self.faults.line_time
@@ -408,7 +435,8 @@ impl Device {
             len: self.line_len,
             ready,
             reply: reply.into_bytes(),
-            text,
+            // What was refused moves nothing.
+            text: if refused { String::new() } else { text },
         });
         self.line.clear();
         self.line_len = 0;
@@ -431,26 +459,39 @@ impl Device {
         }
     }
 
-    /// Adds up the move of a line: words `X` and `Y`, relative after `G91` and absolute after `G90`.
+    /// Carries a line out. `G90` and `G91` say whether the `X` and `Y` of moves are from the work
+    /// zero or from where the head is; in a jog (`$J=`) they hold for that line only. `G10 L20`
+    /// moves no head: it puts the work zero so that the head is at the `X` and `Y` given.
     fn carry_out(&mut self, line: &str) {
-        for word in line.split_whitespace() {
-            match word {
-                "G90" => self.relative = false,
-                "G91" => self.relative = true,
+        let jog = is_jog(line);
+        let words: Vec<&str> = line.trim_start_matches("$J=").split_whitespace().collect();
+        let mut relative = self.relative;
+        for word in &words {
+            match *word {
+                "G90" => relative = false,
+                "G91" => relative = true,
                 _ => {}
             }
         }
-        for word in line.split_whitespace() {
+        if !jog {
+            self.relative = relative;
+        }
+        let set_zero = words.contains(&"G10") && words.contains(&"L20");
+        for word in &words {
             let Some(value) = word.get(1..).and_then(|v| v.parse::<f64>().ok()) else {
                 continue;
             };
-            let (x, y) = &mut self.position;
-            match (word.as_bytes()[0], self.relative) {
-                (b'X', true) => *x += value,
-                (b'X', false) => *x = value,
-                (b'Y', true) => *y += value,
-                (b'Y', false) => *y = value,
-                _ => {}
+            let (position, offset) = match word.as_bytes()[0] {
+                b'X' => (&mut self.position.0, &mut self.offset.0),
+                b'Y' => (&mut self.position.1, &mut self.offset.1),
+                _ => continue,
+            };
+            if set_zero {
+                *offset = *position - value;
+            } else if relative {
+                *position += value;
+            } else {
+                *position = *offset + value;
             }
         }
     }

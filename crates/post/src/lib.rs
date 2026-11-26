@@ -95,28 +95,32 @@ fn mm(um: i64) -> String {
 struct Writer<'a> {
     profile: &'a Profile,
     lines: Vec<String>,
-    /// In micrometres of the machine.
-    at: (i64, i64),
+    /// In micrometres of the machine, from the work zero. Not known before the first move.
+    at: Option<(i64, i64)>,
     power: u32,
     speed: Option<f64>,
 }
 
 impl Writer<'_> {
     /// A move to a point of the toolpath: a cut with a power (0 to 255) and a feed, or a rapid.
-    /// A move that goes nowhere is left out.
+    /// A move that goes nowhere is left out, and so is an axis that stays; the first move names
+    /// both axes, because the head may be anywhere before it.
     fn go(&mut self, to: &Point, cut: Option<(u8, f64)>) {
         let target = machine(to, self.profile);
-        let (dx, dy) = (target.0 - self.at.0, target.1 - self.at.1);
-        if dx == 0 && dy == 0 {
+        let (x, y) = match self.at {
+            Some(at) => (at.0 != target.0, at.1 != target.1),
+            None => (true, true),
+        };
+        if !x && !y {
             return;
         }
-        self.at = target;
+        self.at = Some(target);
         let mut line = String::from(if cut.is_some() { "G1" } else { "G0" });
-        if dx != 0 {
-            line.push_str(&format!(" X{}", mm(dx)));
+        if x {
+            line.push_str(&format!(" X{}", mm(target.0)));
         }
-        if dy != 0 {
-            line.push_str(&format!(" Y{}", mm(dy)));
+        if y {
+            line.push_str(&format!(" Y{}", mm(target.1)));
         }
         if let Some((cut_power, feed)) = cut {
             let s =
@@ -171,20 +175,24 @@ impl Writer<'_> {
     }
 }
 
+/// What every program starts with: millimetres, absolute positions, the work coordinates G54.
+const START: [&str; 3] = ["G21", "G90", "G54"];
+
 /// G-code for a GRBL laser, one line per element, with no line ends.
 ///
-/// Algorithm: the head is taken to stand at the origin of the drawing (0, 0), and every move is
-/// relative to the one before (`G91`). Positions are rounded to micrometres first and the move is
-/// the difference of two rounded positions, so that the error of rounding never adds up: the
-/// moves always add up to the last position. `S` and `F` are written only when they change, as
-/// GRBL keeps them, but `F` always before the first cut. A move that goes nowhere is left out.
+/// Algorithm: the origin of the drawing (0, 0) is the work zero of the machine (G54), which the
+/// user sets where the head stands, and every position is absolute (`G90`) and rounded to a
+/// micrometre on its own, so that no error adds up. `S` and `F` are written only when they change,
+/// as GRBL keeps them, but `F` always before the first cut. A move that goes nowhere is left out.
 /// The laser is in dynamic mode (`M4`), where `G0` has it off and the power of a cut follows the
 /// speed of the head, which is what an engraving needs at the ends of its lines.
 pub fn gcode(toolpath: &Toolpath, profile: &Profile) -> Result<Vec<String>, Error> {
+    let mut lines: Vec<String> = START.iter().map(|line| line.to_string()).collect();
+    lines.push("M4 S0".to_string());
     let mut writer = Writer {
         profile,
-        lines: vec!["G21".to_string(), "G91".to_string(), "M4 S0".to_string()],
-        at: (0, 0),
+        lines,
+        at: None,
         power: 0,
         speed: None,
     };
@@ -205,6 +213,62 @@ pub fn gcode(toolpath: &Toolpath, profile: &Profile) -> Result<Vec<String>, Erro
     }
     let mut lines = writer.lines;
     lines.push("M5".to_string());
-    lines.push("G90".to_string());
     Ok(lines)
+}
+
+/// G-code that runs the head around everything that the toolpath burns, with the laser off
+/// (`M5` and rapid moves), so that the user sees where the job will be before it starts. It ends
+/// at the corner where it began. `None` when nothing burns. Dark moves, as the overscan of an
+/// engraving, are not part of it.
+pub fn outline(toolpath: &Toolpath, profile: &Profile) -> Result<Option<Vec<String>>, Error> {
+    // The smallest and the largest x and y of what burns, in micrometres of the machine.
+    let mut area: Option<[i64; 4]> = None;
+    let mut add = |point: &Point| {
+        let (x, y) = machine(point, profile);
+        let a = area.get_or_insert([x, y, x, y]);
+        *a = [a[0].min(x), a[1].min(y), a[2].max(x), a[3].max(y)];
+    };
+    let mut head: Option<&Point> = None;
+    for op in &toolpath.ops {
+        match op {
+            Op::Tool(_) => return Err(Error::Unsupported("tool change")),
+            Op::Rapid(to) => head = Some(to),
+            Op::Feed { to, power, .. } => {
+                if *power > 0 {
+                    head.into_iter().chain([to]).for_each(&mut add);
+                }
+                head = Some(to);
+            }
+            Op::Raster(line) => {
+                if line.power.iter().any(|&p| p > 0) {
+                    [&line.start, &line.end].into_iter().for_each(&mut add);
+                }
+                head = Some(&line.end);
+            }
+        }
+    }
+    Ok(area.map(|[x0, y0, x1, y1]| {
+        let mut lines: Vec<String> = START.iter().map(|line| line.to_string()).collect();
+        lines.push("M5".to_string());
+        lines.push(format!("G0 X{} Y{}", mm(x0), mm(y0)));
+        lines.push(format!("G0 X{}", mm(x1)));
+        lines.push(format!("G0 Y{}", mm(y1)));
+        lines.push(format!("G0 X{}", mm(x0)));
+        lines.push(format!("G0 Y{}", mm(y0)));
+        lines
+    }))
+}
+
+/// A move of the head by (dx, dy) mm of the drawing, as a move of the machine: the profile turns
+/// and scales it as it does the drawing, so that right in the drawing is right on the sheet.
+pub fn jog(dx: f64, dy: f64, profile: &Profile) -> (f64, f64) {
+    let (x, y) = machine(
+        &Point {
+            x: dx,
+            y: dy,
+            z: 0.0,
+        },
+        profile,
+    );
+    (x as f64 / 1000.0, y as f64 / 1000.0)
 }

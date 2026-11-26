@@ -6,6 +6,8 @@
 # The port of the laser. Check it with `ls -l /dev/ttyUSB* /dev/ttyACM*`.
 port = "/dev/ttyUSB1"
 baud = 115200
+# The speed of jogging and of the way to the origin, in mm/min.
+#jog_feed = 3000
 
 [machine.profile]
 # The value of S for full power: the setting $30 of the laser (it is 1000 on this one).

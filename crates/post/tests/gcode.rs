@@ -21,8 +21,8 @@ fn run(ops: Vec<Op>) -> Vec<String> {
     gcode(&Toolpath { ops }, &Profile::default()).unwrap()
 }
 
-const HEADER: [&str; 3] = ["G21", "G91", "M4 S0"];
-const FOOTER: [&str; 2] = ["M5", "G90"];
+const HEADER: [&str; 4] = ["G21", "G90", "G54", "M4 S0"];
+const FOOTER: [&str; 1] = ["M5"];
 
 /// The lines between the header and the footer.
 fn body(lines: &[String]) -> Vec<&str> {
@@ -38,7 +38,7 @@ fn an_empty_toolpath_is_the_header_and_the_footer() {
 }
 
 #[test]
-fn moves_are_relative_and_power_and_feed_are_written_only_when_they_change() {
+fn moves_are_absolute_and_power_and_feed_are_written_only_when_they_change() {
     let lines = run(vec![
         rapid(5.0, 5.0),
         feed(15.0, 5.0, 204, 600.0),
@@ -47,18 +47,18 @@ fn moves_are_relative_and_power_and_feed_are_written_only_when_they_change() {
         rapid(0.0, 0.0),
     ]);
 
-    assert_eq!(lines[..3], HEADER);
+    assert_eq!(lines[..4], HEADER);
     assert_eq!(
         body(&lines),
         [
             "G0 X5 Y5",
-            "G1 X10 S800 F600",
-            "G1 Y10",
-            "G1 X-10 S1000",
-            "G0 X-5 Y-15",
+            "G1 X15 S800 F600",
+            "G1 Y15",
+            "G1 X5 S1000",
+            "G0 X0 Y0",
         ]
     );
-    assert_eq!(lines[lines.len() - 2..], FOOTER);
+    assert_eq!(lines[lines.len() - 1..], FOOTER);
 }
 
 #[test]
@@ -69,14 +69,18 @@ fn the_feed_rate_is_written_before_the_first_cut_and_whenever_it_changes() {
         feed(30.0, 0.0, 255, 800.0),
     ]);
 
-    assert_eq!(body(&lines), ["G1 X10 S1000 F500", "G1 X10", "G1 X10 F800"]);
+    // Nobody knows where the head is before the first move, so that one names both axes.
+    assert_eq!(
+        body(&lines),
+        ["G1 X10 Y0 S1000 F500", "G1 X20", "G1 X30 F800"]
+    );
 }
 
 #[test]
 fn a_cut_with_no_power_does_not_write_a_power_that_is_already_zero() {
     let lines = run(vec![feed(10.0, 0.0, 0, 300.0)]);
 
-    assert_eq!(body(&lines), ["G1 X10 F300"]);
+    assert_eq!(body(&lines), ["G1 X10 Y0 F300"]);
 }
 
 #[test]
@@ -88,31 +92,25 @@ fn a_move_that_goes_nowhere_is_left_out() {
         rapid(1.0, 0.0),
     ]);
 
-    assert_eq!(body(&lines), ["G0 X1"]);
+    // The first move is written even to the origin: the head may be anywhere.
+    assert_eq!(body(&lines), ["G0 X0 Y0", "G0 X1"]);
 }
 
 #[test]
-fn the_error_of_rounding_does_not_add_up() {
-    // 100 steps of 0.4 micrometres: every step alone rounds to nothing, together they are 40.
+fn every_position_is_rounded_on_its_own_so_no_error_adds_up() {
+    // 100 steps of 0.4 micrometres: a step alone rounds to nothing, together they are 40.
     let ops = (1..=100)
         .map(|i| feed(f64::from(i) * 0.0004, 0.0, 255, 100.0))
         .collect();
     let lines = run(ops);
 
-    let total: f64 = body(&lines)
-        .iter()
-        .map(|line| {
-            let x = line
-                .split_whitespace()
-                .find(|w| w.starts_with('X'))
-                .unwrap();
-            x[1..].parse::<f64>().unwrap()
-        })
-        .sum();
-    assert!(
-        (total - 0.04).abs() < 1e-9,
-        "the moves add up to {total} mm"
+    let body = body(&lines);
+    assert_eq!(
+        body.len(),
+        41,
+        "the first move, and a line for every micrometre"
     );
+    assert!(body.last().unwrap().starts_with("G1 X0.04"), "{body:?}");
 }
 
 #[test]
@@ -125,11 +123,7 @@ fn numbers_have_no_needless_zeros_and_go_down_to_a_micrometre() {
 
     assert_eq!(
         body(&lines),
-        [
-            "G0 X0.001 Y-0.002",
-            "G0 X-2.501 Y0.002",
-            "G0 X102.5 Y12.345"
-        ]
+        ["G0 X0.001 Y-0.002", "G0 X-2.5 Y0", "G0 X100 Y12.345"]
     );
 }
 
@@ -270,9 +264,9 @@ fn raster(start: (f64, f64), end: (f64, f64), step: f64, power: &[u8]) -> Op {
 
 fn raster_body(ops: Vec<Op>, profile: &Profile) -> Vec<String> {
     let lines = gcode(&Toolpath { ops }, profile).unwrap();
-    assert_eq!(&lines[..3], ["G21", "G91", "M4 S0"]);
-    assert_eq!(&lines[lines.len() - 2..], ["M5", "G90"]);
-    lines[3..lines.len() - 2].to_vec()
+    assert_eq!(lines[..4], HEADER);
+    assert_eq!(lines[lines.len() - 1..], FOOTER);
+    lines[4..lines.len() - 1].to_vec()
 }
 
 #[test]
@@ -284,10 +278,10 @@ fn a_raster_line_is_one_move_for_every_run_of_equal_power() {
         raster_body(vec![line], &Profile::default()),
         [
             "G0 X10 Y5",
-            "G1 X1 F3000",
-            "G1 X1 S1000",
-            "G1 X0.5 S502",
-            "G1 X0.5 S0"
+            "G1 X11 F3000",
+            "G1 X12 S1000",
+            "G1 X12.5 S502",
+            "G1 X13 S0"
         ]
     );
 }
@@ -298,7 +292,7 @@ fn a_raster_line_runs_in_its_own_direction_and_follows_the_profile() {
     let back = raster((3.0, 0.0), (1.0, 0.0), 1.0, &[255, 0]);
     assert_eq!(
         raster_body(vec![back.clone()], &Profile::default()),
-        ["G0 X3", "G1 X-1 S1000 F3000", "G1 X-1 S0"]
+        ["G0 X3 Y0", "G1 X2 S1000 F3000", "G1 X1 S0"]
     );
 
     let mirrored = Profile {
@@ -308,7 +302,7 @@ fn a_raster_line_runs_in_its_own_direction_and_follows_the_profile() {
     };
     assert_eq!(
         raster_body(vec![back], &mirrored),
-        ["G0 Y3", "G1 Y-1 S1000 F3000", "G1 Y-1 S0"],
+        ["G0 X0 Y3", "G1 Y2 S1000 F3000", "G1 Y1 S0"],
         "x of the drawing is y of the machine after the swap"
     );
 }
@@ -331,12 +325,12 @@ fn a_raster_line_that_starts_where_the_head_is_needs_no_rapid() {
 
     assert_eq!(
         raster_body(ops, &Profile::default()),
-        ["G1 X2 F3000", "G1 X2 S1000", "G1 X2 S0"]
+        ["G1 X2 Y0 F3000", "G1 X4 S1000", "G1 X6 S0"]
     );
 }
 
 #[test]
-fn the_moves_of_a_long_raster_line_add_up_to_its_end() {
+fn the_ends_of_the_runs_of_a_long_raster_line_do_not_drift() {
     // A third of a millimetre cannot be written exactly: 300 pixels, every other one on.
     let power: Vec<u8> = (0..300).map(|i| if i % 2 == 0 { 255 } else { 0 }).collect();
     let lines = raster_body(
@@ -344,18 +338,11 @@ fn the_moves_of_a_long_raster_line_add_up_to_its_end() {
         &Profile::default(),
     );
 
-    assert_eq!(lines.len(), 300);
-    let total: i64 = lines
-        .iter()
-        .map(|line| {
-            let x = line
-                .split_whitespace()
-                .find_map(|w| w.strip_prefix('X'))
-                .unwrap();
-            (x.parse::<f64>().unwrap() * 1000.0).round() as i64
-        })
-        .sum();
-    assert_eq!(total, 100_000, "in micrometres");
+    // The rapid to the start, and a move for every pixel.
+    assert_eq!(lines.len(), 301);
+    assert_eq!(lines[1], "G1 X0.333 S1000 F3000");
+    assert_eq!(lines[2], "G1 X0.667 S0");
+    assert_eq!(lines[300], "G1 X100 S0", "the end of the line is exact");
 }
 
 #[test]
@@ -395,4 +382,68 @@ fn a_raster_line_that_does_not_fit_its_pixels_or_leaves_the_plane_is_an_error() 
 
     // A line with no pixels is nothing.
     assert!(raster_body(vec![raster((5.0, 5.0), (5.0, 5.0), 0.1, &[])], &profile).is_empty());
+}
+
+#[test]
+fn the_outline_runs_around_what_burns_with_the_laser_off() {
+    let ops = vec![
+        rapid(-50.0, -50.0),
+        // A dark move, as an overscan is: it burns nothing and is not in the outline.
+        feed(5.0, 10.0, 0, 600.0),
+        feed(30.0, 10.0, 255, 600.0),
+        rapid(100.0, 100.0),
+        raster((12.0, 40.0), (8.0, 40.0), 1.0, &[9, 9, 9, 9]),
+    ];
+
+    let lines = post::outline(&Toolpath { ops }, &Profile::default()).unwrap();
+
+    assert_eq!(
+        lines.unwrap(),
+        [
+            "G21",
+            "G90",
+            "G54",
+            "M5",
+            "G0 X5 Y10",
+            "G0 X30",
+            "G0 Y40",
+            "G0 X5",
+            "G0 Y10"
+        ]
+    );
+}
+
+#[test]
+fn the_outline_follows_the_profile_and_nothing_to_burn_has_none() {
+    let ops = vec![rapid(0.0, 0.0), feed(10.0, 4.0, 255, 600.0)];
+    let turned = Profile {
+        swap_xy: true,
+        invert_y: true,
+        ..Profile::default()
+    };
+
+    let lines = post::outline(&Toolpath { ops }, &turned).unwrap().unwrap();
+
+    // (10, 4) is (4, -10) on the machine.
+    assert_eq!(
+        lines[4..],
+        ["G0 X0 Y-10", "G0 X4", "G0 Y0", "G0 X0", "G0 Y-10"]
+    );
+    let dark = vec![rapid(5.0, 5.0), feed(9.0, 9.0, 0, 600.0)];
+    assert_eq!(
+        post::outline(&Toolpath { ops: dark }, &Profile::default()),
+        Ok(None)
+    );
+}
+
+#[test]
+fn a_jog_in_the_drawing_is_a_jog_of_the_machine_after_the_profile() {
+    assert_eq!(post::jog(1.0, -2.0, &Profile::default()), (1.0, -2.0));
+    let turned = Profile {
+        swap_xy: true,
+        invert_y: true,
+        scale_x: 2.0,
+        ..Profile::default()
+    };
+    assert_eq!(post::jog(1.0, -2.0, &turned), (-4.0, -1.0));
 }

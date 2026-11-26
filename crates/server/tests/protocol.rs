@@ -21,6 +21,14 @@ fn every_message_of_the_client_has_a_fixed_shape() {
         (ClientMessage::Resume, r#"{"type":"Resume"}"#),
         (ClientMessage::Stop, r#"{"type":"Stop"}"#),
         (ClientMessage::Unlock, r#"{"type":"Unlock"}"#),
+        (ClientMessage::SetOrigin, r#"{"type":"SetOrigin"}"#),
+        (
+            ClientMessage::Jog { dx: 1.5, dy: -10.0 },
+            r#"{"type":"Jog","dx":1.5,"dy":-10.0}"#,
+        ),
+        (ClientMessage::JogCancel, r#"{"type":"JogCancel"}"#),
+        (ClientMessage::Outline, r#"{"type":"Outline"}"#),
+        (ClientMessage::GoToOrigin, r#"{"type":"GoToOrigin"}"#),
     ];
     for (message, text) in cases {
         assert_eq!(json(&message), text);
@@ -39,7 +47,7 @@ fn every_message_of_the_server_has_a_fixed_shape() {
     };
     assert_eq!(
         json(&hello),
-        r#"{"type":"Hello","protocol":1,"server":"vojeto 0.0.0"}"#
+        r#"{"type":"Hello","protocol":2,"server":"vojeto 0.0.0"}"#
     );
 
     let ports = ServerMessage::Ports {
@@ -65,20 +73,22 @@ fn every_message_of_the_server_has_a_fixed_shape() {
             status: Some(MachineStatus {
                 state: "Run".to_string(),
                 position: Some((1.5, 0.0, 0.0)),
+                work_position: Some((0.5, -1.0, 0.0)),
             }),
             job: Job::Running {
                 acked: 3,
                 total: 10,
                 paused: false,
             },
+            origin_set: true,
         },
     };
     assert_eq!(
         json(&state),
         concat!(
             r#"{"type":"State","snapshot":{"connection":{"type":"Connected","port":"fake:laser","version":"1.5C"},"#,
-            r#""status":{"state":"Run","position":[1.5,0.0,0.0]},"#,
-            r#""job":{"type":"Running","acked":3,"total":10,"paused":false}}}"#
+            r#""status":{"state":"Run","position":[1.5,0.0,0.0],"work_position":[0.5,-1.0,0.0]},"#,
+            r#""job":{"type":"Running","acked":3,"total":10,"paused":false},"origin_set":true}}"#
         )
     );
 }
@@ -90,6 +100,7 @@ fn the_first_state_of_a_server_is_disconnected_with_no_job() {
     assert_eq!(snapshot.connection, Connection::Disconnected);
     assert_eq!(snapshot.status, None);
     assert_eq!(snapshot.job, Job::None);
+    assert!(!snapshot.origin_set);
 }
 
 #[test]

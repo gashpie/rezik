@@ -118,3 +118,19 @@ fn a_damaged_position_is_not_a_reason_to_lose_the_state() {
     assert_eq!(status.state, State::Run);
     assert_eq!(status.position, None);
 }
+
+#[test]
+fn the_offset_of_the_work_coordinates_is_read_when_the_report_has_it() {
+    use machine::status::parse_offset;
+
+    assert_eq!(
+        parse_offset("ok<Idle|MPos:3.500,48.700,0.000|FS:0,0|WCO:1.500,-2.000,0.000>"),
+        pos(1.5, -2.0, 0.0)
+    );
+    assert_eq!(
+        parse_offset("<Idle|MPos:3.500,48.700,0.000|FS:0,0|Ov:100,100,100>"),
+        None
+    );
+    assert_eq!(parse_offset("<Idle|MPos:0,0,0|WCO:1.5,x,0>"), None);
+    assert_eq!(parse_offset("WCO:1,2,3"), None);
+}

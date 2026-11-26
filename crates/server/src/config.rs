@@ -25,6 +25,8 @@ pub struct MachineConfig {
     pub baud: u32,
     /// Axes, scale and the range of `S`, see `post::Profile`.
     pub profile: post::Profile,
+    /// The speed of jogging and of the way to the origin, in mm/min.
+    pub jog_feed: f64,
 }
 
 impl Default for MachineConfig {
@@ -33,6 +35,7 @@ impl Default for MachineConfig {
             port: None,
             baud: 115_200,
             profile: post::Profile::default(),
+            jog_feed: 3000.0,
         }
     }
 }

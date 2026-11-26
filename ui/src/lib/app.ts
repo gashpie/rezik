@@ -14,7 +14,7 @@ import type { Grid } from "./snap";
 import type { Snapshot } from "./protocol";
 import type { Server } from "./server";
 
-const DISCONNECTED: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" } };
+const DISCONNECTED: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false };
 const NO_CONTROLS: Controls = {
   canConnect: false,
   canDisconnect: false,
@@ -24,6 +24,7 @@ const NO_CONTROLS: Controls = {
   canResume: false,
   canStop: false,
   canUnlock: false,
+  canSetOrigin: false,
 };
 
 /** The document as the core last showed it, or null before the first answer. */
@@ -226,7 +227,7 @@ export function confirmStart(): void {
   if (allowed) server!.send({ type: "Start" });
 }
 
-function command(type: "Pause" | "Resume" | "Stop" | "Unlock", allowed: keyof Controls): void {
+function command(type: "Pause" | "Resume" | "Stop" | "Unlock" | "SetOrigin", allowed: keyof Controls): void {
   if (server !== null && get(buttons)[allowed]) server.send({ type });
 }
 
@@ -234,6 +235,8 @@ export const pause = () => command("Pause", "canPause");
 export const resume = () => command("Resume", "canResume");
 export const stop = () => command("Stop", "canStop");
 export const unlock = () => command("Unlock", "canUnlock");
+/** The place of the head becomes the origin of the drawing. */
+export const setOrigin = () => command("SetOrigin", "canSetOrigin");
 
 /** The English texts of the dialogs that the core opens. */
 const DIALOG_TEXTS = [

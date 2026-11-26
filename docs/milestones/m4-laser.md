@@ -72,12 +72,14 @@ Tick a package when its check passes.
 
 ### P4: Origin, jogging and outline
 
-- [ ] Absolute coordinates from G54. The server and the protocol get: set origin, jog, cancel jog,
+- [x] Absolute coordinates from G54. The server and the protocol get: set origin, jog, cancel jog,
       outline, go to origin. Start only after the origin.
-- [ ] The fake device learns `G90` and `G91`, `G10 L20`, `$J` and `0x85`.
+- [x] The fake device learns `G90` and `G91`, `G10 L20`, `$J` and `0x85`.
 - Verified by: tests on the fake device (the position after a jog and after the origin, the end of
   a job at the right place, Start refused without an origin), a job and an outline on grbl-sim, and
   the G-code snapshots with `G90`.
+- Done with the least of the UI that a job needs: "Set origin" in the panel of the machine, and
+  Start only after it. Jogging, the outline and "go to origin" get their buttons in P6.
 
 ### P5: Homing and alarms
 

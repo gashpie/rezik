@@ -6,11 +6,12 @@ import type { Change } from "./document";
 import type { ClientMessage, Snapshot } from "./protocol";
 import type { Server } from "./server";
 
-const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" } };
+const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false };
 const ready: Snapshot = {
   connection: { type: "Connected", port: "fake:laser", version: "1.5C" },
-  status: { state: "Idle", position: null },
+  status: { state: "Idle", position: null, work_position: null },
   job: { type: "None" },
+  origin_set: true,
 };
 
 class FakeServer implements Server {
@@ -312,7 +313,7 @@ describe("Start", () => {
 
   it("is not asked for when the machine is not ready", async () => {
     await readyToStart();
-    server.emit({ ...ready, status: { state: "Alarm", position: null } });
+    server.emit({ ...ready, status: { state: "Alarm", position: null, work_position: null } });
 
     app.askStart();
 
@@ -328,7 +329,7 @@ describe("Start", () => {
 
     await app.prepareJob();
     app.askStart();
-    server.emit({ ...ready, job: { type: "Loaded", lines: 9 }, status: { state: "Door", position: null } });
+    server.emit({ ...ready, job: { type: "Loaded", lines: 9 }, status: { state: "Door", position: null, work_position: null } });
     expect(get(app.confirming)).toBe(false);
     app.confirmStart();
     expect(server.sent).toEqual([]);
@@ -355,7 +356,7 @@ describe("the machine", () => {
   });
 
   it("sends Pause, Resume and Stop and Unlock only when they are possible", () => {
-    server.emit({ ...ready, status: { state: "Alarm", position: null } });
+    server.emit({ ...ready, status: { state: "Alarm", position: null, work_position: null } });
     app.unlock();
     app.pause();
     app.resume();
@@ -363,14 +364,14 @@ describe("the machine", () => {
     expect(server.sent).toEqual([{ type: "Unlock" }, { type: "Stop" }]);
 
     server.sent = [];
-    server.emit({ ...ready, job: { type: "Running", acked: 1, total: 9, paused: false }, status: { state: "Run", position: null } });
+    server.emit({ ...ready, job: { type: "Running", acked: 1, total: 9, paused: false }, status: { state: "Run", position: null, work_position: null } });
     app.pause();
     app.resume();
     app.unlock();
     expect(server.sent).toEqual([{ type: "Pause" }]);
 
     server.sent = [];
-    server.emit({ ...ready, job: { type: "Running", acked: 1, total: 9, paused: true }, status: { state: "Hold", position: null } });
+    server.emit({ ...ready, job: { type: "Running", acked: 1, total: 9, paused: true }, status: { state: "Hold", position: null, work_position: null } });
     app.pause();
     app.resume();
     expect(server.sent).toEqual([{ type: "Resume" }]);

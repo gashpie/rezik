@@ -135,6 +135,11 @@ async fn handle(message: Message, shared: &Shared) -> Option<ServerMessage> {
             Ok(ClientMessage::Resume) => Action::Resume,
             Ok(ClientMessage::Stop) => Action::Stop,
             Ok(ClientMessage::Unlock) => Action::Unlock,
+            Ok(ClientMessage::SetOrigin) => Action::SetOrigin,
+            Ok(ClientMessage::Jog { dx, dy }) => Action::Jog(dx, dy),
+            Ok(ClientMessage::JogCancel) => Action::JogCancel,
+            Ok(ClientMessage::Outline) => Action::Outline,
+            Ok(ClientMessage::GoToOrigin) => Action::GoToOrigin,
         },
         _ => return None,
     };

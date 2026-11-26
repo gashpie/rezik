@@ -58,10 +58,19 @@ Names are working names.
   From an SVG, a layer is the id of the outermost group that has one (an Inkscape layer); a
   path outside of such a group is on the layer `""`. Until the project format exists (milestone 3),
   the operations of a drawing are in an `operations.json` next to it.
-- **A job on the laser starts where the head stands** (relative moves, `G91`), because the laser has
-  no homing. From milestone 4 this becomes **a work zero**: "Set origin" makes the place of the head
-  the zero of G54 (`G10 L20 P1 X0 Y0`) and a job runs in absolute coordinates from it. GRBL keeps G54
-  when it is switched off, so Start is possible only after the origin was set in this connection.
+- **A job runs from a work zero.** The laser has no homing, so the user jogs the head to the corner
+  of the sheet and "Set origin" makes that place the zero of G54 (`G10 L20 P1 X0 Y0`), which is the
+  origin of the drawing. The G-code is absolute (`G21 G90 G54`), every position rounded to a
+  micrometre on its own. GRBL keeps G54 when it is switched off, so Start, the outline and "go to
+  origin" are possible only after the origin was set in this connection to the machine; a new
+  connection forgets it. (Until milestone 4 a job started where the head stood, with relative
+  moves.)
+- **The outline** of a job is G-code that the server makes with the job (`post::outline`): rapid
+  moves with `M5` around everything that burns, without the dark moves of an overscan. It runs as a
+  job of its own, so it shows its progress and can be stopped, and then the job is ready as it was.
+- **Where the head is from the origin** comes from the machine: the driver reads `WCO` of the
+  status reports, which GRBL sends now and then and after a change, and the server takes it from
+  the position of the machine. It is in the coordinates of the machine, not of the drawing.
 - **The operation of a layer** (from milestone 4) is a cut, a fill with lines or the engraving of
   images. An image is an object of the document and is base64 in the project file (version 2).
 - **Engraving** (`cam::raster`): the place of an image in the drawing is covered with a grid of
@@ -170,13 +179,22 @@ Names are working names.
   for a connected machine that is idle, with a job that was prepared from what is on the screen),
   `lib/app.ts` holds the stores and asks `controls` again before it sends anything, and Start is
   a two-step action with a confirmation in the application. A layer is cut only when the user
-  has switched it on, and the job starts where the head stands, which is the origin (top-left
-  corner) of the drawing, marked by a cross in the preview. An upload is answered with
+  has switched it on, and the job starts from the origin that the user has set, which is the
+  origin (top-left corner) of the drawing, marked by a cross in the preview. An upload is answered with
   `Uploaded { lines }`, because the state need not change (the same job again). The smoke test
   works the real interface through the DOM (`ui/src/smoke.ts`).
 - **The driver adapts to the firmware version the machine reports.** It never
   guesses; when unsure it asks or picks the most careful mode.
-- **Jogging uses `$J`.** Releasing the button cancels the move.
+- **Jogging uses `$J`.** Releasing the button cancels the move (`0x85`). A jog of the client is in
+  mm of the drawing and the server turns it by the profile of the machine, so that right on the
+  screen is right on the sheet. No jog is longer than 1000 mm, and a client that holds a button
+  sends short jogs again and again and not one long one: the laser has no limit switches, and a
+  lost cancel must not run the head into the frame. While it jogs, GRBL refuses G-code (`error:9`).
+- **grbl-sim goes silent when it is asked for its status during some moves** (it is two threads
+  that share their state with no lock), most often during short fast ones and jogs. The tests on
+  it stream their lines and wait for the end of the motion with a dwell (`G4`), which is answered
+  only then, and jogging and the outline through the driver, which asks every 200 ms, are tested
+  on the fake device.
 - **No absolute coordinates are assumed.** See "Machines" below.
 - **Nesting** is taken from the maintainer's own application plotcut
   (`nesting.rs`, on top of sparrow and jagua-rs): a strip with fixed width and

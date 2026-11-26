@@ -1,9 +1,9 @@
 // Generated from crates/server/src/protocol.rs by `UPDATE_SNAPSHOTS=1 cargo test -p server --test protocol`.
 // Do not edit by hand.
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
-export type ClientMessage = { "type": "ListPorts" } | { "type": "Connect", port: string, } | { "type": "Disconnect" } | { "type": "Start" } | { "type": "Pause" } | { "type": "Resume" } | { "type": "Stop" } | { "type": "Unlock" };
+export type ClientMessage = { "type": "ListPorts" } | { "type": "Connect", port: string, } | { "type": "Disconnect" } | { "type": "Start" } | { "type": "Pause" } | { "type": "Resume" } | { "type": "Stop" } | { "type": "Unlock" } | { "type": "SetOrigin" } | { "type": "Jog", dx: number, dy: number, } | { "type": "JogCancel" } | { "type": "Outline" } | { "type": "GoToOrigin" };
 
 export type ServerMessage = { "type": "Hello", protocol: number, server: string, } | { "type": "Ports", ports: Array<string>, } | { "type": "State", snapshot: Snapshot, } | { "type": "Uploaded", lines: number, } | { "type": "Error", message: string, };
 
@@ -13,8 +13,17 @@ export type MachineStatus = { state: string,
 /**
  * In millimetres, as the machine reports it.
  */
-position: [number, number, number] | null, };
+position: [number, number, number] | null, 
+/**
+ * In millimetres of the machine from the origin (the work zero), once the machine has said
+ * where that is.
+ */
+work_position: [number, number, number] | null, };
 
 export type Job = { "type": "None" } | { "type": "Loaded", lines: number, } | { "type": "Running", acked: number, total: number, paused: boolean, } | { "type": "Finished" } | { "type": "Stopped" } | { "type": "Failed", reason: string, };
 
-export type Snapshot = { connection: Connection, status: MachineStatus | null, job: Job, };
+export type Snapshot = { connection: Connection, status: MachineStatus | null, job: Job, 
+/**
+ * The origin was set in this connection to the machine, so a job may start.
+ */
+origin_set: boolean, };

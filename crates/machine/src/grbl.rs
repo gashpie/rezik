@@ -11,7 +11,7 @@
 //! it says nothing at all for [`Config::silence_limit`], and not when an `ok` is late.
 
 use crate::serial::Port;
-use crate::status::{State, Status, parse_status};
+use crate::status::{State, Status, parse_offset, parse_status};
 use crate::stream::{Streamer, Window, is_ok, prepare};
 use std::io::{self, ErrorKind};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
@@ -62,6 +62,19 @@ pub enum Command {
     /// Clear an alarm (`$X`) or the door state (soft reset). It skips a lock of the machine, so
     /// it happens only when it is asked for, and not while a job runs.
     Unlock,
+    /// Make the place of the head the zero of the work coordinates G54 (`G10 L20 P1 X0 Y0`). Only
+    /// when the machine is idle and nothing runs.
+    SetOrigin,
+    /// Move the head (`$J=`): by `x` and `y` mm if `relative`, or to that place of the work
+    /// coordinates. In mm/min. Only when the machine is idle or jogs already, and nothing runs.
+    Jog {
+        x: f64,
+        y: f64,
+        feed: f64,
+        relative: bool,
+    },
+    /// Stop the jogs (0x85), as when the button is let go. It does nothing to a job.
+    JogCancel,
     /// End the driver. The machine is left as it is.
     Disconnect,
 }
@@ -97,6 +110,11 @@ pub enum Event {
         reason: String,
     },
     Unlocked,
+    /// The work zero is where the head stands.
+    OriginSet,
+    /// Where the work zero is in the coordinates of the machine, when the machine says it and it
+    /// is not what it was.
+    Offset((f64, f64, f64)),
     UnlockFailed {
         reason: String,
     },
@@ -141,6 +159,7 @@ pub fn connect<P: Port>(port: P, config: Config) -> (Driver, Receiver<Event>) {
             last_heard: Instant::now(),
             last_status_request: Instant::now(),
             status: None,
+            offset: None,
             version: None,
             job: None,
             closed: false,
@@ -181,6 +200,8 @@ struct Runner<P: Port> {
     last_heard: Instant,
     last_status_request: Instant,
     status: Option<Status>,
+    /// The offset of the work coordinates that the machine said last.
+    offset: Option<(f64, f64, f64)>,
     version: Option<Version>,
     job: Option<Job>,
     /// Nobody receives the events any more.
@@ -369,12 +390,22 @@ impl<P: Port> Runner<P> {
             Some(at) => line.split_at(at),
             None => (line, ""),
         };
+        if let Some(offset) = parse_offset(report)
+            && self.offset != Some(offset)
+        {
+            self.offset = Some(offset);
+            self.emit(Event::Offset(offset));
+        }
         if let Some(status) = parse_status(report) {
             self.on_status(status);
         }
         let reply = reply.trim();
         if reply.is_empty() {
             return Ok(());
+        }
+        // Outside of a job only a jog is answered here, and its `ok` says nothing new.
+        if self.job.is_none() && reply.starts_with("error") {
+            self.reject(format!("the machine refused the command: {reply}"));
         }
         if let Some(job) = self.job.as_mut()
             && let Err(error) = job.streamer.receive(format!("{reply}\n").as_bytes())
@@ -440,6 +471,26 @@ impl<P: Port> Runner<P> {
                 }
             }
             Command::Unlock => self.unlock()?,
+            Command::SetOrigin => self.set_origin()?,
+            Command::Jog {
+                x,
+                y,
+                feed,
+                relative,
+            } => {
+                let state = self.status.as_ref().map(|status| status.state.clone());
+                let ready =
+                    state == Some(State::Idle) || state == Some(State::Other("Jog".to_string()));
+                if self.job.is_some() {
+                    self.reject("a job is running".to_string());
+                } else if !ready {
+                    self.reject(format!("the machine is not idle ({state:?})"));
+                } else {
+                    let mode = if relative { "G91" } else { "G90" };
+                    self.write(format!("$J={mode} G21 X{x:.3} Y{y:.3} F{feed:.0}\n").as_bytes())?;
+                }
+            }
+            Command::JogCancel => self.write(&[0x85])?,
             Command::Disconnect => return Err(Exit::Disconnected),
         }
         Ok(())
@@ -518,6 +569,35 @@ impl<P: Port> Runner<P> {
             self.on_status(status);
         }
         self.partial.clear();
+        Ok(())
+    }
+
+    /// Makes the place of the head the work zero and waits for the answer of the machine.
+    fn set_origin(&mut self) -> Run<()> {
+        let state = self.status.as_ref().map(|status| status.state.clone());
+        if self.job.is_some() {
+            self.reject("a job is running".to_string());
+            return Ok(());
+        }
+        if state != Some(State::Idle) {
+            self.reject(format!("the machine is not idle ({state:?})"));
+            return Ok(());
+        }
+        self.write(b"G10 L20 P1 X0 Y0\n")?;
+        let mut answer = None;
+        self.read_until(Duration::from_secs(2), |line| {
+            // A report may be glued to the reply, see `line`.
+            let reply = line.split('<').next().unwrap_or("").trim();
+            if is_ok(reply) || reply.starts_with("error") {
+                answer = Some(reply.to_string());
+            }
+            answer.is_some()
+        })?;
+        match answer.as_deref() {
+            Some(reply) if is_ok(reply) => self.emit(Event::OriginSet),
+            Some(reply) => self.reject(format!("the machine refused to set the origin: {reply}")),
+            None => self.reject("no answer to setting the origin".to_string()),
+        }
         Ok(())
     }
 

@@ -8,7 +8,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "type")]
@@ -18,7 +18,8 @@ pub enum ClientMessage {
         port: String,
     },
     Disconnect,
-    /// Starts the job that was uploaded as a binary frame.
+    /// Starts the job that was uploaded as a binary frame. Only after `SetOrigin` in this
+    /// connection to the machine.
     Start,
     Pause,
     Resume,
@@ -26,6 +27,20 @@ pub enum ClientMessage {
     Stop,
     /// Clears an alarm or the door state. Never done on its own.
     Unlock,
+    /// Makes the place of the head the origin of the drawing (the work zero of the machine).
+    SetOrigin,
+    /// Moves the head by this many mm of the drawing: x to the right, y down. The server turns it
+    /// by the profile of the machine. Several are carried out one after another.
+    Jog {
+        dx: f64,
+        dy: f64,
+    },
+    /// Stops the jogs at once, as when the button is let go.
+    JogCancel,
+    /// Runs the head around what the job burns, with the laser off. The job stays ready.
+    Outline,
+    /// Moves the head to the origin.
+    GoToOrigin,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -73,6 +88,9 @@ pub struct MachineStatus {
     pub state: String,
     /// In millimetres, as the machine reports it.
     pub position: Option<(f64, f64, f64)>,
+    /// In millimetres of the machine from the origin (the work zero), once the machine has said
+    /// where that is.
+    pub work_position: Option<(f64, f64, f64)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -100,6 +118,8 @@ pub struct Snapshot {
     pub connection: Connection,
     pub status: Option<MachineStatus>,
     pub job: Job,
+    /// The origin was set in this connection to the machine, so a job may start.
+    pub origin_set: bool,
 }
 
 impl Default for Snapshot {
@@ -108,6 +128,7 @@ impl Default for Snapshot {
             connection: Connection::Disconnected,
             status: None,
             job: Job::None,
+            origin_set: false,
         }
     }
 }

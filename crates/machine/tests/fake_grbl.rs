@@ -208,3 +208,111 @@ fn the_gcode_of_every_sample_of_cam_streams_to_both_profiles() {
         }
     }
 }
+
+/// The answer of the device to `?`.
+fn report(conn: &mut Conn<FakePort>) -> String {
+    conn.send("?");
+    loop {
+        let line = conn.line().unwrap();
+        if line.starts_with('<') {
+            return line;
+        }
+    }
+}
+
+#[test]
+fn the_work_zero_is_set_where_the_head_stands_and_absolute_moves_start_from_it() {
+    let (mut conn, _) = connect(Profile::laser(), Faults::default());
+    for line in ["G91", "G0 X10 Y5"] {
+        conn.send(&format!("{line}\n"));
+        assert_eq!(conn.reply(), "ok");
+    }
+    assert!(report(&mut conn).contains("MPos:10.000,5.000,0.000|FS:0,0|WCO:0.000,0.000,0.000"));
+
+    conn.send("G10 L20 P1 X0 Y0\n");
+    assert_eq!(conn.reply(), "ok");
+
+    let after = report(&mut conn);
+    assert!(
+        after.contains("MPos:10.000,5.000,0.000"),
+        "the head did not move: {after}"
+    );
+    assert!(after.contains("WCO:10.000,5.000,0.000"), "{after}");
+
+    for line in ["G90", "G54", "G0 X1 Y2"] {
+        conn.send(&format!("{line}\n"));
+        assert_eq!(conn.reply(), "ok");
+    }
+    assert!(report(&mut conn).contains("MPos:11.000,7.000,0.000"));
+}
+
+#[test]
+fn a_jog_moves_the_head_and_leaves_the_mode_of_the_moves_as_it_was() {
+    let (mut conn, _) = connect(Profile::laser(), Faults::default());
+
+    conn.send("$J=G91 G21 X3 Y-4 F1000\n");
+    assert_eq!(conn.reply(), "ok");
+    conn.send("$J=G91 G21 X0.5 F1000\n");
+    assert_eq!(conn.reply(), "ok");
+
+    assert!(report(&mut conn).contains("<Idle|MPos:3.500,-4.000,0.000"));
+    // The moves of a program are still absolute.
+    conn.send("G0 X1\n");
+    assert_eq!(conn.reply(), "ok");
+    assert!(report(&mut conn).contains("MPos:1.000,-4.000,0.000"));
+}
+
+#[test]
+fn a_jog_is_cancelled_and_a_program_is_not() {
+    let faults = Faults {
+        line_time: Duration::from_millis(200),
+        ..Faults::default()
+    };
+    let (mut conn, _) = connect(Profile::laser(), faults);
+    for _ in 0..3 {
+        conn.send("$J=G91 G21 X10 F1000\n");
+    }
+    assert!(report(&mut conn).starts_with("<Jog|"));
+
+    conn.port.write_all(&[0x85]).unwrap();
+
+    for _ in 0..3 {
+        assert_eq!(conn.reply(), "ok", "every jog is answered");
+    }
+    let after = report(&mut conn);
+    assert!(after.starts_with("<Idle|"), "{after}");
+    assert!(
+        !after.contains("MPos:30.000"),
+        "the head stopped before the end: {after}"
+    );
+
+    // A move of a program goes on through a jog cancel.
+    conn.send("G91\nG0 X7\n");
+    conn.port.write_all(&[0x85]).unwrap();
+    assert_eq!(conn.reply(), "ok");
+    assert_eq!(conn.reply(), "ok");
+    let x: f64 = after
+        .split("MPos:")
+        .nth(1)
+        .unwrap()
+        .split(',')
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!(report(&mut conn).contains(&format!("MPos:{:.3}", x + 7.0)));
+}
+
+#[test]
+fn a_locked_machine_refuses_a_jog() {
+    let faults = Faults {
+        alarm: true,
+        ..Faults::default()
+    };
+    let (mut conn, _) = connect(Profile::laser(), faults);
+
+    conn.send("$J=G91 G21 X3 F1000\n");
+
+    assert_eq!(conn.reply(), "error:9");
+    assert!(report(&mut conn).contains("MPos:0.000,0.000"));
+}

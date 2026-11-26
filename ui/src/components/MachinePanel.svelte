@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { buttons, connectPort, disconnectPort, ports, refreshPorts, selectedPort, snapshot, unlock } from "../lib/app";
+  import { buttons, connectPort, disconnectPort, ports, refreshPorts, selectedPort, setOrigin, snapshot, unlock } from "../lib/app";
   import { t } from "../lib/i18n";
 
   const connection = $derived($snapshot.connection);
@@ -44,6 +44,19 @@
       {#if status.position !== null}
         <span class="position">{$t("Position")}: {position(status.position)} mm</span>
       {/if}
+    </p>
+  {/if}
+  {#if connection.type === "Connected"}
+    <p data-test="origin" data-state={$snapshot.origin_set ? "set" : "none"} class:warn={!$snapshot.origin_set}>
+      {#if $snapshot.origin_set}
+        {$t("The origin is set.")}
+        {#if status !== null && status.work_position !== null}
+          <span class="position">{$t("From the origin")}: {position(status.work_position)} mm</span>
+        {/if}
+      {:else}
+        {$t("Move the head to the corner of the sheet and set the origin there.")}
+      {/if}
+      <button data-test="set-origin" onclick={setOrigin} disabled={!$buttons.canSetOrigin}>{$t("Set origin")}</button>
     </p>
   {/if}
   {#if $buttons.canUnlock}

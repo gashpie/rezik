@@ -25,6 +25,12 @@ pub enum Action {
     Resume,
     Stop,
     Unlock,
+    SetOrigin,
+    /// By this many mm of the drawing.
+    Jog(f64, f64),
+    JogCancel,
+    Outline,
+    GoToOrigin,
 }
 
 pub struct Request {
@@ -60,6 +66,10 @@ pub fn spawn(config: Arc<Config>) -> (Handle, impl Future<Output = ()>) {
         generation: 0,
         port: String::new(),
         lines: None,
+        outline: None,
+        outlining: false,
+        position: None,
+        offset: None,
     };
     (handle, hub.run(requests_rx))
 }
@@ -75,7 +85,17 @@ struct Hub {
     port: String,
     /// The G-code of the uploaded job.
     lines: Option<Vec<String>>,
+    /// The G-code that runs around what the job burns, if it burns anything.
+    outline: Option<Vec<String>>,
+    /// What runs is the outline, after which the job is ready again.
+    outlining: bool,
+    /// What the machine said last: its state and position, and where the work zero is.
+    position: Option<Status>,
+    offset: Option<(f64, f64, f64)>,
 }
+
+/// No jog is longer than this, in mm: a machine with no limit switches does not stop at its end.
+const LONGEST_JOG: f64 = 1000.0;
 
 /// Events of a driver, with the number of the driver.
 type Tagged = (u64, Event);
@@ -130,7 +150,7 @@ impl Hub {
                 self.driver = None;
                 self.generation += 1;
                 self.snapshot.connection = Connection::Disconnected;
-                self.snapshot.status = None;
+                self.forget_machine();
                 Ok(None)
             }
             Action::Upload(bytes) => {
@@ -141,18 +161,59 @@ impl Hub {
                     toolpath::from_bytes(&bytes).map_err(|e| format!("not a toolpath: {e}"))?;
                 let lines = post::gcode(&toolpath, &self.config.machine.profile)
                     .map_err(|e| format!("cannot make G-code of the toolpath: {e}"))?;
+                let outline = post::outline(&toolpath, &self.config.machine.profile)
+                    .map_err(|e| format!("cannot make G-code of the toolpath: {e}"))?;
                 let count = lines.len() as u32;
                 self.snapshot.job = Job::Loaded { lines: count };
                 self.lines = Some(lines);
+                self.outline = outline;
                 Ok(Some(count))
             }
-            Action::Start => {
+            Action::Start | Action::Outline => {
                 if self.running() {
                     return Err("a job is running".to_string());
                 }
                 let lines = self.lines.clone().ok_or("no job is uploaded")?;
-                self.send(Command::Start(lines)).map(|()| None)
+                let outlining = matches!(action, Action::Outline);
+                let lines = if outlining {
+                    self.outline.clone().ok_or("the job burns nothing")?
+                } else {
+                    lines
+                };
+                self.driver()?;
+                self.with_origin()?;
+                self.send(Command::Start(lines))?;
+                self.outlining = outlining;
+                Ok(None)
             }
+            Action::SetOrigin => {
+                if self.running() {
+                    return Err("a job is running".to_string());
+                }
+                self.send(Command::SetOrigin).map(|()| None)
+            }
+            Action::Jog(dx, dy) => {
+                if self.running() {
+                    return Err("a job is running".to_string());
+                }
+                let length = dx.hypot(dy);
+                if !length.is_finite() || length == 0.0 || length > LONGEST_JOG {
+                    return Err(format!(
+                        "a jog must be more than 0 and at most {LONGEST_JOG} mm"
+                    ));
+                }
+                let (x, y) = post::jog(dx, dy, &self.config.machine.profile);
+                self.jog(x, y, true)
+            }
+            Action::GoToOrigin => {
+                if self.running() {
+                    return Err("a job is running".to_string());
+                }
+                self.driver()?;
+                self.with_origin()?;
+                self.jog(0.0, 0.0, false)
+            }
+            Action::JogCancel => self.send(Command::JogCancel).map(|()| None),
             Action::Pause => self.send(Command::Pause).map(|()| None),
             Action::Resume => self.send(Command::Resume).map(|()| None),
             Action::Stop => self.send(Command::Stop).map(|()| None),
@@ -163,6 +224,52 @@ impl Hub {
                 self.send(Command::Unlock).map(|()| None)
             }
         }
+    }
+
+    /// The origin was set in this connection. GRBL keeps its work zero when it is switched off,
+    /// so without this a job could run from the zero of another day.
+    fn with_origin(&self) -> Result<(), String> {
+        if self.snapshot.origin_set {
+            Ok(())
+        } else {
+            Err(
+                "set the origin first: move the head to the corner of the sheet and set it"
+                    .to_string(),
+            )
+        }
+    }
+
+    fn jog(&self, x: f64, y: f64, relative: bool) -> Result<Option<u32>, String> {
+        let feed = self.config.machine.jog_feed;
+        self.send(Command::Jog {
+            x,
+            y,
+            feed,
+            relative,
+        })
+        .map(|()| None)
+    }
+
+    /// Nothing is known of a machine that is not connected.
+    fn forget_machine(&mut self) {
+        self.snapshot.status = None;
+        self.snapshot.origin_set = false;
+        self.position = None;
+        self.offset = None;
+        self.outlining = false;
+    }
+
+    /// The state of the machine for the clients, from what it said last.
+    fn show_status(&mut self) {
+        let offset = self.offset;
+        self.snapshot.status = self.position.as_ref().map(|status| {
+            let mut shown = convert(status);
+            shown.work_position = status
+                .position
+                .zip(offset)
+                .map(|(p, o)| (p.0 - o.0, p.1 - o.1, p.2 - o.2));
+            shown
+        });
     }
 
     fn send(&self, command: Command) -> Result<(), String> {
@@ -198,6 +305,7 @@ impl Hub {
             grbl::connect(device, config)
         };
         self.generation += 1;
+        self.forget_machine();
         self.driver = Some(driver);
         self.port = port.to_string();
         forward(receiver, self.generation, events.clone());
@@ -211,9 +319,18 @@ impl Hub {
                     port: self.port.clone(),
                     version: version.map(|v| v.text),
                 };
-                self.snapshot.status = Some(convert(&status));
+                self.position = Some(status);
+                self.show_status();
             }
-            Event::Status(status) => self.snapshot.status = Some(convert(&status)),
+            Event::Status(status) => {
+                self.position = Some(status);
+                self.show_status();
+            }
+            Event::Offset(offset) => {
+                self.offset = Some(offset);
+                self.show_status();
+            }
+            Event::OriginSet => self.snapshot.origin_set = true,
             Event::JobStarted { lines } => {
                 self.snapshot.job = Job::Running {
                     acked: 0,
@@ -240,6 +357,12 @@ impl Hub {
                     };
                 }
             }
+            // After the outline, also one that was stopped, the job is ready as it was.
+            Event::Finished | Event::Stopped if self.outlining => {
+                self.outlining = false;
+                let lines = self.lines.as_ref().map_or(0, |lines| lines.len() as u32);
+                self.snapshot.job = Job::Loaded { lines };
+            }
             Event::Finished => self.snapshot.job = Job::Finished,
             Event::Stopped => self.snapshot.job = Job::Stopped,
             Event::Failed { reason } => self.snapshot.job = Job::Failed { reason },
@@ -249,7 +372,7 @@ impl Hub {
             Event::Unlocked => {}
             Event::Lost { reason } => {
                 self.snapshot.connection = Connection::Lost { reason };
-                self.snapshot.status = None;
+                self.forget_machine();
                 self.driver = None;
             }
         }
@@ -279,6 +402,7 @@ fn convert(status: &Status) -> MachineStatus {
     MachineStatus {
         state: state.to_string(),
         position: status.position,
+        work_position: None,
     }
 }
 

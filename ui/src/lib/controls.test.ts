@@ -4,8 +4,9 @@ import type { Connection, Job, Snapshot } from "./protocol";
 
 const connected: Connection = { type: "Connected", port: "fake:laser", version: "1.5C" };
 
-function snapshot(connection: Connection, state: string | null, job: Job = { type: "None" }): Snapshot {
-  return { connection, status: state === null ? null : { state, position: null }, job };
+function snapshot(connection: Connection, state: string | null, job: Job = { type: "None" }, origin_set = true): Snapshot {
+  const status = state === null ? null : { state, position: null, work_position: null };
+  return { connection, status, job, origin_set };
 }
 
 const running = (paused = false): Job => ({ type: "Running", acked: 1, total: 10, paused });
@@ -90,5 +91,25 @@ describe("Connect, Disconnect and Prepare", () => {
     expect(controls(snapshot({ type: "Disconnected" }, null), false, true).canPrepare).toBe(true);
     expect(controls(snapshot({ type: "Disconnected" }, null), false, false).canPrepare).toBe(false);
     expect(controls(snapshot(connected, "Run", running()), false, true).canPrepare).toBe(false);
+  });
+});
+
+describe("the origin", () => {
+  it("must be set in this connection before Start is possible", () => {
+    const loaded: Job = { type: "Loaded", lines: 5 };
+    expect(controls(snapshot(connected, "Idle", loaded, false), true, true).canStart).toBe(false);
+    expect(controls(snapshot(connected, "Idle", loaded, true), true, true).canStart).toBe(true);
+  });
+
+  it("can be set only on a connected machine that is idle, with no job running", () => {
+    const can = (s: Snapshot) => controls(s, false, false).canSetOrigin;
+    expect(can(snapshot(connected, "Idle", { type: "None" }, false))).toBe(true);
+    // Again too, to move it.
+    expect(can(snapshot(connected, "Idle"))).toBe(true);
+    for (const state of ["Run", "Hold", "Alarm", "Door", "Jog"]) {
+      expect(can(snapshot(connected, state))).toBe(false);
+    }
+    expect(can(snapshot(connected, "Idle", running()))).toBe(false);
+    expect(can(snapshot({ type: "Disconnected" }, null))).toBe(false);
   });
 });

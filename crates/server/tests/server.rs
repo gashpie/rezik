@@ -3,6 +3,8 @@
 mod common;
 
 use common::*;
+use futures_util::SinkExt;
+use server::config::Config;
 use server::protocol::*;
 
 #[tokio::test]
@@ -93,6 +95,7 @@ async fn a_drawing_goes_from_the_toolpath_to_the_machine_and_ends() {
     let address = start(true).await;
     let mut client = Client::connect(address).await;
     client.connect_machine("fake:laser").await;
+    client.set_origin().await;
     let (bytes, lines) = square();
 
     client.upload(bytes).await;
@@ -179,6 +182,7 @@ async fn a_job_cannot_be_replaced_or_started_twice_while_it_runs() {
     let address = start(true).await;
     let mut client = Client::connect(address).await;
     client.connect_machine("fake:laser?line_ms=100").await;
+    client.set_origin().await;
     let (bytes, _) = square();
     client.upload(bytes.clone()).await;
     client
@@ -204,6 +208,7 @@ async fn a_job_goes_on_when_the_client_leaves_and_a_new_client_is_told_where_it_
     let address = start(true).await;
     let mut first = Client::connect(address).await;
     first.connect_machine("fake:laser?line_ms=100").await;
+    first.set_origin().await;
     let (bytes, lines) = square();
     first.upload(bytes).await;
     first
@@ -240,6 +245,7 @@ async fn every_client_sees_the_same_state() {
     let mut second = Client::connect(address).await;
 
     first.connect_machine("fake:laser").await;
+    first.set_origin().await;
 
     let snapshot = second
         .state_until(|s| matches!(s.connection, Connection::Connected { .. }))
@@ -254,6 +260,7 @@ async fn pause_resume_and_stop_show_in_the_state() {
     let address = start(true).await;
     let mut client = Client::connect(address).await;
     client.connect_machine("fake:laser?line_ms=150").await;
+    client.set_origin().await;
     let (bytes, _) = square();
     client.upload(bytes).await;
     client
@@ -288,6 +295,7 @@ async fn a_machine_that_hangs_up_is_reported_as_lost_and_can_be_connected_again(
     let address = start(true).await;
     let mut client = Client::connect(address).await;
     client.connect_machine("fake:laser?drop=3").await;
+    client.set_origin().await;
     let (bytes, _) = square();
     client.upload(bytes).await;
     client
@@ -314,4 +322,204 @@ async fn a_machine_that_hangs_up_is_reported_as_lost_and_can_be_connected_again(
     assert_eq!(lost.status, None, "no state of a machine that is gone");
 
     client.connect_machine("fake:laser").await;
+}
+
+/// The position of the head from the work zero, when the machine has said it.
+fn work(snapshot: &Snapshot) -> Option<(f64, f64, f64)> {
+    snapshot.status.as_ref()?.work_position
+}
+
+fn idle_at(x: f64, y: f64) -> impl Fn(&Snapshot) -> bool {
+    move |s| {
+        s.status
+            .as_ref()
+            .is_some_and(|status| status.state == "Idle" && status.position == Some((x, y, 0.0)))
+    }
+}
+
+#[tokio::test]
+async fn a_job_starts_only_after_the_origin_was_set_in_this_connection() {
+    let address = start(true).await;
+    let mut client = Client::connect(address).await;
+    client.connect_machine("fake:laser").await;
+    let (bytes, _) = square();
+    client.upload(bytes).await;
+    client.uploaded().await;
+
+    client.send(ClientMessage::Start).await;
+    assert!(client.error().await.contains("origin"));
+    client.send(ClientMessage::Outline).await;
+    assert!(client.error().await.contains("origin"));
+    client.send(ClientMessage::GoToOrigin).await;
+    assert!(client.error().await.contains("origin"));
+
+    // The head is moved to where the sheet is, and that is the origin.
+    client.send(ClientMessage::Jog { dx: 30.0, dy: 20.0 }).await;
+    client.state_until(idle_at(30.0, 20.0)).await;
+    client.set_origin().await;
+    let zero = client
+        .state_until(|s| work(s) == Some((0.0, 0.0, 0.0)))
+        .await;
+    assert!(zero.origin_set);
+
+    client.send(ClientMessage::Start).await;
+    let finished = client.state_until(|s| s.job == Job::Finished).await;
+    // The square is from (5, 5) to (15, 15) and ends at its first corner.
+    let status = finished.status.unwrap();
+    assert_eq!(status.position, Some((35.0, 25.0, 0.0)));
+    assert_eq!(status.work_position, Some((5.0, 5.0, 0.0)));
+
+    // A new connection does not know where the origin of the old one was.
+    client.send(ClientMessage::Disconnect).await;
+    let gone = client
+        .state_until(|s| s.connection == Connection::Disconnected)
+        .await;
+    assert!(!gone.origin_set);
+    client.connect_machine("fake:laser").await;
+    client.send(ClientMessage::Start).await;
+    assert!(client.error().await.contains("origin"));
+}
+
+#[tokio::test]
+async fn the_outline_runs_around_the_job_and_leaves_it_ready() {
+    let address = start(true).await;
+    let mut client = Client::connect(address).await;
+    client.send(ClientMessage::Outline).await;
+    assert!(client.error().await.contains("no job"));
+    // Slow enough for every corner to be seen in a report of the machine, which comes every 200 ms.
+    client.connect_machine("fake:laser?line_ms=250").await;
+    client.send(ClientMessage::Jog { dx: 100.0, dy: 0.0 }).await;
+    client.state_until(idle_at(100.0, 0.0)).await;
+    client.set_origin().await;
+    let (bytes, lines) = square();
+    client.upload(bytes).await;
+    client.uploaded().await;
+    let seen = client.seen.len();
+
+    client.send(ClientMessage::Outline).await;
+    client
+        .state_until(|s| matches!(s.job, Job::Running { .. }))
+        .await;
+    let after = client
+        .state_until(|s| matches!(s.job, Job::Loaded { .. }) && idle_at(105.0, 5.0)(s))
+        .await;
+
+    assert_eq!(
+        after.job,
+        Job::Loaded {
+            lines: lines as u32
+        },
+        "the job is still ready"
+    );
+    // The head went to all four corners of the square, 10 mm from (5, 5).
+    let visited: Vec<(f64, f64)> = client.seen[seen..]
+        .iter()
+        .filter_map(|m| match m {
+            ServerMessage::State { snapshot } => work(snapshot).map(|p| (p.0, p.1)),
+            _ => None,
+        })
+        .collect();
+    for corner in [(5.0, 5.0), (15.0, 5.0), (15.0, 15.0), (5.0, 15.0)] {
+        assert!(
+            visited.contains(&corner),
+            "{corner:?} is not in {visited:?}"
+        );
+    }
+    assert!(
+        !client.seen.iter().any(
+            |m| matches!(m, ServerMessage::State { snapshot } if snapshot.job == Job::Finished)
+        )
+    );
+
+    client.send(ClientMessage::Start).await;
+    client.state_until(|s| s.job == Job::Finished).await;
+}
+
+#[tokio::test]
+async fn a_jog_follows_the_profile_and_the_head_goes_back_to_the_origin() {
+    let config = Config::from_toml(
+        "fake = true\n[machine]\njog_feed = 1500\n[machine.profile]\ninvert_y = true",
+    )
+    .unwrap();
+    assert_eq!(config.machine.jog_feed, 1500.0);
+    let address = start_with(config).await;
+    let mut client = Client::connect(address).await;
+    client.send(ClientMessage::Jog { dx: 1.0, dy: 0.0 }).await;
+    assert!(client.error().await.contains("not connected"));
+    client.connect_machine("fake:laser").await;
+
+    // Down in the drawing is towards minus y of this machine.
+    client.send(ClientMessage::Jog { dx: 10.0, dy: 5.0 }).await;
+    client.state_until(idle_at(10.0, -5.0)).await;
+    client.set_origin().await;
+    client.send(ClientMessage::Jog { dx: -4.0, dy: 1.0 }).await;
+    let moved = client.state_until(idle_at(6.0, -6.0)).await;
+    assert_eq!(work(&moved), Some((-4.0, -1.0, 0.0)));
+
+    client.send(ClientMessage::GoToOrigin).await;
+    let back = client.state_until(idle_at(10.0, -5.0)).await;
+    assert_eq!(work(&back), Some((0.0, 0.0, 0.0)));
+}
+
+#[tokio::test]
+async fn letting_the_button_go_stops_the_jog() {
+    let address = start(true).await;
+    let mut client = Client::connect(address).await;
+    client.connect_machine("fake:laser?line_ms=300").await;
+
+    for _ in 0..4 {
+        client.send(ClientMessage::Jog { dx: 10.0, dy: 0.0 }).await;
+    }
+    client
+        .state_until(|s| {
+            s.status
+                .as_ref()
+                .is_some_and(|status| status.state == "Jog")
+        })
+        .await;
+    client.send(ClientMessage::JogCancel).await;
+    let stopped = client
+        .state_until(|s| {
+            s.status
+                .as_ref()
+                .is_some_and(|status| status.state == "Idle")
+        })
+        .await;
+
+    let (x, _, _) = stopped.status.unwrap().position.unwrap();
+    assert!(x < 40.0, "the head went all the way: {x}");
+}
+
+#[tokio::test]
+async fn a_jog_that_is_not_a_distance_is_refused() {
+    let address = start(true).await;
+    let mut client = Client::connect(address).await;
+    client.connect_machine("fake:laser").await;
+
+    for (dx, dy) in [
+        (f64::NAN, 0.0),
+        (0.0, f64::INFINITY),
+        (0.0, 0.0),
+        (5000.0, 0.0),
+    ] {
+        let text = format!(
+            r#"{{"type":"Jog","dx":{},"dy":{}}}"#,
+            if dx.is_nan() {
+                "null".to_string()
+            } else {
+                dx.to_string()
+            },
+            if dy.is_infinite() {
+                "1e999".to_string()
+            } else {
+                dy.to_string()
+            }
+        );
+        client
+            .ws
+            .send(tokio_tungstenite::tungstenite::Message::text(text))
+            .await
+            .unwrap();
+        client.error().await;
+    }
 }
