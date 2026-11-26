@@ -82,19 +82,19 @@ Tick a package when its check passes.
 
 ### P5: The packages and the release
 
-- [ ] Icons, the bundler of Tauri for AppImage, .deb, .rpm and NSIS.
+- [x] Icons, the bundler of Tauri for AppImage, .deb, .rpm and NSIS.
 - [ ] The workflow `release.yml`: a tag `v*` builds the packages, their checksums and a draft release.
-- [ ] The list of the licences of the dependencies in every package.
+- [x] The list of the licences of the dependencies in every package.
 - Verified by: in CI the AppImage and the installed .deb run the smoke test, the .rpm installs in a
   container of Fedora, and the installer for Windows installs silently and the application runs the
   smoke test on the Windows runner.
 
 ### P6: The documentation and the repository
 
-- [ ] `README.md`, a guide for the user (installing, the rights on the port, setting up the machine,
+- [x] `README.md`, a guide for the user (installing, the rights on the port, setting up the machine,
       the first cut, engraving, safety), `CHANGELOG.md`, a short `CONTRIBUTING.md`, a template for
       a report of a bug.
-- [ ] The history of the repository is checked before it becomes public (secrets, private paths
+- [x] The history of the repository is checked before it becomes public (secrets, private paths
       and names). What is found is reported to the maintainer; nothing is rewritten without consent.
 - Verified by: a test that the links and the commands of the README and of the guide point to files
   that exist; the maintainer reads the result of the check of the history.

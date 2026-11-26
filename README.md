@@ -1,0 +1,58 @@
+# Rezik
+
+Rezik prepares jobs for a diode laser and sends them to the machine: import a drawing or an image,
+arrange it, say what each layer does, and cut. A cutting plotter and a CNC mill are planned.
+
+**Status: 0.1.0, the first public release.** It is for diode lasers with GRBL 1.1 and was checked on
+one machine (Grbl_ESP32 1.5C). The Windows installer is built and started by automated tests and was
+never tried on a real machine; reports are welcome.
+
+A laser burns and blinds. Read [the safety rules](docs/guide.md#safety) before the first cut.
+
+## What it does
+
+- Imports SVG drawings and PNG or JPEG images
+- An editor: select, move, resize, turn, mirror, align and distribute, with snapping, basic shapes,
+  undo and redo, and projects saved to a file
+- A layer cuts along its curves, fills its shapes with lines, or engraves its images in dots or in
+  shades of grey
+- Controls the machine: jog, set the origin where the head stands, run the outline of the job with the
+  laser dark, start, pause and stop, with an explanation of every alarm
+- Sets up a machine from the application, with a guide that finds the directions of its axes and its
+  scale from a test cut
+- English and Slovak
+
+## Install
+
+Download a package from the releases of this repository.
+
+| System | Package | How |
+| --- | --- | --- |
+| Any Linux | `Rezik_*_amd64.AppImage` | `chmod +x` it and run it |
+| Debian, Ubuntu | `Rezik_*_amd64.deb` | `sudo apt install ./Rezik_*_amd64.deb` |
+| Fedora | `Rezik-*.x86_64.rpm` | `sudo dnf install ./Rezik-*.x86_64.rpm` |
+| Arch, Manjaro, others | `rezik-app-x86_64.tar.gz` | unpack it and run `rezik-app`; needs `webkit2gtk-4.1` and `gtk3` |
+| Windows 10 and 11 | `Rezik_*_x64-setup.exe` | run it; Windows warns that it is not signed |
+
+On Linux the user must be allowed to use the serial port of the machine: see
+[the guide](docs/guide.md#the-rights-on-the-port).
+
+Then follow [the guide](docs/guide.md) from connecting the machine to the first cut.
+
+## Build from the sources
+
+Needs Rust, Node.js 24, and on Linux the development packages of GTK 3 and WebKitGTK 4.1.
+
+```sh
+cargo test --workspace
+cd ui && npm ci && npm test && npm run build && cd ..
+cargo run --manifest-path ui/src-tauri/Cargo.toml
+```
+
+[CONTRIBUTING.md](CONTRIBUTING.md) says how the project is worked on, and
+[docs/architecture.md](docs/architecture.md) what was decided and why.
+
+## Licence
+
+MIT OR Apache-2.0, at your choice: [LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE).
+The program comes with no warranty. A machine that moves and burns is used at your own risk.
