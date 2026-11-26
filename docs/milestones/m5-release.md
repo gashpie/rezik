@@ -1,0 +1,131 @@
+# Milestone 5: First public release
+
+## Goal
+
+A stranger with a diode laser on GRBL downloads Vojeto 0.1.0, installs it, sets up the machine
+without editing a file, and cuts a first drawing by following the guide.
+
+## Done when
+
+- CI proves it: the settings of the machine and the calibration guide on the fake device, and
+  every package built and started in the smoke test, and
+- a tag makes a draft release on GitHub with the packages, and
+- the maintainer has gone through `docs/acceptance/m5-release.md`: the AppImage installed on the
+  laser computer, the calibration guide on the real laser from an empty configuration, and the
+  guide read the way a stranger reads it.
+
+## Decisions made for this milestone
+
+- **The licence is MIT OR Apache-2.0** for the whole repository (chosen by the maintainer on
+  2026-11-26). The rule "no GPL dependencies" stays for good. The packages carry a list of the
+  licences of the dependencies.
+- **The settings of the machine belong to the server.** The UI reads and changes them through the
+  protocol only (version 3 of the protocol), and the server writes them into the same `vojeto.toml`
+  that it read. Comments written by hand are lost when the application saves; the head of the file
+  says so. Editing the file by hand still works.
+- **The calibration guide** cuts a test pattern (a mark of orientation and a rectangle of
+  100 × 50 mm) at a low power, asks which picture matches the result and what the rectangle
+  measures, and sets the directions of the axes and the scale from the answers. The laser comes on
+  only after a confirmation, as with Start. The profile is computed from the answers by a pure
+  function of the core.
+- **A port has a name that stays.** On Linux the names of `/dev/serial/by-id/` are offered, and
+  the chosen port is remembered.
+- **The version is 0.1.0**, one for the core, the shell and the UI. A tag `v*` makes a **draft**
+  release. Making the repository public, pushing the tag and publishing the draft are done by the
+  maintainer.
+- **What the release supports:** a diode laser with GRBL 1.1, checked on one machine. Windows is
+  built and started in CI and was never tried on a real machine; its installer is not signed.
+- **The packages** are made by the bundler of Tauri (AppImage, .deb, .rpm, NSIS). The tar.gz archive
+  of `scripts/package-app.sh` stays.
+
+## Work packages
+
+Tick a package when its check passes.
+
+### P1: The licence and the name
+
+- [ ] `LICENSE-MIT`, `LICENSE-APACHE`, the `license` fields of every `Cargo.toml` and of
+      `ui/package.json`, and the decision in `docs/architecture.md`.
+- [ ] The name Vojeto is checked on GitHub, as a domain and for trademarks (EUIPO, the Slovak office,
+      USPTO), with a record in `docs/`. A collision stops the package: the maintainer decides.
+- Verified by: a test that every package of both workspaces states the licence; the maintainer reads
+  the record of the name.
+
+### P2: The settings of the machine
+
+- [ ] Messages of the protocol to read and to change the settings, saved into `vojeto.toml`.
+- [ ] A window in the application: the directions of the axes, the scale, the full power, the speed
+      of jogging, homing, the port and its speed.
+- [ ] A change is possible only while no job runs, and it drops a prepared job, because its G-code
+      was made with the old profile.
+- Verified by: tests of the server (a change, saved, read again after a restart, refused during a
+  job, a prepared job dropped) and the smoke test through the DOM.
+
+### P3: The calibration guide
+
+- [ ] The test pattern, the questions, the computed profile, saved through P2.
+- Verified by: tests of the computation for all eight orientations and for the scale; on the fake
+  device the G-code after a calibration matches the answers; the smoke test.
+
+### P4: Messages that a stranger understands
+
+- [ ] The reasons of failures come from the server as codes with a translation: a lost machine, a
+      port that cannot be opened, missing rights on the port (with the group `dialout` or `uucp`),
+      a port that is in use.
+- [ ] The list of ports shows the names of `/dev/serial/by-id/`.
+- [ ] An "About" window with the version and the licences.
+- [ ] The cause of the smoke test that fails on a Wayland session (found in the check of milestone 4).
+- Verified by: tests that no code lacks a text in either language, and a test of the list of ports
+  on a temporary directory.
+
+### P5: The packages and the release
+
+- [ ] Icons, the bundler of Tauri for AppImage, .deb, .rpm and NSIS.
+- [ ] The workflow `release.yml`: a tag `v*` builds the packages, their checksums and a draft release.
+- [ ] The list of the licences of the dependencies in every package.
+- Verified by: in CI the AppImage and the installed .deb run the smoke test, the .rpm installs in a
+  container of Fedora, and the installer for Windows installs silently and the application runs the
+  smoke test on the Windows runner.
+
+### P6: The documentation and the repository
+
+- [ ] `README.md`, a guide for the user (installing, the rights on the port, setting up the machine,
+      the first cut, engraving, safety), `CHANGELOG.md`, a short `CONTRIBUTING.md`, a template for
+      a report of a bug.
+- [ ] The history of the repository is checked before it becomes public (secrets, private paths
+      and names). What is found is reported to the maintainer; nothing is rewritten without consent.
+- Verified by: a test that the links and the commands of the README and of the guide point to files
+  that exist; the maintainer reads the result of the check of the history.
+
+### P7: The maintainer's check and the release
+
+- [ ] Go through `docs/acceptance/m5-release.md`: the AppImage on the laser computer, the
+      calibration guide on the real laser from an empty configuration, the guide read as a stranger.
+- [ ] The repository made public, the tag pushed, the draft published.
+- Verified by: the list, filled in.
+
+## Suggested order
+
+This order is a suggestion, not part of the agreed plan.
+
+1. P1 The licence and the name (a collision of the name would change everything after it)
+2. P2 The settings, then P3 The calibration guide
+3. P4 Messages
+4. P5 The packages, then P6 The documentation
+5. P7 The maintainer's check and the release
+
+## Out of scope
+
+- Updates on its own, signed packages, macOS
+- The plotter and the mill (milestones 6 and 7)
+- A web site, telemetry (there is none, and none comes without a decision)
+- A switch for the order of cutting, a Slovak translation of the guide
+
+## Notes for later milestones
+
+- Tools for building that are not dependencies of the program need the consent of the maintainer in
+  P5, with their licence: `@tauri-apps/cli` (MIT OR Apache-2.0) for the packages, and a tool for the
+  list of licences (for example `cargo-about`, MIT OR Apache-2.0). Writing TOML uses `toml`, which the
+  server already has.
+- From the check of milestone 4: on the laser computer the editor passes 30 frames per second with a
+  small margin (32.2), because WebKitGTK draws on the processor there. It is a note, not a package.
