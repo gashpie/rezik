@@ -59,10 +59,10 @@ Tick a package when its check passes.
 
 ### P2: Geometry
 
-- [ ] `geom`: the SVG import keeps the curves (the present `import` becomes curves plus dividing), and
+- [x] `geom`: the SVG import keeps the curves (the present `import` becomes curves plus dividing), and
       there are a transform, bounds, dividing after the transform, the shapes (rectangle, ellipse,
       line), hitting a point and a rectangle, and the computations of aligning and distributing.
-- [ ] `cam` takes the objects of a document, with their matrix applied.
+- [x] `cam` takes the objects of a document, with their matrix applied.
 - Verified by: tests, and **the regression snapshots of `cam` and `post` do not change** (the same
   toolpath as in milestone 2), and a curve made 10 times larger stays within 0.01 mm of its segments.
 

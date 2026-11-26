@@ -6,9 +6,12 @@
 
 mod command;
 mod editor;
+mod geometry;
 mod model;
 
 pub use command::{Command, Error};
 pub use editor::Editor;
+pub use geom::align::{Align, Axis};
+pub use geometry::{align, distribute, import_svg, pick, pick_inside};
 pub use kurbo::{Affine, BezPath};
 pub use model::{Cut, Document, Layer, LayerId, Object, ObjectId};

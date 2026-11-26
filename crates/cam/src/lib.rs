@@ -102,3 +102,42 @@ pub fn plan(paths: &[Path], operations: &[Operation]) -> Result<Toolpath, PlanEr
     }
     Ok(Toolpath { ops })
 }
+
+/// Makes the toolpath of a document: the layers that are switched on, in the order of the layers,
+/// and on each the objects in their order, with their matrix. Curves are divided after the
+/// matrix, so the tolerance holds at any size. A layer with nothing on it is left out.
+pub fn plan_document(document: &doc::Document) -> Result<Toolpath, PlanError> {
+    let mut paths = Vec::new();
+    let mut operations = Vec::new();
+    for layer in document.layers.iter().filter(|layer| layer.cut.enabled) {
+        // The id names the layer for `plan`: two layers may have the same name.
+        let key = layer.id.0.to_string();
+        let before = paths.len();
+        for object in document
+            .objects
+            .iter()
+            .filter(|object| object.layer == layer.id)
+        {
+            for path in &object.paths {
+                paths.extend(geom::flatten_transformed(path, object.transform, &key));
+            }
+        }
+        if paths.len() > before {
+            let doc::Cut {
+                power_percent,
+                feed,
+                passes,
+                ..
+            } = layer.cut;
+            operations.push(Operation {
+                layer: key,
+                kind: Kind::Cut {
+                    power_percent,
+                    feed,
+                    passes,
+                },
+            });
+        }
+    }
+    plan(&paths, &operations)
+}

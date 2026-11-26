@@ -319,6 +319,7 @@ dependencies = [
 name = "cam"
 version = "0.0.0"
 dependencies = [
+ "doc",
  "geom",
  "serde",
  "toolpath",
@@ -776,6 +777,14 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "doc"
+version = "0.0.0"
+dependencies = [
+ "geom",
+ "kurbo",
 ]
 
 [[package]]

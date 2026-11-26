@@ -1,7 +1,7 @@
 //! Reading an SVG file into paths.
 
 use crate::Path;
-use kurbo::{BezPath, PathEl, Point};
+use kurbo::{BezPath, Point};
 use std::fmt;
 use usvg::tiny_skia_path::PathSegment;
 use usvg::{Group, Node, Options, Tree};
@@ -28,6 +28,15 @@ impl fmt::Display for SvgError {
 
 impl std::error::Error for SvgError {}
 
+/// A path of an SVG as curves, in millimetres, with all the transforms of the drawing applied.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Curve {
+    /// The id of the outermost group that has one, or `""`.
+    pub layer: String,
+    /// All the subpaths of the element.
+    pub path: BezPath,
+}
+
 /// Reads the paths of an SVG, in the order of the file, in millimetres, with the axes of the
 /// drawing (y points down).
 ///
@@ -36,14 +45,22 @@ impl std::error::Error for SvgError {}
 /// Every subpath is a path of its own. Text and images are left out, and so is what is not
 /// visible. (Text needs fonts, which differ from machine to machine.)
 pub fn import(text: &str) -> Result<Vec<Path>, SvgError> {
-    let tree =
-        Tree::from_str(text, &Options::default()).map_err(|e| SvgError::Parse(e.to_string()))?;
-    let mut paths = Vec::new();
-    walk(tree.root(), "", &mut paths);
-    Ok(paths)
+    Ok(import_curves(text)?
+        .iter()
+        .flat_map(|curve| crate::flatten(&curve.path, &curve.layer))
+        .collect())
 }
 
-fn walk(group: &Group, layer: &str, out: &mut Vec<Path>) {
+/// Like [`import`], but the curves are kept: one [`Curve`] for every visible path element.
+pub fn import_curves(text: &str) -> Result<Vec<Curve>, SvgError> {
+    let tree =
+        Tree::from_str(text, &Options::default()).map_err(|e| SvgError::Parse(e.to_string()))?;
+    let mut curves = Vec::new();
+    walk(tree.root(), "", &mut curves);
+    Ok(curves)
+}
+
+fn walk(group: &Group, layer: &str, out: &mut Vec<Curve>) {
     for node in group.children() {
         match node {
             Node::Group(inner) => {
@@ -51,7 +68,10 @@ fn walk(group: &Group, layer: &str, out: &mut Vec<Path>) {
                 let layer = if layer.is_empty() { inner.id() } else { layer };
                 walk(inner, layer, out);
             }
-            Node::Path(path) if path.is_visible() => add(path, layer, out),
+            Node::Path(path) if path.is_visible() => out.push(Curve {
+                layer: layer.to_string(),
+                path: in_millimetres(path),
+            }),
             _ => {}
         }
     }
@@ -79,45 +99,4 @@ fn in_millimetres(path: &usvg::Path) -> BezPath {
         }
     }
     bez
-}
-
-fn add(path: &usvg::Path, layer: &str, out: &mut Vec<Path>) {
-    let mut points: Vec<[f64; 2]> = Vec::new();
-    let mut start = [0.0, 0.0];
-    let mut finish = |points: &mut Vec<[f64; 2]>, closed: bool| {
-        // A closed path does not repeat its first point.
-        if closed && points.len() > 1 && points.first() == points.last() {
-            points.pop();
-        }
-        if points.len() > 1 {
-            out.push(Path {
-                layer: layer.to_string(),
-                points: std::mem::take(points),
-                closed,
-            });
-        }
-        points.clear();
-    };
-    kurbo::flatten(
-        in_millimetres(path),
-        FLATTEN_TOLERANCE_MM,
-        |element| match element {
-            PathEl::MoveTo(p) => {
-                finish(&mut points, false);
-                start = [p.x, p.y];
-                points.push(start);
-            }
-            PathEl::LineTo(p) => {
-                // After a close, a line starts a new subpath where the last one began.
-                if points.is_empty() {
-                    points.push(start);
-                }
-                points.push([p.x, p.y]);
-            }
-            PathEl::ClosePath => finish(&mut points, true),
-            // `flatten` only gives lines.
-            PathEl::QuadTo(..) | PathEl::CurveTo(..) => unreachable!("flatten gives only lines"),
-        },
-    );
-    finish(&mut points, false);
 }
