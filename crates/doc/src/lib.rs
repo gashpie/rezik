@@ -13,6 +13,6 @@ pub mod project;
 pub use command::{Command, Error};
 pub use editor::Editor;
 pub use geom::align::{Align, Axis};
-pub use geometry::{align, distribute, import_svg, pick, pick_inside};
-pub use kurbo::{Affine, BezPath};
+pub use geometry::{align, distribute, import_svg, palette_colour, pick, pick_inside};
+pub use kurbo::{Affine, BezPath, Point, Rect};
 pub use model::{Cut, Document, Layer, LayerId, Object, ObjectId};

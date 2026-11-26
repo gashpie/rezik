@@ -1,20 +1,46 @@
 import { describe, expect, it } from "vitest";
-import { buildPaths, draw, drawingBounds, fit, layerColor, pan, zoomAt, type DrawingLayer } from "./preview";
+import type { LayerView, ObjectView } from "./document";
+import { buildPaths, draw, drawingBounds, fit, pan, place, zoomAt } from "./preview";
 
-const square: DrawingLayer = {
-  id: "outline",
+const layer = (id: number, enabled: boolean, color = "#1f77b4"): LayerView => ({
+  id,
+  name: `l${id}`,
+  color,
+  cut: { enabled, power_percent: 10, feed: 600, passes: 1 },
+});
+const identity: ObjectView["transform"] = [1, 0, 0, 1, 0, 0];
+const squareObject: ObjectView = {
+  id: 10,
+  layer: 1,
+  transform: identity,
+  bounds: [5, 5, 15, 15],
   paths: [{ points: [[5, 5], [15, 5], [15, 15], [5, 15]], closed: true }],
 };
-const line: DrawingLayer = { id: "marks", paths: [{ points: [[20, 2], [30, 4]], closed: false }] };
+const lineObject: ObjectView = {
+  id: 11,
+  layer: 2,
+  transform: identity,
+  bounds: [20, 2, 30, 4],
+  paths: [{ points: [[20, 2], [30, 4]], closed: false }],
+};
 
 describe("drawingBounds", () => {
-  it("covers every path and the origin, where the head is, so that the mark is in the picture", () => {
-    expect(drawingBounds([square])).toEqual({ minX: 0, minY: 0, maxX: 15, maxY: 15 });
-    expect(drawingBounds([square, line])).toEqual({ minX: 0, minY: 0, maxX: 30, maxY: 15 });
+  it("covers every object after its matrix and the origin, where the head is, so that the mark is in the picture", () => {
+    expect(drawingBounds([squareObject])).toEqual({ minX: 0, minY: 0, maxX: 15, maxY: 15 });
+    expect(drawingBounds([squareObject, lineObject])).toEqual({ minX: 0, minY: 0, maxX: 30, maxY: 15 });
   });
 
-  it("is only the origin for a drawing with no path", () => {
+  it("is only the origin for a drawing with no object, and skips an object with no curve", () => {
     expect(drawingBounds([])).toEqual({ minX: 0, minY: 0, maxX: 0, maxY: 0 });
+    expect(drawingBounds([{ ...lineObject, bounds: null }])).toEqual({ minX: 0, minY: 0, maxX: 0, maxY: 0 });
+  });
+});
+
+describe("place", () => {
+  it("applies the matrix as SVG does", () => {
+    // Turned by a quarter, then 10 to the right.
+    expect(place([0, 1, -1, 0, 10, 0], [2, 3])).toEqual([7, 2]);
+    expect(place(identity, [2, 3])).toEqual([2, 3]);
   });
 });
 
@@ -72,20 +98,26 @@ class FakePath {
 }
 
 describe("buildPaths", () => {
-  it("makes one path of a layer, with a closed path closed and an open one not", () => {
-    const paths = buildPaths([square, line], () => new FakePath()) as FakePath[];
+  it("makes one path for every layer, with a closed path closed and an open one not", () => {
+    const paths = buildPaths([layer(1, true), layer(2, false)], [squareObject, lineObject], () => new FakePath()) as FakePath[];
 
     expect(paths).toHaveLength(2);
     expect(paths[0].calls).toEqual(["M5,5", "L15,5", "L15,15", "L5,15", "Z"]);
     expect(paths[1].calls).toEqual(["M20,2", "L30,4"]);
   });
 
-  it("puts every path of a layer in the same object", () => {
-    const two: DrawingLayer = { id: "a", paths: [square.paths[0], line.paths[0]] };
+  it("places every object by its matrix and puts the objects of a layer in the same path", () => {
+    const moved: ObjectView = { ...squareObject, id: 12, transform: [2, 0, 0, 2, 100, 0] };
 
-    const [path] = buildPaths([two], () => new FakePath()) as FakePath[];
+    const [path] = buildPaths([layer(1, true)], [squareObject, moved], () => new FakePath()) as FakePath[];
 
-    expect(path.calls.filter((c) => c.startsWith("M"))).toHaveLength(2);
+    expect(path.calls.filter((c) => c.startsWith("M"))).toEqual(["M5,5", "M110,10"]);
+  });
+
+  it("leaves a layer with nothing on it empty", () => {
+    const [empty] = buildPaths([layer(3, true)], [squareObject], () => new FakePath()) as FakePath[];
+
+    expect(empty.calls).toEqual([]);
   });
 });
 
@@ -110,12 +142,13 @@ class FakeContext {
 describe("draw", () => {
   it("strokes a layer that is switched on in its colour and one that is off in grey", () => {
     const ctx = new FakeContext();
-    const paths = buildPaths([square, line], () => new FakePath());
+    const layers = [layer(1, true, "#d62728"), layer(2, false)];
+    const paths = buildPaths(layers, [squareObject, lineObject], () => new FakePath());
 
-    draw(ctx as never, [square, line], paths as never, (id) => id === "outline", { scale: 2, x: 3, y: 4 }, { width: 100, height: 50, dpr: 1 });
+    draw(ctx as never, layers, paths as never, { scale: 2, x: 3, y: 4 }, { width: 100, height: 50, dpr: 1 });
 
     const strokes = ctx.calls.filter((c) => c.startsWith("stroke") && c.endsWith("path"));
-    expect(strokes).toEqual([`stroke ${layerColor(0)} path`, "stroke #b0b0b0 path"]);
+    expect(strokes).toEqual(["stroke #d62728 path", "stroke #b0b0b0 path"]);
     expect(ctx.calls.slice(0, 2)).toEqual(["transform 1,0,0,1,0,0", "clear"]);
     expect(ctx.calls).toContain("transform 2,0,0,2,3,4");
   });
@@ -123,15 +156,8 @@ describe("draw", () => {
   it("scales the transform by the density of the pixels of the screen", () => {
     const ctx = new FakeContext();
 
-    draw(ctx as never, [], [] as never, () => true, { scale: 2, x: 3, y: 4 }, { width: 100, height: 50, dpr: 2 });
+    draw(ctx as never, [], [] as never, { scale: 2, x: 3, y: 4 }, { width: 100, height: 50, dpr: 2 });
 
     expect(ctx.calls).toContain("transform 4,0,0,4,6,8");
-  });
-});
-
-describe("layerColor", () => {
-  it("gives the layers different colours and starts again after the last one", () => {
-    expect(layerColor(0)).not.toBe(layerColor(1));
-    expect(layerColor(0)).toBe(layerColor(5));
   });
 });

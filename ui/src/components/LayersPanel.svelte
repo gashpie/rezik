@@ -1,8 +1,15 @@
 <script lang="ts">
-  import { drawing, setLayer, settings } from "../lib/app";
+  import { document, updateLayer } from "../lib/app";
+  import type { Cut, LayerView } from "../lib/document";
   import { t } from "../lib/i18n";
   import { invalidFields } from "../lib/layers";
-  import { layerColor } from "../lib/preview";
+
+  const layers = $derived($document?.layers ?? []);
+
+  /** A field of the cut, given when the user leaves the field, so that every edit is one step of undo. */
+  function setCut(layer: LayerView, patch: Partial<Cut>) {
+    void updateLayer(layer.id, { cut: { ...layer.cut, ...patch } });
+  }
 
   function number(event: Event): number {
     return (event.currentTarget as HTMLInputElement).valueAsNumber;
@@ -11,10 +18,9 @@
 
 <section>
   <h2>{$t("Layers")}</h2>
-  {#if $drawing === null}
-    <p class="muted">{$t("Open an SVG file to start.")}</p>
+  {#if layers.length === 0}
+    <p class="muted">{$t("Import an SVG file to start.")}</p>
   {:else}
-    <p class="muted">{$drawing.name}</p>
     <table>
       <thead>
         <tr>
@@ -26,30 +32,29 @@
         </tr>
       </thead>
       <tbody>
-        {#each $drawing.layers as layer, index (layer.id)}
-          {@const setting = $settings[layer.id]}
-          {@const bad = invalidFields(setting)}
-          <tr data-test="layer-{layer.id}" class:off={!setting.enabled}>
+        {#each layers as layer (layer.id)}
+          {@const bad = invalidFields(layer.cut)}
+          <tr data-test="layer-{layer.name}" class:off={!layer.cut.enabled}>
             <td>
               <input
                 type="checkbox"
                 data-test="enabled"
                 title={$t("Cut this layer")}
-                checked={setting.enabled}
-                onchange={(e) => setLayer(layer.id, { enabled: e.currentTarget.checked })}
+                checked={layer.cut.enabled}
+                onchange={(e) => setCut(layer, { enabled: e.currentTarget.checked })}
               />
             </td>
             <td>
-              <span class="swatch" style:background={layerColor(index)}></span>
-              {layer.id === "" ? $t("(no layer)") : layer.id}
+              <span class="swatch" style:background={layer.color}></span>
+              {layer.name === "" ? $t("(no layer)") : layer.name}
             </td>
             <td>
               <input
                 type="number" min="0" max="100" step="1"
                 data-test="power"
                 class:bad={bad.includes("power_percent")}
-                value={setting.power_percent}
-                oninput={(e) => setLayer(layer.id, { power_percent: number(e) })}
+                value={layer.cut.power_percent}
+                onchange={(e) => setCut(layer, { power_percent: number(e) })}
               />
             </td>
             <td>
@@ -57,8 +62,8 @@
                 type="number" min="1" step="10"
                 data-test="feed"
                 class:bad={bad.includes("feed")}
-                value={setting.feed}
-                oninput={(e) => setLayer(layer.id, { feed: number(e) })}
+                value={layer.cut.feed}
+                onchange={(e) => setCut(layer, { feed: number(e) })}
               />
             </td>
             <td>
@@ -66,15 +71,15 @@
                 type="number" min="1" step="1"
                 data-test="passes"
                 class:bad={bad.includes("passes")}
-                value={setting.passes}
-                oninput={(e) => setLayer(layer.id, { passes: number(e) })}
+                value={layer.cut.passes}
+                onchange={(e) => setCut(layer, { passes: number(e) })}
               />
             </td>
           </tr>
         {/each}
       </tbody>
     </table>
-    <p class="muted">{$t("Only the layers that are switched on are cut.")}</p>
+    <p class="muted">{$t("Only the layers that are switched on are cut, in this order.")}</p>
   {/if}
 </section>
 

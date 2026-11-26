@@ -1,40 +1,63 @@
-//! The one command of the desktop shell: it hands every call of the UI to the core.
+//! The commands of the desktop shell: they hand every call of the UI to the core.
 
-use serde::Deserialize;
+use crate::session::{Dialogs, Session};
 use serde_json::{Value, json};
+use std::collections::HashMap;
 use std::net::SocketAddr;
-use std::sync::OnceLock;
+use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex, OnceLock};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 
 /// Where the server of this application listens. It is set once, when the server has started.
 static SERVER: OnceLock<SocketAddr> = OnceLock::new();
+
+/// The editor of the one open project.
+static SESSION: LazyLock<Mutex<Session>> = LazyLock::new(|| Mutex::new(Session::default()));
+
+/// The texts of the dialogs that the core opens, in the language of the UI, which gives them with
+/// `app.texts`. A text that is not given is shown in English.
+static TEXTS: LazyLock<Mutex<HashMap<String, String>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Remembers where the server listens, for the command `server.address`.
 pub fn set_server_address(address: SocketAddr) {
     let _ = SERVER.set(address);
 }
 
-#[derive(Deserialize)]
-struct ImportArgs {
-    svg: String,
+/// The open project has changes that are not saved.
+pub fn is_dirty() -> bool {
+    SESSION.lock().unwrap().is_dirty()
 }
 
-#[derive(Deserialize)]
-struct PlanArgs {
-    svg: String,
-    operations: Vec<cam::Operation>,
+pub fn text(english: &str) -> String {
+    TEXTS
+        .lock()
+        .unwrap()
+        .get(english)
+        .cloned()
+        .unwrap_or_else(|| english.to_string())
 }
 
-/// Runs a command of the core and returns its answer as JSON. It has no window in it,
-/// so it can be tested on its own.
-pub fn dispatch(command: &str, args: Value) -> Result<Value, String> {
+/// Runs a command of the core and returns its answer as JSON. It has no window in it, so it
+/// can be tested on its own; the dialogs are given.
+pub fn dispatch(command: &str, args: Value, dialogs: &dyn Dialogs) -> Result<Value, String> {
+    if command.starts_with("doc.") || command.starts_with("project.") {
+        if let Some(result) = SESSION.lock().unwrap().handle(command, args, dialogs) {
+            return result;
+        }
+        return Err(format!("unknown command {command}"));
+    }
     match command {
         "server.address" => match SERVER.get() {
             Some(address) => Ok(json!(format!("ws://{address}/ws"))),
             None => Err("the server has not started".to_string()),
         },
-        "svg.import" => {
-            let args: ImportArgs = parse(args)?;
-            import(&args.svg)
+        "app.texts" => {
+            let texts: HashMap<String, String> =
+                serde_json::from_value(args.get("texts").cloned().unwrap_or_default())
+                    .map_err(|e| format!("bad arguments: {e}"))?;
+            *TEXTS.lock().unwrap() = texts;
+            Ok(Value::Null)
         }
         "app.mode" => Ok(json!(mode())),
         "app.report" => {
@@ -54,39 +77,12 @@ pub fn dispatch(command: &str, args: Value) -> Result<Value, String> {
 
 /// Runs a command of the core whose answer is bytes. They go to the UI as they are, and not as
 /// a list of numbers in JSON.
-pub fn dispatch_bytes(command: &str, args: Value) -> Result<Vec<u8>, String> {
+pub fn dispatch_bytes(command: &str, _args: Value) -> Result<Vec<u8>, String> {
     match command {
-        "cam.plan" => {
-            let args: PlanArgs = parse(args)?;
-            let paths = geom::svg::import(&args.svg).map_err(|e| e.to_string())?;
-            let toolpath = cam::plan(&paths, &args.operations).map_err(|e| e.to_string())?;
-            toolpath::to_bytes(&toolpath).map_err(|e| e.to_string())
-        }
+        // The toolpath of the open project.
+        "cam.plan" => SESSION.lock().unwrap().plan(),
         other => Err(format!("unknown command {other}")),
     }
-}
-
-fn parse<T: serde::de::DeserializeOwned>(args: Value) -> Result<T, String> {
-    serde_json::from_value(args).map_err(|e| format!("bad arguments: {e}"))
-}
-
-/// The paths of a drawing in millimetres, grouped by layer in the order the layers first
-/// appear, for the preview.
-fn import(svg: &str) -> Result<Value, String> {
-    let paths = geom::svg::import(svg).map_err(|e| e.to_string())?;
-    let mut layers: Vec<(String, Vec<Value>)> = Vec::new();
-    for path in paths {
-        let entry = json!({ "points": path.points, "closed": path.closed });
-        match layers.iter_mut().find(|(id, _)| *id == path.layer) {
-            Some((_, own)) => own.push(entry),
-            None => layers.push((path.layer, vec![entry])),
-        }
-    }
-    let layers: Vec<Value> = layers
-        .into_iter()
-        .map(|(id, paths)| json!({ "id": id, "paths": paths }))
-        .collect();
-    Ok(json!({ "layers": layers }))
 }
 
 /// The mode the shell runs in, from `VOJETO_MODE`: `smoke` (the test of CI), `bench` or
@@ -97,10 +93,99 @@ pub fn mode() -> Option<String> {
         .filter(|mode| !mode.is_empty())
 }
 
-/// The command the UI calls. `app.exit` ends the process with a code and exists only for
-/// the test modes.
+/// Where a test mode saves and opens its project, as if the user had chosen it.
+pub fn test_project_path() -> PathBuf {
+    std::env::temp_dir().join(format!("vojeto-test-{}.vojeto", std::process::id()))
+}
+
+/// The answers of a test mode: always the same file, and work may be thrown away.
+struct TestDialogs;
+
+impl Dialogs for TestDialogs {
+    fn open_path(&self) -> Option<PathBuf> {
+        Some(test_project_path())
+    }
+    fn save_path(&self, _: Option<&Path>) -> Option<PathBuf> {
+        Some(test_project_path())
+    }
+    fn discard_changes(&self) -> bool {
+        true
+    }
+}
+
+/// The native dialogs. They block, so they are used only from an async command, which does not
+/// run on the main thread.
+struct NativeDialogs(tauri::AppHandle);
+
+const EXTENSION: &str = "vojeto";
+
+impl Dialogs for NativeDialogs {
+    fn open_path(&self) -> Option<PathBuf> {
+        self.0
+            .dialog()
+            .file()
+            .set_title(text("Open project"))
+            .add_filter(text("Vojeto project"), &[EXTENSION])
+            .blocking_pick_file()
+            .and_then(|path| path.into_path().ok())
+    }
+
+    fn save_path(&self, suggested: Option<&Path>) -> Option<PathBuf> {
+        let mut dialog = self
+            .0
+            .dialog()
+            .file()
+            .set_title(text("Save project"))
+            .add_filter(text("Vojeto project"), &[EXTENSION]);
+        match suggested {
+            Some(path) => {
+                if let Some(dir) = path.parent() {
+                    dialog = dialog.set_directory(dir);
+                }
+                if let Some(name) = path.file_name() {
+                    dialog = dialog.set_file_name(name.to_string_lossy());
+                }
+            }
+            None => dialog = dialog.set_file_name(format!("project.{EXTENSION}")),
+        }
+        let path = dialog.blocking_save_file()?.into_path().ok()?;
+        // The extension is added when the user leaves it out.
+        Some(if path.extension().is_some() {
+            path
+        } else {
+            path.with_extension(EXTENSION)
+        })
+    }
+
+    fn discard_changes(&self) -> bool {
+        ask_to_discard(&self.0).blocking_show()
+    }
+}
+
+/// The question whether to throw away the work that is not saved.
+pub fn ask_to_discard(
+    app: &tauri::AppHandle,
+) -> tauri_plugin_dialog::MessageDialogBuilder<tauri::Wry> {
+    app.dialog()
+        .message(text(
+            "The project has changes that are not saved. Throw them away?",
+        ))
+        .title(text("Changes that are not saved"))
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            text("Throw away"),
+            text("Cancel"),
+        ))
+}
+
+/// The command the UI calls. It is async, so that it does not run on the main thread, where a
+/// blocking dialog would wait for itself. `app.exit` ends the process with a code and exists only
+/// for the test modes.
 #[tauri::command]
-pub fn core_call(app: tauri::AppHandle, command: String, args: Value) -> Result<Value, String> {
+pub async fn core_call(
+    app: tauri::AppHandle,
+    command: String,
+    args: Value,
+) -> Result<Value, String> {
     if mode().is_some() {
         eprintln!("smoke: the UI called {command}");
     }
@@ -108,11 +193,16 @@ pub fn core_call(app: tauri::AppHandle, command: String, args: Value) -> Result<
         if mode().is_none() {
             return Err("app.exit is only available in a test mode".to_string());
         }
+        let _ = std::fs::remove_file(test_project_path());
         let code = args.get("code").and_then(Value::as_i64).unwrap_or(1);
         app.exit(code as i32);
         return Ok(Value::Null);
     }
-    dispatch(&command, args)
+    if mode().is_some() {
+        dispatch(&command, args, &TestDialogs)
+    } else {
+        dispatch(&command, args, &NativeDialogs(app))
+    }
 }
 
 /// The command the UI calls for an answer in bytes.
@@ -128,86 +218,11 @@ pub fn core_call_bytes(command: String, args: Value) -> Result<tauri::ipc::Respo
 mod tests {
     use super::*;
 
-    const SQUARE: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="20mm" height="20mm" viewBox="0 0 20 20">
-        <g id="outline"><path d="M 5 5 H 15 V 15 H 5 Z"/></g>
-        <g id="marks"><path d="M 1 1 L 2 2"/></g></svg>"#;
-
-    fn cut(layer: &str) -> Value {
-        json!({ "layer": layer, "operation": "cut", "power_percent": 80, "feed": 600, "passes": 1 })
-    }
-
-    #[test]
-    fn an_imported_drawing_comes_by_layers_in_millimetres() {
-        let answer = dispatch("svg.import", json!({ "svg": SQUARE })).unwrap();
-
-        let layers = answer["layers"].as_array().unwrap();
-        let ids: Vec<&str> = layers.iter().map(|l| l["id"].as_str().unwrap()).collect();
-        assert_eq!(ids, ["outline", "marks"]);
-        let square = &layers[0]["paths"][0];
-        assert_eq!(square["closed"], true);
-        // usvg counts in f32, so the coordinates are right to about a ten-millionth of a mm.
-        let points: Vec<[f64; 2]> = serde_json::from_value(square["points"].clone()).unwrap();
-        let expected = [[5.0, 5.0], [15.0, 5.0], [15.0, 15.0], [5.0, 15.0]];
-        assert_eq!(points.len(), 4);
-        for (point, wanted) in points.iter().zip(expected) {
-            assert!(
-                (point[0] - wanted[0]).abs() < 1e-4 && (point[1] - wanted[1]).abs() < 1e-4,
-                "{point:?}"
-            );
-        }
-        assert_eq!(layers[1]["paths"][0]["closed"], false);
-    }
-
-    #[test]
-    fn a_drawing_that_is_not_svg_is_an_error() {
-        assert!(dispatch("svg.import", json!({ "svg": "not svg" })).is_err());
-        assert!(
-            dispatch("svg.import", json!({}))
-                .unwrap_err()
-                .contains("bad arguments")
-        );
-    }
-
-    #[test]
-    fn a_plan_is_the_bytes_of_a_toolpath_that_cuts_the_layer() {
-        let bytes = dispatch_bytes(
-            "cam.plan",
-            json!({ "svg": SQUARE, "operations": [cut("outline")] }),
-        )
-        .unwrap();
-
-        let toolpath = toolpath::from_bytes(&bytes).unwrap();
-        let cuts = toolpath
-            .ops
-            .iter()
-            .filter(|op| matches!(op, toolpath::Op::Feed { .. }))
-            .count();
-        assert_eq!(
-            cuts, 4,
-            "four sides of the square, and nothing of the layer without an operation"
-        );
-    }
-
-    #[test]
-    fn a_plan_of_a_layer_that_is_not_there_or_with_bad_operations_is_an_error() {
-        let unknown = dispatch_bytes(
-            "cam.plan",
-            json!({ "svg": SQUARE, "operations": [cut("nothing")] }),
-        );
-        assert!(unknown.unwrap_err().contains("nothing"));
-
-        let bad = dispatch_bytes(
-            "cam.plan",
-            json!({ "svg": SQUARE, "operations": [{ "layer": "outline" }] }),
-        );
-        assert!(bad.unwrap_err().contains("bad arguments"));
-    }
-
     #[test]
     fn the_address_of_the_server_is_a_websocket_url_once_it_has_started() {
         // One test, because the address can be set only once in a process.
         assert!(
-            dispatch("server.address", Value::Null)
+            dispatch("server.address", Value::Null, &TestDialogs)
                 .unwrap_err()
                 .contains("not started")
         );
@@ -215,33 +230,57 @@ mod tests {
         set_server_address("127.0.0.1:4321".parse().unwrap());
 
         assert_eq!(
-            dispatch("server.address", Value::Null).unwrap(),
+            dispatch("server.address", Value::Null, &TestDialogs).unwrap(),
             json!("ws://127.0.0.1:4321/ws")
         );
     }
 
     #[test]
+    fn the_commands_of_the_editor_reach_the_open_project() {
+        let state = dispatch("doc.state", Value::Null, &TestDialogs).unwrap();
+
+        assert_eq!(state["reset"], true);
+        assert!(
+            dispatch("doc.nothing", Value::Null, &TestDialogs)
+                .unwrap_err()
+                .contains("unknown command")
+        );
+    }
+
+    #[test]
+    fn the_texts_of_the_dialogs_come_from_the_ui_and_english_is_kept_for_the_rest() {
+        let texts = json!({ "texts": { "Open project": "Otvoriť projekt" } });
+        dispatch("app.texts", texts, &TestDialogs).unwrap();
+
+        assert_eq!(text("Open project"), "Otvoriť projekt");
+        assert_eq!(text("Save project"), "Save project");
+    }
+
+    #[test]
     fn unknown_command_is_an_error() {
-        let error = dispatch("nothing.here", Value::Null).unwrap_err();
+        let error = dispatch("nothing.here", Value::Null, &TestDialogs).unwrap_err();
         assert!(error.contains("unknown command"), "{error}");
         assert!(
             dispatch_bytes("nothing.here", Value::Null)
                 .unwrap_err()
                 .contains("unknown command")
         );
-        // The old demonstration command is gone.
-        assert!(dispatch("toolpath.roundtrip", json!({ "ops": 1 })).is_err());
+        // The commands of milestone 2 that read an SVG of the UI are gone: the core has the document.
+        assert!(dispatch("svg.import", json!({ "svg": "<svg/>" }), &TestDialogs).is_err());
     }
 
     #[test]
     fn mode_follows_the_environment() {
         // Not set in the test run.
-        assert_eq!(dispatch("app.mode", Value::Null).unwrap(), Value::Null);
+        assert_eq!(
+            dispatch("app.mode", Value::Null, &TestDialogs).unwrap(),
+            Value::Null
+        );
     }
 
     #[test]
     fn a_report_is_only_taken_in_a_test_mode() {
-        let error = dispatch("app.report", json!({ "text": "hello" })).unwrap_err();
+        let error = dispatch("app.report", json!({ "text": "hello" }), &TestDialogs).unwrap_err();
 
         assert!(error.contains("only available"), "{error}");
     }

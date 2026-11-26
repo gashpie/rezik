@@ -17,6 +17,11 @@ const PALETTE: [[u8; 3]; 5] = [
     [0xff, 0x7f, 0x0e],
 ];
 
+/// The colour of the layer at this place: the palette, and the same again after its end.
+pub fn palette_colour(index: usize) -> [u8; 3] {
+    PALETTE[index % PALETTE.len()]
+}
+
 /// The command that adds the drawing to the document, as one step of undo: one object for every
 /// path element, a new layer for every layer that the document does not have by that name (off, so
 /// that nothing is cut until the user switches it on), and the layers it has keep their settings.
@@ -35,7 +40,7 @@ pub fn import_svg(editor: &mut Editor, text: &str) -> Result<Command, SvgError> 
             Some(layer) => layer.id,
             None => {
                 let id = editor.new_layer_id();
-                let color = PALETTE[(document.layers.len() + layers.len()) % PALETTE.len()];
+                let color = palette_colour(document.layers.len() + layers.len());
                 layers.push(Layer {
                     id,
                     name: curve.layer.clone(),

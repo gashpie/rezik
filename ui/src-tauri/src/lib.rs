@@ -1,5 +1,6 @@
 mod commands;
 mod graphics;
+mod session;
 
 use server::config::Config;
 use std::path::PathBuf;
@@ -72,7 +73,23 @@ pub fn run() {
         });
     }
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| start_server(app))
+        // Work that is not saved is not lost by closing the window: the user is asked first.
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event
+                && commands::mode().is_none()
+                && commands::is_dirty()
+            {
+                api.prevent_close();
+                let window = window.clone();
+                commands::ask_to_discard(window.app_handle()).show(move |discard| {
+                    if discard {
+                        let _ = window.destroy();
+                    }
+                });
+            }
+        })
         .on_page_load(|_webview, payload| {
             if commands::mode().is_some() {
                 eprintln!("smoke: page {:?} {}", payload.event(), payload.url());

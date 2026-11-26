@@ -1,7 +1,5 @@
 {
   "Language": "Jazyk",
-  "Open SVG": "Otvoriť SVG",
-  "Open an SVG file to start.": "Začni otvorením súboru SVG.",
   "Fit": "Celé",
   "The cross is where the head stands: the job starts there.": "Kríž je miesto, kde stojí hlava: úloha sa začne tam.",
   "Layers": "Vrstvy",
@@ -11,7 +9,6 @@
   "Power %": "Výkon %",
   "Speed mm/min": "Rýchlosť mm/min",
   "Passes": "Prechody",
-  "Only the layers that are switched on are cut.": "Reže sa len to, čo je v zapnutých vrstvách.",
   "Machine": "Stroj",
   "Choose a port": "Vyber port",
   "Refresh": "Obnoviť",
@@ -52,5 +49,21 @@
   "Reconnect": "Pripojiť znova",
   "Close": "Zavrieť",
   "The connection to the server was lost.": "Spojenie so serverom sa stratilo.",
-  "Error": "Chyba"
+  "Error": "Chyba",
+  "Import SVG": "Importovať SVG",
+  "Import an SVG file to start.": "Začni importom súboru SVG.",
+  "New project": "Nový projekt",
+  "New": "Nový",
+  "Open": "Otvoriť",
+  "Save": "Uložiť",
+  "Save as": "Uložiť ako",
+  "Undo": "Späť",
+  "Redo": "Znova",
+  "Only the layers that are switched on are cut, in this order.": "Režú sa len zapnuté vrstvy, v tomto poradí.",
+  "Open project": "Otvoriť projekt",
+  "Save project": "Uložiť projekt",
+  "Vojeto project": "Projekt Vojeto",
+  "The project has changes that are not saved. Throw them away?": "Projekt má neuložené zmeny. Zahodiť ich?",
+  "Changes that are not saved": "Neuložené zmeny",
+  "Throw away": "Zahodiť"
 }

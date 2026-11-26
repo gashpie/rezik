@@ -76,12 +76,12 @@ Tick a package when its check passes.
 
 ### P4: The core in the application
 
-- [ ] The shell holds the editor (document and history). Core commands `doc.*` and `project.new`,
+- [x] The shell holds the editor (document and history). Core commands `doc.*` and `project.new`,
       `project.open`, `project.save`, `project.save_as`. A change goes to the UI as a difference (changed
       and removed objects, the layers, the revision of the document).
-- [ ] `cam.plan` plans the document. The revision of the document replaces the key of the SVG in the
+- [x] `cam.plan` plans the document. The revision of the document replaces the key of the SVG in the
       check that the job at the server is the one on the screen.
-- [ ] Unsaved work is not lost: the application asks before it closes the window or opens another
+- [x] Unsaved work is not lost: the application asks before it closes the window or opens another
       project.
 - Verified by: tests of the core commands without a window, including the dialog skipped in a test
   mode, and the check of a prepared job by the revision.

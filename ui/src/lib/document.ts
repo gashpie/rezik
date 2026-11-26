@@ -1,0 +1,95 @@
+// The document as the core shows it to the UI. The core holds the document and answers every
+// command with what changed; the UI keeps the latest state of it only to draw it.
+
+export interface Cut {
+  enabled: boolean;
+  /** 0 to 100, of the full power of the machine. */
+  power_percent: number;
+  /** In mm/min. */
+  feed: number;
+  passes: number;
+}
+
+export interface LayerView {
+  id: number;
+  name: string;
+  /** `#rrggbb`. */
+  color: string;
+  cut: Cut;
+}
+
+export interface PathView {
+  /** In the coordinates of the object, before its matrix. */
+  points: [number, number][];
+  closed: boolean;
+}
+
+export interface ObjectView {
+  id: number;
+  layer: number;
+  /** `[a, b, c, d, e, f]`: a point (x, y) goes to (a x + c y + e, b x + d y + f), as in SVG. */
+  transform: [number, number, number, number, number, number];
+  /** `[x0, y0, x1, y1]` after the matrix, in mm, or null for an object with no curve. */
+  bounds: [number, number, number, number] | null;
+  paths: PathView[];
+}
+
+/** The answer of the core to a command of the editor. */
+export interface Change {
+  /** Everything is new: a new or opened project. */
+  reset: boolean;
+  revision: number;
+  dirty: boolean;
+  path: string | null;
+  can_undo: boolean;
+  can_redo: boolean;
+  layers: LayerView[];
+  /** The ids of all the objects, in their order. */
+  order: number[];
+  changed: ObjectView[];
+  removed: number[];
+  /** The objects that the command made. */
+  created: number[];
+}
+
+/** The answer when the user cancelled a dialog: nothing changed. */
+export interface Cancelled {
+  cancelled: true;
+}
+
+export interface DocumentState {
+  revision: number;
+  dirty: boolean;
+  path: string | null;
+  canUndo: boolean;
+  canRedo: boolean;
+  layers: LayerView[];
+  objects: Map<number, ObjectView>;
+  order: number[];
+}
+
+export function isCancelled(answer: Change | Cancelled): answer is Cancelled {
+  return "cancelled" in answer && answer.cancelled === true;
+}
+
+/** The state after a change. The state that was given stays as it was. */
+export function applyChange(state: DocumentState | null, change: Change): DocumentState {
+  const objects = change.reset || state === null ? new Map<number, ObjectView>() : new Map(state.objects);
+  for (const id of change.removed) objects.delete(id);
+  for (const object of change.changed) objects.set(object.id, object);
+  return {
+    revision: change.revision,
+    dirty: change.dirty,
+    path: change.path,
+    canUndo: change.can_undo,
+    canRedo: change.can_redo,
+    layers: change.layers,
+    objects,
+    order: change.order,
+  };
+}
+
+/** The objects in their order, which is the order of drawing and, within a layer, of cutting. */
+export function objectsInOrder(state: DocumentState): ObjectView[] {
+  return state.order.map((id) => state.objects.get(id)).filter((object) => object !== undefined);
+}

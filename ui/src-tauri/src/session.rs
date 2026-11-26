@@ -1,0 +1,1047 @@
+//! The editor of the application: the document with its history, where it is saved, and whether
+//! there is work that is not saved. The UI changes it only through the core commands `doc.*` and
+//! `project.*`, and gets back what changed, so that it never holds the document itself.
+
+use doc::{
+    Affine, Align, Axis, Command, Cut, Document, Editor, Layer, LayerId, Object, ObjectId, project,
+};
+
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+/// The questions to the user that the commands need. The application asks with native dialogs,
+/// a test mode answers without a window.
+pub trait Dialogs {
+    /// The project to open, or `None` if the user cancels.
+    fn open_path(&self) -> Option<PathBuf>;
+    /// Where to save, or `None` if the user cancels.
+    fn save_path(&self, suggested: Option<&Path>) -> Option<PathBuf>;
+    /// Whether the work that is not saved may be thrown away.
+    fn discard_changes(&self) -> bool;
+}
+
+pub struct Session {
+    editor: Editor,
+    path: Option<PathBuf>,
+    /// The revision of the editor when it was last saved or opened.
+    saved: u64,
+    /// Added to the revision of the editor, so that the revision the UI sees grows also across
+    /// projects: a job made from one project is never taken for one of the next.
+    offset: u64,
+}
+
+impl Default for Session {
+    fn default() -> Self {
+        Session {
+            editor: Editor::new(Document::default()),
+            path: None,
+            saved: 0,
+            offset: 0,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct Ids {
+    ids: Vec<u64>,
+}
+
+#[derive(Deserialize)]
+struct TransformArgs {
+    ids: Vec<u64>,
+    /// The six numbers of the matrix, `[a, b, c, d, e, f]` as in SVG.
+    matrix: [f64; 6],
+}
+
+#[derive(Deserialize)]
+struct MoveToLayerArgs {
+    ids: Vec<u64>,
+    layer: u64,
+}
+
+#[derive(Deserialize)]
+struct LayerArgs {
+    id: u64,
+}
+
+#[derive(Deserialize)]
+struct AddLayerArgs {
+    name: String,
+}
+
+#[derive(Deserialize)]
+struct CutArgs {
+    enabled: bool,
+    power_percent: f64,
+    feed: f64,
+    passes: u32,
+}
+
+#[derive(Deserialize)]
+struct UpdateLayerArgs {
+    id: u64,
+    name: Option<String>,
+    color: Option<String>,
+    cut: Option<CutArgs>,
+}
+
+#[derive(Deserialize)]
+struct MoveLayerArgs {
+    id: u64,
+    to: usize,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum ShapeKind {
+    Rectangle,
+    Ellipse,
+    Line,
+}
+
+#[derive(Deserialize)]
+struct ShapeArgs {
+    shape: ShapeKind,
+    layer: u64,
+    x: f64,
+    y: f64,
+    /// For a line, how far it goes in x and in y, which may be negative.
+    width: f64,
+    height: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum AlignArg {
+    Left,
+    Centerx,
+    Right,
+    Top,
+    Centery,
+    Bottom,
+}
+
+#[derive(Deserialize)]
+struct AlignArgs {
+    ids: Vec<u64>,
+    how: AlignArg,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum AxisArg {
+    Horizontal,
+    Vertical,
+}
+
+#[derive(Deserialize)]
+struct DistributeArgs {
+    ids: Vec<u64>,
+    axis: AxisArg,
+}
+
+#[derive(Deserialize)]
+struct PickArgs {
+    x: f64,
+    y: f64,
+    tolerance: f64,
+}
+
+#[derive(Deserialize)]
+struct PickInsideArgs {
+    x0: f64,
+    y0: f64,
+    x1: f64,
+    y1: f64,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct FileArgs {
+    /// Instead of asking with a dialog.
+    path: Option<PathBuf>,
+    /// The work that is not saved may be thrown away without asking.
+    discard: bool,
+}
+
+fn parse<T: serde::de::DeserializeOwned>(args: Value) -> Result<T, String> {
+    serde_json::from_value(if args.is_null() { json!({}) } else { args })
+        .map_err(|e| format!("bad arguments: {e}"))
+}
+
+fn object_ids(ids: Vec<u64>) -> Vec<ObjectId> {
+    ids.into_iter().map(ObjectId).collect()
+}
+
+fn layer_view(layer: &Layer) -> Value {
+    json!({
+        "id": layer.id.0,
+        "name": layer.name,
+        "color": project::colour_text(layer.color),
+        "cut": {
+            "enabled": layer.cut.enabled,
+            "power_percent": layer.cut.power_percent,
+            "feed": layer.cut.feed,
+            "passes": layer.cut.passes,
+        },
+    })
+}
+
+/// What the UI draws of an object: its curves divided into segments in its own coordinates, its
+/// matrix, and its bounds after the matrix.
+fn object_view(object: &Object) -> Value {
+    let paths: Vec<Value> = object
+        .paths
+        .iter()
+        .flat_map(|path| geom::flatten(path, ""))
+        .map(|path| json!({ "points": path.points, "closed": path.closed }))
+        .collect();
+    let bounds = geom::bounds(&object.paths, object.transform).map(|b| [b.x0, b.y0, b.x1, b.y1]);
+    json!({
+        "id": object.id.0,
+        "layer": object.layer.0,
+        "transform": object.transform.as_coeffs(),
+        "bounds": bounds,
+        "paths": paths,
+    })
+}
+
+const CANCELLED: &str = "cancelled";
+
+impl Session {
+    pub fn document(&self) -> &Document {
+        self.editor.document()
+    }
+
+    /// Grows with every change, also across projects.
+    pub fn revision(&self) -> u64 {
+        self.offset + self.editor.revision()
+    }
+
+    pub fn is_dirty(&self) -> bool {
+        self.editor.revision() != self.saved
+    }
+
+    /// What changed since `before`, or everything when there is no `before` (a new or opened
+    /// project). `created` are the objects that the command made, for the UI to select them.
+    fn change(&self, before: Option<&Document>, created: &[ObjectId]) -> Value {
+        let document = self.document();
+        let (changed, removed): (Vec<Value>, Vec<u64>) = match before {
+            None => (
+                document.objects.iter().map(object_view).collect(),
+                Vec::new(),
+            ),
+            Some(before) => {
+                let old: HashMap<ObjectId, &Object> =
+                    before.objects.iter().map(|o| (o.id, o)).collect();
+                let changed = document
+                    .objects
+                    .iter()
+                    .filter(|object| old.get(&object.id) != Some(object))
+                    .map(object_view)
+                    .collect();
+                let removed = before
+                    .objects
+                    .iter()
+                    .filter(|object| document.object(object.id).is_none())
+                    .map(|object| object.id.0)
+                    .collect();
+                (changed, removed)
+            }
+        };
+        json!({
+            "reset": before.is_none(),
+            "revision": self.revision(),
+            "dirty": self.is_dirty(),
+            "path": self.path,
+            "can_undo": self.editor.can_undo(),
+            "can_redo": self.editor.can_redo(),
+            "layers": document.layers.iter().map(layer_view).collect::<Vec<_>>(),
+            "order": document.objects.iter().map(|o| o.id.0).collect::<Vec<_>>(),
+            "changed": changed,
+            "removed": removed,
+            "created": created.iter().map(|id| id.0).collect::<Vec<_>>(),
+        })
+    }
+
+    /// Carries out a command as one step of undo and says what changed.
+    fn apply(&mut self, command: Command, created: &[ObjectId]) -> Result<Value, String> {
+        let before = self.document().clone();
+        self.editor.apply(command).map_err(|e| e.to_string())?;
+        Ok(self.change(Some(&before), created))
+    }
+
+    /// Starts again with a document, keeping the revision growing.
+    fn replace(&mut self, document: Document, path: Option<PathBuf>) -> Value {
+        self.offset = self.revision() + 1;
+        self.editor = Editor::new(document);
+        self.saved = self.editor.revision();
+        self.path = path;
+        self.change(None, &[])
+    }
+
+    fn may_throw_away(&self, discard: bool, dialogs: &dyn Dialogs) -> bool {
+        !self.is_dirty() || discard || dialogs.discard_changes()
+    }
+
+    fn layer(&self, id: u64) -> Result<&Layer, String> {
+        self.document()
+            .layer(LayerId(id))
+            .ok_or_else(|| format!("there is no layer {id}"))
+    }
+
+    /// The bytes of the toolpath of the document.
+    pub fn plan(&self) -> Result<Vec<u8>, String> {
+        let toolpath = cam::plan_document(self.document()).map_err(|e| e.to_string())?;
+        toolpath::to_bytes(&toolpath).map_err(|e| e.to_string())
+    }
+
+    /// A core command of the editor, or `None` if the command is not one of them.
+    pub fn handle(
+        &mut self,
+        command: &str,
+        args: Value,
+        dialogs: &dyn Dialogs,
+    ) -> Option<Result<Value, String>> {
+        let result = match command {
+            "doc.state" => Ok(self.change(None, &[])),
+            "doc.undo" => {
+                let before = self.document().clone();
+                self.editor.undo();
+                Ok(self.change(Some(&before), &[]))
+            }
+            "doc.redo" => {
+                let before = self.document().clone();
+                self.editor.redo();
+                Ok(self.change(Some(&before), &[]))
+            }
+            "doc.import_svg" => (|| {
+                let svg = args
+                    .get("svg")
+                    .and_then(Value::as_str)
+                    .ok_or("bad arguments: svg is missing")?;
+                let command = doc::import_svg(&mut self.editor, svg).map_err(|e| e.to_string())?;
+                let created = created_by(&command);
+                self.apply(command, &created)
+            })(),
+            "doc.transform" => parse::<TransformArgs>(args).and_then(|a| {
+                self.apply(
+                    Command::Transform {
+                        ids: object_ids(a.ids),
+                        by: Affine::new(a.matrix),
+                    },
+                    &[],
+                )
+            }),
+            "doc.remove" => {
+                parse::<Ids>(args).and_then(|a| self.apply(Command::Remove(object_ids(a.ids)), &[]))
+            }
+            "doc.duplicate" => parse::<Ids>(args).and_then(|a| self.duplicate(a.ids)),
+            "doc.move_to_layer" => parse::<MoveToLayerArgs>(args).and_then(|a| {
+                let moves = a
+                    .ids
+                    .into_iter()
+                    .map(|id| (ObjectId(id), LayerId(a.layer)))
+                    .collect();
+                self.apply(Command::SetObjectLayers(moves), &[])
+            }),
+            "doc.add_layer" => parse::<AddLayerArgs>(args).and_then(|a| {
+                let id = self.editor.new_layer_id();
+                let index = self.document().layers.len();
+                let layer = Layer {
+                    id,
+                    name: a.name,
+                    color: doc::palette_colour(index),
+                    cut: Cut::default(),
+                };
+                self.apply(Command::InsertLayer(index, layer), &[])
+            }),
+            "doc.update_layer" => parse::<UpdateLayerArgs>(args).and_then(|a| {
+                let mut layer = self.layer(a.id)?.clone();
+                if let Some(name) = a.name {
+                    layer.name = name;
+                }
+                if let Some(colour) = a.color {
+                    layer.color = project::colour(&colour).map_err(|e| e.to_string())?;
+                }
+                if let Some(cut) = a.cut {
+                    layer.cut = Cut {
+                        enabled: cut.enabled,
+                        power_percent: cut.power_percent,
+                        feed: cut.feed,
+                        passes: cut.passes,
+                    };
+                }
+                self.apply(Command::UpdateLayer(layer), &[])
+            }),
+            "doc.remove_layer" => parse::<LayerArgs>(args)
+                .and_then(|a| self.apply(Command::RemoveLayer(LayerId(a.id)), &[])),
+            "doc.move_layer" => parse::<MoveLayerArgs>(args).and_then(|a| {
+                self.apply(
+                    Command::MoveLayer {
+                        id: LayerId(a.id),
+                        to: a.to,
+                    },
+                    &[],
+                )
+            }),
+            "doc.add_shape" => parse::<ShapeArgs>(args).and_then(|a| self.add_shape(a)),
+            "doc.align" => parse::<AlignArgs>(args).and_then(|a| {
+                let how = match a.how {
+                    AlignArg::Left => Align::Left,
+                    AlignArg::Centerx => Align::CenterX,
+                    AlignArg::Right => Align::Right,
+                    AlignArg::Top => Align::Top,
+                    AlignArg::Centery => Align::CenterY,
+                    AlignArg::Bottom => Align::Bottom,
+                };
+                let command = doc::align(self.document(), &object_ids(a.ids), how)
+                    .map_err(|e| e.to_string())?;
+                self.apply(command, &[])
+            }),
+            "doc.distribute" => parse::<DistributeArgs>(args).and_then(|a| {
+                let axis = match a.axis {
+                    AxisArg::Horizontal => Axis::Horizontal,
+                    AxisArg::Vertical => Axis::Vertical,
+                };
+                let command = doc::distribute(self.document(), &object_ids(a.ids), axis)
+                    .map_err(|e| e.to_string())?;
+                self.apply(command, &[])
+            }),
+            "doc.pick" => parse::<PickArgs>(args).map(|a| {
+                json!(
+                    doc::pick(self.document(), doc::Point::new(a.x, a.y), a.tolerance)
+                        .map(|id| id.0)
+                )
+            }),
+            "doc.pick_inside" => parse::<PickInsideArgs>(args).map(|a| {
+                let ids = doc::pick_inside(self.document(), doc::Rect::new(a.x0, a.y0, a.x1, a.y1));
+                json!(ids.iter().map(|id| id.0).collect::<Vec<_>>())
+            }),
+            "project.new" => parse::<FileArgs>(args).map(|a| {
+                if !self.may_throw_away(a.discard, dialogs) {
+                    return json!({ CANCELLED: true });
+                }
+                self.replace(Document::default(), None)
+            }),
+            "project.open" => parse::<FileArgs>(args).and_then(|a| self.open(a, dialogs)),
+            "project.save" => parse::<FileArgs>(args).and_then(|a| {
+                let path = a
+                    .path
+                    .or_else(|| self.path.clone())
+                    .or_else(|| dialogs.save_path(None));
+                self.save(path)
+            }),
+            "project.save_as" => parse::<FileArgs>(args).and_then(|a| {
+                let path = a.path.or_else(|| dialogs.save_path(self.path.as_deref()));
+                self.save(path)
+            }),
+            _ => return None,
+        };
+        Some(result)
+    }
+
+    fn duplicate(&mut self, ids: Vec<u64>) -> Result<Value, String> {
+        let mut copies = Vec::new();
+        for id in object_ids(ids) {
+            let object = self
+                .document()
+                .object(id)
+                .ok_or_else(|| format!("there is no object {}", id.0))?
+                .clone();
+            copies.push(Object {
+                id: self.editor.new_object_id(),
+                ..object
+            });
+        }
+        let len = self.document().objects.len();
+        let created: Vec<ObjectId> = copies.iter().map(|o| o.id).collect();
+        let items = copies
+            .into_iter()
+            .enumerate()
+            .map(|(k, o)| (len + k, o))
+            .collect();
+        self.apply(Command::Insert(items), &created)
+    }
+
+    fn add_shape(&mut self, args: ShapeArgs) -> Result<Value, String> {
+        self.layer(args.layer)?;
+        let path = match args.shape {
+            ShapeKind::Rectangle => geom::shapes::rectangle(args.width, args.height),
+            ShapeKind::Ellipse => geom::shapes::ellipse(args.width, args.height),
+            ShapeKind::Line => geom::shapes::line(args.width, args.height),
+        };
+        let id = self.editor.new_object_id();
+        let object = Object {
+            id,
+            layer: LayerId(args.layer),
+            paths: vec![path],
+            transform: Affine::translate((args.x, args.y)),
+        };
+        let len = self.document().objects.len();
+        self.apply(Command::Insert(vec![(len, object)]), &[id])
+    }
+
+    fn open(&mut self, args: FileArgs, dialogs: &dyn Dialogs) -> Result<Value, String> {
+        if !self.may_throw_away(args.discard, dialogs) {
+            return Ok(json!({ CANCELLED: true }));
+        }
+        let Some(path) = args.path.or_else(|| dialogs.open_path()) else {
+            return Ok(json!({ CANCELLED: true }));
+        };
+        let text =
+            std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let document = project::load(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(self.replace(document, Some(path)))
+    }
+
+    fn save(&mut self, path: Option<PathBuf>) -> Result<Value, String> {
+        let Some(path) = path else {
+            return Ok(json!({ CANCELLED: true }));
+        };
+        // Written next to it first and then renamed, so that a failure never leaves half a file.
+        let partial = path.with_extension("vojeto.partial");
+        std::fs::write(&partial, project::save(self.document()))
+            .and_then(|()| std::fs::rename(&partial, &path))
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        self.path = Some(path);
+        self.saved = self.editor.revision();
+        Ok(self.change(Some(&self.document().clone()), &[]))
+    }
+}
+
+/// The objects that a command inserts.
+fn created_by(command: &Command) -> Vec<ObjectId> {
+    match command {
+        Command::Insert(items) => items.iter().map(|(_, o)| o.id).collect(),
+        Command::Batch(commands) => commands.iter().flat_map(created_by).collect(),
+        _ => Vec::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::{Cell, RefCell};
+
+    /// Answers as it is told and remembers what it was asked.
+    #[derive(Default)]
+    struct FakeDialogs {
+        open: RefCell<Option<PathBuf>>,
+        save: RefCell<Option<PathBuf>>,
+        discard: Cell<bool>,
+        asked: RefCell<Vec<&'static str>>,
+    }
+
+    impl Dialogs for FakeDialogs {
+        fn open_path(&self) -> Option<PathBuf> {
+            self.asked.borrow_mut().push("open");
+            self.open.borrow().clone()
+        }
+        fn save_path(&self, _: Option<&Path>) -> Option<PathBuf> {
+            self.asked.borrow_mut().push("save");
+            self.save.borrow().clone()
+        }
+        fn discard_changes(&self) -> bool {
+            self.asked.borrow_mut().push("discard");
+            self.discard.get()
+        }
+    }
+
+    const SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100">
+        <g id="cut"><path d="M 0 0 H 10 V 10 H 0 Z"/></g><g id="mark"><path d="M 0 20 H 30"/></g></svg>"#;
+
+    fn run(session: &mut Session, dialogs: &FakeDialogs, command: &str, args: Value) -> Value {
+        session
+            .handle(command, args, dialogs)
+            .expect("a command of the editor")
+            .unwrap_or_else(|e| panic!("{command}: {e}"))
+    }
+
+    fn imported() -> (Session, FakeDialogs) {
+        let mut session = Session::default();
+        let dialogs = FakeDialogs::default();
+        run(
+            &mut session,
+            &dialogs,
+            "doc.import_svg",
+            json!({ "svg": SVG }),
+        );
+        (session, dialogs)
+    }
+
+    fn temp(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("vojeto-session-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.join("project.vojeto")
+    }
+
+    fn ids(value: &Value, key: &str) -> Vec<u64> {
+        value[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_u64().unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn an_import_says_what_it_made_and_the_ui_gets_the_layers_and_objects() {
+        let mut session = Session::default();
+        let dialogs = FakeDialogs::default();
+
+        let change = run(
+            &mut session,
+            &dialogs,
+            "doc.import_svg",
+            json!({ "svg": SVG }),
+        );
+
+        assert_eq!(change["reset"], false);
+        assert_eq!(change["layers"].as_array().unwrap().len(), 2);
+        assert_eq!(change["layers"][0]["name"], "cut");
+        assert_eq!(change["layers"][0]["color"], "#1f77b4");
+        assert_eq!(change["layers"][0]["cut"]["enabled"], false);
+        assert_eq!(change["changed"].as_array().unwrap().len(), 2);
+        assert_eq!(ids(&change, "created"), ids(&change, "order"));
+        let square = &change["changed"][0];
+        assert_eq!(square["paths"][0]["closed"], true);
+        assert_eq!(square["transform"], json!([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]));
+        assert!(change["dirty"].as_bool().unwrap());
+        assert!(change["can_undo"].as_bool().unwrap());
+    }
+
+    #[test]
+    fn a_change_holds_only_the_objects_that_changed_and_those_that_went() {
+        let (mut session, dialogs) = imported();
+        let [square, line] = session
+            .document()
+            .objects
+            .iter()
+            .map(|o| o.id.0)
+            .collect::<Vec<_>>()[..]
+        else {
+            panic!()
+        };
+
+        let moved = run(
+            &mut session,
+            &dialogs,
+            "doc.transform",
+            json!({ "ids": [square], "matrix": [1, 0, 0, 1, 5, 0] }),
+        );
+        assert_eq!(moved["changed"].as_array().unwrap().len(), 1);
+        assert_eq!(moved["changed"][0]["id"], square);
+        assert_eq!(
+            moved["changed"][0]["bounds"][0].as_f64().unwrap().round(),
+            5.0
+        );
+
+        let removed = run(
+            &mut session,
+            &dialogs,
+            "doc.remove",
+            json!({ "ids": [line] }),
+        );
+        assert_eq!(ids(&removed, "removed"), [line]);
+        assert!(removed["changed"].as_array().unwrap().is_empty());
+        assert_eq!(ids(&removed, "order"), [square]);
+    }
+
+    #[test]
+    fn undo_and_redo_say_what_they_changed() {
+        let (mut session, dialogs) = imported();
+        let square = session.document().objects[0].id.0;
+        run(
+            &mut session,
+            &dialogs,
+            "doc.transform",
+            json!({ "ids": [square], "matrix": [2, 0, 0, 2, 0, 0] }),
+        );
+
+        let undone = run(&mut session, &dialogs, "doc.undo", Value::Null);
+        assert_eq!(
+            undone["changed"][0]["transform"],
+            json!([1.0, 0.0, 0.0, 1.0, 0.0, 0.0])
+        );
+        assert_eq!(undone["can_redo"], true);
+
+        let redone = run(&mut session, &dialogs, "doc.redo", Value::Null);
+        assert_eq!(
+            redone["changed"][0]["transform"],
+            json!([2.0, 0.0, 0.0, 2.0, 0.0, 0.0])
+        );
+    }
+
+    #[test]
+    fn layers_are_added_updated_moved_and_removed() {
+        let (mut session, dialogs) = imported();
+        let cut = session.document().layers[0].id.0;
+
+        let added = run(
+            &mut session,
+            &dialogs,
+            "doc.add_layer",
+            json!({ "name": "engrave" }),
+        );
+        assert_eq!(added["layers"][2]["name"], "engrave");
+        assert_eq!(added["layers"][2]["color"], "#2ca02c");
+
+        let cut_on = json!({ "enabled": true, "power_percent": 80, "feed": 300, "passes": 2 });
+        let updated = run(
+            &mut session,
+            &dialogs,
+            "doc.update_layer",
+            json!({ "id": cut, "name": "outline", "cut": cut_on }),
+        );
+        assert_eq!(updated["layers"][0]["name"], "outline");
+        assert_eq!(updated["layers"][0]["cut"]["passes"], 2);
+        assert_eq!(
+            updated["layers"][0]["color"], "#1f77b4",
+            "what is not given stays"
+        );
+
+        let moved = run(
+            &mut session,
+            &dialogs,
+            "doc.move_layer",
+            json!({ "id": cut, "to": 2 }),
+        );
+        assert_eq!(moved["layers"][2]["name"], "outline");
+
+        let removed = run(
+            &mut session,
+            &dialogs,
+            "doc.remove_layer",
+            json!({ "id": cut }),
+        );
+        assert_eq!(removed["layers"].as_array().unwrap().len(), 2);
+        assert_eq!(
+            removed["removed"].as_array().unwrap().len(),
+            1,
+            "its object went with it"
+        );
+    }
+
+    #[test]
+    fn objects_are_moved_to_a_layer_duplicated_and_shapes_are_added() {
+        let (mut session, dialogs) = imported();
+        let square = session.document().objects[0].id.0;
+        let mark = session.document().layers[1].id.0;
+
+        let moved = run(
+            &mut session,
+            &dialogs,
+            "doc.move_to_layer",
+            json!({ "ids": [square], "layer": mark }),
+        );
+        assert_eq!(moved["changed"][0]["layer"], mark);
+
+        let copied = run(
+            &mut session,
+            &dialogs,
+            "doc.duplicate",
+            json!({ "ids": [square] }),
+        );
+        let copy = ids(&copied, "created");
+        assert_eq!(copy.len(), 1);
+        assert_ne!(copy[0], square);
+
+        let shape = json!({ "shape": "ellipse", "layer": mark, "x": 50, "y": 60, "width": 20, "height": 10 });
+        let added = run(&mut session, &dialogs, "doc.add_shape", shape);
+        let bounds = added["changed"][0]["bounds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_f64().unwrap())
+            .collect::<Vec<_>>();
+        assert!(
+            (bounds[0] - 50.0).abs() < 1e-3 && (bounds[3] - 70.0).abs() < 1e-3,
+            "{bounds:?}"
+        );
+        assert_eq!(ids(&added, "created").len(), 1);
+
+        let bad =
+            json!({ "shape": "star", "layer": mark, "x": 0, "y": 0, "width": 1, "height": 1 });
+        assert!(
+            session
+                .handle("doc.add_shape", bad, &dialogs)
+                .unwrap()
+                .unwrap_err()
+                .contains("bad arguments")
+        );
+    }
+
+    #[test]
+    fn align_distribute_and_pick_work_through_the_commands() {
+        let (mut session, dialogs) = imported();
+        let all: Vec<u64> = session.document().objects.iter().map(|o| o.id.0).collect();
+
+        let aligned = run(
+            &mut session,
+            &dialogs,
+            "doc.align",
+            json!({ "ids": all, "how": "right" }),
+        );
+        assert_eq!(
+            aligned["changed"].as_array().unwrap().len(),
+            1,
+            "only the square moves to the right edge of the line"
+        );
+        assert!(
+            session
+                .handle(
+                    "doc.distribute",
+                    json!({ "ids": all, "axis": "vertical" }),
+                    &dialogs
+                )
+                .unwrap()
+                .is_ok()
+        );
+
+        let line = all[1];
+        assert_eq!(
+            run(
+                &mut session,
+                &dialogs,
+                "doc.pick",
+                json!({ "x": 15, "y": 20.1, "tolerance": 0.5 })
+            ),
+            json!(line)
+        );
+        assert_eq!(
+            run(
+                &mut session,
+                &dialogs,
+                "doc.pick",
+                json!({ "x": 90, "y": 90, "tolerance": 0.5 })
+            ),
+            Value::Null
+        );
+        let inside = run(
+            &mut session,
+            &dialogs,
+            "doc.pick_inside",
+            json!({ "x0": -1, "y0": 15, "x1": 31, "y1": 25 }),
+        );
+        assert_eq!(inside, json!([line]));
+    }
+
+    #[test]
+    fn a_command_that_cannot_be_done_is_an_error_and_changes_nothing() {
+        let (mut session, dialogs) = imported();
+        let before = session.document().clone();
+        let revision = session.revision();
+
+        for (command, args) in [
+            ("doc.remove", json!({ "ids": [999] })),
+            (
+                "doc.transform",
+                json!({ "ids": [999], "matrix": [1, 0, 0, 1, 0, 0] }),
+            ),
+            ("doc.update_layer", json!({ "id": 999 })),
+            (
+                "doc.update_layer",
+                json!({ "id": before.layers[0].id.0, "color": "red" }),
+            ),
+            ("doc.import_svg", json!({ "svg": "not svg" })),
+            ("doc.transform", json!({ "ids": "all" })),
+        ] {
+            assert!(
+                session.handle(command, args, &dialogs).unwrap().is_err(),
+                "{command}"
+            );
+        }
+        assert_eq!(session.document(), &before);
+        assert_eq!(session.revision(), revision);
+        assert!(
+            session
+                .handle("nothing.here", Value::Null, &dialogs)
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn a_project_is_saved_and_opened_again_and_is_then_not_dirty() {
+        let (mut session, dialogs) = imported();
+        let path = temp("save");
+
+        let saved = run(
+            &mut session,
+            &dialogs,
+            "project.save_as",
+            json!({ "path": path }),
+        );
+        assert_eq!(saved["dirty"], false);
+        assert_eq!(saved["path"], json!(path));
+        assert!(
+            dialogs.asked.borrow().is_empty(),
+            "with a path nothing is asked"
+        );
+        let document = session.document().clone();
+
+        let mut other = Session::default();
+        let opened = run(
+            &mut other,
+            &dialogs,
+            "project.open",
+            json!({ "path": path }),
+        );
+
+        assert_eq!(opened["reset"], true);
+        assert_eq!(opened["dirty"], false);
+        assert_eq!(other.document(), &document);
+        assert!(
+            !path.with_extension("vojeto.partial").exists(),
+            "nothing is left beside it"
+        );
+    }
+
+    #[test]
+    fn save_asks_where_only_the_first_time() {
+        let (mut session, dialogs) = imported();
+        let path = temp("ask");
+        *dialogs.save.borrow_mut() = Some(path.clone());
+
+        run(&mut session, &dialogs, "project.save", Value::Null);
+        let square = session.document().objects[0].id.0;
+        run(
+            &mut session,
+            &dialogs,
+            "doc.transform",
+            json!({ "ids": [square], "matrix": [1, 0, 0, 1, 1, 1] }),
+        );
+        run(&mut session, &dialogs, "project.save", Value::Null);
+
+        assert_eq!(*dialogs.asked.borrow(), ["save"]);
+        assert_eq!(
+            project::load(&std::fs::read_to_string(&path).unwrap()).unwrap(),
+            *session.document()
+        );
+    }
+
+    #[test]
+    fn work_that_is_not_saved_is_not_thrown_away_unless_the_user_says_so() {
+        let (mut session, dialogs) = imported();
+        let document = session.document().clone();
+        dialogs.discard.set(false);
+
+        assert_eq!(
+            run(&mut session, &dialogs, "project.new", Value::Null),
+            json!({ "cancelled": true })
+        );
+        assert_eq!(
+            run(&mut session, &dialogs, "project.open", Value::Null),
+            json!({ "cancelled": true })
+        );
+        assert_eq!(session.document(), &document);
+        assert_eq!(
+            *dialogs.asked.borrow(),
+            ["discard", "discard"],
+            "the file dialog is not even opened"
+        );
+
+        dialogs.discard.set(true);
+        let fresh = run(&mut session, &dialogs, "project.new", Value::Null);
+        assert_eq!(fresh["reset"], true);
+        assert!(session.document().objects.is_empty());
+    }
+
+    #[test]
+    fn a_clean_project_is_left_without_a_question_and_discard_skips_it() {
+        let mut session = Session::default();
+        let dialogs = FakeDialogs::default();
+        run(&mut session, &dialogs, "project.new", Value::Null);
+        assert!(dialogs.asked.borrow().is_empty());
+
+        run(
+            &mut session,
+            &dialogs,
+            "doc.import_svg",
+            json!({ "svg": SVG }),
+        );
+        run(
+            &mut session,
+            &dialogs,
+            "project.new",
+            json!({ "discard": true }),
+        );
+        assert!(dialogs.asked.borrow().is_empty());
+    }
+
+    #[test]
+    fn a_cancelled_dialog_changes_nothing() {
+        let (mut session, dialogs) = imported();
+        dialogs.discard.set(true);
+
+        assert_eq!(
+            run(&mut session, &dialogs, "project.save", Value::Null),
+            json!({ "cancelled": true })
+        );
+        assert_eq!(
+            run(&mut session, &dialogs, "project.open", Value::Null),
+            json!({ "cancelled": true })
+        );
+        assert!(session.is_dirty());
+    }
+
+    #[test]
+    fn a_damaged_project_is_an_error_and_the_open_one_stays() {
+        let (mut session, dialogs) = imported();
+        let path = temp("damaged");
+        std::fs::write(&path, "{ not a project").unwrap();
+        let document = session.document().clone();
+
+        let error = session
+            .handle(
+                "project.open",
+                json!({ "path": path, "discard": true }),
+                &dialogs,
+            )
+            .unwrap()
+            .unwrap_err();
+
+        assert!(error.contains("not a project"), "{error}");
+        assert_eq!(session.document(), &document);
+    }
+
+    #[test]
+    fn the_revision_keeps_growing_when_another_project_is_opened() {
+        let (mut session, dialogs) = imported();
+        let before = session.revision();
+
+        let fresh = run(
+            &mut session,
+            &dialogs,
+            "project.new",
+            json!({ "discard": true }),
+        );
+
+        assert!(fresh["revision"].as_u64().unwrap() > before);
+    }
+
+    #[test]
+    fn the_plan_is_the_toolpath_of_the_document() {
+        let (mut session, dialogs) = imported();
+        let cut = session.document().layers[0].id.0;
+        let on = json!({ "enabled": true, "power_percent": 50, "feed": 600, "passes": 1 });
+        run(
+            &mut session,
+            &dialogs,
+            "doc.update_layer",
+            json!({ "id": cut, "cut": on }),
+        );
+
+        let bytes = session.plan().unwrap();
+
+        assert_eq!(
+            toolpath::from_bytes(&bytes).unwrap(),
+            cam::plan_document(session.document()).unwrap()
+        );
+        assert!(!toolpath::from_bytes(&bytes).unwrap().ops.is_empty());
+    }
+}

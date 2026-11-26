@@ -3,25 +3,44 @@
   import LayersPanel from "./components/LayersPanel.svelte";
   import MachinePanel from "./components/MachinePanel.svelte";
   import Preview from "./components/Preview.svelte";
-  import { notice, openSvg, serverUp } from "./lib/app";
+  import {
+    document, importSvg, newProject, notice, openProject, redo, saveProject, saveProjectAs, sendDialogTexts, serverUp,
+    undo,
+  } from "./lib/app";
   import { locale, t } from "./lib/i18n";
   import { connectToServer } from "./lib/startup";
 
   async function chosen(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
-    if (file !== undefined) await openSvg(await file.text(), file.name);
+    if (file !== undefined) await importSvg(await file.text());
     input.value = "";
   }
+
+  // The dialogs of the core speak the language of the UI.
+  $effect(() => {
+    void sendDialogTexts($t);
+  });
+
+  const name = $derived($document?.path?.split(/[\\/]/).at(-1) ?? $t("New project"));
 </script>
 
 <main>
   <header>
     <h1>Vojeto</h1>
+    <span class="name" data-test="title" data-dirty={String($document?.dirty ?? false)}>
+      {name}{$document?.dirty ? " *" : ""}
+    </span>
+    <button data-test="new" onclick={() => newProject()}>{$t("New")}</button>
+    <button data-test="open" onclick={() => openProject()}>{$t("Open")}</button>
+    <button data-test="save" onclick={() => saveProject()}>{$t("Save")}</button>
+    <button data-test="save-as" onclick={() => saveProjectAs()}>{$t("Save as")}</button>
     <label class="open">
-      {$t("Open SVG")}
+      {$t("Import SVG")}
       <input type="file" accept=".svg,image/svg+xml" data-test="file" onchange={chosen} />
     </label>
+    <button data-test="undo" onclick={() => undo()} disabled={!$document?.canUndo}>{$t("Undo")}</button>
+    <button data-test="redo" onclick={() => redo()} disabled={!$document?.canRedo}>{$t("Redo")}</button>
     <span class="spacer"></span>
     {$t("Language")}:
     <button onclick={() => locale.set("en")}>EN</button>
@@ -66,8 +85,12 @@
     gap: 0.5rem;
   }
   h1 {
-    margin: 0 1rem 0 0;
+    margin: 0 0.5rem 0 0;
     font-size: 1.3rem;
+  }
+  .name {
+    margin-right: 0.75rem;
+    color: #444;
   }
   .open {
     padding: 0.25rem 0.75rem;

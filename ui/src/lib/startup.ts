@@ -1,5 +1,5 @@
 // Connects the application to the server that the desktop shell has started.
-import { attach, notice, refreshPorts } from "./app";
+import { attach, loadDocument, notice, refreshPorts } from "./app";
 import { call } from "./core";
 import { connectServer, type Server } from "./server";
 
@@ -7,6 +7,7 @@ import { connectServer, type Server } from "./server";
 export async function connectToServer(
   open: (url: string) => Promise<Server> = connectServer,
 ): Promise<void> {
+  await loadDocument();
   try {
     attach(await open(await call<string>("server.address")));
     await refreshPorts();

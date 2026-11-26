@@ -130,10 +130,7 @@ pub fn save(document: &Document) -> String {
             .map(|layer| LayerFile {
                 id: layer.id.0,
                 name: layer.name.clone(),
-                color: format!(
-                    "#{:02x}{:02x}{:02x}",
-                    layer.color[0], layer.color[1], layer.color[2]
-                ),
+                color: colour_text(layer.color),
                 cut: CutFile {
                     enabled: layer.cut.enabled,
                     power_percent: layer.cut.power_percent,
@@ -158,7 +155,13 @@ pub fn save(document: &Document) -> String {
     text
 }
 
-fn colour(text: &str) -> Result<[u8; 3], ProjectError> {
+/// `#rrggbb`, as the file and the UI write a colour.
+pub fn colour_text(colour: [u8; 3]) -> String {
+    format!("#{:02x}{:02x}{:02x}", colour[0], colour[1], colour[2])
+}
+
+/// The colour of `#rrggbb`.
+pub fn colour(text: &str) -> Result<[u8; 3], ProjectError> {
     let bad = || ProjectError::BadColour(text.to_string());
     let hex = text
         .strip_prefix('#')

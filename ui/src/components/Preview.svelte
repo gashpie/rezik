@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { drawing, settings } from "../lib/app";
+  import { document } from "../lib/app";
+  import { objectsInOrder } from "../lib/document";
   import { t } from "../lib/i18n";
   import { buildPaths, draw, drawingBounds, fit, pan, zoomAt, type View } from "../lib/preview";
 
@@ -10,18 +11,20 @@
   let view = $state<View>({ scale: 1, x: 0, y: 0 });
   let drag: { x: number; y: number } | null = null;
 
-  /** One `Path2D` per layer, made again only for a new drawing. */
-  const paths = $derived($drawing === null ? [] : buildPaths($drawing.layers, () => new Path2D()));
+  const objects = $derived($document === null ? [] : objectsInOrder($document));
+  const empty = $derived(objects.length === 0);
+  /** One `Path2D` per layer, made again when the document changes. */
+  const paths = $derived($document === null ? [] : buildPaths($document.layers, objects, () => new Path2D()));
 
   function fitView() {
-    if ($drawing !== null && size.width > 0) view = fit(drawingBounds($drawing.layers), size);
+    if (size.width > 0) view = fit(drawingBounds(objects), size);
   }
 
-  // A new drawing, or the first size of the window: show all of it.
+  // The first objects, or the first size of the window: show all of it.
   $effect(() => {
-    const open = $drawing;
+    const something = !empty;
     const ready = size.width > 0;
-    if (open !== null && ready) untrack(fitView);
+    if (something && ready) untrack(fitView);
   });
 
   $effect(() => {
@@ -42,11 +45,11 @@
   });
 
   $effect(() => {
-    if (canvas === undefined || $drawing === null) return;
+    if (canvas === undefined || $document === null) return;
     const ctx = canvas.getContext("2d");
     if (ctx === null) return;
     const dpr = window.devicePixelRatio || 1;
-    draw(ctx, $drawing.layers, paths, (id) => $settings[id]?.enabled ?? false, view, {
+    draw(ctx, $document.layers, paths, view, {
       width: size.width,
       height: size.height,
       dpr,
@@ -79,8 +82,8 @@
 </script>
 
 <section class="preview" bind:this={box}>
-  {#if $drawing === null}
-    <p class="empty">{$t("Open an SVG file to start.")}</p>
+  {#if empty}
+    <p class="empty">{$t("Import an SVG file to start.")}</p>
   {:else}
     <canvas
       bind:this={canvas}

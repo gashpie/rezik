@@ -125,11 +125,17 @@ Names are working names.
   the loopback address and tells the UI where it is (`server.address`). The configuration is
   `VOJETO_CONFIG` or `vojeto.toml` in the configuration folder of the application, and a file
   with a mistake stops the application, because a calibration that is ignored cuts the wrong
-  size. In a test mode (`VOJETO_MODE`) the machine is always a fake one. The core commands
-  `svg.import` (the drawing by layers in mm) and `cam.plan` (the bytes of a toolpath, which
-  come through `core_call_bytes` as they are, not as JSON) are all that the UI needs from the
-  core; the rest it asks of the server over the protocol. `ui/src/lib/server.ts` is the only
-  place that opens a WebSocket, and a test guards it.
+  size. In a test mode (`VOJETO_MODE`) the machine is always a fake one. `ui/src/lib/server.ts` is
+  the only place that opens a WebSocket, and a test guards it.
+- **The editor lives in the shell** (`ui/src-tauri/src/session.rs`, milestone 3): one open project,
+  its history, its path and whether it is saved. The UI changes it only with the core commands
+  `doc.*` and `project.*`, and every answer is what changed (the objects that changed or went, the
+  layers, the revision), so the UI never holds the document. `cam.plan` gives the bytes of the
+  toolpath of the document through `core_call_bytes`. The revision grows with every change, an undo
+  too, and also across projects, and it says whether the job at the server is the one on the screen.
+  The file dialogs and the question about work that is not saved are opened by the core
+  (`tauri-plugin-dialog`), in the language that the UI gives with `app.texts`; a test mode answers
+  them with a file of its own. Closing the window with unsaved work asks first.
 - **Graphics on Linux:** with an NVIDIA card WebKitGTK cannot make its DMA-BUF buffers and the window
   stays empty, so the application sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` when it finds an NVIDIA display
   controller in `/sys/bus/pci/devices` and the variable is not set (found on the laser computer).
@@ -210,6 +216,10 @@ GPL are the two already known, `unescaper` (`MIT OR GPL-3.0-only`) and `r-efi`
 
 The shell with the server inside (`cargo metadata` of `ui/src-tauri`, 2026-11-18, 480
 packages): again only `unescaper` and `r-efi`, used under MIT, and no other GPL package.
+
+Milestone 3, P4 (2026-11-26): `tauri-plugin-dialog` 2.8.4 (Apache-2.0 OR MIT), approved by the
+maintainer, brings `rfd`, `tauri-plugin`, `tauri-plugin-fs` and another `tauri-utils`, all MIT or
+Apache-2.0. Still no GPL package beyond `unescaper` and `r-efi`, used under MIT.
 
 The licences of the client (`ui/package-lock.json` and `cargo metadata` of
 `ui/src-tauri`, 2026-11-17) were checked: no GPL package. `r-efi` is

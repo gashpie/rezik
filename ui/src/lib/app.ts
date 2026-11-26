@@ -5,17 +5,10 @@
 import { derived, get, writable } from "svelte/store";
 import { callBytes, call } from "./core";
 import { controls, type Controls } from "./controls";
-import { DEFAULT_SETTING, cutIsPossible, jobKey, operationsOf, type LayerSetting } from "./layers";
-import type { DrawingLayer } from "./preview";
+import { applyChange, isCancelled, type Cancelled, type Change, type Cut, type DocumentState } from "./document";
+import { cutIsPossible } from "./layers";
 import type { Snapshot } from "./protocol";
 import type { Server } from "./server";
-
-export interface Drawing {
-  name: string;
-  /** The text of the SVG, which `cam.plan` reads again. */
-  svg: string;
-  layers: DrawingLayer[];
-}
 
 const DISCONNECTED: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" } };
 const NO_CONTROLS: Controls = {
@@ -29,8 +22,8 @@ const NO_CONTROLS: Controls = {
   canUnlock: false,
 };
 
-export const drawing = writable<Drawing | null>(null);
-export const settings = writable<Record<string, LayerSetting>>({});
+/** The document as the core last showed it, or null before the first answer. */
+export const document = writable<DocumentState | null>(null);
 export const snapshot = writable<Snapshot>(DISCONNECTED);
 export const ports = writable<string[]>([]);
 export const selectedPort = writable("");
@@ -38,23 +31,18 @@ export const selectedPort = writable("");
 export const notice = writable<string | null>(null);
 /** The link to the server is alive. */
 export const serverUp = writable(false);
-/** The key of the job that the server holds, see `jobKey`. */
-const sentKey = writable<string | null>(null);
+/** The revision of the document whose job the server holds. */
+const sentRevision = writable<number | null>(null);
 /** The user was asked whether to start, and has not answered yet. */
 export const confirming = writable(false);
 
-const layerIds = derived(drawing, ($drawing) => $drawing?.layers.map((layer) => layer.id) ?? []);
+export const cutPossible = derived(document, ($document) => cutIsPossible($document));
 
-export const cutPossible = derived([layerIds, settings], ([$ids, $settings]) => cutIsPossible($ids, $settings));
-
-/** The job at the server is the one of the drawing and settings that are on the screen. */
+/** The job at the server is the one of the document on the screen: any change of it, also an undo, makes a new revision. */
 export const prepared = derived(
-  [drawing, layerIds, settings, sentKey, snapshot],
-  ([$drawing, $ids, $settings, $sent, $snapshot]) =>
-    $drawing !== null &&
-    $sent !== null &&
-    $snapshot.job.type !== "None" &&
-    jobKey($drawing.svg, operationsOf($ids, $settings)) === $sent,
+  [document, sentRevision, snapshot],
+  ([$document, $sent, $snapshot]) =>
+    $document !== null && $sent === $document.revision && $snapshot.job.type !== "None",
 );
 
 export const buttons = derived([snapshot, prepared, cutPossible, serverUp], ([$snapshot, $prepared, $cut, $up]) =>
@@ -70,7 +58,7 @@ function messageOf(failure: unknown): string {
 
 /** Starts to follow a server. */
 export function attach(next: Server): void {
-  // The drawing and the settings stay, so that a new connection to the server loses no work.
+  // The document stays, so that a new connection to the server loses no work.
   detach.forEach((stop) => stop());
   server = next;
   snapshot.set(next.state);
@@ -95,48 +83,67 @@ export function reset(): void {
   detach.forEach((stop) => stop());
   detach = [];
   server = null;
-  drawing.set(null);
-  settings.set({});
+  document.set(null);
   snapshot.set(DISCONNECTED);
   ports.set([]);
   selectedPort.set("");
   notice.set(null);
   serverUp.set(false);
-  sentKey.set(null);
+  sentRevision.set(null);
   confirming.set(false);
 }
 
-/** Reads a drawing with the core. The file stays open if it is not an SVG. */
-export async function openSvg(svg: string, name: string): Promise<void> {
+/**
+ * Runs a command of the editor in the core and shows what changed. A cancelled dialog changes
+ * nothing, and a failure is a message for the user. Gives the change, or null.
+ */
+async function edit(command: string, args?: unknown): Promise<Change | null> {
   notice.set(null);
   try {
-    const { layers } = await call<{ layers: DrawingLayer[] }>("svg.import", { svg });
-    drawing.set({ name, svg, layers });
-    settings.set(Object.fromEntries(layers.map((layer) => [layer.id, { ...DEFAULT_SETTING }])));
-    sentKey.set(null);
+    const answer = await call<Change | Cancelled>(command, args);
+    if (isCancelled(answer)) return null;
+    document.update((state) => applyChange(state, answer));
+    // A change of the document, of any kind, makes the question about Start out of date.
     confirming.set(false);
+    return answer;
   } catch (failure) {
     notice.set(messageOf(failure));
+    return null;
   }
 }
 
-export function setLayer(id: string, patch: Partial<LayerSetting>): void {
-  settings.update((all) => ({ ...all, [id]: { ...all[id], ...patch } }));
-  confirming.set(false);
+/** The document that the core has open now, for the start of the application. */
+export const loadDocument = () => edit("doc.state");
+
+/** Adds a drawing to the project, as one step of undo. */
+export const importSvg = (svg: string) => edit("doc.import_svg", { svg });
+
+export const undo = () => edit("doc.undo");
+export const redo = () => edit("doc.redo");
+
+/** The name, the colour and the cut of a layer; what is left out stays. */
+export function updateLayer(id: number, patch: { name?: string; color?: string; cut?: Cut }) {
+  return edit("doc.update_layer", { id, ...patch });
 }
 
-/** Makes the job of the drawing, the plan of the core, and sends it to the server. */
+/** The core asks with a dialog where to and whether to throw away the work that is not saved. */
+export const newProject = () => edit("project.new");
+export const openProject = () => edit("project.open");
+export const saveProject = () => edit("project.save");
+export const saveProjectAs = () => edit("project.save_as");
+
+/** Makes the job of the document, the plan of the core, and sends it to the server. */
 export async function prepareJob(): Promise<void> {
   notice.set(null);
-  const $drawing = get(drawing);
-  if (server === null || $drawing === null || !get(buttons).canPrepare) return;
-  const operations = operationsOf(get(layerIds), get(settings));
+  const $document = get(document);
+  if (server === null || $document === null || !get(buttons).canPrepare) return;
+  const revision = $document.revision;
   try {
-    const bytes = await callBytes("cam.plan", { svg: $drawing.svg, operations });
+    const bytes = await callBytes("cam.plan");
     await server.upload(bytes);
-    sentKey.set(jobKey($drawing.svg, operations));
+    sentRevision.set(revision);
   } catch (failure) {
-    sentKey.set(null);
+    sentRevision.set(null);
     notice.set(messageOf(failure));
   }
 }
@@ -187,3 +194,20 @@ export const pause = () => command("Pause", "canPause");
 export const resume = () => command("Resume", "canResume");
 export const stop = () => command("Stop", "canStop");
 export const unlock = () => command("Unlock", "canUnlock");
+
+/** The English texts of the dialogs that the core opens. */
+const DIALOG_TEXTS = [
+  "Open project",
+  "Save project",
+  "Vojeto project",
+  "The project has changes that are not saved. Throw them away?",
+  "Changes that are not saved",
+  "Throw away",
+  "Cancel",
+] as const;
+
+/** Gives the core the dialog texts in the language of the UI. */
+export async function sendDialogTexts(translate: (text: string) => string): Promise<void> {
+  const texts = Object.fromEntries(DIALOG_TEXTS.map((text) => [text, translate(text)]));
+  await call("app.texts", { texts }).catch(() => {});
+}

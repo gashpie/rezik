@@ -2,6 +2,7 @@ import { get } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as app from "./app";
 import { setTransport } from "./core";
+import type { Change } from "./document";
 import type { ClientMessage, Snapshot } from "./protocol";
 import type { Server } from "./server";
 
@@ -63,30 +64,81 @@ class FakeServer implements Server {
   }
 }
 
-const SVG = "<svg>square</svg>";
-const imported = {
-  layers: [
-    { id: "outline", paths: [{ points: [[5, 5], [15, 5], [15, 15], [5, 15]], closed: true }] },
-    { id: "marks", paths: [{ points: [[1, 1], [2, 2]], closed: false }] },
-  ],
-};
+/** A core with a small document: one layer, and an object on it after an import. */
+class FakeCore {
+  revision = 0;
+  dirty = false;
+  cut = { enabled: false, power_percent: 10, feed: 600, passes: 1 };
+  hasObject = false;
+  calls: { command: string; args: unknown; binary: boolean | undefined }[] = [];
+  /** What the next project command answers: a dialog that the user cancels, or a failure. */
+  cancel = false;
+  fail: string | null = null;
+
+  change(reset = false): Change {
+    const object = {
+      id: 7,
+      layer: 1,
+      transform: [1, 0, 0, 1, 0, 0] as [number, number, number, number, number, number],
+      bounds: [0, 0, 10, 10] as [number, number, number, number],
+      paths: [{ points: [[0, 0], [10, 0], [10, 10]] as [number, number][], closed: true }],
+    };
+    return {
+      reset,
+      revision: this.revision,
+      dirty: this.dirty,
+      path: null,
+      can_undo: this.revision > 0,
+      can_redo: false,
+      layers: [{ id: 1, name: "outline", color: "#1f77b4", cut: { ...this.cut } }],
+      order: this.hasObject ? [7] : [],
+      changed: this.hasObject ? [object] : [],
+      removed: [],
+      created: [],
+    };
+  }
+
+  async answer(command: string, args: unknown, binary: boolean | undefined): Promise<unknown> {
+    this.calls.push({ command, args, binary });
+    if (this.fail !== null) throw this.fail;
+    switch (command) {
+      case "doc.state":
+        return this.change(true);
+      case "doc.import_svg":
+        this.hasObject = true;
+        break;
+      case "doc.update_layer":
+        this.cut = { ...this.cut, ...(args as { cut?: object }).cut };
+        break;
+      case "doc.undo":
+        break;
+      case "project.new":
+      case "project.open":
+      case "project.save":
+        if (this.cancel) return { cancelled: true };
+        if (command === "project.save") this.dirty = false;
+        this.revision++;
+        return this.change(command !== "project.save");
+      case "cam.plan":
+        return new Uint8Array([7, 7, 7]).buffer;
+      default:
+        throw new Error(`unexpected ${command}`);
+    }
+    this.revision++;
+    this.dirty = true;
+    return this.change();
+  }
+}
 
 let server: FakeServer;
-let calls: { command: string; args: unknown; binary: boolean | undefined }[];
+let core: FakeCore;
 
-beforeEach(() => {
+beforeEach(async () => {
   server = new FakeServer();
-  calls = [];
-  setTransport(async (command, args, binary) => {
-    calls.push({ command, args, binary });
-    if (command === "svg.import") {
-      if ((args as { svg: string }).svg === "bad") throw "the drawing is not an SVG";
-      return imported;
-    }
-    if (command === "cam.plan") return new Uint8Array([7, 7, 7]).buffer;
-    throw new Error(`unexpected ${command}`);
-  });
+  core = new FakeCore();
+  setTransport((command, args, binary) => core.answer(command, args, binary));
   app.attach(server);
+  await app.loadDocument();
 });
 
 afterEach(() => {
@@ -94,58 +146,92 @@ afterEach(() => {
   setTransport(null);
 });
 
-/** A drawing is open and the layer outline is on. */
+const outlineOn = { enabled: true, power_percent: 10, feed: 600, passes: 1 };
+
+/** A drawing is in the project and the layer outline is on. */
 async function drawingWithOutlineOn() {
-  await app.openSvg(SVG, "square.svg");
-  app.setLayer("outline", { enabled: true });
+  await app.importSvg("<svg>square</svg>");
+  await app.updateLayer(1, { cut: outlineOn });
 }
 
-describe("opening a drawing", () => {
-  it("shows its layers, all switched off", async () => {
-    await app.openSvg(SVG, "square.svg");
+const last = (command: string) => core.calls.filter((c) => c.command === command).at(-1);
 
-    expect(get(app.drawing)?.layers.map((l) => l.id)).toEqual(["outline", "marks"]);
-    expect(get(app.settings).outline.enabled).toBe(false);
-    expect(get(app.settings).marks.enabled).toBe(false);
+describe("the document", () => {
+  it("comes from the core at the start", () => {
+    expect(get(app.document)?.layers.map((l) => l.name)).toEqual(["outline"]);
     expect(get(app.cutPossible)).toBe(false);
-    expect(calls).toEqual([{ command: "svg.import", args: { svg: SVG }, binary: false }]);
   });
 
-  it("says so when the file is not a drawing, and keeps what was open", async () => {
-    await app.openSvg(SVG, "square.svg");
+  it("follows every change of the core: an import, a layer switched on, an undo", async () => {
+    await app.importSvg("<svg>square</svg>");
+    expect(get(app.document)?.objects.size).toBe(1);
+    expect(last("doc.import_svg")?.args).toEqual({ svg: "<svg>square</svg>" });
 
-    await app.openSvg("bad", "bad.svg");
+    await app.updateLayer(1, { cut: outlineOn });
+    expect(last("doc.update_layer")?.args).toEqual({ id: 1, cut: outlineOn });
+    expect(get(app.document)?.layers[0].cut.enabled).toBe(true);
+    expect(get(app.cutPossible)).toBe(true);
+
+    await app.undo();
+    expect(core.calls.some((c) => c.command === "doc.undo")).toBe(true);
+  });
+
+  it("shows a failure of the core and keeps the document as it was", async () => {
+    await drawingWithOutlineOn();
+    const before = get(app.document);
+    core.fail = "the drawing is not an SVG";
+
+    await app.importSvg("bad");
 
     expect(get(app.notice)).toContain("not an SVG");
-    expect(get(app.drawing)?.name).toBe("square.svg");
+    expect(get(app.document)).toBe(before);
+  });
+
+  it("changes nothing when the user cancels a dialog", async () => {
+    await drawingWithOutlineOn();
+    const before = get(app.document);
+    core.cancel = true;
+
+    await app.openProject();
+    await app.saveProject();
+
+    expect(get(app.document)).toBe(before);
+    expect(get(app.notice)).toBe(null);
+  });
+
+  it("is saved and a new project starts empty", async () => {
+    await drawingWithOutlineOn();
+    expect(get(app.document)?.dirty).toBe(true);
+
+    await app.saveProject();
+    expect(get(app.document)?.dirty).toBe(false);
+
+    core.hasObject = false;
+    await app.newProject();
+    expect(get(app.document)?.objects.size).toBe(0);
   });
 });
 
 describe("preparing the job", () => {
-  it("sends the operations of the layers that are on to the planner and the bytes to the server", async () => {
+  it("asks the core for the plan of the document and sends the bytes to the server", async () => {
+    server.emit(ready);
     await drawingWithOutlineOn();
-    app.setLayer("outline", { power_percent: 80, passes: 2 });
 
     await app.prepareJob();
 
-    const plan = calls.find((c) => c.command === "cam.plan")!;
-    expect(plan.binary).toBe(true);
-    expect(plan.args).toEqual({
-      svg: SVG,
-      operations: [{ layer: "outline", operation: "cut", power_percent: 80, feed: 600, passes: 2 }],
-    });
+    expect(last("cam.plan")).toEqual({ command: "cam.plan", args: undefined, binary: true });
     expect(server.uploads).toEqual([new Uint8Array([7, 7, 7])]);
     expect(get(app.prepared)).toBe(true);
   });
 
   it("is refused when nothing would be cut or a value is not valid, and nothing is sent", async () => {
-    await app.openSvg(SVG, "square.svg");
+    await app.importSvg("<svg>square</svg>");
     await app.prepareJob();
-    app.setLayer("outline", { enabled: true, power_percent: 150 });
+    await app.updateLayer(1, { cut: { ...outlineOn, power_percent: 150 } });
     await app.prepareJob();
 
     expect(server.uploads).toEqual([]);
-    expect(calls.some((c) => c.command === "cam.plan")).toBe(false);
+    expect(core.calls.some((c) => c.command === "cam.plan")).toBe(false);
     expect(get(app.prepared)).toBe(false);
   });
 
@@ -159,21 +245,17 @@ describe("preparing the job", () => {
     expect(get(app.prepared)).toBe(false);
   });
 
-  it("stops being prepared when the settings or the drawing change", async () => {
+  it("stops being prepared at any change of the document, an undo too", async () => {
     await drawingWithOutlineOn();
     await app.prepareJob();
     expect(get(app.prepared)).toBe(true);
 
-    app.setLayer("outline", { power_percent: 11 });
+    await app.updateLayer(1, { cut: { ...outlineOn, power_percent: 11 } });
     expect(get(app.prepared)).toBe(false);
 
     await app.prepareJob();
     expect(get(app.prepared)).toBe(true);
-    app.setLayer("marks", { enabled: true });
-    expect(get(app.prepared)).toBe(false);
-
-    await app.prepareJob();
-    await app.openSvg(SVG, "again.svg");
+    await app.undo();
     expect(get(app.prepared)).toBe(false);
   });
 });
@@ -222,7 +304,7 @@ describe("Start", () => {
   it("is cancelled when the settings change or the machine leaves the idle state while it waits", async () => {
     await readyToStart();
     app.askStart();
-    app.setLayer("outline", { power_percent: 99 });
+    await app.updateLayer(1, { cut: { ...outlineOn, power_percent: 99 } });
     expect(get(app.confirming)).toBe(false);
 
     await app.prepareJob();
@@ -301,14 +383,14 @@ describe("the link to the server", () => {
 });
 
 describe("a new connection to the server", () => {
-  it("keeps the drawing and the settings", async () => {
+  it("keeps the document", async () => {
     await drawingWithOutlineOn();
+    const before = get(app.document);
     const second = new FakeServer();
 
     app.attach(second);
 
-    expect(get(app.drawing)?.name).toBe("square.svg");
-    expect(get(app.settings).outline.enabled).toBe(true);
+    expect(get(app.document)).toBe(before);
     expect(get(app.serverUp)).toBe(true);
     // And the old server is not listened to any more.
     server.fail("old");

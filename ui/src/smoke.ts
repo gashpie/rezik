@@ -37,6 +37,19 @@ export async function smoke(): Promise<void> {
   const row = await until("the layer outline", () => find("layer-outline"));
   if (find<HTMLButtonElement>("prepare")?.disabled !== true) throw new Error("smoke test: a job can be prepared with all layers off");
   row.querySelector<HTMLInputElement>('[data-test="enabled"]')!.click();
+  await until("the layer switched on", () => find<HTMLButtonElement>("prepare")?.disabled === false);
+
+  // The project is saved (a test mode saves without a dialog, to a file of its own), a new one is
+  // started, and the saved one is opened again with the layer still switched on.
+  (await until("the Save button", button("save"))).click();
+  await until("the saved project", () => find("title")?.getAttribute("data-dirty") === "false");
+  (await until("the New button", button("new"))).click();
+  await until("an empty project", () => find("layer-outline") === null);
+  (await until("the Open button", button("open"))).click();
+  const opened = await until("the opened project", () => find("layer-outline"));
+  if (!opened.querySelector<HTMLInputElement>('[data-test="enabled"]')?.checked) {
+    throw new Error("smoke test: the layer is off in the opened project");
+  }
   (await until("the Prepare button", button("prepare"))).click();
   await until("the prepared job", () => find("prepared"));
 
