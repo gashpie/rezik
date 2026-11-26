@@ -205,18 +205,8 @@ fn power_is_scaled_to_the_range_of_the_machine() {
 
 #[test]
 fn what_a_laser_cannot_do_is_an_error() {
-    let raster = Op::Raster(RasterLine {
-        start: at(0.0, 0.0),
-        end: at(1.0, 0.0),
-        step: 0.1,
-        power: vec![1, 2],
-    });
     let profile = Profile::default();
 
-    assert_eq!(
-        gcode(&Toolpath { ops: vec![raster] }, &profile),
-        Err(Error::Unsupported("raster"))
-    );
     assert_eq!(
         gcode(
             &Toolpath {
@@ -266,4 +256,143 @@ fn a_profile_is_read_from_json_and_what_is_missing_is_the_identity() {
     );
     assert_eq!(Profile::default().scale_y, 1.0);
     assert_eq!(Profile::default().power_max, 1000);
+}
+
+fn raster(start: (f64, f64), end: (f64, f64), step: f64, power: &[u8]) -> Op {
+    Op::Raster(RasterLine {
+        start: at(start.0, start.1),
+        end: at(end.0, end.1),
+        step,
+        feed: 3000.0,
+        power: power.to_vec(),
+    })
+}
+
+fn raster_body(ops: Vec<Op>, profile: &Profile) -> Vec<String> {
+    let lines = gcode(&Toolpath { ops }, profile).unwrap();
+    assert_eq!(&lines[..3], ["G21", "G91", "M4 S0"]);
+    assert_eq!(&lines[lines.len() - 2..], ["M5", "G90"]);
+    lines[3..lines.len() - 2].to_vec()
+}
+
+#[test]
+fn a_raster_line_is_one_move_for_every_run_of_equal_power() {
+    // Six pixels of 0.5 mm from (10, 5): two dark, two at full power, one at half, one dark.
+    let line = raster((10.0, 5.0), (13.0, 5.0), 0.5, &[0, 0, 255, 255, 128, 0]);
+
+    assert_eq!(
+        raster_body(vec![line], &Profile::default()),
+        [
+            "G0 X10 Y5",
+            "G1 X1 F3000",
+            "G1 X1 S1000",
+            "G1 X0.5 S502",
+            "G1 X0.5 S0"
+        ]
+    );
+}
+
+#[test]
+fn a_raster_line_runs_in_its_own_direction_and_follows_the_profile() {
+    // From right to left.
+    let back = raster((3.0, 0.0), (1.0, 0.0), 1.0, &[255, 0]);
+    assert_eq!(
+        raster_body(vec![back.clone()], &Profile::default()),
+        ["G0 X3", "G1 X-1 S1000 F3000", "G1 X-1 S0"]
+    );
+
+    let mirrored = Profile {
+        invert_x: true,
+        swap_xy: true,
+        ..Profile::default()
+    };
+    assert_eq!(
+        raster_body(vec![back], &mirrored),
+        ["G0 Y3", "G1 Y-1 S1000 F3000", "G1 Y-1 S0"],
+        "x of the drawing is y of the machine after the swap"
+    );
+}
+
+#[test]
+fn a_raster_line_that_starts_where_the_head_is_needs_no_rapid() {
+    let ops = vec![
+        Op::Feed {
+            to: at(2.0, 0.0),
+            power: 0,
+            feed: 3000.0,
+        },
+        raster((2.0, 0.0), (4.0, 0.0), 1.0, &[255, 255]),
+        Op::Feed {
+            to: at(6.0, 0.0),
+            power: 0,
+            feed: 3000.0,
+        },
+    ];
+
+    assert_eq!(
+        raster_body(ops, &Profile::default()),
+        ["G1 X2 F3000", "G1 X2 S1000", "G1 X2 S0"]
+    );
+}
+
+#[test]
+fn the_moves_of_a_long_raster_line_add_up_to_its_end() {
+    // A third of a millimetre cannot be written exactly: 300 pixels, every other one on.
+    let power: Vec<u8> = (0..300).map(|i| if i % 2 == 0 { 255 } else { 0 }).collect();
+    let lines = raster_body(
+        vec![raster((0.0, 0.0), (100.0, 0.0), 1.0 / 3.0, &power)],
+        &Profile::default(),
+    );
+
+    assert_eq!(lines.len(), 300);
+    let total: i64 = lines
+        .iter()
+        .map(|line| {
+            let x = line
+                .split_whitespace()
+                .find_map(|w| w.strip_prefix('X'))
+                .unwrap();
+            (x.parse::<f64>().unwrap() * 1000.0).round() as i64
+        })
+        .sum();
+    assert_eq!(total, 100_000, "in micrometres");
+}
+
+#[test]
+fn a_raster_line_that_does_not_fit_its_pixels_or_leaves_the_plane_is_an_error() {
+    let profile = Profile::default();
+    let short = raster((0.0, 0.0), (1.0, 0.0), 0.5, &[1, 2, 3]);
+    assert_eq!(
+        gcode(&Toolpath { ops: vec![short] }, &profile),
+        Err(Error::BadRaster { op: 0 })
+    );
+
+    let no_step = raster((0.0, 0.0), (0.0, 0.0), 0.0, &[1]);
+    assert_eq!(
+        gcode(&Toolpath { ops: vec![no_step] }, &profile),
+        Err(Error::BadRaster { op: 0 })
+    );
+
+    let high = Op::Raster(RasterLine {
+        start: Point {
+            x: 0.0,
+            y: 0.0,
+            z: 1.0,
+        },
+        end: Point {
+            x: 1.0,
+            y: 0.0,
+            z: 1.0,
+        },
+        step: 1.0,
+        feed: 3000.0,
+        power: vec![255],
+    });
+    assert_eq!(
+        gcode(&Toolpath { ops: vec![high] }, &profile),
+        Err(Error::NotFlat { op: 0 })
+    );
+
+    // A line with no pixels is nothing.
+    assert!(raster_body(vec![raster((5.0, 5.0), (5.0, 5.0), 0.1, &[])], &profile).is_empty());
 }

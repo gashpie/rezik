@@ -17,8 +17,9 @@ fn one_line_per_operation_with_three_decimals() {
             },
             Op::Raster(RasterLine {
                 start: p(0.0, 1.0, 0.0),
-                end: p(0.5, 1.0, 0.0),
+                end: p(0.6, 1.0, 0.0),
                 step: 0.1,
+                feed: 3000.0,
                 power: vec![0, 10, 128, 255, 7, 0],
             }),
         ],
@@ -29,7 +30,7 @@ fn one_line_per_operation_with_three_decimals() {
         "tool 2\n\
          rapid 0.000 0.000 5.000\n\
          feed 10.500 -2.250 -1.000 power 204 feed 600.000\n\
-         raster 0.000 1.000 0.000 to 0.500 1.000 0.000 step 0.100 pixels 6 sum 400\n"
+         raster 0.000 1.000 0.000 to 0.600 1.000 0.000 step 0.100 feed 3000.000 pixels 6 sum 400\n"
     );
 }
 

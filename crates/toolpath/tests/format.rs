@@ -17,8 +17,9 @@ fn round_trip_keeps_every_kind_of_op() {
             },
             Op::Raster(RasterLine {
                 start: p(0.0, 1.0, 0.0),
-                end: p(0.5, 1.0, 0.0),
+                end: p(0.6, 1.0, 0.0),
                 step: 0.1,
+                feed: 3000.0,
                 power: vec![0, 10, 128, 255, 7, 0],
             }),
         ],
@@ -66,6 +67,7 @@ fn raster_image_100_by_100_mm_stays_small() {
                 start: p(0.0, y, 0.0),
                 end: p(100.0, y, 0.0),
                 step: 0.1,
+                feed: 3000.0,
                 power: (0..1000).map(|i| (i % 256) as u8).collect(),
             })
         })

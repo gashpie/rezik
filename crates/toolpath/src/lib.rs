@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 
 /// First byte of every serialized toolpath. Bump it when the format changes.
-const VERSION: u8 = 1;
+const VERSION: u8 = 2;
 
 /// A point in millimetres. Z is always present so 3D CAM needs no format change.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
@@ -17,16 +17,19 @@ pub struct Point {
     pub z: f64,
 }
 
-/// One line of image engraving: evenly spaced power values along a straight line.
+/// One line of image engraving: power values of equal length along a straight line.
 ///
-/// Pixel `i` lies `i * step` mm from `start` towards `end`. This keeps an image
-/// from exploding into millions of separate moves.
+/// Pixel `i` covers the line from `i * step` to `(i + 1) * step` mm from `start` towards `end`,
+/// so `end` is `power.len() * step` from `start`. This keeps an image from exploding into
+/// millions of separate moves.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RasterLine {
     pub start: Point,
     pub end: Point,
-    /// Distance between two pixels in mm.
+    /// The length of a pixel in mm.
     pub step: f64,
+    /// In mm/min.
+    pub feed: f64,
     /// Power per pixel: 0 is off, 255 is full power. The postprocessor scales it
     /// to the range of the machine.
     pub power: Vec<u8>,
@@ -138,10 +141,11 @@ pub fn to_text(toolpath: &Toolpath) -> String {
             Op::Raster(line) => {
                 let sum: u64 = line.power.iter().map(|&p| u64::from(p)).sum();
                 text.push_str(&format!(
-                    "raster {} to {} step {} pixels {} sum {sum}\n",
+                    "raster {} to {} step {} feed {} pixels {} sum {sum}\n",
                     point(&line.start),
                     point(&line.end),
                     number(line.step),
+                    number(line.feed),
                     line.power.len()
                 ));
             }
