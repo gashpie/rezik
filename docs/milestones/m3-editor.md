@@ -1,5 +1,8 @@
 # Milestone 3: Editor and project format
 
+Status: done on 2026-11-26. Every package is ticked; the check of the editor is in
+`docs/acceptance/m3-editor.md`.
+
 ## Goal
 
 The drawing becomes a project that can be edited. In the desktop application the user imports one
@@ -102,9 +105,10 @@ Tick a package when its check passes.
 
 ### P6: The maintainer's check (without a machine)
 
-- [ ] Go through `docs/acceptance/m3-editor.md` in the application: a short list of steps, each with
+- [x] Go through `docs/acceptance/m3-editor.md` in the application: a short list of steps, each with
       what to expect and room for a note.
-- Verified by: the list, filled in.
+- Verified by: the list, filled in. Done by Claude in a private Xvfb at the request of the maintainer
+  (2026-11-26); ten findings, nine of them fixed.
 
 ## Suggested order
 
