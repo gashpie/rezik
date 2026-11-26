@@ -3,7 +3,10 @@
 # because a calibration that is ignored would cut the wrong size.
 
 [machine]
-# The port of the laser. Check it with `ls -l /dev/ttyUSB* /dev/ttyACM*`.
+# The port of the laser. A name like /dev/ttyUSB1 changes between restarts when more than one adapter is
+# plugged in, so use the name that stays: `ls -l /dev/serial/by-id/` shows which one points to which ttyUSB,
+# for example port = "/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0". Two adapters of the same kind
+# without a serial number share that name; then use the one in /dev/serial/by-path/, which names the USB socket.
 port = "/dev/ttyUSB1"
 baud = 115200
 # The speed of jogging and of the way to the origin, in mm/min.

@@ -32,7 +32,7 @@ if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
 fi
 
 if [ ! -e "$port" ]; then
-	problem "$port does not exist. Is the laser plugged in and switched on? Look at: ls -l /dev/ttyUSB* /dev/ttyACM*"
+	problem "$port does not exist. Is the laser plugged in and switched on? Look at: ls -l /dev/serial/by-id/ /dev/ttyUSB* /dev/ttyACM*"
 else
 	ls -l "$port"
 	group=$(stat -c %G "$port")
