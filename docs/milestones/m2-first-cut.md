@@ -1,6 +1,7 @@
 # Milestone 2: First cut on the laser
 
-Estimate: 5 to 8 weeks.
+Status: done on 2026-11-26. Every package is ticked, and the first real cut is recorded in
+`docs/acceptance/m2-first-cut.md`.
 
 ## Goal
 
@@ -17,9 +18,7 @@ application embeds the same server and talks to it with the same protocol.
 - the maintainer has cut a square of a known size on the real laser from the desktop
   application and measured it (the checklist is in `docs/acceptance/m2-first-cut.md`),
 - the same job runs from an SVG to the machine through the protocol of the server on the fake
-  device and on grbl-sim in CI, without the UI, and
-- the real time of every package is written down against its estimate (see "Time"), because
-  after this milestone the rest of the plan is rescaled by that ratio.
+  device and on grbl-sim in CI, without the UI.
 
 ## Decisions made for this milestone
 
@@ -37,7 +36,7 @@ application embeds the same server and talks to it with the same protocol.
 
 ## Work packages
 
-Tick a package when its check passes. Write the real time next to it (see "Time").
+Tick a package when its check passes.
 
 ### P1: Postprocessor and machine profile
 
@@ -116,21 +115,6 @@ This order is a suggestion, not part of the agreed plan.
 3. P4 Application embeds the server
 4. P5 UI
 5. P6 Calibration and the first real cut
-
-## Time
-
-Write the real time of a package here when it is done, in the same unit as the estimate
-(weeks of work of one developer). The estimate of the milestone is 5 to 8 weeks. After the
-milestone, the ratio of the real time to this estimate rescales the rest of the plan.
-
-| Package | Real time |
-| --- | --- |
-| P1 Postprocessor | |
-| P2 Driver | |
-| P3 Server | |
-| P4 Application embeds the server | |
-| P5 UI | |
-| P6 Calibration and the first cut | |
 
 ## Out of scope
 

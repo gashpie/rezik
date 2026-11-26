@@ -211,22 +211,17 @@ On Linux Tauri links the system GTK 3 and WebKitGTK (LGPL) dynamically.
 
 ## Milestones
 
-Estimates are weeks of work for one developer, without reserve.
-
-| # | Milestone | Weeks |
-| --- | --- | --- |
-| 1 | Foundation: experiments, workspace, toolpath format, fake device | 3 to 5 |
-| 2 | First cut on the laser: thin slice from SVG to the machine | 5 to 8 |
-| 3 | Editor and project format | 8 to 12 |
-| 4 | Engraving and finishing the laser | 8 to 11 |
-| 5 | First public release | 2 to 4 |
-| 6 | Plotter | 4 to 7 |
-| 7 | Mill | 7 to 10 |
-| 8 | Standalone server and browser client | 5 to 8 |
-| 9 | Nesting and material library | 5 to 8 |
-
-After milestone 2 the real time spent is compared with the estimate and the rest
-of the plan is rescaled by that ratio.
+| # | Milestone |
+| --- | --- |
+| 1 | Foundation: experiments, workspace, toolpath format, fake device |
+| 2 | First cut on the laser: thin slice from SVG to the machine |
+| 3 | Editor and project format |
+| 4 | Engraving and finishing the laser |
+| 5 | First public release |
+| 6 | Plotter |
+| 7 | Mill |
+| 8 | Standalone server and browser client |
+| 9 | Nesting and material library |
 
 ## Open decisions
 

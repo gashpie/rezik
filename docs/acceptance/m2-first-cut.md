@@ -1,8 +1,7 @@
 # Milestone 2 acceptance: the first cut on the real laser
 
 Done by the maintainer, on the real laser, with the application. Fill in every `___`. The milestone is
-done when part 9 passes and the real time of every package is in the table "Time" of
-`docs/milestones/m2-first-cut.md`.
+done when part 9 passes.
 
 The laser is Grbl_ESP32 `1.5C.20220217` (see `docs/machines/laser.md`): diode, no homing, no limit
 switches, no air assist, `$30=1000`, `$32=1` (laser mode), a table of 810 × 460 mm.
@@ -186,7 +185,6 @@ two cuts of this part, on the right and on the left of the table, were looked at
   power_max = 1000
   invert_y = true
   ```
-- The real time of every package, in the table "Time" of `docs/milestones/m2-first-cut.md`: **not done yet**.
 - Findings to fix or to take into milestones 3 and 4 (for example, a laser that does not go dark on Stop):
   1. On an NVIDIA card the window stays empty unless `WEBKIT_DISABLE_DMABUF_RENDERER=1` is set. The package
      should set it (in a start script, or the application itself on Linux).

@@ -1,7 +1,5 @@
 # Milestone 1: Foundation
 
-Estimate: 3 to 5 weeks.
-
 Status: done on 2026-11-18. Every package and experiment is ticked, and the conclusions are in
 `docs/experiments/`. The next milestone is `m2-first-cut.md`.
 
@@ -122,5 +120,4 @@ This order is a suggestion, not part of the agreed plan.
 
 ## Notes for later milestones
 
-- If E1 or E2 fails, the estimates of milestones 3 and 8 must be recalculated.
 - The protocol between UI and server starts in milestone 2, not here.
