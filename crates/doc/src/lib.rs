@@ -1,1 +1,14 @@
 //! Document model, commands with undo and project format.
+//!
+//! A [`Document`] is changed only by [`Command`]s. Every command returns its inverse, which holds
+//! the state that it replaced instead of computing it back, so that an undo gives exactly the
+//! document there was. The [`Editor`] keeps the history.
+
+mod command;
+mod editor;
+mod model;
+
+pub use command::{Command, Error};
+pub use editor::Editor;
+pub use kurbo::{Affine, BezPath};
+pub use model::{Cut, Document, Layer, LayerId, Object, ObjectId};

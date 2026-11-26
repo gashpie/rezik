@@ -3,3 +3,7 @@ name = "doc"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+
+[dependencies]
+# Curves and matrices, the same version as in geom.
+kurbo = "0.13.1"

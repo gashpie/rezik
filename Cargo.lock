@@ -255,6 +255,9 @@ dependencies = [
 [[package]]
 name = "doc"
 version = "0.0.0"
+dependencies = [
+ "kurbo",
+]
 
 [[package]]
 name = "embedded-io"

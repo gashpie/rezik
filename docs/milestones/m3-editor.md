@@ -49,10 +49,10 @@ Tick a package when its check passes.
 
 ### P1: Document model and commands
 
-- [ ] `doc`: objects with a stable id, layers, and the commands: add objects, remove objects,
+- [x] `doc`: objects with a stable id, layers, and the commands: add objects, remove objects,
       transform objects, move objects to a layer, add, rename, remove and move a layer, change the
       settings of a layer. Each command returns its inverse.
-- [ ] A history with undo and redo. A new command after an undo drops what could be redone.
+- [x] A history with undo and redo. A new command after an undo drops what could be redone.
 - Verified by: a test of every command and its inverse, and **random sequences of commands** (a
   generator of its own with a fixed seed, no new dependency): after undoing a whole sequence the
   document is exactly the one before it, and redoing it gives exactly the one after it.
