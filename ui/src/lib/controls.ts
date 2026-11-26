@@ -8,6 +8,8 @@ export interface Controls {
   /** Make the job from the drawing and send it to the server. */
   canPrepare: boolean;
   canStart: boolean;
+  /** What a prepared job still waits for (a text for the user), or null. */
+  startNeeds: string | null;
   canPause: boolean;
   canResume: boolean;
   canStop: boolean;
@@ -31,7 +33,14 @@ export function controls(snapshot: Snapshot, prepared: boolean, cutPossible: boo
   const state = snapshot.status?.state ?? null;
   const running = snapshot.job.type === "Running";
   const paused = snapshot.job.type === "Running" && snapshot.job.paused;
+  let startNeeds: string | null = null;
+  if (prepared && cutPossible && !running) {
+    if (!connected) startNeeds = "Connect the machine to start.";
+    else if (state !== "Idle") startNeeds = "The machine must be idle to start.";
+    else if (!snapshot.origin_set) startNeeds = "Set the origin to start.";
+  }
   return {
+    startNeeds,
     canConnect: !connected && !running,
     canDisconnect: connected && !running,
     canPrepare: cutPossible && !running,

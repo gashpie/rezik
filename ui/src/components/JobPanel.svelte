@@ -41,6 +41,9 @@
       <button data-test="resume" onclick={resume} disabled={!$buttons.canResume}>{$t("Resume")}</button>
       <button data-test="stop" class="stop" onclick={stop} disabled={!$buttons.canStop}>{$t("Stop")}</button>
     </p>
+    {#if $buttons.startNeeds !== null}
+      <p class="muted" data-test="start-needs">{$t($buttons.startNeeds)}</p>
+    {/if}
   {/if}
 
   <p data-test="job-state" data-state={job.type}>

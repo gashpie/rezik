@@ -99,6 +99,12 @@ describe("the origin", () => {
     const loaded: Job = { type: "Loaded", lines: 5 };
     expect(controls(snapshot(connected, "Idle", loaded, false), true, true).canStart).toBe(false);
     expect(controls(snapshot(connected, "Idle", loaded, true), true, true).canStart).toBe(true);
+    // A prepared job says what it waits for, so that a dead Start button is not a riddle.
+    const needs = (s: Snapshot) => controls(s, true, true).startNeeds;
+    expect(needs(snapshot(connected, "Idle", loaded, false))).toBe("Set the origin to start.");
+    expect(needs(snapshot(connected, "Alarm", loaded, true))).toBe("The machine must be idle to start.");
+    expect(needs(snapshot(connected, "Idle", loaded, true))).toBeNull();
+    expect(controls(snapshot(connected, "Idle", loaded, false), false, true).startNeeds).toBeNull();
   });
 
   it("can be set only on a connected machine that is idle, with no job running", () => {

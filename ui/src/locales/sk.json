@@ -135,5 +135,8 @@
   "Step": "Krok",
   "Outline": "Obrys",
   "Runs the head around the job with the laser off, to show where it will be": "Prejde hlavou okolo úlohy so zhasnutým laserom, aby bolo vidno, kde bude",
-  "Jog": "Posun"
+  "Jog": "Posun",
+  "Connect the machine to start.": "Na spustenie pripojte stroj.",
+  "The machine must be idle to start.": "Na spustenie musí byť stroj nečinný.",
+  "Set the origin to start.": "Na spustenie nastavte počiatok."
 }
