@@ -146,8 +146,8 @@ are slanted.
 
 | Record | |
 | --- | --- |
-| Are the holes clean and the edges of the letters sharp? | ___ |
-| A gap that gives an even fill on this material | ___ |
+| Are the holes clean and the edges of the letters sharp? | Yes, the holes are clean and the edges sharp, with the angle 0 and with 45, where the lines are slanted |
+| A gap that gives an even fill on this material | 0.2 mm on paper: even, the single lines cannot be seen with the bare eye |
 
 ## 8. The order of cutting
 
