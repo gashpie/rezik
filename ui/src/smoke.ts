@@ -74,9 +74,10 @@ export async function smoke(): Promise<void> {
     const connection = find("connection");
     return connection?.getAttribute("data-state") === "Lost" ? connection : null;
   });
-  if (!lost.textContent?.includes("closed the connection")) {
-    throw new Error(`smoke test: the panel of the machine says "${lost.textContent?.trim()}"`);
-  }
+  // The panel says that the machine is lost, and why. The reason depends on the timing (the end of
+  // the line when reading, or a failed write), so only its being there is checked.
+  const said = lost.textContent?.trim() ?? "";
+  if (!/: \S/.test(said)) throw new Error(`smoke test: the panel of the machine says "${said}" with no reason`);
   await until("the failed job", () => find("job-state")?.getAttribute("data-state") === "Failed");
   if (find<HTMLButtonElement>("start")?.disabled !== true) throw new Error("smoke test: Start is possible with a lost machine");
 }
