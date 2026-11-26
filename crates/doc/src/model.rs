@@ -1,10 +1,53 @@
 use kurbo::{Affine, BezPath};
+use std::sync::Arc;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct LayerId(pub u64);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ObjectId(pub u64);
+
+/// How the pixels of an image become power.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shading {
+    /// The darker a pixel, the more power.
+    Grey,
+    /// Full power for a pixel darker than the middle, none for a lighter one.
+    Threshold,
+    /// Full power or none, with the error spread to the pixels around (Floyd and Steinberg), so
+    /// that an area looks as dark as the image.
+    Dither,
+}
+
+/// How the images of a layer are engraved.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Engrave {
+    /// Lines per millimetre, across and along a line.
+    pub lines_per_mm: f64,
+    pub shading: Shading,
+    /// How far the head runs past both ends of a line, in mm, to be at speed over the image.
+    pub overscan: f64,
+}
+
+impl Default for Engrave {
+    fn default() -> Self {
+        Engrave {
+            lines_per_mm: 10.0,
+            shading: Shading::Dither,
+            overscan: 2.5,
+        }
+    }
+}
+
+/// What a layer does with its objects.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub enum Kind {
+    /// Follows the curves. Images of the layer are left out.
+    #[default]
+    Cut,
+    /// Engraves the images, line by line. Curves of the layer are left out.
+    Engrave(Engrave),
+}
 
 /// How a layer is cut.
 #[derive(Debug, Clone, PartialEq)]
@@ -16,6 +59,7 @@ pub struct Cut {
     /// In mm/min.
     pub feed: f64,
     pub passes: u32,
+    pub kind: Kind,
 }
 
 impl Default for Cut {
@@ -26,8 +70,23 @@ impl Default for Cut {
             power_percent: 10.0,
             feed: 600.0,
             passes: 1,
+            kind: Kind::Cut,
         }
     }
+}
+
+/// An image in shades of grey.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Image {
+    /// In pixels.
+    pub width: u32,
+    pub height: u32,
+    /// Row by row from the top: 0 is black, 255 is white. Shared, so that a copy of a document
+    /// does not copy the pixels.
+    pub pixels: Arc<[u8]>,
+    /// The size before the matrix of its object, in mm, from (0, 0).
+    pub width_mm: f64,
+    pub height_mm: f64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -39,12 +98,14 @@ pub struct Layer {
     pub cut: Cut,
 }
 
-/// The original curves of a drawing in millimetres and the matrix that places them.
+/// The original curves of a drawing in millimetres, or an image, and the matrix that places them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Object {
     pub id: ObjectId,
     pub layer: LayerId,
     pub paths: Vec<BezPath>,
+    /// An object is either curves or an image; an image has no paths.
+    pub image: Option<Image>,
     pub transform: Affine,
 }
 

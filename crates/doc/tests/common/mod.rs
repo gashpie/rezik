@@ -2,7 +2,10 @@
 //! project format.
 #![allow(dead_code)] // every test binary uses a different part
 
-use doc::{Affine, BezPath, Command, Cut, Document, Editor, Layer, LayerId, Object, ObjectId};
+use doc::{
+    Affine, BezPath, Command, Cut, Document, Editor, Engrave, Image, Kind, Layer, LayerId, Object,
+    ObjectId, Shading,
+};
 use std::f64::consts::PI;
 
 /// xorshift64*, enough for tests and the same on every computer.
@@ -62,6 +65,30 @@ fn path(random: &mut Random) -> BezPath {
     path
 }
 
+/// A small image with random shades.
+fn image(random: &mut Random) -> Image {
+    let (width, height) = (1 + random.below(6) as u32, 1 + random.below(6) as u32);
+    let pixels: Vec<u8> = (0..width * height).map(|_| random.next() as u8).collect();
+    Image {
+        width,
+        height,
+        pixels: pixels.into(),
+        width_mm: random.number().abs() + 0.1,
+        height_mm: random.number().abs() + 0.1,
+    }
+}
+
+fn kind(random: &mut Random) -> Kind {
+    if random.chance(60) {
+        return Kind::Cut;
+    }
+    Kind::Engrave(Engrave {
+        lines_per_mm: random.number().abs() + 0.5,
+        shading: [Shading::Grey, Shading::Threshold, Shading::Dither][random.below(3)],
+        overscan: random.number().abs(),
+    })
+}
+
 fn some_object(random: &mut Random, document: &Document) -> ObjectId {
     if document.objects.is_empty() || random.chance(5) {
         ObjectId(9_999_999) // not there
@@ -86,13 +113,19 @@ pub fn command(random: &mut Random, editor: &mut Editor) -> Command {
             let id = editor.new_object_id();
             let layer = some_layer(random, &document);
             let index = random.below(document.objects.len() + 2);
-            let paths = (0..1 + random.below(3)).map(|_| path(random)).collect();
+            // One object in four is an image, and the others are curves.
+            let image = random.chance(25).then(|| image(random));
+            let paths = match image {
+                Some(_) => Vec::new(),
+                None => (0..1 + random.below(3)).map(|_| path(random)).collect(),
+            };
             Command::Insert(vec![(
                 index,
                 Object {
                     id,
                     layer,
                     paths,
+                    image,
                     transform: matrix(random),
                 },
             )])
@@ -130,6 +163,7 @@ pub fn command(random: &mut Random, editor: &mut Editor) -> Command {
                     power_percent: random.number(),
                     feed: random.number(),
                     passes: random.below(5) as u32,
+                    kind: kind(random),
                 };
                 Command::UpdateLayer(Layer {
                     id,

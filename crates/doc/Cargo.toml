@@ -9,5 +9,8 @@ geom = { path = "../geom" }
 # Curves and matrices, the same version as in geom.
 kurbo = "0.13.1"
 serde = { version = "1.0.229", features = ["derive"] }
+# Reading PNG and JPEG images for engraving, MIT OR Apache-2.0, approved by the maintainer on
+# 2026-11-26. Only these two formats, and no threads, so that it builds for WebAssembly.
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
 # float_roundtrip: a number reads back to the same bit, which a project needs.
 serde_json = { version = "1.0.154", features = ["float_roundtrip"] }

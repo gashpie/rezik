@@ -1,4 +1,6 @@
-use doc::{Affine, BezPath, Command, Cut, Document, Error, Layer, LayerId, Object, ObjectId};
+use doc::{
+    Affine, BezPath, Command, Cut, Document, Engrave, Error, Kind, Layer, LayerId, Object, ObjectId,
+};
 
 fn layer(id: u64, name: &str) -> Layer {
     Layer {
@@ -18,6 +20,7 @@ fn object(id: u64, layer: u64) -> Object {
         id: ObjectId(id),
         layer: LayerId(layer),
         paths: vec![square()],
+        image: None,
         transform: Affine::IDENTITY,
     }
 }
@@ -66,7 +69,8 @@ fn a_new_layer_is_off_with_a_low_power() {
             enabled: false,
             power_percent: 10.0,
             feed: 600.0,
-            passes: 1
+            passes: 1,
+            kind: Kind::Cut,
         }
     );
 }
@@ -134,6 +138,7 @@ fn layers_are_inserted_updated_and_moved() {
         power_percent: 80.0,
         feed: 300.0,
         passes: 2,
+        kind: Kind::Engrave(Engrave::default()),
     };
     let after = round_trip(Command::UpdateLayer(renamed.clone()));
     assert_eq!(after.layer(LayerId(2)), Some(&renamed));

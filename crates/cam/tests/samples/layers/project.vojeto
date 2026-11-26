@@ -1,6 +1,6 @@
 {
   "format": "vojeto-project",
-  "version": 1,
+  "version": 2,
   "layers": [
     {
       "id": 3,
@@ -10,7 +10,10 @@
         "enabled": true,
         "power_percent": 80.0,
         "feed": 600.0,
-        "passes": 2
+        "passes": 2,
+        "kind": {
+          "type": "cut"
+        }
       }
     },
     {
@@ -21,7 +24,10 @@
         "enabled": true,
         "power_percent": 20.0,
         "feed": 3000.0,
-        "passes": 1
+        "passes": 1,
+        "kind": {
+          "type": "cut"
+        }
       }
     },
     {
@@ -32,7 +38,10 @@
         "enabled": false,
         "power_percent": 10.0,
         "feed": 600.0,
-        "passes": 1
+        "passes": 1,
+        "kind": {
+          "type": "cut"
+        }
       }
     }
   ],

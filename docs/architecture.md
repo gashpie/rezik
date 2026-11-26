@@ -64,6 +64,13 @@ Names are working names.
   when it is switched off, so Start is possible only after the origin was set in this connection.
 - **The operation of a layer** (from milestone 4) is a cut, a fill with lines or the engraving of
   images. An image is an object of the document and is base64 in the project file (version 2).
+- **Engraving** (`cam::raster`): the place of an image in the drawing is covered with a grid of
+  square cells of 1 / lines per millimetre, and a cell has the shade of the pixel under its centre,
+  so an image may be scaled and turned like any object. Every row that burns is one raster line of
+  the toolpath (which has a feed since version 2 of its format), from its first burning cell to its
+  last, and every other line runs back. With an overscan the head runs past both ends with the laser
+  dark. The G-code of a line is one `G1` for every run of cells of equal power, dark ones too, with
+  `M4`, so that the power follows the speed at the ends of a line.
 - **Homing is sent only where the configuration allows it** (`homing = true`, off by default) and
   after a confirmation, because none of the maintainer's machines has working limit switches.
 - **The protocol between the UI and the server** is JSON for control messages, with TypeScript types
@@ -231,6 +238,11 @@ packages): again only `unescaper` and `r-efi`, used under MIT, and no other GPL 
 Milestone 3, P4 (2026-11-26): `tauri-plugin-dialog` 2.8.4 (Apache-2.0 OR MIT), approved by the
 maintainer, brings `rfd`, `tauri-plugin`, `tauri-plugin-fs` and another `tauri-utils`, all MIT or
 Apache-2.0. Still no GPL package beyond `unescaper` and `r-efi`, used under MIT.
+
+Milestone 4, P1 (2026-11-26): `image` 0.25.10 (MIT OR Apache-2.0) with PNG and JPEG only, approved
+by the maintainer, brings 14 packages (`png`, `zune-jpeg`, `flate2`, `zlib-rs`, `moxcms` and
+others), all under MIT, Apache-2.0, Zlib or BSD-3-Clause. No GPL package. The core still builds for
+WebAssembly with it.
 
 The licences of the client (`ui/package-lock.json` and `cargo metadata` of
 `ui/src-tauri`, 2026-11-17) were checked: no GPL package. `r-efi` is

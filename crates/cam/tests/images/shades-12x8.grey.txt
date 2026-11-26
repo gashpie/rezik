@@ -1,0 +1,28 @@
+rapid -1.000 0.050 0.000
+feed 0.000 0.050 0.000 power 0 feed 3000.000
+raster 0.000 0.050 0.000 to 1.100 0.050 0.000 step 0.100 feed 3000.000 pixels 11 sum 612
+feed 2.100 0.050 0.000 power 0 feed 3000.000
+rapid 2.100 0.150 0.000
+feed 1.100 0.150 0.000 power 0 feed 3000.000
+raster 1.100 0.150 0.000 to 0.000 0.150 0.000 step 0.100 feed 3000.000 pixels 11 sum 612
+feed -1.000 0.150 0.000 power 0 feed 3000.000
+rapid -1.000 0.250 0.000
+feed 0.000 0.250 0.000 power 0 feed 3000.000
+raster 0.000 0.250 0.000 to 1.100 0.250 0.000 step 0.100 feed 3000.000 pixels 11 sum 612
+feed 2.100 0.250 0.000 power 0 feed 3000.000
+rapid 2.100 0.350 0.000
+feed 1.100 0.350 0.000 power 0 feed 3000.000
+raster 1.100 0.350 0.000 to 0.000 0.350 0.000 step 0.100 feed 3000.000 pixels 11 sum 612
+feed -1.000 0.350 0.000 power 0 feed 3000.000
+rapid -0.800 0.450 0.000
+feed 0.200 0.450 0.000 power 0 feed 3000.000
+raster 0.200 0.450 0.000 to 1.100 0.450 0.000 step 0.100 feed 3000.000 pixels 9 sum 417
+feed 2.100 0.450 0.000 power 0 feed 3000.000
+rapid 2.100 0.550 0.000
+feed 1.100 0.550 0.000 power 0 feed 3000.000
+raster 1.100 0.550 0.000 to 0.200 0.550 0.000 step 0.100 feed 3000.000 pixels 9 sum 417
+feed -0.800 0.550 0.000 power 0 feed 3000.000
+rapid -0.800 0.750 0.000
+feed 0.200 0.750 0.000 power 0 feed 3000.000
+raster 0.200 0.750 0.000 to 1.100 0.750 0.000 step 0.100 feed 3000.000 pixels 9 sum 417
+feed 2.100 0.750 0.000 power 0 feed 3000.000

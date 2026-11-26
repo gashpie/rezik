@@ -62,6 +62,7 @@ fn layer(id: u64, enabled: bool) -> Layer {
             power_percent: 100.0,
             feed: 500.0,
             passes: 1,
+            kind: doc::Kind::Cut,
         },
     }
 }
@@ -71,6 +72,7 @@ fn square(id: u64, layer: u64, transform: Affine) -> Object {
         id: ObjectId(id),
         layer: LayerId(layer),
         paths: vec![geom::shapes::rectangle(10.0, 10.0)],
+        image: None,
         transform,
     }
 }

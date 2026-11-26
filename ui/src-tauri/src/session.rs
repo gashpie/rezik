@@ -198,7 +198,8 @@ fn object_view(object: &Object) -> Value {
         .flat_map(|path| geom::flatten(path, ""))
         .map(|path| json!({ "points": path.points, "closed": path.closed }))
         .collect();
-    let bounds = geom::bounds(&object.paths, object.transform).map(|b| [b.x0, b.y0, b.x1, b.y1]);
+    // Of its curves or of its image.
+    let bounds = doc::object_bounds(object).map(|b| [b.x0, b.y0, b.x1, b.y1]);
     json!({
         "id": object.id.0,
         "layer": object.layer.0,
@@ -377,6 +378,7 @@ impl Session {
                         power_percent: cut.power_percent,
                         feed: cut.feed,
                         passes: cut.passes,
+                        kind: layer.cut.kind.clone(),
                     };
                 }
                 self.apply(Command::UpdateLayer(layer), &[])
@@ -483,6 +485,7 @@ impl Session {
             id,
             layer: LayerId(args.layer),
             paths: vec![path],
+            image: None,
             transform: Affine::translate((args.x, args.y)),
         };
         let len = self.document().objects.len();

@@ -50,9 +50,9 @@ Tick a package when its check passes.
 
 ### P1: Images and rasters
 
-- [ ] Importing PNG and JPEG (`image`), the image object in the document, version 2 of the project
+- [x] Importing PNG and JPEG (`image`), the image object in the document, version 2 of the project
       format with base64.
-- [ ] CAM of a raster (the modes, the resolution, both directions, the overscan) and its G-code.
+- [x] CAM of a raster (the modes, the resolution, both directions, the overscan) and its G-code.
 - Verified by: snapshots of the toolpath and of the G-code of small images, tests of dithering and
   of the threshold on known patterns, a project of version 1 opens, the overscan lies outside of the
   image and has `S0`, and a raster runs on grbl-sim without an error.

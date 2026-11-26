@@ -11,6 +11,7 @@ serialport = { version = "4.10.1", default-features = false }
 
 [dev-dependencies]
 cam = { path = "../cam" }
+doc = { path = "../doc" }
 geom = { path = "../geom" }
 post = { path = "../post" }
 serde_json = "1.0.154"

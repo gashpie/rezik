@@ -31,9 +31,12 @@ fn run(seed: u64, steps: usize) -> (Editor, Vec<Document>) {
 fn undoing_a_whole_sequence_gives_back_exactly_the_start_and_redoing_it_exactly_the_end() {
     for seed in 1..=50 {
         let (mut editor, states) = run(seed, 300);
+        // A sequence may remove a layer with most of the objects on it, after which more commands
+        // fail: at least a quarter of them must still have succeeded.
         assert!(
-            states.len() > 100,
-            "seed {seed}: too few commands succeeded to say anything"
+            states.len() > 75,
+            "seed {seed}: only {} commands succeeded, too few to say anything",
+            states.len()
         );
 
         for k in (0..states.len() - 1).rev() {

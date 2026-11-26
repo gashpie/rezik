@@ -25,6 +25,7 @@ fn add_object(editor: &mut Editor) -> doc::ObjectId {
                 id,
                 layer,
                 paths,
+                image: None,
                 transform: Affine::IDENTITY,
             },
         )]))

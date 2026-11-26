@@ -55,6 +55,7 @@ pub fn import_svg(editor: &mut Editor, text: &str) -> Result<Command, SvgError> 
             id: editor.new_object_id(),
             layer,
             paths: vec![curve.path],
+            image: None,
             transform: Affine::IDENTITY,
         };
         objects.push((index, object));
@@ -68,13 +69,37 @@ pub fn import_svg(editor: &mut Editor, text: &str) -> Result<Command, SvgError> 
     Ok(Command::Batch(commands))
 }
 
+/// The smallest rectangle around an object after its matrix: around its curves, or around the
+/// corners of its image. `None` for an object with nothing in it.
+pub fn object_bounds(object: &Object) -> Option<Rect> {
+    match &object.image {
+        Some(image) => {
+            let frame = Rect::new(0.0, 0.0, image.width_mm, image.height_mm);
+            Some(object.transform.transform_rect_bbox(frame))
+        }
+        None => geom::bounds(&object.paths, object.transform),
+    }
+}
+
 fn bounds(object: &Object) -> Option<Rect> {
-    geom::bounds(&object.paths, object.transform)
+    object_bounds(object)
+}
+
+/// The point is on the image of the object, where its matrix puts it.
+fn on_image(object: &Object, point: Point) -> bool {
+    let Some(image) = &object.image else {
+        return false;
+    };
+    if object.transform.determinant().abs() < 1e-12 {
+        return false;
+    }
+    let local = object.transform.inverse() * point;
+    (0.0..=image.width_mm).contains(&local.x) && (0.0..=image.height_mm).contains(&local.y)
 }
 
 /// The object on top (the last in the order) whose outline is near the point, or else the one on
-/// top whose inside holds it. An outline comes first, so that a line under a large closed shape can
-/// still be picked by a click on it.
+/// top whose inside, or whose image, holds it. An outline comes first, so that a line under a large
+/// closed shape or over an image can still be picked by a click on it.
 pub fn pick(document: &Document, point: Point, tolerance: f64) -> Option<ObjectId> {
     let on_top = |hit: &dyn Fn(&Object) -> bool| {
         document.objects.iter().rev().find(|o| hit(o)).map(|o| o.id)
@@ -86,9 +111,10 @@ pub fn pick(document: &Document, point: Point, tolerance: f64) -> Option<ObjectI
     })
     .or_else(|| {
         on_top(&|o| {
-            o.paths
-                .iter()
-                .any(|path| geom::hit::inside(path, o.transform, point))
+            on_image(o, point)
+                || o.paths
+                    .iter()
+                    .any(|path| geom::hit::inside(path, o.transform, point))
         })
     })
 }

@@ -2,3 +2,8 @@
 crates/cam/tests/samples/** text eol=lf
 # Generated from the Rust types and compared as text.
 ui/src/lib/protocol.ts text eol=lf
+# The snapshots of engraving are compared as text too.
+crates/cam/tests/images/*.txt text eol=lf
+crates/post/tests/expected-raster/** text eol=lf
+*.png binary
+*.jpg binary

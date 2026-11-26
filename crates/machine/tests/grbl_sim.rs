@@ -291,3 +291,55 @@ fn driver_stops_in_the_middle_of_a_job_on_grbl_sim() {
         wait_event(&events, &mut seen, |e| matches!(e, Event::Finished));
     });
 }
+
+/// An engraving on the simulator: a small image in shades of grey, 12 by 8 mm at 2 lines per
+/// millimetre, as G-code of many short moves with a new power each.
+#[test]
+#[ignore = "needs socat and grbl-sim: run scripts/build-grbl-sim.sh and set GRBL_SIM"]
+fn an_engraving_runs_on_grbl_sim_and_ends_where_its_last_line_ends() {
+    use doc::{Affine, Engrave, Image, Shading};
+    twice("engraving", || {
+        // A ramp from black to white, darker towards the bottom.
+        let pixels: Vec<u8> = (0..8u32)
+            .flat_map(|y| (0..12u32).map(move |x| (x * 23).saturating_sub(y * 10) as u8))
+            .collect();
+        let image = Image {
+            width: 12,
+            height: 8,
+            pixels: pixels.into(),
+            width_mm: 12.0,
+            height_mm: 8.0,
+        };
+        let settings = Engrave {
+            lines_per_mm: 2.0,
+            shading: Shading::Grey,
+            overscan: 2.0,
+        };
+        let ops = cam::raster::engrave(&image, Affine::IDENTITY, &settings, 255, 6000.0).unwrap();
+        let last = match ops.last().unwrap() {
+            toolpath::Op::Feed { to, .. } => (to.x, to.y),
+            other => panic!("an engraving with an overscan ends with a dark move: {other:?}"),
+        };
+        let lines = post::gcode(&toolpath::Toolpath { ops }, &post::Profile::default()).unwrap();
+        // 16 lines of up to 12 runs of equal power, and the moves around them.
+        assert!(lines.len() > 150, "only {} lines", lines.len());
+        let (mut conn, _socat) = start("engraving");
+
+        let report = stream(&mut conn.port, &lines, Window::Counting(RX_BUFFER)).unwrap();
+
+        assert_eq!(report.oks, lines.len(), "every line was accepted");
+        let status = wait_until_idle(&mut conn);
+        // The simulator has 250 steps per millimetre, so a position is right to a step of 0.004 mm.
+        // An error that added up over the 16 lines would be far more.
+        let numbers: Vec<f64> = status
+            .split("MPos:")
+            .nth(1)
+            .and_then(|rest| rest.split('|').next())
+            .map(|text| text.split(',').map(|n| n.parse().unwrap()).collect())
+            .unwrap_or_else(|| panic!("no position in {status}"));
+        assert!(
+            (numbers[0] - last.0).abs() <= 0.004 && (numbers[1] - last.1).abs() <= 0.004,
+            "expected {last:?} in {status}"
+        );
+    });
+}

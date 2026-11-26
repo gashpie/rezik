@@ -1,5 +1,7 @@
 //! Laser, plotter and mill operations, nesting. For now: cutting along paths with a laser.
 
+pub mod raster;
+
 use geom::Path;
 use serde::Deserialize;
 use std::fmt;
@@ -30,12 +32,15 @@ pub enum Kind {
 pub enum PlanError {
     /// An operation names a layer that has no path in the drawing, most likely a typo.
     UnknownLayer(String),
+    /// The settings of a layer that engraves cannot be used, and why.
+    BadEngraving(String),
 }
 
 impl fmt::Display for PlanError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             PlanError::UnknownLayer(name) => write!(f, "no path on the layer {name:?}"),
+            PlanError::BadEngraving(why) => write!(f, "cannot engrave: {why}"),
         }
     }
 }
@@ -104,42 +109,68 @@ pub fn plan(paths: &[Path], operations: &[Operation]) -> Result<Toolpath, PlanEr
 }
 
 /// Makes the toolpath of a document: the layers that are switched on, in the order of the layers,
-/// and on each the objects in their order, with their matrix. Curves are divided after the
-/// matrix, so the tolerance holds at any size. A layer with nothing on it is left out.
+/// and on each its objects in their order, with their matrix. A layer that cuts follows its curves,
+/// which are divided after the matrix, so the tolerance holds at any size, and leaves its images
+/// out. A layer that engraves does its images and leaves its curves out. A layer with nothing to
+/// do is left out.
 pub fn plan_document(document: &doc::Document) -> Result<Toolpath, PlanError> {
-    let mut paths = Vec::new();
-    let mut operations = Vec::new();
+    let mut ops = Vec::new();
     for layer in document.layers.iter().filter(|layer| layer.cut.enabled) {
-        // The id names the layer for `plan`: two layers may have the same name.
-        let key = layer.id.0.to_string();
-        let before = paths.len();
-        for object in document
+        let own = document
             .objects
             .iter()
-            .filter(|object| object.layer == layer.id)
-        {
-            for path in &object.paths {
-                paths.extend(geom::flatten_transformed(path, object.transform, &key));
+            .filter(|object| object.layer == layer.id);
+        let doc::Cut {
+            power_percent,
+            feed,
+            passes,
+            ..
+        } = layer.cut;
+        match &layer.cut.kind {
+            doc::Kind::Cut => {
+                // The id names the layer for `plan`: two layers may have the same name.
+                let key = layer.id.0.to_string();
+                let paths: Vec<Path> = own
+                    .flat_map(|object| {
+                        object
+                            .paths
+                            .iter()
+                            .flat_map(|path| {
+                                geom::flatten_transformed(path, object.transform, &key)
+                            })
+                            .collect::<Vec<_>>()
+                    })
+                    .collect();
+                if !paths.is_empty() {
+                    let operation = Operation {
+                        layer: key,
+                        kind: Kind::Cut {
+                            power_percent,
+                            feed,
+                            passes,
+                        },
+                    };
+                    ops.extend(plan(&paths, &[operation])?.ops);
+                }
+            }
+            doc::Kind::Engrave(settings) => {
+                for object in own {
+                    let Some(image) = &object.image else { continue };
+                    let once = raster::engrave(
+                        image,
+                        object.transform,
+                        settings,
+                        power(power_percent),
+                        feed,
+                    )?;
+                    for _ in 0..passes {
+                        ops.extend(once.iter().cloned());
+                    }
+                }
             }
         }
-        if paths.len() > before {
-            let doc::Cut {
-                power_percent,
-                feed,
-                passes,
-                ..
-            } = layer.cut;
-            operations.push(Operation {
-                layer: key,
-                kind: Kind::Cut {
-                    power_percent,
-                    feed,
-                    passes,
-                },
-            });
-        }
     }
-    plan(&paths, &operations)
+    Ok(Toolpath { ops })
 }
 
 /// Why a drawing and its operations are not a document.
@@ -188,6 +219,7 @@ pub fn document_from(svg: &str, operations: &[Operation]) -> Result<doc::Documen
             power_percent,
             feed,
             passes,
+            kind: doc::Kind::Cut,
         };
         let id = layer.id;
         editor

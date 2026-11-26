@@ -2,7 +2,10 @@ mod common;
 
 use common::random_document;
 use doc::project::{self, ProjectError};
-use doc::{Affine, Command, Document, Editor, import_svg};
+use doc::{
+    Affine, Command, Cut, Document, Editor, Engrave, Image, Kind, Layer, LayerId, Object, ObjectId,
+    Shading, import_svg,
+};
 
 const DRAWING: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100">
   <g id="cut"><circle cx="20" cy="20" r="10"/><path d="M 40 0 H 50 V 10 H 40 Z M 60 0 L 70 5"/></g>
@@ -66,7 +69,7 @@ fn the_file_says_what_it_is_and_its_version_first() {
     let text = project::save(&drawing());
 
     assert!(
-        text.starts_with("{\n  \"format\": \"vojeto-project\",\n  \"version\": 1,"),
+        text.starts_with("{\n  \"format\": \"vojeto-project\",\n  \"version\": 2,"),
         "{text}"
     );
     assert!(text.ends_with('\n'));
@@ -80,9 +83,9 @@ fn with(change: impl Fn(&str) -> String) -> String {
 #[test]
 fn a_file_of_a_newer_version_is_refused_with_a_message_that_says_so() {
     let error =
-        project::load(&with(|t| t.replace("\"version\": 1,", "\"version\": 2,"))).unwrap_err();
+        project::load(&with(|t| t.replace("\"version\": 2,", "\"version\": 3,"))).unwrap_err();
 
-    assert_eq!(error, ProjectError::NewerVersion(2));
+    assert_eq!(error, ProjectError::NewerVersion(3));
     assert!(error.to_string().contains("newer"), "{error}");
 }
 
@@ -96,7 +99,7 @@ fn a_file_that_is_not_a_project_or_is_damaged_is_refused() {
             "not a project",
         ),
         (
-            with(|t| t.replace("\"version\": 1,", "\"version\": 0,")),
+            with(|t| t.replace("\"version\": 2,", "\"version\": 0,")),
             "version",
         ),
         (with(|t| t.replace("\"name\"", "\"nmae\"")), "not a project"),
@@ -130,4 +133,96 @@ fn a_file_with_an_id_twice_is_refused() {
             .to_string()
             .contains("twice")
     );
+}
+
+/// A project as version 1 of the format wrote it, before images and kinds of layers.
+const VERSION_1: &str = r##"{
+  "format": "vojeto-project",
+  "version": 1,
+  "layers": [
+    { "id": 1, "name": "cut", "color": "#1f77b4",
+      "cut": { "enabled": true, "power_percent": 80.0, "feed": 600.0, "passes": 2 } }
+  ],
+  "objects": [
+    { "id": 2, "layer": 1, "transform": [1.0, 0.0, 0.0, 1.0, 5.0, 0.0], "paths": ["M0,0 L10,0 L10,10 Z"] }
+  ]
+}"##;
+
+#[test]
+fn a_project_of_version_1_still_opens_and_its_layers_cut() {
+    let document = project::load(VERSION_1).unwrap();
+
+    assert_eq!(document.layers[0].cut.kind, Kind::Cut);
+    assert_eq!(document.layers[0].cut.passes, 2);
+    assert_eq!(document.objects[0].image, None);
+    assert_eq!(document.objects[0].paths.len(), 1);
+    // Saved again, it is of the version of today.
+    assert!(project::save(&document).contains("\"version\": 2,"));
+}
+
+fn with_image() -> Document {
+    let mut document = drawing();
+    let id = LayerId(900);
+    let engrave = Engrave {
+        lines_per_mm: 8.0,
+        shading: Shading::Grey,
+        overscan: 1.5,
+    };
+    let cut = Cut {
+        enabled: true,
+        power_percent: 30.0,
+        feed: 3000.0,
+        passes: 1,
+        kind: Kind::Engrave(engrave),
+    };
+    document.layers.push(Layer {
+        id,
+        name: "photo".to_string(),
+        color: [1, 2, 3],
+        cut,
+    });
+    let pixels: Vec<u8> = (0..=255).chain(0..44).collect();
+    document.objects.push(Object {
+        id: ObjectId(901),
+        layer: id,
+        paths: Vec::new(),
+        image: Some(Image {
+            width: 30,
+            height: 10,
+            pixels: pixels.into(),
+            width_mm: 3.0,
+            height_mm: 1.0,
+        }),
+        transform: Affine::translate((7.0, 1.0 / 3.0)),
+    });
+    document
+}
+
+#[test]
+fn an_image_and_the_way_its_layer_engraves_come_back_exactly() {
+    let document = with_image();
+
+    let text = project::save(&document);
+
+    assert_eq!(project::load(&text).unwrap(), document);
+    assert!(text.contains("\"type\": \"engrave\""), "{text}");
+    assert!(text.contains("\"shading\": \"grey\""), "{text}");
+}
+
+#[test]
+fn an_image_that_is_damaged_is_refused() {
+    let text = project::save(&with_image());
+    let cases = [
+        text.replace("\"width\": 30", "\"width\": 31"),
+        text.replacen("\"pixels\": \"AAEC", "\"pixels\": \"!AEC", 1),
+        text.replace("\"shading\": \"grey\"", "\"shading\": \"sepia\""),
+    ];
+    for bad in cases {
+        assert_ne!(bad, text, "the test did not change the text");
+        let error = project::load(&bad).unwrap_err().to_string();
+        assert!(
+            error.contains("image") || error.contains("not a project"),
+            "{error}"
+        );
+    }
 }

@@ -3,25 +3,34 @@
 //! ```json
 //! {
 //!   "format": "vojeto-project",
-//!   "version": 1,
-//!   "layers": [{ "id": 1, "name": "cut", "color": "#1f77b4", "cut": { "enabled": true, ... } }],
+//!   "version": 2,
+//!   "layers": [{ "id": 1, "name": "cut", "color": "#1f77b4",
+//!                "cut": { "enabled": true, ..., "kind": { "type": "cut" } } }],
 //!   "objects": [{ "id": 2, "layer": 1, "transform": [1, 0, 0, 1, 0, 0], "paths": ["M0,0 L10,0 Z"] }]
 //! }
 //! ```
 //!
 //! Curves are SVG path data and the matrix is its six numbers, so a number comes back to the
-//! last bit. The machine profile is not part of a project.
+//! last bit. An image is its shades of grey as base64. The machine profile is not part of a
+//! project.
+//!
+//! Version 2 added the kind of a layer (`cut` or `engrave`) and images. A file of version 1 is
+//! still read: its layers cut and it has no images.
 
-use crate::model::{Cut, Document, Layer, LayerId, Object, ObjectId};
+use crate::base64;
+use crate::model::{
+    Cut, Document, Engrave, Image, Kind, Layer, LayerId, Object, ObjectId, Shading,
+};
 use kurbo::{Affine, BezPath};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fmt;
 
 const FORMAT: &str = "vojeto-project";
-/// The version this program writes and reads. A change that an older program could misread
-/// raises it.
-pub const VERSION: u32 = 1;
+/// The version this program writes. A change that an older program could misread raises it.
+pub const VERSION: u32 = 2;
+/// The oldest version that is still read.
+const OLDEST: u32 = 1;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ProjectError {
@@ -36,6 +45,10 @@ pub enum ProjectError {
     },
     BadColour(String),
     BadPath {
+        object: u64,
+        reason: String,
+    },
+    BadImage {
         object: u64,
         reason: String,
     },
@@ -67,6 +80,10 @@ impl fmt::Display for ProjectError {
             ProjectError::BadPath { object, reason } => write!(
                 f,
                 "the path of the object {object} cannot be read: {reason}"
+            ),
+            ProjectError::BadImage { object, reason } => write!(
+                f,
+                "the image of the object {object} cannot be read: {reason}"
             ),
             ProjectError::Twice(id) => write!(f, "the id {id} is in the project twice"),
         }
@@ -100,6 +117,41 @@ struct CutFile {
     power_percent: f64,
     feed: f64,
     passes: u32,
+    /// Since version 2. A layer of version 1 cuts.
+    #[serde(default)]
+    kind: KindFile,
+}
+
+#[derive(Serialize, Deserialize, Default)]
+#[serde(tag = "type", rename_all = "lowercase", deny_unknown_fields)]
+enum KindFile {
+    #[default]
+    Cut,
+    Engrave {
+        lines_per_mm: f64,
+        shading: ShadingFile,
+        overscan: f64,
+    },
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum ShadingFile {
+    Grey,
+    Threshold,
+    Dither,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ImageFile {
+    /// In pixels.
+    width: u32,
+    height: u32,
+    width_mm: f64,
+    height_mm: f64,
+    /// The shades of grey, a byte per pixel, row by row from the top, as base64.
+    pixels: String,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -109,6 +161,9 @@ struct ObjectFile {
     layer: u64,
     transform: [f64; 6],
     paths: Vec<String>,
+    /// Since version 2.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    image: Option<ImageFile>,
 }
 
 /// Only what says which format and version a file is, so that a newer file is told apart before
@@ -117,6 +172,40 @@ struct ObjectFile {
 struct Header {
     format: String,
     version: u32,
+}
+
+fn kind_file(kind: &Kind) -> KindFile {
+    match kind {
+        Kind::Cut => KindFile::Cut,
+        Kind::Engrave(engrave) => KindFile::Engrave {
+            lines_per_mm: engrave.lines_per_mm,
+            shading: match engrave.shading {
+                Shading::Grey => ShadingFile::Grey,
+                Shading::Threshold => ShadingFile::Threshold,
+                Shading::Dither => ShadingFile::Dither,
+            },
+            overscan: engrave.overscan,
+        },
+    }
+}
+
+fn kind_of(file: KindFile) -> Kind {
+    match file {
+        KindFile::Cut => Kind::Cut,
+        KindFile::Engrave {
+            lines_per_mm,
+            shading,
+            overscan,
+        } => Kind::Engrave(Engrave {
+            lines_per_mm,
+            shading: match shading {
+                ShadingFile::Grey => Shading::Grey,
+                ShadingFile::Threshold => Shading::Threshold,
+                ShadingFile::Dither => Shading::Dither,
+            },
+            overscan,
+        }),
+    }
 }
 
 /// The text of the project, ending with a newline.
@@ -136,6 +225,7 @@ pub fn save(document: &Document) -> String {
                     power_percent: layer.cut.power_percent,
                     feed: layer.cut.feed,
                     passes: layer.cut.passes,
+                    kind: kind_file(&layer.cut.kind),
                 },
             })
             .collect(),
@@ -147,6 +237,13 @@ pub fn save(document: &Document) -> String {
                 layer: object.layer.0,
                 transform: object.transform.as_coeffs(),
                 paths: object.paths.iter().map(BezPath::to_svg).collect(),
+                image: object.image.as_ref().map(|image| ImageFile {
+                    width: image.width,
+                    height: image.height,
+                    width_mm: image.width_mm,
+                    height_mm: image.height_mm,
+                    pixels: base64::encode(&image.pixels),
+                }),
             })
             .collect(),
     };
@@ -165,10 +262,31 @@ pub fn colour(text: &str) -> Result<[u8; 3], ProjectError> {
     let bad = || ProjectError::BadColour(text.to_string());
     let hex = text
         .strip_prefix('#')
-        .filter(|hex| hex.len() == 6)
+        .filter(|hex| hex.len() == 6 && hex.is_ascii())
         .ok_or_else(bad)?;
     let part = |k: usize| u8::from_str_radix(&hex[k..k + 2], 16).map_err(|_| bad());
     Ok([part(0)?, part(2)?, part(4)?])
+}
+
+/// The image of a file, if its pixels are base64 and as many as its size says.
+fn image_of(file: ImageFile, object: u64) -> Result<Image, ProjectError> {
+    let bad = |reason: &str| ProjectError::BadImage {
+        object,
+        reason: reason.to_string(),
+    };
+    let pixels = base64::decode(&file.pixels).ok_or_else(|| bad("its pixels are not base64"))?;
+    if pixels.len() as u64 != u64::from(file.width) * u64::from(file.height) {
+        return Err(bad(
+            "the number of its pixels is not its width times its height",
+        ));
+    }
+    Ok(Image {
+        width: file.width,
+        height: file.height,
+        pixels: pixels.into(),
+        width_mm: file.width_mm,
+        height_mm: file.height_mm,
+    })
 }
 
 /// Reads a project. A newer version is refused, and so is a file that is damaged.
@@ -184,7 +302,7 @@ pub fn load(text: &str) -> Result<Document, ProjectError> {
     if header.version > VERSION {
         return Err(ProjectError::NewerVersion(header.version));
     }
-    if header.version != VERSION {
+    if header.version < OLDEST {
         return Err(ProjectError::UnknownVersion(header.version));
     }
     let file: ProjectFile =
@@ -196,21 +314,16 @@ pub fn load(text: &str) -> Result<Document, ProjectError> {
         if !layer_ids.insert(layer.id) {
             return Err(ProjectError::Twice(layer.id));
         }
-        let CutFile {
-            enabled,
-            power_percent,
-            feed,
-            passes,
-        } = layer.cut;
         layers.push(Layer {
             id: LayerId(layer.id),
             name: layer.name,
             color: colour(&layer.color)?,
             cut: Cut {
-                enabled,
-                power_percent,
-                feed,
-                passes,
+                enabled: layer.cut.enabled,
+                power_percent: layer.cut.power_percent,
+                feed: layer.cut.feed,
+                passes: layer.cut.passes,
+                kind: kind_of(layer.cut.kind),
             },
         });
     }
@@ -236,10 +349,15 @@ pub fn load(text: &str) -> Result<Document, ProjectError> {
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;
+        let image = object
+            .image
+            .map(|image| image_of(image, object.id))
+            .transpose()?;
         objects.push(Object {
             id: ObjectId(object.id),
             layer: LayerId(object.layer),
             paths,
+            image,
             transform: Affine::new(object.transform),
         });
     }

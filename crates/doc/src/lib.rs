@@ -4,15 +4,20 @@
 //! the state that it replaced instead of computing it back, so that an undo gives exactly the
 //! document there was. The [`Editor`] keeps the history.
 
+mod base64;
 mod command;
 mod editor;
 mod geometry;
+mod image;
 mod model;
 pub mod project;
 
 pub use command::{Command, Error};
 pub use editor::Editor;
 pub use geom::align::{Align, Axis};
-pub use geometry::{align, distribute, import_svg, palette_colour, pick, pick_inside};
+pub use geometry::{
+    align, distribute, import_svg, object_bounds, palette_colour, pick, pick_inside,
+};
+pub use image::{ImageError, import_image};
 pub use kurbo::{Affine, BezPath, Point, Rect};
-pub use model::{Cut, Document, Layer, LayerId, Object, ObjectId};
+pub use model::{Cut, Document, Engrave, Image, Kind, Layer, LayerId, Object, ObjectId, Shading};
