@@ -2,7 +2,7 @@
 
 What changed for the people who use Rezik, newest first.
 
-## 0.1.0, not released yet
+## 0.1.0, 2026-11-27
 
 The first public release. It is for diode lasers with GRBL 1.1 and was checked on one machine
 (Grbl_ESP32 1.5C). Windows packages are built and started by CI and were never tried on a real
