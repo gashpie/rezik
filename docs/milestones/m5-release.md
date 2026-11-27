@@ -101,7 +101,7 @@ Tick a package when its check passes.
 
 ### P7: The maintainer's check and the release
 
-- [ ] Go through `docs/acceptance/m5-release.md`: the AppImage on the laser computer, the
+- [x] Go through `docs/acceptance/m5-release.md`: the AppImage on the laser computer, the
       calibration guide on the real laser from an empty configuration, the guide read as a stranger.
 - [ ] The repository made public, the tag pushed, the draft published.
 - Verified by: the list, filled in.

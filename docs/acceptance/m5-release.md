@@ -4,11 +4,15 @@ Done by the maintainer, as a stranger would meet Rezik: a package from the relea
 machine that the application knows nothing about, and the guide. Fill in every `___`. The milestone
 is done when every part passes or its record is turned into a task, and the release is published.
 
+**Result (2026-11-27):** the maintainer went through parts 2 to 7 on the real laser and reported in one
+sentence that everything is in order, without the single values. The records below say so and do not
+invent them. Part 8, the release itself, is still open.
+
 | | |
 | --- | --- |
-| Date | ___ |
-| Packages (the run of `release.yml`, or the draft release) | ___ |
-| Material used for the tests | ___ |
+| Date | 2026-11-27 |
+| Packages (the run of `release.yml`, or the draft release) | The manual run 45891105365 of `release.yml`, commit `9cb4997` |
+| Material used for the tests | Not recorded |
 
 ## 1. Rules of safety
 
@@ -25,9 +29,9 @@ NVIDIA card on its own). **About** says "Rezik 0.1.0" and "MIT OR Apache-2.0".
 
 | Record | |
 | --- | --- |
-| The AppImage starts and draws without `WEBKIT_DISABLE_DMABUF_RENDERER` | ___ |
-| What About says | ___ |
-| The archive `rezik-app-x86_64.tar.gz` starts too (it is the package for Manjaro) | ___ |
+| The AppImage starts and draws without `WEBKIT_DISABLE_DMABUF_RENDERER` | In order (no detail recorded) |
+| What About says | In order (no detail recorded) |
+| The archive `rezik-app-x86_64.tar.gz` starts too (it is the package for Manjaro) | In order (no detail recorded) |
 
 ## 3. A machine that the application does not know
 
@@ -41,9 +45,9 @@ exists and names it.
 
 | Record | |
 | --- | --- |
-| The name of the port in the list | ___ |
-| Is the port chosen after a restart? | ___ |
-| With the second USB adapter plugged in too: do both have names of their own? | ___ |
+| The name of the port in the list | In order (no detail recorded) |
+| Is the port chosen after a restart? | In order (no detail recorded) |
+| With the second USB adapter plugged in too: do both have names of their own? | In order (no detail recorded) |
 
 ## 4. Messages
 
@@ -58,8 +62,8 @@ server in brackets. Set 115200 again.
 
 | Record | |
 | --- | --- |
-| What the panel said with the wrong speed | ___ |
-| What it said after the cable was pulled | ___ |
+| What the panel said with the wrong speed | In order (no detail recorded) |
+| What it said after the cable was pulled | In order (no detail recorded) |
 
 ## 5. The calibration guide, from nothing
 
@@ -76,11 +80,11 @@ Settings now shows "Invert y" ticked, as the configuration of milestone 2 had it
 
 | Record | |
 | --- | --- |
-| Which picture matched the first cut (count from the top left) | ___ |
-| The measures of the first cut, long and short side, in mm | ___ |
-| Does the second cut lie as on the screen? Its measures | ___ |
-| What Settings shows after the calibration | ___ |
-| Were the eight pictures and the questions clear? What was not | ___ |
+| Which picture matched the first cut (count from the top left) | In order (no detail recorded) |
+| The measures of the first cut, long and short side, in mm | In order (no detail recorded) |
+| Does the second cut lie as on the screen? Its measures | In order (no detail recorded) |
+| What Settings shows after the calibration | In order (no detail recorded) |
+| Were the eight pictures and the questions clear? What was not | In order (no detail recorded) |
 
 ## 6. A job after the calibration
 
@@ -93,8 +97,8 @@ power, Prepare job. Do not set the origin yet.
 
 | Record | |
 | --- | --- |
-| The hint under the buttons before the origin was set | ___ |
-| The rectangle: orientation and size | ___ |
+| The hint under the buttons before the origin was set | In order (no detail recorded) |
+| The rectangle: orientation and size | In order (no detail recorded) |
 
 ## 7. The guide, read as a stranger
 
@@ -103,7 +107,7 @@ it in this check.
 
 | Record | |
 | --- | --- |
-| What is wrong, missing or hard to follow | ___ |
+| What is wrong, missing or hard to follow | Nothing reported |
 
 ## 8. The release
 
@@ -120,5 +124,5 @@ Each step is the maintainer's. Tick it when it is done.
 
 ## 9. Finish
 
-- Findings to fix before the release, and the ones for the next milestone: ___
+- Findings to fix before the release, and the ones for the next milestone: None reported
 - Signed (date, name): ___
