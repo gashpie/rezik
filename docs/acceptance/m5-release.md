@@ -115,7 +115,7 @@ Each step is the maintainer's. Tick it when it is done.
 
 - [ ] The name Rezik looked up in the official trademark registers (EUIPO eSearch, ÚPV SR, USPTO), which
       `docs/name-check.md` did not search: ___
-- [ ] The decision about the MAC address of the laser in the files (`docs/release-check.md`): ___
+- [x] The decision about the MAC address of the laser in the files (`docs/release-check.md`): left in the files (decided on 2026-11-28)
 - [x] "not released yet" in `CHANGELOG.md` replaced by the date
 - [ ] The repository renamed to `rezik` and made public
 - [ ] The tag pushed: `git tag v0.1.0 && git push origin v0.1.0`; the workflow makes the draft release
