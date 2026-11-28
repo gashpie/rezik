@@ -31,4 +31,4 @@ Nothing was rewritten. The decisions belong to the maintainer.
 - Decide about the MAC address (replace it in the files, or leave it).
 - Rename the repository to `rezik`, then make it public, push the tag `v0.1.0` and publish the draft
   release (milestone 5, P7).
-- The official trademark registers were not searched for the name Rezik (`docs/name-check.md`).
+- Of the official trademark registers only USPTO was searched for the name Rezik (`docs/name-check.md`).

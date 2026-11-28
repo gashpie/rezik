@@ -54,3 +54,16 @@ except the run logs of the experiments.
 
 Left to the maintainer: renaming the repository on GitHub, and the configuration on the laser
 computer (`~/.config/org.vojeto.app/vojeto.toml` and `run.sh` with `VOJETO_CONFIG` are not read any more).
+
+## The trademark registers, 2026-11-28
+
+Asked by the maintainer before the release, searched by a program and not in a browser.
+
+| Register | Result |
+| --- | --- |
+| USPTO (the search service of `tmsearch.uspto.gov`) | **No mark**, live or dead, with the word "Rezik", with words that begin with it, or with "Rezic", "Rezyk", "Rezick", "Rezzik". The same query finds the four marks "LightBurn", so it does search. |
+| EUIPO and TMview | **Not searched.** The service refuses a program (a protection against robots). |
+| ÚPV SR (`wbr.indprop.gov.sk`) | **Not proven.** Two queries for "rezik*" answered that there is no record, and every other query, also for marks that exist, answered with an error page, so the answer cannot be trusted. |
+
+So the name is clear in the register of the United States, and unchecked in the European and the Slovak
+one. The maintainer released with this knowledge.
