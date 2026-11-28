@@ -103,7 +103,7 @@ Tick a package when its check passes.
 
 - [x] Go through `docs/acceptance/m5-release.md`: the AppImage on the laser computer, the
       calibration guide on the real laser from an empty configuration, the guide read as a stranger.
-- [ ] The repository made public, the tag pushed, the draft published.
+- [x] The repository made public, the tag pushed, the draft published. (Rezik 0.1.0, 2026-11-28.)
 - Verified by: the list, filled in.
 
 ## Suggested order

@@ -4,9 +4,10 @@ Done by the maintainer, as a stranger would meet Rezik: a package from the relea
 machine that the application knows nothing about, and the guide. Fill in every `___`. The milestone
 is done when every part passes or its record is turned into a task, and the release is published.
 
-**Result (2026-11-27):** the maintainer went through parts 2 to 7 on the real laser and reported in one
+**Result (2026-11-27 and 28):** the maintainer went through parts 2 to 7 on the real laser and reported in one
 sentence that everything is in order, without the single values. The records below say so and do not
-invent them. Part 8, the release itself, is still open.
+invent them. Part 8 was done on 2026-11-28: by the maintainer's instruction the repository was renamed and made public, the tag
+pushed and the draft published by the assistant; Rezik 0.1.0 is released.
 
 | | |
 | --- | --- |
@@ -118,12 +119,13 @@ Each step is the maintainer's. Tick it when it is done.
       searched by a program and stay unchecked (`docs/name-check.md`, 2026-11-28)
 - [x] The decision about the MAC address of the laser in the files (`docs/release-check.md`): left in the files (decided on 2026-11-28)
 - [x] "not released yet" in `CHANGELOG.md` replaced by the date
-- [ ] The repository renamed to `rezik` and made public
-- [ ] The tag pushed: `git tag v0.1.0 && git push origin v0.1.0`; the workflow makes the draft release
-- [ ] One package downloaded from the draft and its checksum compared with `SHA256SUMS.txt`
-- [ ] The draft published
+- [x] The repository renamed to `rezik` and made public (`github.com/gashpie/rezik`)
+- [x] The tag pushed (commit `005dbe6`, run 46124626541 of the workflow, every job passed): `git tag v0.1.0 && git push origin v0.1.0`; the workflow makes the draft release
+- [x] One package downloaded from the draft and its checksum compared with `SHA256SUMS.txt` (all five
+      were, and all five match)
+- [x] The draft published (2026-11-28)
 
 ## 9. Finish
 
 - Findings to fix before the release, and the ones for the next milestone: None reported
-- Signed (date, name): ___
+- Signed (date, name): 2026-11-28, Ján Gašpar (written down from the maintainer's messages)

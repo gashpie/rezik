@@ -28,7 +28,7 @@ Nothing was rewritten. The decisions belong to the maintainer.
 
 ## Left to the maintainer
 
-- Decide about the MAC address (replace it in the files, or leave it).
-- Rename the repository to `rezik`, then make it public, push the tag `v0.1.0` and publish the draft
-  release (milestone 5, P7).
+- The MAC address: the maintainer decided on 2026-11-28 to leave it in the files.
+- The repository was renamed to `rezik` and made public, the tag `v0.1.0` pushed and the release
+  published on 2026-11-28 (milestone 5, P7).
 - Of the official trademark registers only USPTO was searched for the name Rezik (`docs/name-check.md`).
