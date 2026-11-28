@@ -128,4 +128,4 @@ Each step is the maintainer's. Tick it when it is done.
 ## 9. Finish
 
 - Findings to fix before the release, and the ones for the next milestone: None reported
-- Signed (date, name): 2026-11-28, Ján Gašpar (written down from the maintainer's messages)
+- Signed (date, name): 2026-11-28, gashpie
