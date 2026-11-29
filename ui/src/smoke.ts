@@ -408,4 +408,12 @@ async function plotter(revision: () => number): Promise<void> {
   await until("the question about the plotter", () => /plotter|ploter/i.test(find("confirm-box")?.textContent ?? ""));
   (await until("the confirmation", button("confirm"))).click();
   await until("the end of the job on the plotter", () => find("job-state")?.getAttribute("data-state") === "Finished", 30_000);
+
+  // The calibration guide works on the plotter too, with no power to choose, and saves what was seen.
+  (await until("the Calibrate button", button("open-calibration"))).click();
+  await until("the steps for a plotter", () => find("calibration-plotter"));
+  if (find("calibration-power") !== null) throw new Error("smoke test: the calibration of a plotter asks for the power of a laser");
+  find<HTMLButtonElement>("calibration-close")!.click();
+  await calibrateUpsideDown();
+  await settingShown("y inverted by the calibration of the plotter", "invert-y", (field) => field.checked);
 }

@@ -17,9 +17,11 @@
   let problem = $state<string | null>(null);
 
   const job = $derived($snapshot.job);
+  // A plotter has no power and no speed of the application, and its origin is set on its panel.
+  const plotter = $derived($snapshot.settings.kind === "hpgl-plotter");
   // Follows the state of the machine: the text says what a cut still waits for.
   const needs = $derived(($snapshot, calibrationNeeds()));
-  const cutValid = $derived(number(power) > 0 && number(power) <= 100 && number(feed) > 0 && Number.isFinite(number(feed)));
+  const cutValid = $derived(plotter || (number(power) > 0 && number(power) <= 100 && number(feed) > 0 && Number.isFinite(number(feed))));
   const measured = $derived(number(long) > 0 && number(short) > 0);
 
   // This cut was seen as loaded or running, so its end is not the end of an earlier job.
@@ -56,7 +58,8 @@
   }
 
   async function cut() {
-    problem = await cutCalibrationPattern(number(power), number(feed));
+    // For a plotter the power only says that the tool is down.
+    problem = plotter ? await cutCalibrationPattern(100, 600) : await cutCalibrationPattern(number(power), number(feed));
     step = problem === null ? "cutting" : "prepare";
   }
 
@@ -78,24 +81,32 @@
 
   {#if step === "prepare" || step === "confirm"}
     <p>{$t("The machine cuts a test pattern: a rectangle of 100 × 50 mm with a letter F. From how it lies on the table and what it measures, the directions of the axes and the scale are set.")}</p>
-    <ol>
-      <li>{$t("Put on eye protection and fix a piece of scrap on the table.")}</li>
-      <li><strong>{$t("Move the head to a place with at least 110 mm of free table in every direction: it is not known yet which way the machine will go.")}</strong></li>
-      <li>{$t("Set the origin there, in the panel of the machine.")}</li>
-      <li>{$t("Choose a low power that only marks the scrap.")}</li>
-    </ol>
-    <label>{$t("Power %")}
-      <input data-test="calibration-power" bind:value={power} inputmode="decimal" />
-    </label>
-    <label>{$t("Speed mm/min")}
-      <input data-test="calibration-feed" bind:value={feed} inputmode="decimal" />
-    </label>
+    {#if plotter}
+      <ol data-test="calibration-plotter">
+        <li>{$t("Load a piece of material at least 120 mm wide and long, and put a pen or the knife in the holder.")}</li>
+        <li><strong>{$t("Set the origin on the panel of the plotter, with 110 mm of free material in both directions from it.")}</strong></li>
+        <li>{$t("Set the speed on the panel to the one in the settings of the machine.")}</li>
+      </ol>
+    {:else}
+      <ol>
+        <li>{$t("Put on eye protection and fix a piece of scrap on the table.")}</li>
+        <li><strong>{$t("Move the head to a place with at least 110 mm of free table in every direction: it is not known yet which way the machine will go.")}</strong></li>
+        <li>{$t("Set the origin there, in the panel of the machine.")}</li>
+        <li>{$t("Choose a low power that only marks the scrap.")}</li>
+      </ol>
+      <label>{$t("Power %")}
+        <input data-test="calibration-power" bind:value={power} inputmode="decimal" />
+      </label>
+      <label>{$t("Speed mm/min")}
+        <input data-test="calibration-feed" bind:value={feed} inputmode="decimal" />
+      </label>
+    {/if}
     {#if needs !== null}
       <p class="warn" data-test="calibration-needs">{$t(needs)}</p>
     {/if}
     {#if step === "confirm"}
       <div class="confirm">
-        <p>{$t("Start cutting? The laser will move and switch on.")}</p>
+        <p>{$t(plotter ? "Start cutting? The plotter will move." : "Start cutting? The laser will move and switch on.")}</p>
         <button data-test="calibration-confirm" class="danger" onclick={cut} disabled={needs !== null || !cutValid}>{$t("Start cutting")}</button>
         <button onclick={() => (step = "prepare")}>{$t("Cancel")}</button>
       </div>
@@ -115,6 +126,9 @@
     </p>
   {:else if step === "look" && pattern !== null}
     <p>{$t("Stand where you stand when you work at the machine. Which picture shows the pattern as it lies on the table? The top of a picture is the far side of the table, and the dot is where the head started.")}</p>
+    {#if plotter}
+      <p class="muted">{$t("On a plotter look only at how the letter F lies: the plotter always starts in its corner, so the dot may be elsewhere.")}</p>
+    {/if}
     <div class="pictures">
       {#each pattern.pictures as picture, i (i)}
         <button data-test="calibration-picture-{i}" class="picture" class:chosen={chosen === i} onclick={() => (chosen = i)} aria-pressed={chosen === i}>

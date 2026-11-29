@@ -216,5 +216,9 @@
   "Knife": "Nôž",
   "Pen": "Pero",
   "Fill the shapes with lines too": "Tvary aj vyplniť čiarami",
-  "The knife cuts along the curves; its offset is in the settings of the machine.": "Nôž reže pozdĺž kriviek; jeho odsadenie je v nastaveniach stroja."
+  "The knife cuts along the curves; its offset is in the settings of the machine.": "Nôž reže pozdĺž kriviek; jeho odsadenie je v nastaveniach stroja.",
+  "Load a piece of material at least 120 mm wide and long, and put a pen or the knife in the holder.": "Založte kus materiálu aspoň 120 mm široký aj dlhý a do držiaka dajte pero alebo nôž.",
+  "Set the origin on the panel of the plotter, with 110 mm of free material in both directions from it.": "Na paneli plotra nastavte počiatok tak, aby od neho bolo v oboch smeroch 110 mm voľného materiálu.",
+  "Set the speed on the panel to the one in the settings of the machine.": "Na paneli nastavte rýchlosť, ktorá je v nastaveniach stroja.",
+  "On a plotter look only at how the letter F lies: the plotter always starts in its corner, so the dot may be elsewhere.": "Pri plotri sledujte len to, ako leží písmeno F: ploter vždy začína vo svojom rohu, takže bodka môže byť inde."
 }

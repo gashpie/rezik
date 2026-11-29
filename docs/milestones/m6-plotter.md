@@ -88,10 +88,10 @@ Tick a package when its check passes.
 
 ### P5: The plotter in the application
 
-- [ ] The panels of the machine and of the job by the abilities (no jogging, no unlock, no origin),
+- [x] The panels of the machine and of the job by the abilities (no jogging, no unlock, no origin),
       warnings of the plotter in place of those of the laser.
-- [ ] The calibration guide for the plotter.
-- [ ] The messages in both languages.
+- [x] The calibration guide for the plotter.
+- [x] The messages in both languages.
 - Verified by: tests of the UI; the smoke test with `fake:plotter` from the choice of the machine to a
   finished job.
 
@@ -150,6 +150,9 @@ P1, P2, P3, P4, P5, P6, P7, P8, P9. Only P9 waits for the maintainer.
 - P3: when the profile inverts an axis, a laser cuts on the other side of its origin. A plotter cannot,
   so its job is moved until nothing lies below the origin, and the drawing is mirrored within the job.
   The place of the drawing relative to the origin is lost on that axis.
+- P5: the calibration guide of a plotter asks for no power and no origin of the application. Its pattern
+  is drawn with no compensation of the knife, so that it measures what the axes do and nothing else. A
+  plotter starts every job in its corner, so of the pictures only the way the letter F lies counts.
 - P4: snapshots changed on purpose: the `project.rezik` of the five samples of `cam` are of the format 3
   now (the version, and `plot` in every layer, off, with a knife and one pass), and `ui/src/lib/protocol.ts`
   has the offset of the knife and the overcut. New: `crates/cam/tests/plot/open-and-closed-knife.txt`.
