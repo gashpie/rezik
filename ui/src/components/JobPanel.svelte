@@ -6,11 +6,16 @@
   import { t } from "../lib/i18n";
 
   const job = $derived($snapshot.job);
+  const plotter = $derived($snapshot.settings.kind === "hpgl-plotter");
 </script>
 
 <section>
   <h2>{$t("Job")}</h2>
-  <p>{$t("The head must stand where the cross in the picture is, and nobody may be near the laser without eye protection.")}</p>
+  {#if plotter}
+    <p data-test="plotter-note">{$t("The job starts at the origin that is set on the panel of the plotter. Keep your hands away from the head.")}</p>
+  {:else}
+    <p>{$t("The head must stand where the cross in the picture is, and nobody may be near the laser without eye protection.")}</p>
+  {/if}
   <p>
     <button data-test="prepare" onclick={prepareJob} disabled={!$buttons.canPrepare}>{$t("Prepare job")}</button>
     {#if $prepared}
@@ -24,7 +29,7 @@
 
   {#if $confirming}
     <div class="confirm" data-test="confirm-box">
-      <p>{$t("Start cutting? The laser will move and switch on.")}</p>
+      <p>{$t(plotter ? "Start cutting? The plotter will move." : "Start cutting? The laser will move and switch on.")}</p>
       <button data-test="confirm" class="danger" onclick={confirmStart} disabled={!$buttons.canStart}>
         {$t("Start cutting")}
       </button>
@@ -33,7 +38,7 @@
   {:else}
     <p>
       <button
-        data-test="outline" title={$t("Runs the head around the job with the laser off, to show where it will be")}
+        data-test="outline" title={$t(plotter ? "Runs the head around the job with the tool up, to show where it will be" : "Runs the head around the job with the laser off, to show where it will be")}
         onclick={outline} disabled={!$buttons.canStart}
       >{$t("Outline")}</button>
       <button data-test="start" onclick={askStart} disabled={!$buttons.canStart}>{$t("Start")}</button>
@@ -41,6 +46,9 @@
       <button data-test="resume" onclick={resume} disabled={!$buttons.canResume}>{$t("Resume")}</button>
       <button data-test="stop" class="stop" onclick={stop} disabled={!$buttons.canStop}>{$t("Stop")}</button>
     </p>
+    {#if plotter && job.type === "Running"}
+      <p class="muted" data-test="stop-note">{$t("Stop and Pause end the sending. The plotter still finishes the moves that it has already got.")}</p>
+    {/if}
     {#if $buttons.startNeeds !== null}
       <p class="muted" data-test="start-needs">{$t($buttons.startNeeds)}</p>
     {/if}

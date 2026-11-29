@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
+use ts_rs::TS;
 
 #[derive(Debug)]
 pub struct ConfigError(String);
@@ -16,10 +17,25 @@ impl fmt::Display for ConfigError {
 
 impl std::error::Error for ConfigError {}
 
-/// What a machine is connected with and how its G-code is made.
+/// Which language a machine speaks and what it works with.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize, TS)]
+pub enum Kind {
+    /// A diode laser with GRBL.
+    #[default]
+    #[serde(rename = "grbl-laser")]
+    GrblLaser,
+    /// A cutting or drawing plotter with HPGL, which never answers.
+    #[serde(rename = "hpgl-plotter")]
+    HpglPlotter,
+}
+
+/// What a machine is connected with and how its job is made.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct MachineConfig {
+    /// What the user calls it.
+    pub name: String,
+    pub kind: Kind,
     /// The port that the client is offered first. The client may choose another one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub port: Option<String>,
@@ -31,16 +47,22 @@ pub struct MachineConfig {
     /// The machine has limit switches that work and may run its homing cycle (`$H`). Off unless
     /// it is set: a machine with no switches runs into its frame.
     pub homing: bool,
+    /// For a plotter: the speed of its head in mm/s, as it is set on its panel. The plotter has
+    /// no flow control, so the job is sent at this pace, and a number that is too high ruins the cut.
+    pub speed: f64,
 }
 
 impl Default for MachineConfig {
     fn default() -> Self {
         MachineConfig {
+            name: "Laser".to_string(),
+            kind: Kind::GrblLaser,
             port: None,
             baud: 115_200,
             profile: post::Profile::default(),
             jog_feed: 3000.0,
             homing: false,
+            speed: 100.0,
         }
     }
 }
@@ -51,9 +73,17 @@ pub struct Config {
     /// Only a loopback address is accepted: pairing and a login come in milestone 8. Port 0 is
     /// a free port, chosen when the server starts.
     pub listen: SocketAddr,
-    /// Offers the ports `fake:laser` and `fake:mill`, which are machines made of software.
+    /// Offers the ports `fake:laser`, `fake:mill` and `fake:plotter`, which are machines made of
+    /// software.
     pub fake: bool,
-    pub machine: MachineConfig,
+    /// The machines that the user has set up. There is always at least one.
+    pub machines: Vec<MachineConfig>,
+    /// Which of them is worked with: its place in `machines`.
+    pub selected: usize,
+    /// A file of the version 0.1 had one machine, a laser, in `[machine]`. It is read and never
+    /// written.
+    #[serde(skip_serializing)]
+    machine: Option<MachineConfig>,
     /// Where the settings of the machine are written when a client changes them. It is not part
     /// of the file. Without it a change lasts until the server ends.
     #[serde(skip)]
@@ -65,7 +95,9 @@ impl Default for Config {
         Config {
             listen: SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
             fake: false,
-            machine: MachineConfig::default(),
+            machines: vec![MachineConfig::default()],
+            selected: 0,
+            machine: None,
             file: None,
         }
     }
@@ -74,8 +106,25 @@ impl Default for Config {
 const HEAD: &str = "# Configuration of Rezik. The application writes this file when the settings of the machine\n# are changed in it, and comments that were added by hand are then lost. It may still be edited by\n# hand while the application does not run; a mistake in it (a misspelled key too) stops the application.\n\n";
 
 impl MachineConfig {
-    /// What cannot be a machine: a scale or a speed that is not a positive number, no power.
+    /// A new machine of a kind, with the values that such a machine usually has.
+    pub fn new(kind: Kind) -> MachineConfig {
+        match kind {
+            Kind::GrblLaser => MachineConfig::default(),
+            Kind::HpglPlotter => MachineConfig {
+                name: "Plotter".to_string(),
+                kind,
+                baud: 9600,
+                ..MachineConfig::default()
+            },
+        }
+    }
+
+    /// What cannot be a machine: no name, a scale or a speed that is not a positive number, no
+    /// power.
     pub fn check(&self) -> Result<(), ConfigError> {
+        if self.name.trim().is_empty() {
+            return Err(ConfigError("a machine must have a name".to_string()));
+        }
         let positive = |name: &str, value: f64| {
             if value.is_finite() && value > 0.0 {
                 Ok(())
@@ -88,6 +137,7 @@ impl MachineConfig {
         positive("scale_x", self.profile.scale_x)?;
         positive("scale_y", self.profile.scale_y)?;
         positive("jog_feed", self.jog_feed)?;
+        positive("speed", self.speed)?;
         if self.profile.power_max == 0 {
             return Err(ConfigError("power_max must be more than 0".to_string()));
         }
@@ -99,8 +149,37 @@ impl MachineConfig {
 }
 
 impl Config {
+    /// The machine that is worked with.
+    pub fn machine(&self) -> &MachineConfig {
+        &self.machines[self.selected]
+    }
+
     pub fn from_toml(text: &str) -> Result<Config, ConfigError> {
-        let config: Config = toml::from_str(text).map_err(|e| ConfigError(e.to_string()))?;
+        let mut config: Config = toml::from_str(text).map_err(|e| ConfigError(e.to_string()))?;
+        if let Some(old) = config.machine.take() {
+            if text
+                .parse::<toml::Table>()
+                .is_ok_and(|t| t.contains_key("machines"))
+            {
+                return Err(ConfigError(
+                    "the file has both [machine] and [[machines]]: keep only [[machines]]"
+                        .to_string(),
+                ));
+            }
+            config.machines = vec![old];
+        }
+        if config.machines.is_empty() {
+            return Err(ConfigError(
+                "there must be at least one machine".to_string(),
+            ));
+        }
+        if config.selected >= config.machines.len() {
+            return Err(ConfigError(format!(
+                "selected = {}: there are only {} machines",
+                config.selected,
+                config.machines.len()
+            )));
+        }
         if !config.listen.ip().is_loopback() {
             return Err(ConfigError(format!(
                 "listen = {}: only a loopback address is allowed, the network comes in milestone 8",

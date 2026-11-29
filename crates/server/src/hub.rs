@@ -2,11 +2,15 @@
 //! every client sees. Clients ask it to do things through [`Request`]s and read the state from a
 //! `watch` channel, so that a client that joins late has the current state at once.
 
-use crate::config::{Config, MachineConfig};
-use crate::protocol::{Connection, Fault, Job, MachineSettings, MachineStatus, Snapshot};
+use crate::config::{Config, Kind, MachineConfig};
+use crate::protocol::{
+    Abilities, Connection, Fault, Job, MachineSettings, MachineStatus, Snapshot,
+};
+use machine::driver::{Command, Driver, Event, Lost};
+use machine::fake::plotter::{FakePlotter, PlotterProfile};
 use machine::fake::{FakeGrbl, Faults, Profile};
-use machine::grbl::{self, Command, Driver, Event};
 use machine::status::{State, Status};
+use machine::{grbl, hpgl};
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 use std::thread;
@@ -33,6 +37,9 @@ pub enum Action {
     GoToOrigin,
     Home,
     SetSettings(MachineSettings),
+    SelectMachine(usize),
+    AddMachine(Kind),
+    RemoveMachine(usize),
 }
 
 pub struct Request {
@@ -53,11 +60,8 @@ pub struct Handle {
 
 pub fn spawn(config: Arc<Config>) -> (Handle, impl Future<Output = ()>) {
     let (requests_tx, requests_rx) = mpsc::channel(32);
-    let snapshot = Snapshot {
-        homing_allowed: config.machine.homing,
-        settings: MachineSettings::from(&config.machine),
-        ..Snapshot::default()
-    };
+    let mut snapshot = Snapshot::default();
+    snapshot.show_machines(&config.machines, config.selected);
     // The first state already has what the configuration says, for a client that comes before
     // anything happens.
     let (state_tx, state_rx) = watch::channel(snapshot.clone());
@@ -68,7 +72,8 @@ pub fn spawn(config: Arc<Config>) -> (Handle, impl Future<Output = ()>) {
         errors: errors.clone(),
     };
     let hub = Hub {
-        machine: config.machine.clone(),
+        machines: config.machines.clone(),
+        selected: config.selected,
         config,
         state: state_tx,
         errors,
@@ -89,8 +94,9 @@ pub fn spawn(config: Arc<Config>) -> (Handle, impl Future<Output = ()>) {
 struct Hub {
     /// As the server was started; the settings of the machine may have changed since.
     config: Arc<Config>,
-    /// The settings of the machine of now.
-    machine: MachineConfig,
+    /// The machines of now, and which of them is worked with.
+    machines: Vec<MachineConfig>,
+    selected: usize,
     state: watch::Sender<Snapshot>,
     errors: broadcast::Sender<String>,
     snapshot: Snapshot,
@@ -144,6 +150,40 @@ impl Hub {
         }
     }
 
+    fn machine(&self) -> &MachineConfig {
+        &self.machines[self.selected]
+    }
+
+    /// Writes these machines to the configuration file and, when that worked, uses them. A job
+    /// that was uploaded is dropped: it was made for the machine and the settings of before.
+    fn keep(&mut self, machines: Vec<MachineConfig>, selected: usize) -> Result<(), String> {
+        let mut file = (*self.config).clone();
+        file.machines = machines;
+        file.selected = selected;
+        // Written first: settings that could not be kept are not used either.
+        file.save()
+            .map_err(|e| format!("cannot write the configuration: {e}"))?;
+        self.machines = file.machines;
+        self.selected = selected;
+        self.snapshot.show_machines(&self.machines, selected);
+        self.lines = None;
+        self.outline = None;
+        if !self.running() {
+            self.snapshot.job = Job::None;
+        }
+        Ok(())
+    }
+
+    /// The list of machines changes only while none is connected: the driver, the origin and
+    /// the job belong to the one that is.
+    fn while_disconnected(&self) -> Result<(), String> {
+        if self.driver.is_some() {
+            Err("disconnect the machine first".to_string())
+        } else {
+            Ok(())
+        }
+    }
+
     fn running(&self) -> bool {
         matches!(self.snapshot.job, Job::Running { .. })
     }
@@ -178,10 +218,16 @@ impl Hub {
                 }
                 let toolpath =
                     toolpath::from_bytes(&bytes).map_err(|e| format!("not a toolpath: {e}"))?;
-                let lines = post::gcode(&toolpath, &self.machine.profile)
-                    .map_err(|e| format!("cannot make G-code of the toolpath: {e}"))?;
-                let outline = post::outline(&toolpath, &self.machine.profile)
-                    .map_err(|e| format!("cannot make G-code of the toolpath: {e}"))?;
+                let profile = &self.machine().profile;
+                let made = match self.machine().kind {
+                    Kind::GrblLaser => post::gcode(&toolpath, profile)
+                        .and_then(|lines| Ok((lines, post::outline(&toolpath, profile)?)))
+                        .map_err(|e| format!("cannot make G-code of the toolpath: {e}")),
+                    Kind::HpglPlotter => post::hpgl(&toolpath, profile)
+                        .and_then(|lines| Ok((lines, post::hpgl_outline(&toolpath, profile)?)))
+                        .map_err(|e| format!("cannot make HPGL of the toolpath: {e}")),
+                };
+                let (lines, outline) = made?;
                 let count = lines.len() as u32;
                 self.snapshot.job = Job::Loaded { lines: count };
                 self.lines = Some(lines);
@@ -195,7 +241,7 @@ impl Hub {
                 let lines = self.lines.clone().ok_or("no job is uploaded")?;
                 let outlining = matches!(action, Action::Outline);
                 let lines = if outlining {
-                    self.outline.clone().ok_or("the job burns nothing")?
+                    self.outline.clone().ok_or("the job cuts nothing")?
                 } else {
                     lines
                 };
@@ -209,6 +255,7 @@ impl Hub {
                 if self.running() {
                     return Err("a job is running".to_string());
                 }
+                self.able(|a| a.origin, "its origin is set")?;
                 self.send(Command::SetOrigin).map(|()| None)
             }
             Action::Jog(dx, dy) => {
@@ -221,13 +268,15 @@ impl Hub {
                         "a jog must be more than 0 and at most {LONGEST_JOG} mm"
                     ));
                 }
-                let (x, y) = post::jog(dx, dy, &self.machine.profile);
+                self.able(|a| a.jog, "its head is moved")?;
+                let (x, y) = post::jog(dx, dy, &self.machine().profile);
                 self.jog(x, y, true)
             }
             Action::GoToOrigin => {
                 if self.running() {
                     return Err("a job is running".to_string());
                 }
+                self.able(|a| a.jog, "its head is moved")?;
                 self.driver()?;
                 self.with_origin()?;
                 self.jog(0.0, 0.0, false)
@@ -237,8 +286,9 @@ impl Hub {
                 if self.running() {
                     return Err("a job is running".to_string());
                 }
+                self.able(|a| a.unlock, "it is homed")?;
                 self.driver()?;
-                if !self.machine.homing {
+                if !self.machine().homing {
                     return Err(
                         "homing is not allowed for this machine: if it has limit switches that work, set homing = true in the configuration"
                             .to_string(),
@@ -252,19 +302,45 @@ impl Hub {
                 }
                 let machine = MachineConfig::from(settings);
                 machine.check().map_err(|e| e.to_string())?;
-                // Written first: settings that could not be kept are not used either.
-                let mut file = (*self.config).clone();
-                file.machine = machine.clone();
-                file.save()
-                    .map_err(|e| format!("cannot write the configuration: {e}"))?;
-                self.snapshot.homing_allowed = machine.homing;
-                self.snapshot.settings = MachineSettings::from(&machine);
-                self.machine = machine;
-                // The G-code of the job was made for the old settings.
-                self.lines = None;
-                self.outline = None;
-                self.snapshot.job = Job::None;
-                Ok(None)
+                if machine.kind != self.machine().kind {
+                    return Err(
+                        "the kind of a machine cannot be changed, add a new machine".to_string()
+                    );
+                }
+                let mut machines = self.machines.clone();
+                machines[self.selected] = machine;
+                self.keep(machines, self.selected).map(|()| None)
+            }
+            Action::SelectMachine(index) => {
+                self.while_disconnected()?;
+                if index >= self.machines.len() {
+                    return Err(format!("there is no machine {index}"));
+                }
+                self.keep(self.machines.clone(), index).map(|()| None)
+            }
+            Action::AddMachine(kind) => {
+                self.while_disconnected()?;
+                let mut machines = self.machines.clone();
+                machines.push(MachineConfig::new(kind));
+                let last = machines.len() - 1;
+                self.keep(machines, last).map(|()| None)
+            }
+            Action::RemoveMachine(index) => {
+                self.while_disconnected()?;
+                if index >= self.machines.len() {
+                    return Err(format!("there is no machine {index}"));
+                }
+                if self.machines.len() == 1 {
+                    return Err("the last machine cannot be removed".to_string());
+                }
+                let mut machines = self.machines.clone();
+                machines.remove(index);
+                // The machine that is worked with stays the same one, unless it was removed.
+                let selected = match self.selected {
+                    s if s > index => s - 1,
+                    s => s.min(machines.len() - 1),
+                };
+                self.keep(machines, selected).map(|()| None)
             }
             Action::Pause => self.send(Command::Pause).map(|()| None),
             Action::Resume => self.send(Command::Resume).map(|()| None),
@@ -273,15 +349,30 @@ impl Hub {
                 if self.running() {
                     return Err("a job is running".to_string());
                 }
+                self.able(|a| a.unlock, "it is unlocked")?;
                 self.send(Command::Unlock).map(|()| None)
             }
         }
     }
 
+    /// What only some machines can be asked to do is refused for the others, with where it is
+    /// done instead.
+    fn able(&self, ability: fn(&Abilities) -> bool, what: &str) -> Result<(), String> {
+        if ability(&self.snapshot.abilities) {
+            Ok(())
+        } else {
+            Err(format!(
+                "{} cannot do this from the application: {what} on its panel",
+                self.machine().name
+            ))
+        }
+    }
+
     /// The origin was set in this connection. GRBL keeps its work zero when it is switched off,
-    /// so without this a job could run from the zero of another day.
+    /// so without this a job could run from the zero of another day. A machine whose origin is
+    /// set on its panel is not asked.
     fn with_origin(&self) -> Result<(), String> {
-        if self.snapshot.origin_set {
+        if self.snapshot.origin_set || !self.snapshot.abilities.origin {
             Ok(())
         } else {
             Err(
@@ -292,7 +383,7 @@ impl Hub {
     }
 
     fn jog(&self, x: f64, y: f64, relative: bool) -> Result<Option<u32>, String> {
-        let feed = self.machine.jog_feed;
+        let feed = self.machine().jog_feed;
         self.send(Command::Jog {
             x,
             y,
@@ -306,12 +397,13 @@ impl Hub {
     /// fake machine with options of a test is not remembered.
     fn remember_port(&mut self) {
         let test = self.port.starts_with("fake:") && self.port.contains('?');
-        if test || self.machine.port.as_deref() == Some(&self.port) {
+        if test || self.machine().port.as_deref() == Some(&self.port) {
             return;
         }
         let mut file = (*self.config).clone();
-        file.machine = self.machine.clone();
-        file.machine.port = Some(self.port.clone());
+        file.machines = self.machines.clone();
+        file.selected = self.selected;
+        file.machines[self.selected].port = Some(self.port.clone());
         // The machine works also when the file cannot be written; the user is told.
         if let Err(e) = file.save() {
             let _ = self
@@ -319,8 +411,8 @@ impl Hub {
                 .send(format!("cannot write the configuration: {e}"));
             return;
         }
-        self.machine = file.machine;
-        self.snapshot.settings = MachineSettings::from(&self.machine);
+        self.machines = file.machines;
+        self.snapshot.settings = MachineSettings::from(self.machine());
     }
 
     /// Nothing is known of a machine that is not connected.
@@ -362,7 +454,11 @@ impl Hub {
         if self.driver.is_some() {
             return Err("already connected".to_string());
         }
-        let config = grbl::Config::default();
+        let kind = self.machine().kind;
+        let hpgl_config = hpgl::Config {
+            speed: self.machine().speed,
+            ..hpgl::Config::default()
+        };
         let (driver, receiver) = if let Some(fake) = port.strip_prefix("fake:") {
             if !self.config.fake {
                 return Err(
@@ -370,15 +466,35 @@ impl Hub {
                         .to_string(),
                 );
             }
-            let (profile, faults) = parse_fake(fake)?;
-            let (device, _) = FakeGrbl::spawn(profile, faults);
-            grbl::connect(device, config)
+            match (kind, parse_fake(fake)?) {
+                (Kind::GrblLaser, Fake::Grbl(profile, faults)) => {
+                    let (device, _) = FakeGrbl::spawn(profile, faults);
+                    grbl::connect(device, grbl::Config::default())
+                }
+                (Kind::HpglPlotter, Fake::Plotter(mut profile)) => {
+                    // A fake plotter is as fast as the setting says, unless a test says otherwise.
+                    if profile.speed == 0.0 {
+                        profile.speed = hpgl_config.speed;
+                    }
+                    let (device, _) = FakePlotter::spawn(profile);
+                    hpgl::connect(device, hpgl_config)
+                }
+                _ => {
+                    return Err(format!(
+                        "{port} is not a machine of the kind of {}",
+                        self.machine().name
+                    ));
+                }
+            }
         } else {
-            let device = machine::serial::open(port, self.machine.baud).map_err(|e| {
+            let device = machine::serial::open(port, self.machine().baud).map_err(|e| {
                 self.fault = fault_of(&e);
                 format!("cannot open {port}: {e}")
             })?;
-            grbl::connect(device, config)
+            match kind {
+                Kind::GrblLaser => grbl::connect(device, grbl::Config::default()),
+                Kind::HpglPlotter => hpgl::connect(device, hpgl_config),
+            }
         };
         self.generation += 1;
         self.forget_machine();
@@ -456,8 +572,8 @@ impl Hub {
             Event::Unlocked => {}
             Event::Lost { reason, why } => {
                 let fault = match why {
-                    grbl::Lost::Silent => Fault::NoAnswer,
-                    grbl::Lost::Broken => Fault::LineBroken,
+                    Lost::Silent => Fault::NoAnswer,
+                    Lost::Broken => Fault::LineBroken,
                 };
                 self.snapshot.connection = Connection::Lost { reason, fault };
                 self.forget_machine();
@@ -514,40 +630,72 @@ fn convert(status: &Status) -> MachineStatus {
     }
 }
 
-/// `laser` or `mill`, and after a `?` the faults of a machine made for a test, as in
-/// `laser?line_ms=100&drop=3`: the time of the planner per line, the replies after which the
-/// connection is closed, a homing that finds no switch, and a line that ends in an alarm.
-fn parse_fake(text: &str) -> Result<(Profile, Faults), String> {
+/// A machine made of software, as its name and its options say.
+enum Fake {
+    Grbl(Profile, Faults),
+    Plotter(PlotterProfile),
+}
+
+/// `laser`, `mill` or `plotter`, and after a `?` the faults of a machine made for a test, as in
+/// `laser?line_ms=100&drop=3`: the time of the planner per line, the replies (for the plotter,
+/// the commands) after which the connection is closed, a homing that finds no switch, and a line
+/// that ends in an alarm. A plotter has `speed` in mm/s and `memory` in bytes.
+fn parse_fake(text: &str) -> Result<Fake, String> {
     let (name, options) = text.split_once('?').unwrap_or((text, ""));
+    let options: Vec<(&str, &str)> = options
+        .split('&')
+        .filter(|o| !o.is_empty())
+        .map(|option| {
+            option
+                .split_once('=')
+                .ok_or_else(|| format!("bad option {option:?}"))
+        })
+        .collect::<Result<_, _>>()?;
+    let number = |value: &str| {
+        value
+            .parse::<u64>()
+            .map_err(|_| format!("bad option value {value:?}"))
+    };
+    if name == "plotter" {
+        // A speed of 0 stands for "as the settings of the machine say".
+        let mut profile = PlotterProfile {
+            speed: 0.0,
+            ..PlotterProfile::default()
+        };
+        for (key, value) in options {
+            match key {
+                "speed" => profile.speed = number(value)? as f64,
+                "memory" => profile.memory = number(value)? as usize,
+                "drop" => profile.drop_after = Some(number(value)? as usize),
+                _ => return Err(format!("bad option {key:?}")),
+            }
+        }
+        return Ok(Fake::Plotter(profile));
+    }
     let profile = match name {
         "laser" => Profile::laser(),
         "mill" => Profile::mill(),
         other => return Err(format!("there is no fake machine {other:?}")),
     };
     let mut faults = Faults::default();
-    for option in options.split('&').filter(|o| !o.is_empty()) {
-        let number = |value: &str| {
-            value
-                .parse::<u64>()
-                .map_err(|_| format!("bad option {option:?}"))
-        };
-        match option.split_once('=') {
-            Some(("line_ms", value)) => faults.line_time = Duration::from_millis(number(value)?),
-            Some(("drop", value)) => faults.drop_after_lines = Some(number(value)? as usize),
-            Some(("home_fails", value)) => faults.home_fails = number(value)? != 0,
+    for (key, value) in options {
+        match key {
+            "line_ms" => faults.line_time = Duration::from_millis(number(value)?),
+            "drop" => faults.drop_after_lines = Some(number(value)? as usize),
+            "home_fails" => faults.home_fails = number(value)? != 0,
             // `mute=0`: nothing answers from the start, like the wrong port.
-            Some(("mute", value)) => faults.mute_after_lines = Some(number(value)? as usize),
+            "mute" => faults.mute_after_lines = Some(number(value)? as usize),
             // `alarm_on=6:2`: the sixth line is answered with ALARM:2.
-            Some(("alarm_on", value)) => {
+            "alarm_on" => {
                 let (line, code) = value
                     .split_once(':')
-                    .ok_or_else(|| format!("bad option {option:?}"))?;
+                    .ok_or_else(|| format!("bad option value {value:?}"))?;
                 faults.alarm_on_line = Some((number(line)? as usize, number(code)? as u8));
             }
-            _ => return Err(format!("bad option {option:?}")),
+            _ => return Err(format!("bad option {key:?}")),
         }
     }
-    Ok((profile, faults))
+    Ok(Fake::Grbl(profile, faults))
 }
 
 #[cfg(test)]

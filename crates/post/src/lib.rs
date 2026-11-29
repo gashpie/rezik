@@ -1,6 +1,9 @@
-//! G-code and HPGL postprocessors, output transform. For now: G-code for a GRBL laser.
+//! G-code and HPGL postprocessors, output transform.
 
 pub mod calibrate;
+mod hpgl;
+
+pub use hpgl::{hpgl, hpgl_outline};
 
 use serde::{Deserialize, Serialize};
 use std::fmt;

@@ -71,7 +71,7 @@ async fn ports(config: &Config) -> Vec<String> {
         .and_then(Result::ok)
         .unwrap_or_default();
     if config.fake {
-        ports.extend(["fake:laser".to_string(), "fake:mill".to_string()]);
+        ports.extend(["fake:laser", "fake:mill", "fake:plotter"].map(str::to_string));
     }
     ports
 }
@@ -143,6 +143,9 @@ async fn handle(message: Message, shared: &Shared) -> Option<ServerMessage> {
             Ok(ClientMessage::GoToOrigin) => Action::GoToOrigin,
             Ok(ClientMessage::Home) => Action::Home,
             Ok(ClientMessage::SetSettings { settings }) => Action::SetSettings(settings),
+            Ok(ClientMessage::SelectMachine { index }) => Action::SelectMachine(index as usize),
+            Ok(ClientMessage::AddMachine { kind }) => Action::AddMachine(kind),
+            Ok(ClientMessage::RemoveMachine { index }) => Action::RemoveMachine(index as usize),
         },
         _ => return None,
     };

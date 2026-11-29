@@ -6,6 +6,8 @@
 //! purpose. G-code is not parsed, except for what the position of the head needs: the words `X`
 //! and `Y` of moves and of jogs (`$J=`), `G90` and `G91`, and the work zero (`G10 L20`).
 
+pub mod plotter;
+
 use std::collections::VecDeque;
 use std::io::{self, ErrorKind, Read, Write};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};

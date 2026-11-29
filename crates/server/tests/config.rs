@@ -20,12 +20,12 @@ fn the_example_file_is_read() {
 
     assert_eq!(config.listen.to_string(), "127.0.0.1:7878");
     assert!(config.fake);
-    assert_eq!(config.machine.port.as_deref(), Some("/dev/ttyUSB1"));
-    assert_eq!(config.machine.baud, 57600);
-    assert_eq!(config.machine.profile.power_max, 1000);
-    assert!(config.machine.profile.invert_y);
-    assert!(!config.machine.profile.invert_x);
-    assert_eq!(config.machine.profile.scale_x, 1.002);
+    assert_eq!(config.machine().port.as_deref(), Some("/dev/ttyUSB1"));
+    assert_eq!(config.machine().baud, 57600);
+    assert_eq!(config.machine().profile.power_max, 1000);
+    assert!(config.machine().profile.invert_y);
+    assert!(!config.machine().profile.invert_x);
+    assert_eq!(config.machine().profile.scale_x, 1.002);
 }
 
 #[test]
@@ -35,8 +35,8 @@ fn an_empty_file_gives_the_careful_defaults() {
     assert!(config.listen.ip().is_loopback());
     assert_eq!(config.listen.port(), 0, "a free port");
     assert!(!config.fake, "a fake machine only when asked for");
-    assert_eq!(config.machine.port, None);
-    assert_eq!(config.machine.baud, 115_200);
+    assert_eq!(config.machine().port, None);
+    assert_eq!(config.machine().baud, 115_200);
 }
 
 #[test]
@@ -81,9 +81,9 @@ fn example() -> String {
 fn the_example_file_of_the_checklist_is_valid_as_it_is() {
     let config = Config::from_toml(&example()).unwrap();
 
-    assert_eq!(config.machine.port.as_deref(), Some("/dev/ttyUSB1"));
-    assert_eq!(config.machine.baud, 115_200);
-    assert_eq!(config.machine.profile.power_max, 1000);
+    assert_eq!(config.machine().port.as_deref(), Some("/dev/ttyUSB1"));
+    assert_eq!(config.machine().baud, 115_200);
+    assert_eq!(config.machine().profile.power_max, 1000);
     assert!(!config.fake, "the real laser is the default");
 }
 
@@ -101,11 +101,11 @@ fn every_option_in_the_example_file_is_valid_when_the_comment_is_taken_away() {
     let config = Config::from_toml(&text).unwrap();
 
     assert!(
-        config.machine.profile.invert_y
-            || config.machine.profile.invert_x
-            || config.machine.profile.swap_xy
-            || config.machine.profile.scale_x != 1.0
-            || config.machine.profile.scale_y != 1.0,
+        config.machine().profile.invert_y
+            || config.machine().profile.invert_x
+            || config.machine().profile.swap_xy
+            || config.machine().profile.scale_x != 1.0
+            || config.machine().profile.scale_y != 1.0,
         "no option was uncommented"
     );
 }

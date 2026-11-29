@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS } from "./settings";
+import { DEFAULT_MACHINE } from "./settings";
 import { controls } from "./controls";
 import type { Connection, Job, Snapshot } from "./protocol";
 
@@ -7,7 +7,7 @@ const connected: Connection = { type: "Connected", port: "fake:laser", version: 
 
 function snapshot(connection: Connection, state: string | null, job: Job = { type: "None" }, origin_set = true): Snapshot {
   const status = state === null ? null : { state, position: null, work_position: null };
-  return { connection, status, job, origin_set, alarm: null, homing_allowed: false, settings: DEFAULT_SETTINGS };
+  return { connection, status, job, origin_set, alarm: null, homing_allowed: false, ...DEFAULT_MACHINE };
 }
 
 const running = (paused = false): Job => ({ type: "Running", acked: 1, total: 10, paused });
@@ -154,5 +154,40 @@ describe("jogging and the way to the origin", () => {
     expect(can(snapshot(connected, "Idle", { type: "None" }, false))).toBe(false);
     expect(can(snapshot(connected, "Jog"))).toBe(false);
     expect(can(snapshot(connected, "Idle", running()))).toBe(false);
+  });
+});
+
+describe("a plotter, whose origin is set and whose head is moved on its panel", () => {
+  const plotter = (state: string | null, job: Job = { type: "Loaded", lines: 5 }): Snapshot => ({
+    ...snapshot({ type: "Connected", port: "fake:plotter", version: null }, state, job, false),
+    settings: { ...DEFAULT_MACHINE.settings, name: "Plotter", kind: "hpgl-plotter" },
+    abilities: { jog: false, origin: false, unlock: false },
+  });
+
+  it("starts without an origin of the application and is never asked for one", () => {
+    const buttons = controls(plotter("Idle"), true, true);
+    expect(buttons.canStart).toBe(true);
+    expect(buttons.startNeeds).toBeNull();
+  });
+
+  it("offers no jog, no origin, no unlock and no homing", () => {
+    for (const state of ["Idle", "Alarm", "Door"]) {
+      const buttons = controls({ ...plotter(state), homing_allowed: true }, true, true);
+      expect([buttons.canJog, buttons.canSetOrigin, buttons.canGoToOrigin, buttons.canUnlock, buttons.canHome]).toEqual([false, false, false, false, false]);
+    }
+  });
+
+  it("can be paused and stopped while it runs", () => {
+    const buttons = controls(plotter("Run", running()), true, true);
+    expect([buttons.canPause, buttons.canStop, buttons.canStart]).toEqual([true, true, false]);
+  });
+});
+
+describe("the list of machines", () => {
+  it("changes only while no machine is connected", () => {
+    expect(controls(snapshot({ type: "Disconnected" }, null), false, false).canChangeMachines).toBe(true);
+    expect(controls(snapshot({ type: "Lost", reason: "x", fault: "LineBroken" }, null), false, false).canChangeMachines).toBe(true);
+    expect(controls(snapshot(connected, "Idle"), false, false).canChangeMachines).toBe(false);
+    expect(controls(snapshot(connected, "Run", running()), false, false).canChangeMachines).toBe(false);
   });
 });

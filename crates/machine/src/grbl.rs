@@ -10,12 +10,13 @@
 //! a final `M5` comes only when all the motion is done). So the machine is taken as lost only when
 //! it says nothing at all for [`Config::silence_limit`], and not when an `ok` is late.
 
+pub use crate::driver::{Command, Driver, Event, Lost, Version};
 use crate::serial::Port;
 use crate::status::{State, Status, parse_offset, parse_status};
 use crate::stream::{Streamer, Window, is_ok, prepare};
 use std::io::{self, ErrorKind};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
-use std::thread::{self, JoinHandle};
+use std::thread;
 use std::time::{Duration, Instant};
 
 /// How long a homing cycle may take, during which the machine says nothing.
@@ -45,126 +46,6 @@ impl Default for Config {
     }
 }
 
-/// What `$I` said, if the machine could be asked.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Version {
-    /// For example `1.1h.20190825` of grbl-sim or `1.5C.20220217` of the laser.
-    pub text: String,
-    /// The receive buffer in bytes: the last number of `[OPT:...]`, or the careful 128.
-    pub rx_buffer: usize,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum Command {
-    /// Cut these lines. Only when the machine is idle and nothing runs.
-    Start(Vec<String>),
-    Pause,
-    Resume,
-    /// Feed hold, then a soft reset, which also switches the laser off. Always carried out.
-    Stop,
-    /// Clear an alarm (`$X`) or the door state (soft reset). It skips a lock of the machine, so
-    /// it happens only when it is asked for, and not while a job runs.
-    Unlock,
-    /// Make the place of the head the zero of the work coordinates G54 (`G10 L20 P1 X0 Y0`). Only
-    /// when the machine is idle and nothing runs.
-    SetOrigin,
-    /// Move the head (`$J=`): by `x` and `y` mm if `relative`, or to that place of the work
-    /// coordinates. In mm/min. Only when the machine is idle or jogs already, and nothing runs.
-    Jog {
-        x: f64,
-        y: f64,
-        feed: f64,
-        relative: bool,
-    },
-    /// Stop the jogs (0x85), as when the button is let go. It does nothing to a job.
-    JogCancel,
-    /// Run the homing cycle (`$H`). Only when the machine is idle or in alarm, and nothing runs.
-    /// The driver sends it whenever it is told to: whether a machine may home is decided above.
-    Home,
-    /// End the driver. The machine is left as it is.
-    Disconnect,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum Event {
-    /// The machine has been looked at. The version is `None` in a state that ignores `$I`.
-    Connected {
-        version: Option<Version>,
-        status: Status,
-    },
-    /// The state or the position changed.
-    Status(Status),
-    JobStarted {
-        lines: usize,
-    },
-    Progress {
-        acked: usize,
-        total: usize,
-    },
-    Paused,
-    Resumed,
-    /// Every line is answered and the machine is idle again.
-    Finished,
-    /// The job was stopped by a `Stop`.
-    Stopped,
-    /// The job has failed, and the machine was held and reset.
-    Failed {
-        reason: String,
-    },
-    /// A command was not carried out, and why.
-    Rejected {
-        reason: String,
-    },
-    Unlocked,
-    /// The work zero is where the head stands.
-    OriginSet,
-    /// The homing cycle has ended and the machine knows where it is.
-    Homed,
-    /// The machine went into an alarm, with its number (`ALARM:9`).
-    Alarm(u8),
-    /// Where the work zero is in the coordinates of the machine, when the machine says it and it
-    /// is not what it was.
-    Offset((f64, f64, f64)),
-    UnlockFailed {
-        reason: String,
-    },
-    /// The machine is gone: the connection closed, an error of the port, or silence. The driver
-    /// has ended.
-    Lost {
-        reason: String,
-        why: Lost,
-    },
-}
-
-/// In which way a machine is gone, for a text that a user understands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Lost {
-    /// Nothing answers like GRBL: the wrong port or speed, or the machine is switched off.
-    Silent,
-    /// The line itself failed: the cable was pulled out, or the machine closed it.
-    Broken,
-}
-
-/// The handle of a driver.
-pub struct Driver {
-    commands: Sender<Command>,
-    thread: Option<JoinHandle<()>>,
-}
-
-impl Driver {
-    /// Gives a command. False if the driver has ended.
-    pub fn send(&self, command: Command) -> bool {
-        self.commands.send(command).is_ok()
-    }
-
-    /// Waits until the driver has ended.
-    pub fn join(mut self) {
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
-    }
-}
-
 /// Starts a driver on a port. It looks at the machine and then says [`Event::Connected`].
 pub fn connect<P: Port>(port: P, config: Config) -> (Driver, Receiver<Event>) {
     let (command_tx, command_rx) = mpsc::channel();
@@ -187,11 +68,7 @@ pub fn connect<P: Port>(port: P, config: Config) -> (Driver, Receiver<Event>) {
         };
         runner.run();
     });
-    let driver = Driver {
-        commands: command_tx,
-        thread: Some(thread),
-    };
-    (driver, event_rx)
+    (Driver::new(command_tx, thread), event_rx)
 }
 
 /// Why the loop ends.

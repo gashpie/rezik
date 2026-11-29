@@ -24,6 +24,8 @@ export interface Controls {
   canGoToOrigin: boolean;
   /** Change the settings of the machine: not while a job runs. */
   canSetSettings: boolean;
+  /** Work with another machine, add one or remove one: only while none is connected. */
+  canChangeMachines: boolean;
 }
 
 /**
@@ -35,11 +37,14 @@ export function controls(snapshot: Snapshot, prepared: boolean, cutPossible: boo
   const state = snapshot.status?.state ?? null;
   const running = snapshot.job.type === "Running";
   const paused = snapshot.job.type === "Running" && snapshot.job.paused;
+  const able = snapshot.abilities;
+  // A machine whose origin is set on its own panel is not asked for one.
+  const origin = snapshot.origin_set || !able.origin;
   let startNeeds: string | null = null;
   if (prepared && cutPossible && !running) {
     if (!connected) startNeeds = "Connect the machine to start.";
     else if (state !== "Idle") startNeeds = "The machine must be idle to start.";
-    else if (!snapshot.origin_set) startNeeds = "Set the origin to start.";
+    else if (!origin) startNeeds = "Set the origin to start.";
   }
   return {
     startNeeds,
@@ -47,15 +52,16 @@ export function controls(snapshot: Snapshot, prepared: boolean, cutPossible: boo
     canDisconnect: connected && !running,
     canPrepare: cutPossible && !running,
     // The origin of this connection: the machine remembers an old one, which may be anywhere.
-    canStart: connected && state === "Idle" && !running && prepared && cutPossible && snapshot.origin_set,
+    canStart: connected && state === "Idle" && !running && prepared && cutPossible && origin,
     canPause: running && !paused,
     canResume: running && paused,
     canStop: connected,
-    canUnlock: connected && !running && (state === "Alarm" || state === "Door"),
-    canSetOrigin: connected && state === "Idle" && !running,
-    canHome: connected && !running && snapshot.homing_allowed && (state === "Idle" || state === "Alarm"),
-    canJog: connected && !running && (state === "Idle" || state === "Jog"),
-    canGoToOrigin: connected && state === "Idle" && !running && snapshot.origin_set,
+    canUnlock: able.unlock && connected && !running && (state === "Alarm" || state === "Door"),
+    canSetOrigin: able.origin && connected && state === "Idle" && !running,
+    canHome: able.unlock && connected && !running && snapshot.homing_allowed && (state === "Idle" || state === "Alarm"),
+    canJog: able.jog && connected && !running && (state === "Idle" || state === "Jog"),
+    canGoToOrigin: able.jog && connected && state === "Idle" && !running && snapshot.origin_set,
     canSetSettings: !running,
+    canChangeMachines: !connected && !running,
   };
 }

@@ -1,5 +1,5 @@
 import { get } from "svelte/store";
-import { DEFAULT_SETTINGS } from "./settings";
+import { DEFAULT_MACHINE, DEFAULT_SETTINGS } from "./settings";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as app from "./app";
 import { setTransport } from "./core";
@@ -7,7 +7,7 @@ import type { Change } from "./document";
 import type { ClientMessage, Fault, Snapshot } from "./protocol";
 import type { Server } from "./server";
 
-const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, alarm: null, homing_allowed: false, settings: DEFAULT_SETTINGS };
+const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, alarm: null, homing_allowed: false, ...DEFAULT_MACHINE };
 const ready: Snapshot = {
   connection: { type: "Connected", port: "fake:laser", version: "1.5C" },
   status: { state: "Idle", position: null, work_position: null },
@@ -15,7 +15,7 @@ const ready: Snapshot = {
   origin_set: true,
   alarm: null,
   homing_allowed: false,
-  settings: DEFAULT_SETTINGS,
+  ...DEFAULT_MACHINE,
 };
 
 class FakeServer implements Server {
@@ -557,6 +557,34 @@ describe("the settings of the machine", () => {
   it("of the server are what the application shows", () => {
     server.emit({ ...idle, settings: changed });
     expect(get(app.snapshot).settings).toEqual(changed);
+  });
+});
+
+describe("the machines", () => {
+  const two = { ...idle, machines: [{ name: "Laser", kind: "grbl-laser" as const }, { name: "Plotter", kind: "hpgl-plotter" as const }] };
+
+  it("are chosen, added and removed through the server while none is connected", () => {
+    server.emit(two);
+    app.selectMachine(1);
+    app.addMachine("hpgl-plotter");
+    app.removeMachine();
+    expect(server.sent).toEqual([
+      { type: "SelectMachine", index: 1 },
+      { type: "AddMachine", kind: "hpgl-plotter" },
+      { type: "RemoveMachine", index: 0 },
+    ]);
+  });
+
+  it("are left alone when the machine is already the chosen one, when it is the last, and while one is connected", () => {
+    server.emit(two);
+    app.selectMachine(0);
+    server.emit(idle);
+    app.removeMachine();
+    server.emit({ ...ready, machines: two.machines });
+    app.selectMachine(1);
+    app.addMachine("grbl-laser");
+    app.removeMachine();
+    expect(server.sent).toEqual([]);
   });
 });
 

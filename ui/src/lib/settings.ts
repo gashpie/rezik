@@ -1,19 +1,40 @@
 // The settings of the machine as a form: numbers are typed as text, and what is typed is checked
 // before it is sent. The server checks again.
-import type { MachineSettings } from "./protocol";
+import type { Abilities, Kind, MachineSettings, MachineSummary } from "./protocol";
 
 /** A machine as it comes, the same as the server has without a configuration file. */
 export const DEFAULT_SETTINGS: MachineSettings = {
+  name: "Laser", kind: "grbl-laser",
   port: null, baud: 115200, swap_xy: false, invert_x: false, invert_y: false,
-  scale_x: 1, scale_y: 1, power_max: 1000, jog_feed: 3000, homing: false,
+  scale_x: 1, scale_y: 1, power_max: 1000, jog_feed: 3000, homing: false, speed: 100,
 };
+
+/** What a state says of the machines when the server has no configuration file: one laser. */
+export const DEFAULT_MACHINE: { settings: MachineSettings; abilities: Abilities; machines: MachineSummary[]; selected: number } = {
+  settings: DEFAULT_SETTINGS,
+  abilities: { jog: true, origin: true, unlock: true },
+  machines: [{ name: "Laser", kind: "grbl-laser" }],
+  selected: 0,
+};
+
+/** The kinds of machines that can be added, with their names for the user. */
+export const KINDS: { kind: Kind; name: string }[] = [
+  { kind: "grbl-laser", name: "Laser (GRBL)" },
+  { kind: "hpgl-plotter", name: "Plotter (HPGL)" },
+];
+
+export function kindName(kind: Kind): string {
+  return KINDS.find((k) => k.kind === kind)?.name ?? kind;
+}
 
 /** The speeds of a serial line that GRBL machines use. */
 export const BAUDS = [9600, 19200, 38400, 57600, 115200, 230400, 250000];
 
-export type NumberField = "scale_x" | "scale_y" | "power_max" | "jog_feed";
+export type NumberField = "scale_x" | "scale_y" | "power_max" | "jog_feed" | "speed";
 
 export interface SettingsForm {
+  name: string;
+  kind: Kind;
   port: string;
   baud: number;
   swap_xy: boolean;
@@ -24,11 +45,15 @@ export interface SettingsForm {
   scale_y: string;
   power_max: string;
   jog_feed: string;
+  speed: string;
 }
 
 export function toForm(settings: MachineSettings): SettingsForm {
-  const { port, scale_x, scale_y, power_max, jog_feed, ...rest } = settings;
-  return { ...rest, port: port ?? "", scale_x: String(scale_x), scale_y: String(scale_y), power_max: String(power_max), jog_feed: String(jog_feed) };
+  const { port, scale_x, scale_y, power_max, jog_feed, speed, ...rest } = settings;
+  return {
+    ...rest, port: port ?? "", scale_x: String(scale_x), scale_y: String(scale_y), power_max: String(power_max),
+    jog_feed: String(jog_feed), speed: String(speed),
+  };
 }
 
 /** A decimal comma is accepted, as people of many countries type it. */
@@ -37,25 +62,28 @@ export function number(text: string): number {
   return trimmed === "" ? NaN : Number(trimmed);
 }
 
-/** The fields that do not hold a usable number. */
-export function invalidFields(form: SettingsForm): NumberField[] {
+/** The fields that do not hold a usable number. A machine also needs a name. */
+export function invalidFields(form: SettingsForm): (NumberField | "name")[] {
   const positive = (text: string) => Number.isFinite(number(text)) && number(text) > 0;
-  const bad: NumberField[] = [];
+  const bad: (NumberField | "name")[] = [];
+  if (form.name.trim() === "") bad.push("name");
   // A scale far from 1 is a slip of the finger, not a calibration.
   for (const field of ["scale_x", "scale_y"] as const) {
     if (!(number(form[field]) >= 0.5 && number(form[field]) <= 2)) bad.push(field);
   }
   if (!positive(form.power_max) || !Number.isInteger(number(form.power_max))) bad.push("power_max");
   if (!positive(form.jog_feed)) bad.push("jog_feed");
+  if (!positive(form.speed)) bad.push("speed");
   return bad;
 }
 
 /** The settings of a form, or null when a field is invalid. */
 export function fromForm(form: SettingsForm): MachineSettings | null {
   if (invalidFields(form).length > 0) return null;
-  const { port, scale_x, scale_y, power_max, jog_feed, ...rest } = form;
+  const { name, port, scale_x, scale_y, power_max, jog_feed, speed, ...rest } = form;
   return {
-    ...rest, port: port === "" ? null : port,
+    ...rest, name: name.trim(), port: port === "" ? null : port,
     scale_x: number(scale_x), scale_y: number(scale_y), power_max: number(power_max), jog_feed: number(jog_feed),
+    speed: number(speed),
   };
 }

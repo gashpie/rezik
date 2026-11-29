@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use server::config::Config;
+use server::config::{Config, Kind};
 use server::protocol::*;
 use std::path::{Path, PathBuf};
 
@@ -22,6 +22,8 @@ fn config(file: &Path) -> Config {
 
 fn changed() -> MachineSettings {
     MachineSettings {
+        name: "Laser".to_string(),
+        kind: Kind::GrblLaser,
         port: Some("/dev/serial/by-id/usb-laser".to_string()),
         baud: 57600,
         swap_xy: false,
@@ -32,6 +34,7 @@ fn changed() -> MachineSettings {
         power_max: 255,
         jog_feed: 1500.0,
         homing: true,
+        speed: 100.0,
     }
 }
 
@@ -70,7 +73,7 @@ async fn a_change_is_seen_by_every_client_written_to_the_file_and_read_by_the_ne
     let text = std::fs::read_to_string(&file).unwrap();
     assert!(text.starts_with("# Configuration of Rezik."), "{text}");
     let read = Config::load(&file).unwrap();
-    assert_eq!(MachineSettings::from(&read.machine), changed());
+    assert_eq!(MachineSettings::from(read.machine()), changed());
     assert!(read.fake);
 
     // A server that starts from the file has the settings.
@@ -275,7 +278,7 @@ async fn the_port_on_which_a_machine_answered_is_remembered() {
     let state = client.state_until(|s| s.settings.port.is_some()).await;
     assert_eq!(state.settings.port.as_deref(), Some("fake:laser"));
     let read = Config::load(&file).unwrap();
-    assert_eq!(read.machine.port.as_deref(), Some("fake:laser"));
+    assert_eq!(read.machine().port.as_deref(), Some("fake:laser"));
     // The rest of the settings is as it was.
     assert_eq!(
         MachineSettings {
@@ -296,11 +299,148 @@ fn the_written_file_keeps_everything_and_says_that_it_is_written_by_the_applicat
     assert!(text.contains("comments that were added by hand are then lost"));
     assert_eq!(read.listen, config.listen);
     assert_eq!(read.fake, config.fake);
-    assert_eq!(read.machine, config.machine);
+    assert_eq!(read.machine(), config.machine());
     // A machine with no port is written without one, and reads back so.
     let none = Config::from_toml("").unwrap();
     assert_eq!(
-        Config::from_toml(&none.to_toml()).unwrap().machine.port,
+        Config::from_toml(&none.to_toml()).unwrap().machine().port,
         None
     );
+}
+
+/// The names and the kinds of the machines that a state shows.
+fn names(state: &Snapshot) -> Vec<(&str, Kind)> {
+    state
+        .machines
+        .iter()
+        .map(|m| (m.name.as_str(), m.kind))
+        .collect()
+}
+
+#[tokio::test]
+async fn a_file_of_the_first_release_is_one_laser() {
+    let mut config = Config::from_toml("[machine]\nbaud = 57600").unwrap();
+    config.fake = true;
+    let mut client = Client::connect(start_with(config).await).await;
+
+    let state = client.state_until(|_| true).await;
+
+    assert_eq!(names(&state), [("Laser", Kind::GrblLaser)]);
+    assert_eq!(state.selected, 0);
+    assert_eq!(state.settings.baud, 57600);
+    assert!(state.abilities.jog && state.abilities.origin && state.abilities.unlock);
+}
+
+#[test]
+fn a_file_with_the_old_and_the_new_machines_or_with_none_selected_is_a_mistake() {
+    assert!(Config::from_toml("[machine]\nbaud = 9600\n[[machines]]\nname = \"A\"").is_err());
+    assert!(Config::from_toml("selected = 1\n[[machines]]\nname = \"A\"").is_err());
+    assert!(Config::from_toml("machines = []").is_err());
+    assert!(Config::from_toml("[[machines]]\nkind = \"marlin\"").is_err());
+}
+
+#[tokio::test]
+async fn a_plotter_is_added_chosen_and_kept_in_the_file() {
+    let file = file("machines");
+    let mut client = Client::connect(start_with(config(&file)).await).await;
+
+    client
+        .send(ClientMessage::AddMachine {
+            kind: Kind::HpglPlotter,
+        })
+        .await;
+
+    // The new machine is the one that is worked with, with the line of a plotter.
+    let state = client.state_until(|s| s.machines.len() == 2).await;
+    assert_eq!(
+        names(&state),
+        [("Laser", Kind::GrblLaser), ("Plotter", Kind::HpglPlotter)]
+    );
+    assert_eq!(state.selected, 1);
+    assert_eq!(state.settings.baud, 9600);
+    assert!(!state.abilities.jog && !state.abilities.origin && !state.abilities.unlock);
+
+    // Its settings change without touching the laser.
+    let mut settings = state.settings.clone();
+    settings.name = "SK-870T".to_string();
+    settings.swap_xy = true;
+    set(&mut client, settings).await;
+    client.state_until(|s| s.settings.name == "SK-870T").await;
+
+    client.send(ClientMessage::SelectMachine { index: 0 }).await;
+    let state = client.state_until(|s| s.selected == 0).await;
+    assert_eq!(state.settings.name, "Laser");
+    assert!(!state.settings.swap_xy && state.abilities.jog);
+
+    let read = Config::load(&file).unwrap();
+    assert_eq!(read.selected, 0);
+    assert_eq!(read.machines.len(), 2);
+    assert_eq!(read.machines[1].name, "SK-870T");
+    assert_eq!(read.machines[1].kind, Kind::HpglPlotter);
+    assert!(read.machines[1].profile.swap_xy);
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert!(
+        text.contains("[[machines]]") && !text.contains("[machine]"),
+        "{text}"
+    );
+}
+
+#[tokio::test]
+async fn the_kind_of_a_machine_cannot_be_changed() {
+    let mut client = Client::connect(start_with(config(&file("kind"))).await).await;
+    let mut settings = client.state_until(|_| true).await.settings;
+    settings.kind = Kind::HpglPlotter;
+
+    set(&mut client, settings).await;
+
+    assert!(client.error().await.contains("kind"));
+}
+
+#[tokio::test]
+async fn the_machines_do_not_change_while_one_is_connected() {
+    let mut client = Client::connect(start_with(config(&file("connected"))).await).await;
+    client
+        .send(ClientMessage::AddMachine {
+            kind: Kind::HpglPlotter,
+        })
+        .await;
+    client.send(ClientMessage::SelectMachine { index: 0 }).await;
+    client
+        .state_until(|s| s.machines.len() == 2 && s.selected == 0)
+        .await;
+    client.connect_machine("fake:laser").await;
+
+    for message in [
+        ClientMessage::SelectMachine { index: 1 },
+        ClientMessage::AddMachine {
+            kind: Kind::GrblLaser,
+        },
+        ClientMessage::RemoveMachine { index: 1 },
+    ] {
+        client.send(message).await;
+        assert!(client.error().await.contains("disconnect"));
+    }
+}
+
+#[tokio::test]
+async fn a_machine_is_removed_but_never_the_last_one() {
+    let mut client = Client::connect(start_with(config(&file("remove"))).await).await;
+    client
+        .send(ClientMessage::AddMachine {
+            kind: Kind::HpglPlotter,
+        })
+        .await;
+    client.state_until(|s| s.selected == 1).await;
+
+    // Removing the laser leaves the plotter, which stays the one that is worked with.
+    client.send(ClientMessage::RemoveMachine { index: 0 }).await;
+    let state = client.state_until(|s| s.machines.len() == 1).await;
+    assert_eq!(names(&state), [("Plotter", Kind::HpglPlotter)]);
+    assert_eq!(state.selected, 0);
+    assert_eq!(state.settings.kind, Kind::HpglPlotter);
+
+    client.send(ClientMessage::RemoveMachine { index: 0 }).await;
+    assert!(client.error().await.contains("last"));
+    client.send(ClientMessage::SelectMachine { index: 5 }).await;
+    assert!(client.error().await.contains("no machine"));
 }

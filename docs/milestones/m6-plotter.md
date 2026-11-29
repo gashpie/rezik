@@ -63,17 +63,17 @@ Tick a package when its check passes.
 
 ### P2: Several machines and the kind of a machine
 
-- [ ] The list of machines in the configuration and in the protocol, the old file read as one laser.
-- [ ] The choice of the machine in the application.
-- [ ] One interface for the drivers.
+- [x] The list of machines in the configuration and in the protocol, the old file read as one laser.
+- [x] The choice of the machine in the application.
+- [x] One interface for the drivers.
 - Verified by: tests of the server (several machines, saved, an old file, a change refused during a
   job); the snapshots of G-code do not change; the smoke test.
 
 ### P3: HPGL and the driver of the plotter
 
-- [ ] `post::hpgl` and the outline of a job with the pen up.
-- [ ] A fake plotter (its memory, its pace, bytes lost when the memory overflows).
-- [ ] The driver with the pace of time.
+- [x] `post::hpgl` and the outline of a job with the pen up.
+- [x] A fake plotter (its memory, its pace, bytes lost when the memory overflows).
+- [x] The driver with the pace of time.
 - Verified by: snapshots of HPGL from the samples of `cam` (`crates/post/tests/expected-hpgl/`); tests
   of the driver on the fake plotter (a whole job without an overflow, stop, a pulled cable).
 
@@ -139,3 +139,16 @@ P1, P2, P3, P4, P5, P6, P7, P8, P9. Only P9 waits for the maintainer.
 ## Notes for later milestones
 
 - No new dependency is expected. If a package needs one, the maintainer is asked, with its licence.
+- P2 and P3: the snapshot `ui/src/lib/protocol.ts` changed on purpose (the protocol 4: the kind, the list
+  of machines, the abilities, the speed of a plotter). The snapshots of G-code did not change. The
+  snapshots of HPGL (`crates/post/tests/expected-hpgl/`) are new; the square of 10 mm comes out as
+  `PU200,200; PD600,200; ...`, the same numbers as its G-code times 40.
+- P3: a job on the plotter ends with the tool up where the last cut ended, and the head stays there.
+  Plotcut sent nothing after the last cut, which left the knife down; that was not copied.
+- P3: the fake plotter is as fast as the setting `speed` of the machine unless a test gives it a speed
+  of its own (`fake:plotter?speed=200`), and has a memory of 256 bytes. The real size is not known.
+- P3: when the profile inverts an axis, a laser cuts on the other side of its origin. A plotter cannot,
+  so its job is moved until nothing lies below the origin, and the drawing is mirrored within the job.
+  The place of the drawing relative to the origin is lost on that axis.
+- P3: a plotter whose cable (not the USB adapter) is pulled out is not noticed: nothing answers
+  anyway. The job is sent to its end.

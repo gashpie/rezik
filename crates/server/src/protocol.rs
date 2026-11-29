@@ -5,11 +5,11 @@
 //! message of the server is [`ServerMessage::Hello`], with the version of the protocol, and then
 //! comes the current [`Snapshot`], so that a client that joins late knows everything.
 
-use crate::config::MachineConfig;
+use crate::config::{Kind, MachineConfig};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-pub const PROTOCOL_VERSION: u32 = 3;
+pub const PROTOCOL_VERSION: u32 = 4;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "type")]
@@ -19,8 +19,8 @@ pub enum ClientMessage {
         port: String,
     },
     Disconnect,
-    /// Starts the job that was uploaded as a binary frame. Only after `SetOrigin` in this
-    /// connection to the machine.
+    /// Starts the job that was uploaded as a binary frame. On a machine that has an origin of the
+    /// application, only after `SetOrigin` in this connection to the machine.
     Start,
     Pause,
     Resume,
@@ -49,11 +49,29 @@ pub enum ClientMessage {
     SetSettings {
         settings: MachineSettings,
     },
+    /// Works with another of the machines that are set up. Refused while a machine is connected.
+    /// A job that was uploaded is dropped.
+    SelectMachine {
+        index: u32,
+    },
+    /// Sets up one more machine of this kind, with the usual values, and works with it. Refused
+    /// while a machine is connected.
+    AddMachine {
+        kind: Kind,
+    },
+    /// Forgets a machine. Refused while a machine is connected, and for the last one.
+    RemoveMachine {
+        index: u32,
+    },
 }
 
-/// What is particular to the machine, as `[machine]` of the configuration file has it.
+/// What is particular to a machine, as one `[[machines]]` of the configuration file has it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct MachineSettings {
+    /// What the user calls the machine.
+    pub name: String,
+    /// It cannot be changed: a machine of another kind is added as a new one.
+    pub kind: Kind,
     /// The port that is offered first.
     pub port: Option<String>,
     pub baud: u32,
@@ -70,11 +88,15 @@ pub struct MachineSettings {
     pub jog_feed: f64,
     /// The machine has limit switches that work and may home.
     pub homing: bool,
+    /// For a plotter: the speed of its head in mm/s, as it is set on its panel.
+    pub speed: f64,
 }
 
 impl From<&MachineConfig> for MachineSettings {
     fn from(machine: &MachineConfig) -> Self {
         MachineSettings {
+            name: machine.name.clone(),
+            kind: machine.kind,
             port: machine.port.clone(),
             baud: machine.baud,
             swap_xy: machine.profile.swap_xy,
@@ -85,6 +107,7 @@ impl From<&MachineConfig> for MachineSettings {
             power_max: machine.profile.power_max,
             jog_feed: machine.jog_feed,
             homing: machine.homing,
+            speed: machine.speed,
         }
     }
 }
@@ -92,6 +115,8 @@ impl From<&MachineConfig> for MachineSettings {
 impl From<MachineSettings> for MachineConfig {
     fn from(settings: MachineSettings) -> Self {
         MachineConfig {
+            name: settings.name,
+            kind: settings.kind,
             port: settings.port,
             baud: settings.baud,
             profile: post::Profile {
@@ -104,6 +129,7 @@ impl From<MachineSettings> for MachineConfig {
             },
             jog_feed: settings.jog_feed,
             homing: settings.homing,
+            speed: settings.speed,
         }
     }
 }
@@ -187,7 +213,7 @@ pub struct MachineStatus {
 #[serde(tag = "type")]
 pub enum Job {
     None,
-    /// Uploaded and made into G-code, ready for `Start`.
+    /// Uploaded and made into the language of the machine, ready for `Start`.
     Loaded {
         lines: u32,
     },
@@ -203,6 +229,36 @@ pub enum Job {
     },
 }
 
+/// One of the machines that are set up, for a list to choose from.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct MachineSummary {
+    pub name: String,
+    pub kind: Kind,
+}
+
+/// What the machine that is worked with can be asked to do. A client offers only these.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Abilities {
+    /// The head can be moved from the application, and the machine says where it is.
+    pub jog: bool,
+    /// The origin is set from the application, and a job starts only after it was. Without it
+    /// the origin is set on the machine itself.
+    pub origin: bool,
+    /// The machine has alarms that are cleared from the application.
+    pub unlock: bool,
+}
+
+impl Abilities {
+    pub fn of(kind: Kind) -> Abilities {
+        let grbl = kind == Kind::GrblLaser;
+        Abilities {
+            jog: grbl,
+            origin: grbl,
+            unlock: grbl,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct Snapshot {
     pub connection: Connection,
@@ -215,20 +271,49 @@ pub struct Snapshot {
     /// The configuration says that this machine may home (`homing = true`). The same as
     /// `settings.homing`.
     pub homing_allowed: bool,
+    /// The settings of the machine that is worked with.
     pub settings: MachineSettings,
+    pub abilities: Abilities,
+    /// Every machine that is set up, and which of them is worked with.
+    pub machines: Vec<MachineSummary>,
+    pub selected: u32,
+}
+
+impl Snapshot {
+    /// Shows these machines, of which the one at `selected` is worked with.
+    pub fn show_machines(&mut self, machines: &[MachineConfig], selected: usize) {
+        let machine = &machines[selected];
+        self.homing_allowed = machine.homing;
+        self.settings = MachineSettings::from(machine);
+        self.abilities = Abilities::of(machine.kind);
+        self.machines = machines
+            .iter()
+            .map(|m| MachineSummary {
+                name: m.name.clone(),
+                kind: m.kind,
+            })
+            .collect();
+        self.selected = selected as u32;
+    }
 }
 
 impl Default for Snapshot {
     fn default() -> Self {
-        Snapshot {
+        let machine = MachineConfig::default();
+        let mut snapshot = Snapshot {
             connection: Connection::Disconnected,
             status: None,
             job: Job::None,
             origin_set: false,
             alarm: None,
             homing_allowed: false,
-            settings: MachineSettings::from(&MachineConfig::default()),
-        }
+            settings: MachineSettings::from(&machine),
+            abilities: Abilities::of(machine.kind),
+            machines: Vec::new(),
+            selected: 0,
+        };
+        snapshot.show_machines(&[machine], 0);
+        snapshot
     }
 }
 
@@ -237,7 +322,10 @@ pub fn typescript() -> String {
     let cfg = ts_rs::Config::default();
     let declarations = [
         ClientMessage::decl(&cfg),
+        Kind::decl(&cfg),
         MachineSettings::decl(&cfg),
+        MachineSummary::decl(&cfg),
+        Abilities::decl(&cfg),
         ServerMessage::decl(&cfg),
         Fault::decl(&cfg),
         Connection::decl(&cfg),

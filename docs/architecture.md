@@ -155,8 +155,28 @@ Names are working names.
   gets `Hello` and the whole state at once. A command that cannot be done is an `Error` for the
   client that sent it, and a refusal by the machine goes to everybody. The first message holds
   the version of the protocol. `ui/src/lib/protocol.ts` is made from the Rust types and guarded
-  as a snapshot. Fake machines (`fake:laser`, `fake:mill`, with test options after a `?`) are
-  offered and accepted only when the configuration says `fake = true`.
+  as a snapshot. Fake machines (`fake:laser`, `fake:mill`, `fake:plotter`, with test options after a
+  `?`) are offered and accepted only when the configuration says `fake = true`.
+- **A machine has a kind, and several machines are set up** (milestone 6, version 4 of the protocol):
+  `grbl-laser` or `hpgl-plotter`. The configuration holds a list (`[[machines]]`) and which of them is
+  worked with (`selected`); a file of the release 0.1 with one `[machine]` is read as one laser. One
+  machine is connected at a time, and the list and the choice change only while none is. The kind
+  chooses the driver and the postprocessor in the hub, and the state tells a client what the machine
+  can be asked to do (`Abilities`: jogging, an origin of the application, unlocking), so that the UI
+  offers only that.
+- **Every driver has one interface** (`machine::driver`): the commands it is given, the events it
+  tells and its handle. The words are those of GRBL; a machine that knows less never tells some events
+  and answers a command that it cannot do with `Rejected`.
+- **The driver of the plotter** (`machine::hpgl`) only writes. The plotter (`docs/machines/plotter.md`)
+  has no flow control and never answers, so the driver sends one command and waits the time that its
+  move takes at the speed of the machine, which is a setting (`speed`, mm/s) that must match the panel
+  of the plotter. There is no state and no position: the origin is set and the head is moved on the
+  panel. Stop and pause end the sending (a stop also sends the tool up); what the plotter already has
+  is still carried out. A lost machine is known only from a write or a read that the system refuses.
+- **HPGL** (`post::hpgl`) is made from the same toolpath and the same profile as G-code: `IN;`, then
+  one `PU x,y;` or `PD x,y;` per move, absolute, in units of 0.025 mm. A job is moved so that nothing
+  of it lies below the origin of the plotter, so an inverted axis mirrors the job within itself. A
+  raster, a tool change and a move off the plane are refused.
 - **The settings of the machine belong to the server** (milestone 5, version 3 of the protocol): the
   port and its speed, the directions of the axes, the scale, the full power, the speed of jogging and
   whether it may home. The state holds them, a client changes them with `SetSettings`, and the server
@@ -168,7 +188,7 @@ Names are working names.
   a port that is not there, that the user may not open or that another program holds, a machine that
   does not answer like GRBL, and a line that broke. The client has a text for each kind in the language
   of the user and shows the message of the server, in English, as the detail. The driver says in which
-  way a machine is lost (`grbl::Lost`: silent or broken). On Linux a port is listed by its name in
+  way a machine is lost (`driver::Lost`: silent or broken). On Linux a port is listed by its name in
   `/dev/serial/by-id/` when it has one, and the port on which a machine answered is written into the
   configuration.
 - **The calibration guide** (milestone 5) cuts a test pattern with the profile of now, and the user says

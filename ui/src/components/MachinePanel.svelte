@@ -1,12 +1,13 @@
 <script lang="ts">
   import {
     askHome, buttons, cancelHome, confirmHome, confirmingHome, connectPort, disconnectPort, goToOrigin, jogStep, ports,
-    refreshPorts, selectedPort, setOrigin, snapshot, startJog, stopJog, unlock,
+    refreshPorts, selectMachine, selectedPort, setOrigin, snapshot, startJog, stopJog, unlock,
   } from "../lib/app";
   import { alarmText } from "../lib/alarms";
   import { faultText } from "../lib/faults";
   import { t } from "../lib/i18n";
   import { JOG_STEPS, type Direction } from "../lib/jog";
+  import { kindName } from "../lib/settings";
   import CalibrationDialog from "./CalibrationDialog.svelte";
   import SettingsDialog from "./SettingsDialog.svelte";
 
@@ -15,6 +16,7 @@
 
   const connection = $derived($snapshot.connection);
   const status = $derived($snapshot.status);
+  const able = $derived($snapshot.abilities);
 
   const arrows: { direction: Direction; sign: string; area: string }[] = [
     { direction: "up", sign: "▲", area: "up" },
@@ -30,6 +32,17 @@
 
 <section>
   <h2>{$t("Machine")}</h2>
+  <p>
+    <select
+      data-test="machine" value={$snapshot.selected} disabled={!$buttons.canChangeMachines}
+      title={$t("The machine to work with. Disconnect to choose another one.")}
+      onchange={(event) => selectMachine(Number(event.currentTarget.value))}
+    >
+      {#each $snapshot.machines as machine, index (index)}
+        <option value={index}>{machine.name} · {$t(kindName(machine.kind))}</option>
+      {/each}
+    </select>
+  </p>
   <p>
     <select data-test="port" bind:value={$selectedPort} disabled={!$buttons.canConnect}>
       <option value="">{$t("Choose a port")}</option>
@@ -69,7 +82,10 @@
       {/if}
     </p>
   {/if}
-  {#if connection.type === "Connected"}
+  {#if connection.type === "Connected" && !able.origin}
+    <p data-test="panel-note">{$t("Set the origin and move the head on the panel of the machine. Set there also the speed that the settings say.")}</p>
+  {/if}
+  {#if connection.type === "Connected" && able.origin}
     <p data-test="origin" data-state={$snapshot.origin_set ? "set" : "none"} class:warn={!$snapshot.origin_set}>
       {#if $snapshot.origin_set}
         {$t("The origin is set.")}
@@ -82,6 +98,8 @@
       <button data-test="set-origin" onclick={setOrigin} disabled={!$buttons.canSetOrigin}>{$t("Set origin")}</button>
       <button data-test="go-to-origin" onclick={goToOrigin} disabled={!$buttons.canGoToOrigin}>{$t("Go to origin")}</button>
     </p>
+  {/if}
+  {#if connection.type === "Connected" && able.jog}
     <div class="jog" data-test="jog">
       <div class="pad">
         {#each arrows as arrow (arrow.direction)}

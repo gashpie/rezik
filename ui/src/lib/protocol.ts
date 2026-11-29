@@ -1,11 +1,21 @@
 // Generated from crates/server/src/protocol.rs by `UPDATE_SNAPSHOTS=1 cargo test -p server --test protocol`.
 // Do not edit by hand.
 
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
-export type ClientMessage = { "type": "ListPorts" } | { "type": "Connect", port: string, } | { "type": "Disconnect" } | { "type": "Start" } | { "type": "Pause" } | { "type": "Resume" } | { "type": "Stop" } | { "type": "Unlock" } | { "type": "SetOrigin" } | { "type": "Jog", dx: number, dy: number, } | { "type": "JogCancel" } | { "type": "Outline" } | { "type": "GoToOrigin" } | { "type": "Home" } | { "type": "SetSettings", settings: MachineSettings, };
+export type ClientMessage = { "type": "ListPorts" } | { "type": "Connect", port: string, } | { "type": "Disconnect" } | { "type": "Start" } | { "type": "Pause" } | { "type": "Resume" } | { "type": "Stop" } | { "type": "Unlock" } | { "type": "SetOrigin" } | { "type": "Jog", dx: number, dy: number, } | { "type": "JogCancel" } | { "type": "Outline" } | { "type": "GoToOrigin" } | { "type": "Home" } | { "type": "SetSettings", settings: MachineSettings, } | { "type": "SelectMachine", index: number, } | { "type": "AddMachine", kind: Kind, } | { "type": "RemoveMachine", index: number, };
+
+export type Kind = "grbl-laser" | "hpgl-plotter";
 
 export type MachineSettings = { 
+/**
+ * What the user calls the machine.
+ */
+name: string, 
+/**
+ * It cannot be changed: a machine of another kind is added as a new one.
+ */
+kind: Kind, 
 /**
  * The port that is offered first.
  */
@@ -29,7 +39,28 @@ jog_feed: number,
 /**
  * The machine has limit switches that work and may home.
  */
-homing: boolean, };
+homing: boolean, 
+/**
+ * For a plotter: the speed of its head in mm/s, as it is set on its panel.
+ */
+speed: number, };
+
+export type MachineSummary = { name: string, kind: Kind, };
+
+export type Abilities = { 
+/**
+ * The head can be moved from the application, and the machine says where it is.
+ */
+jog: boolean, 
+/**
+ * The origin is set from the application, and a job starts only after it was. Without it
+ * the origin is set on the machine itself.
+ */
+origin: boolean, 
+/**
+ * The machine has alarms that are cleared from the application.
+ */
+unlock: boolean, };
 
 export type ServerMessage = { "type": "Hello", protocol: number, server: string, } | { "type": "Ports", ports: Array<string>, } | { "type": "State", snapshot: Snapshot, } | { "type": "Uploaded", lines: number, } | { "type": "Error", message: string, fault: Fault, };
 
@@ -67,4 +98,12 @@ alarm: number | null,
  * The configuration says that this machine may home (`homing = true`). The same as
  * `settings.homing`.
  */
-homing_allowed: boolean, settings: MachineSettings, };
+homing_allowed: boolean, 
+/**
+ * The settings of the machine that is worked with.
+ */
+settings: MachineSettings, abilities: Abilities, 
+/**
+ * Every machine that is set up, and which of them is worked with.
+ */
+machines: Array<MachineSummary>, selected: number, };

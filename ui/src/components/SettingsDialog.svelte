@@ -1,11 +1,21 @@
 <script lang="ts">
-  import { buttons, ports, refreshPorts, saveSettings, snapshot } from "../lib/app";
+  import { addMachine, buttons, ports, refreshPorts, removeMachine, saveSettings, snapshot } from "../lib/app";
   import { t } from "../lib/i18n";
-  import { BAUDS, fromForm, invalidFields, toForm, type SettingsForm } from "../lib/settings";
+  import { BAUDS, KINDS, fromForm, invalidFields, kindName, toForm, type SettingsForm } from "../lib/settings";
 
   let dialog: HTMLDialogElement;
   let form = $state<SettingsForm>(toForm($snapshot.settings));
   const invalid = $derived(invalidFields(form));
+  const plotter = $derived(form.kind === "hpgl-plotter");
+  // Another machine is shown as soon as the server works with it: after one was added or removed.
+  $effect(() => {
+    const settings = $snapshot.settings;
+    if ($snapshot.selected !== shown.selected || $snapshot.machines.length !== shown.count) {
+      shown = { selected: $snapshot.selected, count: $snapshot.machines.length };
+      form = toForm(settings);
+    }
+  });
+  let shown = { selected: $snapshot.selected, count: $snapshot.machines.length };
   // The port of the settings stays in the list also when it is not plugged in now.
   const offered = $derived([...new Set([...(form.port === "" ? [] : [form.port]), ...$ports])]);
 
@@ -27,6 +37,11 @@
 <dialog bind:this={dialog} data-test="settings">
   <h2>{$t("Settings of the machine")}</h2>
   <p class="muted">{$t("They are kept in the configuration file. A prepared job must be prepared again after a change.")}</p>
+
+  <label>{$t("Name")}
+    <input data-test="settings-name" class:bad={invalid.includes("name")} bind:value={form.name} />
+  </label>
+  <p class="muted" data-test="settings-kind" data-kind={form.kind}>{$t("Kind")}: {$t(kindName(form.kind))}</p>
 
   <h3>{$t("Connection")}</h3>
   <label>{$t("Port offered first")}
@@ -60,16 +75,38 @@
     <input data-test="settings-scale-y" class:bad={invalid.includes("scale_y")} bind:value={form.scale_y} inputmode="decimal" />
   </label>
 
-  <h3>{$t("Laser and movement")}</h3>
-  <label title={$t("The value of S for the full power: the setting $30 of GRBL")}>{$t("Full power (S)")}
-    <input data-test="settings-power-max" class:bad={invalid.includes("power_max")} bind:value={form.power_max} inputmode="numeric" />
-  </label>
-  <label>{$t("Speed of jogging mm/min")}
-    <input data-test="settings-jog-feed" class:bad={invalid.includes("jog_feed")} bind:value={form.jog_feed} inputmode="decimal" />
-  </label>
-  <label class="check" title={$t("Only for a machine with limit switches that work: without them homing runs it into its frame")}>
-    <input type="checkbox" data-test="settings-homing" bind:checked={form.homing} /> {$t("The machine has limit switches and may home")}
-  </label>
+  {#if plotter}
+    <h3>{$t("Plotter")}</h3>
+    <p class="muted">{$t("The plotter cannot say that it is busy, so the job is sent at this pace. It must be the speed that is set on the panel of the plotter: with a higher number here the cut is ruined.")}</p>
+    <label>{$t("Speed of the head mm/s")}
+      <input data-test="settings-speed" class:bad={invalid.includes("speed")} bind:value={form.speed} inputmode="decimal" />
+    </label>
+  {:else}
+    <h3>{$t("Laser and movement")}</h3>
+    <label title={$t("The value of S for the full power: the setting $30 of GRBL")}>{$t("Full power (S)")}
+      <input data-test="settings-power-max" class:bad={invalid.includes("power_max")} bind:value={form.power_max} inputmode="numeric" />
+    </label>
+    <label>{$t("Speed of jogging mm/min")}
+      <input data-test="settings-jog-feed" class:bad={invalid.includes("jog_feed")} bind:value={form.jog_feed} inputmode="decimal" />
+    </label>
+    <label class="check" title={$t("Only for a machine with limit switches that work: without them homing runs it into its frame")}>
+      <input type="checkbox" data-test="settings-homing" bind:checked={form.homing} /> {$t("The machine has limit switches and may home")}
+    </label>
+  {/if}
+
+  <h3>{$t("Machines")}</h3>
+  <p class="muted">{$t("Each machine has its own settings. A machine is added or removed while none is connected.")}</p>
+  <p class="machines">
+    {#each KINDS as kind (kind.kind)}
+      <button data-test="add-{kind.kind}" onclick={() => addMachine(kind.kind)} disabled={!$buttons.canChangeMachines}>
+        {$t("Add")}: {$t(kind.name)}
+      </button>
+    {/each}
+    <button
+      data-test="remove-machine" onclick={removeMachine}
+      disabled={!$buttons.canChangeMachines || $snapshot.machines.length < 2}
+    >{$t("Remove this machine")}</button>
+  </p>
 
   {#if !$buttons.canSetSettings}
     <p class="warn">{$t("The settings cannot be changed while a job runs.")}</p>
@@ -124,6 +161,11 @@
   }
   .warn {
     color: #b45309;
+  }
+  .machines {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
   }
   .buttons {
     display: flex;

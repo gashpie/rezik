@@ -126,10 +126,10 @@ mod tests {
         let file = "[machine.profile]\ninvert_y = true";
 
         let normal = build_config(Some(file), false).unwrap();
-        assert!(normal.machine.profile.invert_y && !normal.fake);
+        assert!(normal.machine().profile.invert_y && !normal.fake);
 
         let test = build_config(Some(file), true).unwrap();
-        assert!(test.machine.profile.invert_y && test.fake);
+        assert!(test.machine().profile.invert_y && test.fake);
     }
 
     #[test]

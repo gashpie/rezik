@@ -341,4 +341,66 @@ export async function smoke(): Promise<void> {
   if (!/\(.+\)/.test(find("lost-detail")?.textContent ?? "")) throw new Error(`smoke test: the lost machine has no detail: "${said}"`);
   await until("the failed job", () => find("job-state")?.getAttribute("data-state") === "Failed");
   if (find<HTMLButtonElement>("start")?.disabled !== true) throw new Error("smoke test: Start is possible with a lost machine");
+
+  await plotter(image, revision);
+}
+
+/**
+ * A second machine of another kind: a plotter is added in the settings, chosen, connected and given a
+ * job. It has no origin and no jog in the application, refuses an engraving, and cuts the rest.
+ */
+async function plotter(image: Element, revision: () => number): Promise<void> {
+  const machines = () => find<HTMLSelectElement>("machine")?.options.length ?? 0;
+  if (machines() !== 1) throw new Error(`smoke test: ${machines()} machines before one was added`);
+  (await until("the Settings button", button("open-settings"))).click();
+  await until("the settings window", () => find<HTMLDialogElement>("settings")?.open);
+  (await until("the button that adds a plotter", button("add-hpgl-plotter"))).click();
+  // The window shows the new machine: a plotter, with the speed of its head in place of the power.
+  const speed = await until("the settings of the plotter", () =>
+    find("settings-kind")?.getAttribute("data-kind") === "hpgl-plotter" ? setting("speed") : null);
+  if (setting("power-max") !== null) throw new Error("smoke test: a plotter is asked for the power of a laser");
+  if (setting("name")?.value !== "Plotter") throw new Error(`smoke test: the new machine is called "${setting("name")?.value}"`);
+  // A fast plotter, so that the test does not wait for it.
+  speed.value = "20000";
+  speed.dispatchEvent(new Event("input", { bubbles: true }));
+  (await until("Save", button("settings-save"))).click();
+  await until("the settings window closed", () => find<HTMLDialogElement>("settings")?.open === false);
+  const machine = await until("the plotter chosen in the panel", () => {
+    const select = find<HTMLSelectElement>("machine");
+    return select !== null && select.options.length === 2 && select.value === "1" ? select : null;
+  });
+  if (!/Plotter/.test(machine.selectedOptions[0].textContent ?? "")) throw new Error("smoke test: the chosen machine is not the plotter");
+
+  const port = await until("the fake plotter in the list of ports", () => {
+    const select = find<HTMLSelectElement>("port");
+    return select !== null && [...select.options].some((o) => o.value === "fake:plotter") ? select : null;
+  });
+  port.value = "fake:plotter";
+  port.dispatchEvent(new Event("change", { bubbles: true }));
+  (await until("the Connect button", button("connect"))).click();
+  await until("the connection", () => find("connection")?.getAttribute("data-state") === "Connected");
+  await until("the state of the plotter", () => find("machine-state")?.getAttribute("data-state") === "Idle");
+  // What is done on the panel of the plotter is not offered.
+  await until("the note about the panel", () => find("panel-note"));
+  for (const absent of ["origin", "jog", "set-origin", "unlock", "home"]) {
+    if (find(absent) !== null) throw new Error(`smoke test: a plotter is offered "${absent}"`);
+  }
+  if (find<HTMLSelectElement>("machine")?.disabled !== true) throw new Error("smoke test: the machine can be changed while one is connected");
+
+  // The job of before has an engraving, which a plotter cannot do, and says so.
+  (await until("the Prepare button", button("prepare"))).click();
+  await until("the refusal of the engraving", () => /HPGL/.test(find("notice")?.textContent ?? ""));
+  if (find("prepared") !== null) throw new Error("smoke test: an engraving was prepared for a plotter");
+  const on = revision();
+  image.querySelector<HTMLInputElement>('[data-test="enabled"]')!.click();
+  await until("the layer of the image switched off", () => revision() > on);
+  (await until("the Prepare button", button("prepare"))).click();
+  await until("the prepared job", () => find("prepared"));
+
+  // It starts with no origin set in the application, and runs to its end.
+  await until("no hint about an origin", () => find("start-needs") === null);
+  (await until("the Start button", button("start"))).click();
+  await until("the question about the plotter", () => /plotter|ploter/i.test(find("confirm-box")?.textContent ?? ""));
+  (await until("the confirmation", button("confirm"))).click();
+  await until("the end of the job on the plotter", () => find("job-state")?.getAttribute("data-state") === "Finished", 30_000);
 }

@@ -448,7 +448,7 @@ async fn a_jog_follows_the_profile_and_the_head_goes_back_to_the_origin() {
         "fake = true\n[machine]\njog_feed = 1500\n[machine.profile]\ninvert_y = true",
     )
     .unwrap();
-    assert_eq!(config.machine.jog_feed, 1500.0);
+    assert_eq!(config.machine().jog_feed, 1500.0);
     let address = start_with(config).await;
     let mut client = Client::connect(address).await;
     client.send(ClientMessage::Jog { dx: 1.0, dy: 0.0 }).await;
@@ -538,7 +538,7 @@ fn with_homing() -> Config {
 #[tokio::test]
 async fn homing_is_refused_unless_the_configuration_allows_it_for_this_machine() {
     assert!(
-        !Config::default().machine.homing,
+        !Config::default().machine().homing,
         "homing is off unless it is asked for"
     );
     let address = start(true).await;

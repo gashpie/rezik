@@ -191,5 +191,22 @@
   "Prepares jobs for a cutting plotter, a diode laser and a CNC mill, and sends them to the machine.": "Pripravuje úlohy pre rezací plotter, diódový laser a CNC frézu a posiela ich stroju.",
   "Licence": "Licencia",
   "The program comes with no warranty.": "Program sa poskytuje bez záruky.",
-  "The licences of the libraries it is built of are in the file THIRD-PARTY-LICENSES of the package.": "Licencie knižníc, z ktorých je zostavený, sú v súbore THIRD-PARTY-LICENSES v balíku."
+  "The licences of the libraries it is built of are in the file THIRD-PARTY-LICENSES of the package.": "Licencie knižníc, z ktorých je zostavený, sú v súbore THIRD-PARTY-LICENSES v balíku.",
+  "The machine to work with. Disconnect to choose another one.": "Stroj, s ktorým sa pracuje. Na výber iného sa najprv odpojte.",
+  "Laser (GRBL)": "Laser (GRBL)",
+  "Plotter (HPGL)": "Ploter (HPGL)",
+  "Set the origin and move the head on the panel of the machine. Set there also the speed that the settings say.": "Počiatok nastavte a hlavu posúvajte na paneli stroja. Nastavte tam aj rýchlosť, ktorú uvádzajú nastavenia.",
+  "Name": "Názov",
+  "Kind": "Druh",
+  "Plotter": "Ploter",
+  "The plotter cannot say that it is busy, so the job is sent at this pace. It must be the speed that is set on the panel of the plotter: with a higher number here the cut is ruined.": "Ploter nevie oznámiť, že je zaneprázdnený, preto sa úloha posiela týmto tempom. Musí to byť rýchlosť nastavená na paneli plotra: pri vyššom čísle sa rez pokazí.",
+  "Speed of the head mm/s": "Rýchlosť hlavy mm/s",
+  "Machines": "Stroje",
+  "Each machine has its own settings. A machine is added or removed while none is connected.": "Každý stroj má vlastné nastavenia. Stroj sa pridáva a odoberá, kým nie je žiadny pripojený.",
+  "Add": "Pridať",
+  "Remove this machine": "Odobrať tento stroj",
+  "The job starts at the origin that is set on the panel of the plotter. Keep your hands away from the head.": "Úloha sa začína v počiatku nastavenom na paneli plotra. Ruky držte mimo hlavy.",
+  "Start cutting? The plotter will move.": "Spustiť rezanie? Ploter sa pohne.",
+  "Runs the head around the job with the tool up, to show where it will be": "Prejde hlavou okolo úlohy so zdvihnutým nástrojom, aby ukázal, kde bude",
+  "Stop and Pause end the sending. The plotter still finishes the moves that it has already got.": "Stop a Pauza ukončia posielanie. Ploter ešte dokončí pohyby, ktoré už dostal."
 }

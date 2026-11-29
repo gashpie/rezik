@@ -14,12 +14,12 @@ import { cutIsPossible } from "./layers";
 import { scaleAbout, translate, union, type Box, type Matrix } from "./matrix";
 import { angleOf, reframe, turnTo, type Frame } from "./panel";
 import type { Grid } from "./snap";
-import type { MachineSettings, Snapshot } from "./protocol";
-import { DEFAULT_SETTINGS } from "./settings";
+import type { Kind, MachineSettings, Snapshot } from "./protocol";
+import { DEFAULT_MACHINE } from "./settings";
 import { faultText } from "./faults";
 import type { Server } from "./server";
 
-const DISCONNECTED: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, alarm: null, homing_allowed: false, settings: DEFAULT_SETTINGS };
+const DISCONNECTED: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, alarm: null, homing_allowed: false, ...DEFAULT_MACHINE };
 const NO_CONTROLS: Controls = {
   canConnect: false,
   canDisconnect: false,
@@ -27,6 +27,7 @@ const NO_CONTROLS: Controls = {
   canStart: false,
   startNeeds: null,
   canSetSettings: false,
+  canChangeMachines: false,
   canPause: false,
   canResume: false,
   canStop: false,
@@ -251,6 +252,28 @@ export function saveSettings(settings: MachineSettings): void {
   if (server === null || !get(buttons).canSetSettings) return;
   notice.set(null);
   server.send({ type: "SetSettings", settings });
+}
+
+/** Works with another of the machines that are set up. The server drops a prepared job. */
+export function selectMachine(index: number): void {
+  if (server === null || !get(buttons).canChangeMachines || index === get(snapshot).selected) return;
+  notice.set(null);
+  server.send({ type: "SelectMachine", index });
+}
+
+/** Sets up one more machine of a kind, which becomes the one that is worked with. */
+export function addMachine(kind: Kind): void {
+  if (server === null || !get(buttons).canChangeMachines) return;
+  notice.set(null);
+  server.send({ type: "AddMachine", kind });
+}
+
+/** Forgets the machine that is worked with. The last one stays. */
+export function removeMachine(): void {
+  const { machines, selected } = get(snapshot);
+  if (server === null || !get(buttons).canChangeMachines || machines.length < 2) return;
+  notice.set(null);
+  server.send({ type: "RemoveMachine", index: selected });
 }
 
 /** The version and the licence of the program, for the About window. */

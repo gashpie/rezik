@@ -24,6 +24,7 @@ describe("the form of the settings", () => {
     for (const [field, text] of [
       ["scale_x", ""], ["scale_x", "0"], ["scale_x", "abc"], ["scale_x", "101"], ["scale_y", "-1"], ["scale_y", "0.2"],
       ["power_max", "0"], ["power_max", "1.5"], ["power_max", "x"], ["jog_feed", "0"], ["jog_feed", "-5"], ["jog_feed", "Infinity"],
+      ["speed", "0"], ["speed", ""], ["name", "  "],
     ] as const) {
       const form = { ...good, [field]: text };
       expect(invalidFields(form), `${field} = "${text}"`).toEqual([field]);
