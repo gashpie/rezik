@@ -185,6 +185,28 @@ fn the_outline_goes_around_what_is_cut_with_the_tool_up_and_ends_where_it_began(
     assert_eq!(hpgl_outline(&nothing, &Profile::default()).unwrap(), None);
 }
 
+#[test]
+fn the_feed_test_is_a_job_that_the_plotter_takes() {
+    let lines = hpgl(&cam::feed_test(500.0, cam::Axis::X, 2), &Profile::default()).unwrap();
+
+    assert_eq!(
+        lines,
+        [
+            "IN;",
+            "PU0,0;",
+            "PD0,400;",
+            "PU20000,0;",
+            "PD20000,400;",
+            "PU0,480;",
+            "PD0,880;",
+            "PU20000,0;",
+            "PU0,960;",
+            "PD0,1360;",
+            "PU0,1360;",
+        ]
+    );
+}
+
 fn samples() -> Vec<PathBuf> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../cam/tests/samples");
     let mut samples: Vec<PathBuf> = fs::read_dir(dir)

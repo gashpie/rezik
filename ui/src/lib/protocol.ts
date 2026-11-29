@@ -52,7 +52,15 @@ knife_offset: number,
 /**
  * For a drag knife: how far a closed shape is cut past its start, in mm.
  */
-overcut: number, };
+overcut: number, 
+/**
+ * For a plotter fed from a roll: the length of a panel of a long job, in mm. 0 is no panels.
+ */
+panel: number, 
+/**
+ * For a plotter: the material is fed along the y axis of the machine and not along x.
+ */
+feed_axis_y: boolean, };
 
 export type MachineSummary = { name: string, kind: Kind, };
 

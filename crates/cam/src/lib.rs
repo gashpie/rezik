@@ -180,6 +180,119 @@ pub fn plan_document(document: &doc::Document) -> Result<Toolpath, PlanError> {
     Ok(Toolpath { ops })
 }
 
+/// What is particular to the plotter and to this job of it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Plotter {
+    pub knife: knife::Knife,
+    pub frame: Option<frame::Frame>,
+    pub panels: Option<Panels>,
+}
+
+/// An axis of the drawing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Axis {
+    X,
+    Y,
+}
+
+/// A long job from a roll is done in panels: everything that begins in the first stretch of the
+/// material, then everything in the next one, and so on. So the material is fed forwards most of
+/// the time, and a slip of the rollers on the long way back and forth does not add up over the
+/// whole length.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Panels {
+    /// The length of a panel, in mm.
+    pub length: f64,
+    /// The axis of the drawing along which the material is fed.
+    pub along: Axis,
+}
+
+/// The paths in panels, from the first panel on; without panels they are one group.
+///
+/// Algorithm: a path belongs to the panel in which it begins along the feed. A path that lies
+/// inside another (by their bounds) goes with the outermost one around it, so that a hole is
+/// still cut before its shape. No path is divided, so one that is longer than a panel is done
+/// whole in the panel where it begins.
+fn panels<'a>(paths: &[&'a Path], panels: Option<&Panels>) -> Vec<Vec<&'a Path>> {
+    let Some(panels) = panels.filter(|p| p.length.is_finite() && p.length > 0.0) else {
+        return vec![paths.to_vec()];
+    };
+    let bounds: Vec<[f64; 4]> = paths
+        .iter()
+        .map(|path| {
+            path.points.iter().fold(
+                [
+                    f64::INFINITY,
+                    f64::INFINITY,
+                    f64::NEG_INFINITY,
+                    f64::NEG_INFINITY,
+                ],
+                |b, p| {
+                    [
+                        b[0].min(p[0]),
+                        b[1].min(p[1]),
+                        b[2].max(p[0]),
+                        b[3].max(p[1]),
+                    ]
+                },
+            )
+        })
+        .collect();
+    let holds = |outer: &[f64; 4], inner: &[f64; 4]| {
+        outer[0] <= inner[0] && outer[1] <= inner[1] && outer[2] >= inner[2] && outer[3] >= inner[3]
+    };
+    let area = |b: &[f64; 4]| (b[2] - b[0]) * (b[3] - b[1]);
+    let mut grouped: std::collections::BTreeMap<i64, Vec<&Path>> = Default::default();
+    for (path, own) in paths.iter().zip(&bounds) {
+        // The largest bounds that hold this path: its own, or those of a shape around it.
+        let outermost = bounds
+            .iter()
+            .filter(|other| holds(other, own))
+            .max_by(|a, b| area(a).total_cmp(&area(b)))
+            .unwrap_or(own);
+        let begins = match panels.along {
+            Axis::X => outermost[0],
+            Axis::Y => outermost[1],
+        };
+        let panel = (begins / panels.length).floor() as i64;
+        grouped.entry(panel).or_default().push(path);
+    }
+    grouped.into_values().collect()
+}
+
+/// A job that shows how well the plotter feeds its material: a mark at the start, then `rounds`
+/// times the whole length forwards and back with the tool up and another mark beside the first.
+/// If the material does not slip, all the marks at the start lie in one line; how far one is off
+/// is the error after that many rounds. A mark at the far end shows the length that was fed.
+pub fn feed_test(length: f64, along: Axis, rounds: u32) -> Toolpath {
+    /// The length of a mark and the gap between two, across the feed.
+    const MARK: f64 = 10.0;
+    const GAP: f64 = 2.0;
+    let place = |fed: f64, across: f64| match along {
+        Axis::X => at([fed, across]),
+        Axis::Y => at([across, fed]),
+    };
+    let mut ops = Vec::new();
+    let mark = |ops: &mut Vec<Op>, fed: f64, from: f64| {
+        ops.push(Op::Rapid(place(fed, from)));
+        ops.push(Op::Feed {
+            to: place(fed, from + MARK),
+            power: DOWN,
+            feed: 0.0,
+        });
+    };
+    mark(&mut ops, 0.0, 0.0);
+    for round in 1..=rounds {
+        if round == 1 {
+            mark(&mut ops, length, 0.0);
+        } else {
+            ops.push(Op::Rapid(place(length, 0.0)));
+        }
+        mark(&mut ops, 0.0, round as f64 * (MARK + GAP));
+    }
+    Toolpath { ops }
+}
+
 /// The power that stands for "the tool is down" in the toolpath of a plotter, which has no power.
 const DOWN: u8 = 255;
 
@@ -211,11 +324,11 @@ fn curves(document: &doc::Document, layer: doc::LayerId) -> Vec<Path> {
 ///
 /// With a frame, the knife cuts a rectangle around everything that it cut, and the dividing lines
 /// (see [`frame::cuts`]), after all the layers: the foil holds together until the shapes are done.
-pub fn plan_plot(
-    document: &doc::Document,
-    knife: &knife::Knife,
-    frame: Option<&frame::Frame>,
-) -> Result<Toolpath, PlanError> {
+///
+/// With panels, the curves of a layer are done panel by panel along the feed of the material (see
+/// [`Panels`]), and in the usual order within a panel.
+pub fn plan_plot(document: &doc::Document, plotter: &Plotter) -> Result<Toolpath, PlanError> {
+    let (knife, frame) = (&plotter.knife, plotter.frame.as_ref());
     let mut ops = Vec::new();
     let mut heading = None;
     // The bounds of every shape that the knife cuts, for the frame.
@@ -236,7 +349,9 @@ pub fn plan_plot(
         let paths: Vec<&Path> = paths.iter().collect();
         match layer.plot.tool {
             doc::Tool::Pen => {
-                cut(&mut ops, &paths, DOWN, 0.0, layer.plot.passes);
+                for panel in panels(&paths, plotter.panels.as_ref()) {
+                    cut(&mut ops, &panel, DOWN, 0.0, layer.plot.passes);
+                }
                 let Some(fill) = &layer.plot.fill else {
                     continue;
                 };
@@ -248,8 +363,29 @@ pub fn plan_plot(
                 }
             }
             doc::Tool::Knife => {
-                for (index, reversed) in order::order(&paths, head(&ops)) {
-                    let path = paths[index];
+                let panels = panels(&paths, plotter.panels.as_ref());
+                let cuts: Vec<(&Path, bool)> = panels
+                    .iter()
+                    .scan(head(&ops), |from, panel| {
+                        let order = order::order(panel, *from);
+                        let cuts: Vec<(&Path, bool)> = order
+                            .into_iter()
+                            .map(|(index, reversed)| (panel[index], reversed))
+                            .collect();
+                        // The next panel begins where this one ends.
+                        if let Some((path, reversed)) = cuts.last() {
+                            let end = if *reversed || path.closed {
+                                path.points[0]
+                            } else {
+                                path.points[path.points.len() - 1]
+                            };
+                            *from = end;
+                        }
+                        Some(cuts)
+                    })
+                    .flatten()
+                    .collect();
+                for (path, reversed) in cuts {
                     let mut points = path.points.clone();
                     if reversed {
                         points.reverse();

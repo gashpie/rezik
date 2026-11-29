@@ -15,7 +15,7 @@ import { scaleAbout, translate, union, type Box, type Matrix } from "./matrix";
 import { angleOf, reframe, turnTo, type Frame } from "./panel";
 import type { Grid } from "./snap";
 import type { Kind, MachineSettings, Snapshot } from "./protocol";
-import { DEFAULT_MACHINE } from "./settings";
+import { DEFAULT_MACHINE, feedAxis } from "./settings";
 import { faultText } from "./faults";
 import type { Server } from "./server";
 
@@ -231,10 +231,16 @@ export async function prepareJob(): Promise<void> {
   const revision = $document.revision;
   try {
     // A plotter gets the layers that are on for it, with the way of the knife made for its blade.
-    const { kind, knife_offset, overcut } = get(snapshot).settings;
+    const settings = get(snapshot).settings;
+    const { kind, knife_offset, overcut, panel } = settings;
     const { on, margin, divide } = get(weeding);
     if (kind === "hpgl-plotter" && on && !(margin >= 0)) throw new Error("The margin of the frame must be 0 or more.");
-    const plotter = { knife_offset, overcut, ...(on ? { frame: { margin, divide } } : {}) };
+    const plotter = {
+      knife_offset, overcut,
+      ...(on ? { frame: { margin, divide } } : {}),
+      // A long job from a roll is done panel by panel along the feed.
+      ...(panel > 0 ? { panels: { length: panel, along: feedAxis(settings) } } : {}),
+    };
     const bytes = await callBytes("cam.plan", kind === "hpgl-plotter" ? { plotter } : undefined);
     await server.upload(bytes);
     sentRevision.set(revision);
@@ -334,6 +340,26 @@ export async function cutCalibrationPattern(power_percent: number, feed: number)
     // nobody takes the end of an earlier job for the end of this one.
     await server!.waitFor((state) => state.job.type === "Loaded");
     // The state may have changed while the pattern was made.
+    if (calibrationNeeds() !== null) return calibrationNeeds();
+    server!.send({ type: "Start" });
+    return null;
+  } catch (failure) {
+    return messageOf(failure);
+  }
+}
+
+/**
+ * Runs the test of the feed of a plotter: marks at the start, the length there and back, and marks
+ * again. It takes the place of the job of the drawing. The answer is what went wrong, or null.
+ */
+export async function runFeedTest(length: number): Promise<string | null> {
+  const needs = calibrationNeeds();
+  if (needs !== null) return needs;
+  try {
+    const bytes = await callBytes("calibration.feed_test", { length, along: feedAxis(get(snapshot).settings) });
+    sentRevision.set(null);
+    await server!.upload(bytes);
+    await server!.waitFor((state) => state.job.type === "Loaded");
     if (calibrationNeeds() !== null) return calibrationNeeds();
     server!.send({ type: "Start" });
     return null;

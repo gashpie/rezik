@@ -6,7 +6,7 @@ import type { Abilities, Kind, MachineSettings, MachineSummary } from "./protoco
 export const DEFAULT_SETTINGS: MachineSettings = {
   name: "Laser", kind: "grbl-laser",
   port: null, baud: 115200, swap_xy: false, invert_x: false, invert_y: false,
-  scale_x: 1, scale_y: 1, power_max: 1000, jog_feed: 3000, homing: false, speed: 100, knife_offset: 0, overcut: 0,
+  scale_x: 1, scale_y: 1, power_max: 1000, jog_feed: 3000, homing: false, speed: 100, knife_offset: 0, overcut: 0, panel: 0, feed_axis_y: false,
 };
 
 /** What a state says of the machines when the server has no configuration file: one laser. */
@@ -30,7 +30,7 @@ export function kindName(kind: Kind): string {
 /** The speeds of a serial line that GRBL machines use. */
 export const BAUDS = [9600, 19200, 38400, 57600, 115200, 230400, 250000];
 
-export type NumberField = "scale_x" | "scale_y" | "power_max" | "jog_feed" | "speed" | "knife_offset" | "overcut";
+export type NumberField = "scale_x" | "scale_y" | "power_max" | "jog_feed" | "speed" | "knife_offset" | "overcut" | "panel";
 
 export interface SettingsForm {
   name: string;
@@ -48,13 +48,21 @@ export interface SettingsForm {
   speed: string;
   knife_offset: string;
   overcut: string;
+  panel: string;
+  feed_axis_y: boolean;
+}
+
+/** The axis of the drawing along which a plotter feeds its material: its own x, unless the settings say y, seen through the swap of the axes. */
+export function feedAxis(settings: Pick<MachineSettings, "swap_xy" | "feed_axis_y">): "x" | "y" {
+  return settings.swap_xy !== settings.feed_axis_y ? "y" : "x";
 }
 
 export function toForm(settings: MachineSettings): SettingsForm {
-  const { port, scale_x, scale_y, power_max, jog_feed, speed, knife_offset, overcut, ...rest } = settings;
+  const { port, scale_x, scale_y, power_max, jog_feed, speed, knife_offset, overcut, panel, ...rest } = settings;
   return {
     ...rest, port: port ?? "", scale_x: String(scale_x), scale_y: String(scale_y), power_max: String(power_max),
     jog_feed: String(jog_feed), speed: String(speed), knife_offset: String(knife_offset), overcut: String(overcut),
+    panel: String(panel),
   };
 }
 
@@ -80,16 +88,18 @@ export function invalidFields(form: SettingsForm): (NumberField | "name")[] {
   for (const field of ["knife_offset", "overcut"] as const) {
     if (!(number(form[field]) >= 0 && number(form[field]) <= 5)) bad.push(field);
   }
+  // 0 is no panels.
+  if (!(number(form.panel) >= 0 && Number.isFinite(number(form.panel)))) bad.push("panel");
   return bad;
 }
 
 /** The settings of a form, or null when a field is invalid. */
 export function fromForm(form: SettingsForm): MachineSettings | null {
   if (invalidFields(form).length > 0) return null;
-  const { name, port, scale_x, scale_y, power_max, jog_feed, speed, knife_offset, overcut, ...rest } = form;
+  const { name, port, scale_x, scale_y, power_max, jog_feed, speed, knife_offset, overcut, panel, ...rest } = form;
   return {
     ...rest, name: name.trim(), port: port === "" ? null : port,
     scale_x: number(scale_x), scale_y: number(scale_y), power_max: number(power_max), jog_feed: number(jog_feed),
-    speed: number(speed), knife_offset: number(knife_offset), overcut: number(overcut),
+    speed: number(speed), knife_offset: number(knife_offset), overcut: number(overcut), panel: number(panel),
   };
 }

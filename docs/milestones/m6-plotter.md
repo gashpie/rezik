@@ -103,8 +103,8 @@ Tick a package when its check passes.
 
 ### P7: Long jobs from a roll
 
-- [ ] A job divided into panels along the feed.
-- [ ] A test of the accuracy of the feed on a long path, there and back.
+- [x] A job divided into panels along the feed.
+- [x] A test of the accuracy of the feed on a long path, there and back.
 - Verified by: tests of the division (no path is lost, the order of the panels); the test on the
   machine is in the maintainer's list.
 
@@ -150,6 +150,16 @@ P1, P2, P3, P4, P5, P6, P7, P8, P9. Only P9 waits for the maintainer.
 - P3: when the profile inverts an axis, a laser cuts on the other side of its origin. A plotter cannot,
   so its job is moved until nothing lies below the origin, and the drawing is mirrored within the job.
   The place of the drawing relative to the origin is lost on that axis.
+- P7: panels put the cuts in another order and divide no path: a path belongs to the panel in which it
+  begins along the feed, a hole goes with the shape around it, and a path that is longer than a panel
+  is done whole. The length of a panel is a setting of the machine (`panel`, 0 is off). The fill of a
+  pen is not done in panels.
+- P7: **which axis feeds the material is not known for the SK-870T.** It is taken to be the x of the
+  machine, as on most cutters, which with the swapped axes of the maintainer is the y of the drawing. The
+  setting `feed_axis_y` says the other. The feed test shows it at once: it must feed the material by the
+  length, and not run the head across. The test runs the length there and back three times with the tool
+  up and draws a mark at the start after each; what it shows on the real machine is seen in P9.
+- P7: `ui/src/lib/protocol.ts` changed for the two settings.
 - P6: the weeding frame is an option of the job in the panel of the job (on or off, the margin, the
   dividing lines). It is not kept in the project or in the configuration: after a restart it is off. A
   dividing line is put only in a gap between the shapes along x or along y, where a straight line from

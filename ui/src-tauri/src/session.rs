@@ -182,6 +182,33 @@ struct PlotterArgs {
     /// The weeding frame of this job, if it has one.
     #[serde(default)]
     frame: Option<FrameArgs>,
+    /// The panels of a long job, if it is done in panels.
+    #[serde(default)]
+    panels: Option<PanelsArgs>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PanelsArgs {
+    length: f64,
+    along: FeedAxisArg,
+}
+
+/// An axis of the drawing.
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FeedAxisArg {
+    X,
+    Y,
+}
+
+impl From<FeedAxisArg> for cam::Axis {
+    fn from(axis: FeedAxisArg) -> Self {
+        match axis {
+            FeedAxisArg::X => cam::Axis::X,
+            FeedAxisArg::Y => cam::Axis::Y,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -441,18 +468,31 @@ impl Session {
                         "the offset of the knife and the overcut must be 0 or more".to_string()
                     );
                 }
-                let knife = cam::knife::Knife {
-                    offset: plotter.knife_offset,
-                    overcut: plotter.overcut,
-                };
                 if plotter.frame.as_ref().is_some_and(|f| !positive(f.margin)) {
                     return Err("the margin of the frame must be 0 or more".to_string());
                 }
-                let frame = plotter.frame.map(|f| cam::frame::Frame {
-                    margin: f.margin,
-                    divide: f.divide,
-                });
-                cam::plan_plot(self.document(), &knife, frame.as_ref())
+                if plotter
+                    .panels
+                    .as_ref()
+                    .is_some_and(|p| p.length.is_nan() || p.length <= 0.0)
+                {
+                    return Err("the length of a panel must be more than 0".to_string());
+                }
+                let plotter = cam::Plotter {
+                    knife: cam::knife::Knife {
+                        offset: plotter.knife_offset,
+                        overcut: plotter.overcut,
+                    },
+                    frame: plotter.frame.map(|f| cam::frame::Frame {
+                        margin: f.margin,
+                        divide: f.divide,
+                    }),
+                    panels: plotter.panels.map(|p| cam::Panels {
+                        length: p.length,
+                        along: p.along.into(),
+                    }),
+                };
+                cam::plan_plot(self.document(), &plotter)
             }
         }
         .map_err(|e| e.to_string())?;
@@ -1279,9 +1319,14 @@ mod tests {
             offset: 0.25,
             overcut: 0.5,
         };
+        let plotter = |frame, panels| cam::Plotter {
+            knife,
+            frame,
+            panels,
+        };
         assert_eq!(
             toolpath::from_bytes(&session.plan(&blade).unwrap()).unwrap(),
-            cam::plan_plot(session.document(), &knife, None).unwrap()
+            cam::plan_plot(session.document(), &plotter(None, None)).unwrap()
         );
         // Without a plotter it is the job of the laser, which has nothing switched on.
         let laser = toolpath::from_bytes(&session.plan(&Value::Null).unwrap()).unwrap();
@@ -1298,15 +1343,27 @@ mod tests {
         let with_frame = toolpath::from_bytes(&session.plan(&framed).unwrap()).unwrap();
         assert_eq!(
             with_frame,
-            cam::plan_plot(session.document(), &knife, Some(&frame)).unwrap()
+            cam::plan_plot(session.document(), &plotter(Some(frame), None)).unwrap()
         );
         assert!(
             with_frame.ops.len()
-                > cam::plan_plot(session.document(), &knife, None)
+                > cam::plan_plot(session.document(), &plotter(None, None))
                     .unwrap()
                     .ops
                     .len()
         );
+        // Panels go to the core as they are given, and a length that cannot be is refused.
+        let panelled = json!({ "plotter": { "knife_offset": 0.25, "overcut": 0.5, "panels": { "length": 300.0, "along": "y" } } });
+        let panels = cam::Panels {
+            length: 300.0,
+            along: cam::Axis::Y,
+        };
+        assert_eq!(
+            toolpath::from_bytes(&session.plan(&panelled).unwrap()).unwrap(),
+            cam::plan_plot(session.document(), &plotter(None, Some(panels))).unwrap()
+        );
+        let bad = json!({ "plotter": { "knife_offset": 0.25, "overcut": 0.5, "panels": { "length": 0.0, "along": "x" } } });
+        assert!(session.plan(&bad).is_err());
         let bad = json!({ "plotter": { "knife_offset": 0.25, "overcut": 0.5, "frame": { "margin": -1.0, "divide": false } } });
         assert!(session.plan(&bad).is_err());
     }

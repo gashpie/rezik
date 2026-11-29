@@ -184,6 +184,9 @@ Names are working names.
   of the machine. **The way of a drag knife** (`cam::knife`) is made in millimetres of the drawing,
   before the profile: the holder goes ahead of the tip by the offset, past every corner, and turns the
   blade there in an arc around the corner; the direction of the blade is carried from cut to cut.
+  A job of the knife may get a weeding frame (`cam::frame`), cut last, and a long job from a roll is
+  done panel by panel along the feed (`cam::Panels`), which changes the order of the cuts and divides
+  no path.
 - **The settings of the machine belong to the server** (milestone 5, version 3 of the protocol): the
   port and its speed, the directions of the axes, the scale, the full power, the speed of jogging and
   whether it may home. The state holds them, a client changes them with `SetSettings`, and the server

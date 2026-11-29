@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { applyCalibration, calibrationNeeds, calibrationPattern, cutCalibrationPattern, snapshot, stop } from "../lib/app";
+  import { applyCalibration, calibrationNeeds, calibrationPattern, cutCalibrationPattern, runFeedTest, snapshot, stop } from "../lib/app";
   import { pictureBox, svgMatrix, type Pattern } from "../lib/calibration";
   import { t } from "../lib/i18n";
   import { number } from "../lib/settings";
 
-  type Step = "prepare" | "confirm" | "cutting" | "look" | "done";
+  type Step = "prepare" | "confirm" | "cutting" | "look" | "done" | "feeding" | "fed";
 
   let dialog: HTMLDialogElement;
   let step = $state<Step>("prepare");
@@ -15,6 +15,8 @@
   let long = $state("");
   let short = $state("");
   let problem = $state<string | null>(null);
+  let feedLength = $state("500");
+  const feedValid = $derived(number(feedLength) >= 50 && number(feedLength) <= 5000);
 
   const job = $derived($snapshot.job);
   // A plotter has no power and no speed of the application, and its origin is set on its panel.
@@ -29,13 +31,13 @@
 
   // The cut has ended: look at it, or say why it did not end well.
   $effect(() => {
-    if (step !== "cutting") {
+    if (step !== "cutting" && step !== "feeding") {
       seenGoing = false;
       return;
     }
     if (job.type === "Loaded" || job.type === "Running") seenGoing = true;
     if (!seenGoing) return;
-    if (job.type === "Finished") step = "look";
+    if (job.type === "Finished") step = step === "feeding" ? "fed" : "look";
     else if (job.type === "Stopped" || job.type === "Failed") {
       problem = job.type === "Failed" ? job.reason : "The cut was stopped.";
       step = "prepare";
@@ -61,6 +63,12 @@
     // For a plotter the power only says that the tool is down.
     problem = plotter ? await cutCalibrationPattern(100, 600) : await cutCalibrationPattern(number(power), number(feed));
     step = problem === null ? "cutting" : "prepare";
+  }
+
+  /** The test of the feed of a plotter: it draws marks, and the user looks at them. */
+  async function testFeed() {
+    problem = await runFeedTest(number(feedLength));
+    step = problem === null ? "feeding" : "prepare";
   }
 
   async function apply() {
@@ -115,10 +123,26 @@
         <button data-test="calibration-cut" onclick={() => (step = "confirm")} disabled={needs !== null || !cutValid}>{$t("Cut the test pattern")}</button>
         <button data-test="calibration-close" onclick={() => dialog.close()}>{$t("Close")}</button>
       </p>
+      {#if plotter}
+        <h3>{$t("The feed of a long job")}</h3>
+        <p class="muted">{$t("With a pen: the plotter draws a mark, feeds the material this far and back three times, and draws a mark after each run. The material must be free over the whole length, 50 mm wide.")}</p>
+        <label>{$t("Length mm")}
+          <input data-test="feed-length" bind:value={feedLength} inputmode="decimal" />
+        </label>
+        <p class="buttons">
+          <button data-test="feed-test" onclick={testFeed} disabled={needs !== null || !feedValid}>{$t("Test the feed")}</button>
+        </p>
+      {/if}
     {/if}
-  {:else if step === "cutting"}
+  {:else if step === "fed"}
+    <p data-test="feed-done">{$t("Look at the marks at the start: the first one, and one more after each run there and back. If the material did not slip, they lie in one line. How far the last one is off is the error after three runs. The mark at the far end shows the length that was fed.")}</p>
+    <p class="buttons">
+      <button onclick={again}>{$t("Back")}</button>
+      <button data-test="calibration-finish" onclick={() => dialog.close()}>{$t("Close")}</button>
+    </p>
+  {:else if step === "cutting" || step === "feeding"}
     <p data-test="calibration-progress">
-      {$t("Cutting the test pattern")}
+      {$t(step === "feeding" ? "Testing the feed" : "Cutting the test pattern")}
       {#if job.type === "Running"}: {job.acked} / {job.total}{/if}
     </p>
     <p class="buttons">

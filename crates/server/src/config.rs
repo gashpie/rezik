@@ -55,6 +55,11 @@ pub struct MachineConfig {
     pub knife_offset: f64,
     /// For a plotter with a drag knife: how far a closed shape is cut past its start, in mm.
     pub overcut: f64,
+    /// For a plotter fed from a roll: a long job is done in panels of this length along the
+    /// feed, in mm. 0 does the job as a whole.
+    pub panel: f64,
+    /// For a plotter: the material is fed along the y axis of the machine and not along x.
+    pub feed_axis_y: bool,
 }
 
 impl Default for MachineConfig {
@@ -70,6 +75,8 @@ impl Default for MachineConfig {
             speed: 100.0,
             knife_offset: 0.0,
             overcut: 0.0,
+            panel: 0.0,
+            feed_axis_y: false,
         }
     }
 }
@@ -155,6 +162,12 @@ impl MachineConfig {
                     "{name} must be from 0 to 5 mm, it is {value}"
                 )));
             }
+        }
+        if !(self.panel.is_finite() && self.panel >= 0.0) {
+            return Err(ConfigError(format!(
+                "panel must be 0 or more, it is {}",
+                self.panel
+            )));
         }
         if self.profile.power_max == 0 {
             return Err(ConfigError("power_max must be more than 0".to_string()));

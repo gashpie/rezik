@@ -95,6 +95,10 @@ pub struct MachineSettings {
     pub knife_offset: f64,
     /// For a drag knife: how far a closed shape is cut past its start, in mm.
     pub overcut: f64,
+    /// For a plotter fed from a roll: the length of a panel of a long job, in mm. 0 is no panels.
+    pub panel: f64,
+    /// For a plotter: the material is fed along the y axis of the machine and not along x.
+    pub feed_axis_y: bool,
 }
 
 impl From<&MachineConfig> for MachineSettings {
@@ -115,6 +119,8 @@ impl From<&MachineConfig> for MachineSettings {
             speed: machine.speed,
             knife_offset: machine.knife_offset,
             overcut: machine.overcut,
+            panel: machine.panel,
+            feed_axis_y: machine.feed_axis_y,
         }
     }
 }
@@ -139,6 +145,8 @@ impl From<MachineSettings> for MachineConfig {
             speed: settings.speed,
             knife_offset: settings.knife_offset,
             overcut: settings.overcut,
+            panel: settings.panel,
+            feed_axis_y: settings.feed_axis_y,
         }
     }
 }

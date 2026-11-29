@@ -226,5 +226,16 @@
   "Margin mm": "Okraj mm",
   "Straight cuts across the frame wherever one crosses no shape": "Rovné rezy cez rámček všade tam, kde nepretnú žiadny tvar",
   "Dividing lines": "Deliace čiary",
-  "The margin of the frame must be 0 or more.": "Okraj rámčeka musí byť 0 alebo viac."
+  "The margin of the frame must be 0 or more.": "Okraj rámčeka musí byť 0 alebo viac.",
+  "A long job from a roll can be done in panels: everything in the first stretch of the material, then the next. So the material is not fed far back and forth, which makes it slip. 0 does the job as a whole.": "Dlhá úloha z rolky sa dá robiť po paneloch: najprv všetko v prvom úseku materiálu, potom v ďalšom. Materiál sa tak neposúva ďaleko tam a späť, pri čom prekĺzava. 0 robí úlohu vcelku.",
+  "Length of a panel mm": "Dĺžka panela mm",
+  "Most plotters feed the material along their x axis. Tick this if the feed test runs the head across instead of feeding the material.": "Väčšina plotrov podáva materiál pozdĺž svojej osi x. Zaškrtnite, ak skúška podávania posúva hlavu naprieč namiesto podávania materiálu.",
+  "The material is fed along the y axis of the machine": "Materiál sa podáva pozdĺž osi y stroja",
+  "Look at the marks at the start: the first one, and one more after each run there and back. If the material did not slip, they lie in one line. How far the last one is off is the error after three runs. The mark at the far end shows the length that was fed.": "Pozrite sa na značky na začiatku: prvú a ďalšiu po každom behu tam a späť. Ak materiál neprekĺzol, ležia v jednej priamke. O koľko je posledná mimo, taká je chyba po troch behoch. Značka na vzdialenom konci ukazuje podanú dĺžku.",
+  "Back": "Späť",
+  "Testing the feed": "Skúša sa podávanie",
+  "The feed of a long job": "Podávanie pri dlhej úlohe",
+  "With a pen: the plotter draws a mark, feeds the material this far and back three times, and draws a mark after each run. The material must be free over the whole length, 50 mm wide.": "S perom: ploter nakreslí značku, trikrát podá materiál na túto dĺžku a späť a po každom behu nakreslí značku. Materiál musí byť voľný po celej dĺžke v šírke 50 mm.",
+  "Length mm": "Dĺžka mm",
+  "Test the feed": "Skúsiť podávanie"
 }

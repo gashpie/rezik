@@ -66,9 +66,45 @@ pub fn toolpath(args: Value) -> Result<Vec<u8>, String> {
     toolpath::to_bytes(&toolpath).map_err(|e| e.to_string())
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FeedTest {
+    /// How far the material is fed, in mm.
+    length: f64,
+    /// The axis of the drawing along which the plotter feeds its material.
+    along: crate::session::FeedAxisArg,
+}
+
+/// How many times the feed test runs the length there and back.
+const FEED_ROUNDS: u32 = 3;
+
+/// The test of the feed of a plotter as the bytes of a toolpath: see `cam::feed_test`.
+pub fn feed_test(args: Value) -> Result<Vec<u8>, String> {
+    let FeedTest { length, along } =
+        serde_json::from_value(args).map_err(|e| format!("bad arguments: {e}"))?;
+    if !(50.0..=5000.0).contains(&length) {
+        return Err(format!(
+            "the length must be from 50 to 5000 mm, it is {length}"
+        ));
+    }
+    let toolpath = cam::feed_test(length, along.into(), FEED_ROUNDS);
+    toolpath::to_bytes(&toolpath).map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_feed_test_is_the_job_of_the_core_and_refuses_a_length_that_cannot_be() {
+        let bytes = feed_test(json!({ "length": 500, "along": "y" })).unwrap();
+        assert_eq!(
+            toolpath::from_bytes(&bytes).unwrap(),
+            cam::feed_test(500.0, cam::Axis::Y, FEED_ROUNDS)
+        );
+        assert!(feed_test(json!({ "length": 10, "along": "x" })).is_err());
+        assert!(feed_test(json!({ "length": 500, "along": "z" })).is_err());
+    }
 
     #[test]
     fn the_pattern_is_a_job_of_the_size_that_the_user_is_asked_to_measure() {

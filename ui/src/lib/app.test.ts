@@ -620,6 +620,14 @@ describe("the weeding frame", () => {
     app.setWeeding({ on: false, margin: 5, divide: false });
   });
 
+  it("comes with the panels of a long job when the settings have a length, along the feed of the machine", async () => {
+    server.emit({ ...plotter, settings: { ...plotter.settings, panel: 400, swap_xy: true } });
+    await drawingWithOutlineOn();
+    await app.updateLayer(1, { plot: { enabled: true, tool: "knife", passes: 1, fill: null } });
+    await app.prepareJob();
+    expect(last("cam.plan")?.args).toEqual({ plotter: { knife_offset: 0.25, overcut: 0.5, panels: { length: 400, along: "y" } } });
+  });
+
   it("is nothing for the laser", async () => {
     app.setWeeding({ on: true, margin: 8, divide: true });
     server.emit(ready);

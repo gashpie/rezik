@@ -37,6 +37,8 @@ fn changed() -> MachineSettings {
         speed: 100.0,
         knife_offset: 0.0,
         overcut: 0.0,
+        panel: 0.0,
+        feed_axis_y: false,
     }
 }
 
@@ -461,6 +463,8 @@ async fn the_blade_of_a_plotter_is_kept_and_a_blade_that_cannot_be_is_refused() 
 
     settings.knife_offset = 0.25;
     settings.overcut = 0.5;
+    settings.panel = 500.0;
+    settings.feed_axis_y = true;
     set(&mut client, settings.clone()).await;
     client
         .state_until(|s| s.settings.knife_offset == 0.25)
@@ -468,6 +472,12 @@ async fn the_blade_of_a_plotter_is_kept_and_a_blade_that_cannot_be_is_refused() 
     let read = Config::load(&file).unwrap();
     assert_eq!(read.machines[1].knife_offset, 0.25);
     assert_eq!(read.machines[1].overcut, 0.5);
+    assert_eq!(read.machines[1].panel, 500.0);
+    assert!(read.machines[1].feed_axis_y);
+    let mut bad = settings.clone();
+    bad.panel = -1.0;
+    set(&mut client, bad).await;
+    assert!(client.error().await.contains("panel"));
 
     for (offset, overcut) in [(-0.1, 0.0), (25.0, 0.0), (0.25, f64::NAN), (0.25, 9.0)] {
         let mut bad = settings.clone();

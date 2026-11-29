@@ -426,4 +426,10 @@ async function plotter(revision: () => number): Promise<void> {
   find<HTMLButtonElement>("calibration-close")!.click();
   await calibrateUpsideDown();
   await settingShown("y inverted by the calibration of the plotter", "invert-y", (field) => field.checked);
+
+  // The test of the feed runs as a job of its own and then says what to look at.
+  (await until("the Calibrate button", button("open-calibration"))).click();
+  (await until("the button of the feed test", button("feed-test"))).click();
+  await until("the end of the feed test", () => find("feed-done"), 30_000);
+  find<HTMLButtonElement>("calibration-finish")!.click();
 }

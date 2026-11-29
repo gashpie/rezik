@@ -112,7 +112,7 @@ fn every_message_of_the_server_has_a_fixed_shape() {
         concat!(
             r#"{"type":"State","snapshot":{"connection":{"type":"Connected","port":"fake:laser","version":"1.5C"},"#,
             r#""status":{"state":"Run","position":[1.5,0.0,0.0],"work_position":[0.5,-1.0,0.0]},"#,
-            r#""job":{"type":"Running","acked":3,"total":10,"paused":false},"origin_set":true,"alarm":9,"homing_allowed":false,"settings":{"name":"Laser","kind":"grbl-laser","port":null,"baud":115200,"swap_xy":false,"invert_x":false,"invert_y":false,"scale_x":1.0,"scale_y":1.0,"power_max":1000,"jog_feed":3000.0,"homing":false,"speed":100.0,"knife_offset":0.0,"overcut":0.0},"#,
+            r#""job":{"type":"Running","acked":3,"total":10,"paused":false},"origin_set":true,"alarm":9,"homing_allowed":false,"settings":{"name":"Laser","kind":"grbl-laser","port":null,"baud":115200,"swap_xy":false,"invert_x":false,"invert_y":false,"scale_x":1.0,"scale_y":1.0,"power_max":1000,"jog_feed":3000.0,"homing":false,"speed":100.0,"knife_offset":0.0,"overcut":0.0,"panel":0.0,"feed_axis_y":false},"#,
             r#""abilities":{"jog":true,"origin":true,"unlock":true},"machines":[{"name":"Laser","kind":"grbl-laser"}],"selected":0}}"#
         )
     );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, fromForm, invalidFields, toForm } from "./settings";
+import { DEFAULT_SETTINGS, feedAxis, fromForm, invalidFields, toForm } from "./settings";
 
 describe("the form of the settings", () => {
   it("gives back the settings it was made of", () => {
@@ -24,12 +24,20 @@ describe("the form of the settings", () => {
     for (const [field, text] of [
       ["scale_x", ""], ["scale_x", "0"], ["scale_x", "abc"], ["scale_x", "101"], ["scale_y", "-1"], ["scale_y", "0.2"],
       ["power_max", "0"], ["power_max", "1.5"], ["power_max", "x"], ["jog_feed", "0"], ["jog_feed", "-5"], ["jog_feed", "Infinity"],
-      ["speed", "0"], ["speed", ""], ["name", "  "], ["knife_offset", "-0.1"], ["knife_offset", "9"], ["overcut", "x"],
+      ["speed", "0"], ["speed", ""], ["name", "  "], ["knife_offset", "-0.1"], ["knife_offset", "9"], ["overcut", "x"], ["panel", "-1"], ["panel", ""],
     ] as const) {
       const form = { ...good, [field]: text };
       expect(invalidFields(form), `${field} = "${text}"`).toEqual([field]);
       expect(fromForm(form)).toBeNull();
     }
     expect(invalidFields({ ...good, scale_x: "", jog_feed: "" })).toEqual(["scale_x", "jog_feed"]);
+  });
+
+  it("finds the axis of the drawing along which the material is fed", () => {
+    // The plotter feeds along its x; with swapped axes that is y of the drawing.
+    expect(feedAxis({ swap_xy: false, feed_axis_y: false })).toBe("x");
+    expect(feedAxis({ swap_xy: true, feed_axis_y: false })).toBe("y");
+    expect(feedAxis({ swap_xy: false, feed_axis_y: true })).toBe("y");
+    expect(feedAxis({ swap_xy: true, feed_axis_y: true })).toBe("x");
   });
 });

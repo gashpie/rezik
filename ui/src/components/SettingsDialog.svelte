@@ -88,6 +88,13 @@
     <label>{$t("Overcut mm")}
       <input data-test="settings-overcut" class:bad={invalid.includes("overcut")} bind:value={form.overcut} inputmode="decimal" />
     </label>
+    <p class="muted">{$t("A long job from a roll can be done in panels: everything in the first stretch of the material, then the next. So the material is not fed far back and forth, which makes it slip. 0 does the job as a whole.")}</p>
+    <label>{$t("Length of a panel mm")}
+      <input data-test="settings-panel" class:bad={invalid.includes("panel")} bind:value={form.panel} inputmode="decimal" />
+    </label>
+    <label class="check" title={$t("Most plotters feed the material along their x axis. Tick this if the feed test runs the head across instead of feeding the material.")}>
+      <input type="checkbox" data-test="settings-feed-axis-y" bind:checked={form.feed_axis_y} /> {$t("The material is fed along the y axis of the machine")}
+    </label>
   {:else}
     <h3>{$t("Laser and movement")}</h3>
     <label title={$t("The value of S for the full power: the setting $30 of GRBL")}>{$t("Full power (S)")}
