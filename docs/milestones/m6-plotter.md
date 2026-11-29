@@ -150,6 +150,8 @@ P1, P2, P3, P4, P5, P6, P7, P8, P9. Only P9 waits for the maintainer.
 - P3: when the profile inverts an axis, a laser cuts on the other side of its origin. A plotter cannot,
   so its job is moved until nothing lies below the origin, and the drawing is mirrored within the job.
   The place of the drawing relative to the origin is lost on that axis.
+- P8: a manual run of `release.yml` (2026-11-29, commit `5ffd2d7`, run 46248715398) built every package of
+  0.2.0 and tried it on Ubuntu, Fedora and Windows, as for 0.1.0. No release was made.
 - P8: the stale sentence of the architecture about relative moves of the laser was put right. The example
   configuration of milestone 2 (`docs/acceptance/rezik.example.toml`) is still of the old form with one
   `[machine]`, which is read as one laser.
