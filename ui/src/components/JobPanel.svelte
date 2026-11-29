@@ -1,7 +1,7 @@
 <script lang="ts">
   import {
     askStart, buttons, cancelStart, confirmStart, confirming, cutPossible, outline, pause, prepareJob, prepared, resume,
-    snapshot, stop,
+    setWeeding, snapshot, stop, weeding,
   } from "../lib/app";
   import { t } from "../lib/i18n";
 
@@ -13,6 +13,24 @@
   <h2>{$t("Job")}</h2>
   {#if plotter}
     <p data-test="plotter-note">{$t("The job starts at the origin that is set on the panel of the plotter. Keep your hands away from the head.")}</p>
+    <p class="frame" title={$t("For the knife: a rectangle is cut around the shapes after them, so that the waste foil comes off easily")}>
+      <label>
+        <input type="checkbox" data-test="weeding" checked={$weeding.on} onchange={(e) => setWeeding({ on: e.currentTarget.checked })} />
+        {$t("Weeding frame")}
+      </label>
+      {#if $weeding.on}
+        <label>{$t("Margin mm")}
+          <input
+            type="number" min="0" step="1" data-test="weeding-margin" value={$weeding.margin}
+            onchange={(e) => setWeeding({ margin: e.currentTarget.valueAsNumber })}
+          />
+        </label>
+        <label title={$t("Straight cuts across the frame wherever one crosses no shape")}>
+          <input type="checkbox" data-test="weeding-divide" checked={$weeding.divide} onchange={(e) => setWeeding({ divide: e.currentTarget.checked })} />
+          {$t("Dividing lines")}
+        </label>
+      {/if}
+    </p>
   {:else}
     <p>{$t("The head must stand where the cross in the picture is, and nobody may be near the laser without eye protection.")}</p>
   {/if}

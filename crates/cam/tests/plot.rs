@@ -66,7 +66,7 @@ fn a_pen_draws_the_curves_as_they_are_with_the_tool_down() {
         vec![square(1, 1, 5.0, 5.0)],
     );
 
-    let toolpath = cam::plan_plot(&document, &NO_KNIFE).unwrap();
+    let toolpath = cam::plan_plot(&document, &NO_KNIFE, None).unwrap();
 
     assert_eq!(
         toolpath.ops,
@@ -96,12 +96,12 @@ fn a_pen_is_not_compensated_and_a_knife_with_no_offset_goes_the_same_way() {
     );
 
     assert_eq!(
-        cam::plan_plot(&pen, &blade).unwrap(),
-        cam::plan_plot(&pen, &NO_KNIFE).unwrap()
+        cam::plan_plot(&pen, &blade, None).unwrap(),
+        cam::plan_plot(&pen, &NO_KNIFE, None).unwrap()
     );
     assert_eq!(
-        cam::plan_plot(&knife, &NO_KNIFE).unwrap(),
-        cam::plan_plot(&pen, &NO_KNIFE).unwrap()
+        cam::plan_plot(&knife, &NO_KNIFE, None).unwrap(),
+        cam::plan_plot(&pen, &NO_KNIFE, None).unwrap()
     );
 }
 
@@ -116,7 +116,7 @@ fn the_holder_of_a_knife_runs_past_every_corner_and_on_by_the_overcut() {
         vec![square(1, 1, 5.0, 5.0)],
     );
 
-    let ops = cam::plan_plot(&document, &blade).unwrap().ops;
+    let ops = cam::plan_plot(&document, &blade, None).unwrap().ops;
 
     // It comes down ahead of the first corner and ends the first side past the second one.
     assert_eq!(ops[0], rapid(5.25, 5.0));
@@ -143,7 +143,7 @@ fn the_blade_keeps_its_direction_from_one_cut_to_the_next() {
         vec![square(1, 1, 5.0, 5.0), square(2, 1, 30.0, 5.0)],
     );
 
-    let ops = cam::plan_plot(&document, &blade).unwrap().ops;
+    let ops = cam::plan_plot(&document, &blade, None).unwrap().ops;
 
     // The second cut begins with the blade as the first left it: pointing to -y, so the holder
     // comes down 0.25 mm before the corner in y, and swings to the direction of the first side.
@@ -164,7 +164,7 @@ fn a_layer_is_on_for_the_plotter_on_its_own() {
         vec![square(1, 1, 0.0, 0.0), square(2, 2, 50.0, 0.0)],
     );
 
-    let plotter = cam::plan_plot(&document, &NO_KNIFE).unwrap();
+    let plotter = cam::plan_plot(&document, &NO_KNIFE, None).unwrap();
     let laser = cam::plan_document(&document).unwrap();
 
     assert_eq!(plotter.ops[0], rapid(50.0, 0.0));
@@ -179,7 +179,7 @@ fn passes_repeat_the_cut_and_a_pen_fills_after_the_outline() {
     twice.passes = 2;
     let document_twice = document(vec![layer(1, twice)], vec![square(1, 1, 0.0, 0.0)]);
     assert_eq!(
-        cam::plan_plot(&document_twice, &NO_KNIFE)
+        cam::plan_plot(&document_twice, &NO_KNIFE, None)
             .unwrap()
             .ops
             .len(),
@@ -192,7 +192,7 @@ fn passes_repeat_the_cut_and_a_pen_fills_after_the_outline() {
         angle: 0.0,
     });
     let filled = document(vec![layer(1, filling)], vec![square(1, 1, 0.0, 0.0)]);
-    let ops = cam::plan_plot(&filled, &NO_KNIFE).unwrap().ops;
+    let ops = cam::plan_plot(&filled, &NO_KNIFE, None).unwrap().ops;
     // The outline first, then five lines across the square, each a move there and a line.
     assert_eq!(
         ops[..5],
@@ -201,7 +201,8 @@ fn passes_repeat_the_cut_and_a_pen_fills_after_the_outline() {
                 vec![layer(1, plot(Tool::Pen))],
                 vec![square(1, 1, 0.0, 0.0)]
             ),
-            &NO_KNIFE
+            &NO_KNIFE,
+            None
         )
         .unwrap()
         .ops[..]
@@ -216,7 +217,7 @@ fn passes_repeat_the_cut_and_a_pen_fills_after_the_outline() {
     });
     let bad = document(vec![layer(1, bad)], vec![square(1, 1, 0.0, 0.0)]);
     assert!(matches!(
-        cam::plan_plot(&bad, &NO_KNIFE),
+        cam::plan_plot(&bad, &NO_KNIFE, None),
         Err(cam::PlanError::BadFill(_))
     ));
 }
@@ -228,7 +229,12 @@ fn nothing_is_made_of_layers_that_are_off_or_empty() {
         vec![square(1, 1, 0.0, 0.0)],
     );
 
-    assert!(cam::plan_plot(&document, &NO_KNIFE).unwrap().ops.is_empty());
+    assert!(
+        cam::plan_plot(&document, &NO_KNIFE, None)
+            .unwrap()
+            .ops
+            .is_empty()
+    );
 }
 
 /// A sticker: the sample with an open and a closed path, cut with a knife of the usual offset.
@@ -250,7 +256,12 @@ fn the_sample_cut_with_a_knife_gives_the_toolpath_that_is_expected() {
         overcut: 0.5,
     };
 
-    let toolpath = cam::plan_plot(&document, &blade).unwrap();
+    let toolpath = cam::plan_plot(&document, &blade, None).unwrap();
+    let frame = cam::frame::Frame {
+        margin: 5.0,
+        divide: true,
+    };
+    let framed = cam::plan_plot(&document, &blade, Some(&frame)).unwrap();
 
     let mut snapshots = Snapshots::new();
     snapshots.check(
@@ -258,5 +269,118 @@ fn the_sample_cut_with_a_knife_gives_the_toolpath_that_is_expected() {
         &dir.join("plot/open-and-closed-knife.txt"),
         &toolpath::to_text(&toolpath),
     );
+    snapshots.check(
+        "open-and-closed with a knife and a frame",
+        &dir.join("plot/open-and-closed-frame.txt"),
+        &toolpath::to_text(&framed),
+    );
     snapshots.finish("UPDATE_SNAPSHOTS=1 cargo test -p cam --test plot");
+}
+
+/// Where the tool goes down and how far the cut then goes: the first and the last point of every cut.
+fn cuts_of(ops: &[Op]) -> Vec<([f64; 2], [f64; 2])> {
+    let mut cuts: Vec<([f64; 2], [f64; 2])> = Vec::new();
+    for op in ops {
+        match op {
+            Op::Rapid(to) => cuts.push(([to.x, to.y], [to.x, to.y])),
+            Op::Feed { to, .. } => cuts.last_mut().unwrap().1 = [to.x, to.y],
+            _ => unreachable!(),
+        }
+    }
+    cuts
+}
+
+#[test]
+fn a_frame_is_cut_around_the_shapes_after_them_with_a_line_through_every_gap() {
+    use cam::frame::Frame;
+    // Two squares side by side with a gap from x = 15 to x = 30, and a third below the first.
+    let document = document(
+        vec![layer(1, plot(Tool::Knife))],
+        vec![
+            square(1, 1, 5.0, 5.0),
+            square(2, 1, 30.0, 5.0),
+            square(3, 1, 5.0, 40.0),
+        ],
+    );
+    let frame = Frame {
+        margin: 3.0,
+        divide: true,
+    };
+
+    let plain = cam::plan_plot(&document, &NO_KNIFE, None).unwrap().ops;
+    let framed = cam::plan_plot(&document, &NO_KNIFE, Some(&frame))
+        .unwrap()
+        .ops;
+
+    // The shapes are cut as without a frame, and the frame after them.
+    assert_eq!(framed[..plain.len()], plain[..]);
+    let extra = cuts_of(&framed[plain.len()..]);
+    // The rectangle from (2, 2) to (43, 53), closed.
+    assert_eq!(extra[0], ([2.0, 2.0], [2.0, 2.0]));
+    assert_eq!(framed[plain.len() + 2], down(43.0, 53.0));
+    // One line down the gap between the squares, one across the gap above the third.
+    assert_eq!(
+        extra[1..],
+        [([22.5, 2.0], [22.5, 53.0]), ([2.0, 27.5], [43.0, 27.5])]
+    );
+
+    // Without the dividing lines only the rectangle is added.
+    let only = Frame {
+        margin: 3.0,
+        divide: false,
+    };
+    let framed = cam::plan_plot(&document, &NO_KNIFE, Some(&only))
+        .unwrap()
+        .ops;
+    assert_eq!(cuts_of(&framed[plain.len()..]).len(), 1);
+}
+
+#[test]
+fn shapes_that_overlap_along_an_axis_get_no_line_there_and_a_pen_gets_no_frame() {
+    use cam::frame::{Frame, cuts};
+    let frame = Frame {
+        margin: 1.0,
+        divide: true,
+    };
+    // Two shapes that overlap along x and along y: a line anywhere would cut one of them.
+    let overlapping = [[0.0, 0.0, 10.0, 10.0], [8.0, 9.0, 20.0, 20.0]];
+    assert_eq!(cuts(&overlapping, &frame).len(), 1);
+    // Shapes that touch have no gap either.
+    let touching = [[0.0, 0.0, 10.0, 10.0], [10.0, 0.0, 20.0, 10.0]];
+    assert_eq!(cuts(&touching, &frame).len(), 1);
+    assert!(cuts(&[], &frame).is_empty());
+
+    // A frame is of the knife: a drawing of the pen is left as it is.
+    let pen = document(
+        vec![layer(1, plot(Tool::Pen))],
+        vec![square(1, 1, 5.0, 5.0)],
+    );
+    assert_eq!(
+        cam::plan_plot(&pen, &NO_KNIFE, Some(&frame)).unwrap(),
+        cam::plan_plot(&pen, &NO_KNIFE, None).unwrap()
+    );
+}
+
+#[test]
+fn the_frame_is_cut_with_the_blade_as_the_shapes_are() {
+    use cam::frame::Frame;
+    let blade = Knife {
+        offset: 0.25,
+        overcut: 1.0,
+    };
+    let document = document(
+        vec![layer(1, plot(Tool::Knife))],
+        vec![square(1, 1, 5.0, 5.0)],
+    );
+    let frame = Frame {
+        margin: 5.0,
+        divide: false,
+    };
+
+    let ops = cam::plan_plot(&document, &blade, Some(&frame)).unwrap().ops;
+
+    // The frame from (0, 0) to (20, 20): the holder runs past its corners, and on by the overcut.
+    assert!(ops.contains(&down(20.25, 0.0)));
+    assert!(ops.contains(&down(20.0, 20.25)));
+    assert_eq!(*ops.last().unwrap(), down(1.25, 0.0));
 }

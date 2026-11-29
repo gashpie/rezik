@@ -589,6 +589,47 @@ describe("a job for the plotter", () => {
   });
 });
 
+describe("the weeding frame", () => {
+  const plotter = {
+    ...ready,
+    origin_set: false,
+    settings: { ...DEFAULT_SETTINGS, name: "Plotter", kind: "hpgl-plotter" as const, knife_offset: 0.25, overcut: 0.5 },
+    abilities: { jog: false, origin: false, unlock: false },
+  };
+
+  it("goes into the job of a plotter when it is on, and a change of it makes the job stale", async () => {
+    app.setWeeding({ on: false, margin: 5, divide: false });
+    server.emit(plotter);
+    await drawingWithOutlineOn();
+    await app.updateLayer(1, { plot: { enabled: true, tool: "knife", passes: 1, fill: null } });
+    await app.prepareJob();
+    expect(get(app.prepared)).toBe(true);
+
+    app.setWeeding({ on: true, margin: 8, divide: true });
+    expect(get(app.prepared)).toBe(false);
+    await app.prepareJob();
+    expect(last("cam.plan")?.args).toEqual({ plotter: { knife_offset: 0.25, overcut: 0.5, frame: { margin: 8, divide: true } } });
+    expect(get(app.prepared)).toBe(true);
+
+    // A margin that is no number is refused before the core is asked.
+    app.setWeeding({ margin: NaN });
+    const asked = core.calls.filter((c) => c.command === "cam.plan").length;
+    await app.prepareJob();
+    expect(core.calls.filter((c) => c.command === "cam.plan").length).toBe(asked);
+    expect(get(app.prepared)).toBe(false);
+    app.setWeeding({ on: false, margin: 5, divide: false });
+  });
+
+  it("is nothing for the laser", async () => {
+    app.setWeeding({ on: true, margin: 8, divide: true });
+    server.emit(ready);
+    await drawingWithOutlineOn();
+    await app.prepareJob();
+    expect(last("cam.plan")?.args).toBeUndefined();
+    app.setWeeding({ on: false, margin: 5, divide: false });
+  });
+});
+
 describe("the machines", () => {
   const two = { ...idle, machines: [{ name: "Laser", kind: "grbl-laser" as const }, { name: "Plotter", kind: "hpgl-plotter" as const }] };
 

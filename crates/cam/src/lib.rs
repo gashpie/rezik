@@ -1,6 +1,7 @@
 //! Laser, plotter and mill operations, nesting. For now: the operations of the laser and of the
 //! plotter.
 
+pub mod frame;
 pub mod knife;
 mod order;
 pub mod raster;
@@ -207,13 +208,28 @@ fn curves(document: &doc::Document, layer: doc::LayerId) -> Vec<Path> {
 /// the direction of the blade is carried from one cut to the next. A layer of the pen draws its
 /// curves as they are, and then fills the closed shapes with lines if it is told to. Images are
 /// left out: a plotter cannot engrave.
-pub fn plan_plot(document: &doc::Document, knife: &knife::Knife) -> Result<Toolpath, PlanError> {
+///
+/// With a frame, the knife cuts a rectangle around everything that it cut, and the dividing lines
+/// (see [`frame::cuts`]), after all the layers: the foil holds together until the shapes are done.
+pub fn plan_plot(
+    document: &doc::Document,
+    knife: &knife::Knife,
+    frame: Option<&frame::Frame>,
+) -> Result<Toolpath, PlanError> {
     let mut ops = Vec::new();
     let mut heading = None;
-    let down = |to: [f64; 2]| Op::Feed {
-        to: at(to),
-        power: DOWN,
-        feed: 0.0,
+    // The bounds of every shape that the knife cuts, for the frame.
+    let mut shapes: Vec<[f64; 4]> = Vec::new();
+    let mut slice = |ops: &mut Vec<Op>, points: &[[f64; 2]], closed: bool| {
+        let holder = knife::compensate(points, closed, knife, &mut heading);
+        if let Some((first, rest)) = holder.split_first() {
+            ops.push(Op::Rapid(at(*first)));
+            ops.extend(rest.iter().map(|&to| Op::Feed {
+                to: at(to),
+                power: DOWN,
+                feed: 0.0,
+            }));
+        }
     };
     for layer in document.layers.iter().filter(|layer| layer.plot.enabled) {
         let paths = curves(document, layer.id);
@@ -239,15 +255,32 @@ pub fn plan_plot(document: &doc::Document, knife: &knife::Knife) -> Result<Toolp
                         points.reverse();
                     }
                     for _ in 0..layer.plot.passes {
-                        let holder = knife::compensate(&points, path.closed, knife, &mut heading);
-                        let Some((first, rest)) = holder.split_first() else {
-                            continue;
-                        };
-                        ops.push(Op::Rapid(at(*first)));
-                        ops.extend(rest.iter().map(|&to| down(to)));
+                        slice(&mut ops, &points, path.closed);
                     }
+                    let bounds = points.iter().fold(
+                        [
+                            f64::INFINITY,
+                            f64::INFINITY,
+                            f64::NEG_INFINITY,
+                            f64::NEG_INFINITY,
+                        ],
+                        |b, p| {
+                            [
+                                b[0].min(p[0]),
+                                b[1].min(p[1]),
+                                b[2].max(p[0]),
+                                b[3].max(p[1]),
+                            ]
+                        },
+                    );
+                    shapes.push(bounds);
                 }
             }
+        }
+    }
+    if let Some(frame) = frame {
+        for (points, closed) in frame::cuts(&shapes, frame) {
+            slice(&mut ops, &points, closed);
         }
     }
     Ok(Toolpath { ops })

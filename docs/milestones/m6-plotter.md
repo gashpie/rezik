@@ -97,7 +97,7 @@ Tick a package when its check passes.
 
 ### P6: Weeding frames
 
-- [ ] A rectangle around the job with a margin, and optional lines that divide it, as an option of a
+- [x] A rectangle around the job with a margin, and optional lines that divide it, as an option of a
       job for the knife.
 - Verified by: tests of the geometry and a snapshot.
 
@@ -150,6 +150,12 @@ P1, P2, P3, P4, P5, P6, P7, P8, P9. Only P9 waits for the maintainer.
 - P3: when the profile inverts an axis, a laser cuts on the other side of its origin. A plotter cannot,
   so its job is moved until nothing lies below the origin, and the drawing is mirrored within the job.
   The place of the drawing relative to the origin is lost on that axis.
+- P6: the weeding frame is an option of the job in the panel of the job (on or off, the margin, the
+  dividing lines). It is not kept in the project or in the configuration: after a restart it is off. A
+  dividing line is put only in a gap between the shapes along x or along y, where a straight line from
+  side to side of the frame crosses no shape; shapes that overlap along an axis get no line there. The
+  frame is cut after all the layers, with the blade, and only when the knife cut something. New snapshot:
+  `crates/cam/tests/plot/open-and-closed-frame.txt`.
 - P5: the calibration guide of a plotter asks for no power and no origin of the application. Its pattern
   is drawn with no compensation of the knife, so that it measures what the axes do and nothing else. A
   plotter starts every job in its corner, so of the pictures only the way the letter F lies counts.

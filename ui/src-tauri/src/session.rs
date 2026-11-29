@@ -179,6 +179,16 @@ struct PlanArgs {
 struct PlotterArgs {
     knife_offset: f64,
     overcut: f64,
+    /// The weeding frame of this job, if it has one.
+    #[serde(default)]
+    frame: Option<FrameArgs>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FrameArgs {
+    margin: f64,
+    divide: bool,
 }
 
 #[derive(Deserialize)]
@@ -435,7 +445,14 @@ impl Session {
                     offset: plotter.knife_offset,
                     overcut: plotter.overcut,
                 };
-                cam::plan_plot(self.document(), &knife)
+                if plotter.frame.as_ref().is_some_and(|f| !positive(f.margin)) {
+                    return Err("the margin of the frame must be 0 or more".to_string());
+                }
+                let frame = plotter.frame.map(|f| cam::frame::Frame {
+                    margin: f.margin,
+                    divide: f.divide,
+                });
+                cam::plan_plot(self.document(), &knife, frame.as_ref())
             }
         }
         .map_err(|e| e.to_string())?;
@@ -1264,13 +1281,33 @@ mod tests {
         };
         assert_eq!(
             toolpath::from_bytes(&session.plan(&blade).unwrap()).unwrap(),
-            cam::plan_plot(session.document(), &knife).unwrap()
+            cam::plan_plot(session.document(), &knife, None).unwrap()
         );
         // Without a plotter it is the job of the laser, which has nothing switched on.
         let laser = toolpath::from_bytes(&session.plan(&Value::Null).unwrap()).unwrap();
         assert!(laser.ops.is_empty());
         // A blade that cannot be is refused.
         let bad = json!({ "plotter": { "knife_offset": -1.0, "overcut": 0.0 } });
+        assert!(session.plan(&bad).is_err());
+        // With a frame the job is that of the core with the same frame, and longer.
+        let framed = json!({ "plotter": { "knife_offset": 0.25, "overcut": 0.5, "frame": { "margin": 5.0, "divide": true } } });
+        let frame = cam::frame::Frame {
+            margin: 5.0,
+            divide: true,
+        };
+        let with_frame = toolpath::from_bytes(&session.plan(&framed).unwrap()).unwrap();
+        assert_eq!(
+            with_frame,
+            cam::plan_plot(session.document(), &knife, Some(&frame)).unwrap()
+        );
+        assert!(
+            with_frame.ops.len()
+                > cam::plan_plot(session.document(), &knife, None)
+                    .unwrap()
+                    .ops
+                    .len()
+        );
+        let bad = json!({ "plotter": { "knife_offset": 0.25, "overcut": 0.5, "frame": { "margin": -1.0, "divide": false } } });
         assert!(session.plan(&bad).is_err());
     }
 

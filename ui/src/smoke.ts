@@ -401,6 +401,16 @@ async function plotter(revision: () => number): Promise<void> {
   await until("the layer switched on for the plotter", () => revision() > off);
   (await until("the Prepare button", button("prepare"))).click();
   await until("the prepared job", () => find("prepared"));
+  const lines = () => Number(/\d+/.exec(find("job-state")?.textContent ?? "")?.[0]);
+  const plain = await until("the size of the job", () => (find("job-state")?.getAttribute("data-state") === "Loaded" ? lines() : null));
+
+  // A weeding frame makes the prepared job stale, and the new one is longer by the rectangle.
+  find<HTMLInputElement>("weeding")!.click();
+  await until("the job stale after the frame was switched on", () => find("prepared") === null);
+  await until("the margin of the frame", () => find("weeding-margin"));
+  (await until("the Prepare button", button("prepare"))).click();
+  await until("the prepared job", () => find("prepared"));
+  await until("a longer job with the frame", () => lines() > plain);
 
   // It starts with no origin set in the application, and runs to its end.
   await until("no hint about an origin", () => find("start-needs") === null);

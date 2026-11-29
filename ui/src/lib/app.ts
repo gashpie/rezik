@@ -83,6 +83,22 @@ export const confirming = writable(false);
 /** The user was asked whether the machine should home. */
 export const confirmingHome = writable(false);
 
+/** The weeding frame of a job of the knife: a rectangle around the shapes, and lines through the gaps between them. */
+export interface Weeding {
+  on: boolean;
+  /** Between the shapes and the rectangle, in mm. */
+  margin: number;
+  divide: boolean;
+}
+
+export const weeding = writable<Weeding>({ on: false, margin: 5, divide: false });
+
+/** Changes the weeding frame. A job that was prepared without the change must be prepared again. */
+export function setWeeding(patch: Partial<Weeding>): void {
+  weeding.update((current) => ({ ...current, ...patch }));
+  sentRevision.set(null);
+}
+
 /** The layers make a job for the machine that is worked with. */
 export const cutPossible = derived([document, snapshot], ([$document, $snapshot]) => cutIsPossible($document, $snapshot.settings.kind));
 
@@ -216,7 +232,10 @@ export async function prepareJob(): Promise<void> {
   try {
     // A plotter gets the layers that are on for it, with the way of the knife made for its blade.
     const { kind, knife_offset, overcut } = get(snapshot).settings;
-    const bytes = await callBytes("cam.plan", kind === "hpgl-plotter" ? { plotter: { knife_offset, overcut } } : undefined);
+    const { on, margin, divide } = get(weeding);
+    if (kind === "hpgl-plotter" && on && !(margin >= 0)) throw new Error("The margin of the frame must be 0 or more.");
+    const plotter = { knife_offset, overcut, ...(on ? { frame: { margin, divide } } : {}) };
+    const bytes = await callBytes("cam.plan", kind === "hpgl-plotter" ? { plotter } : undefined);
     await server.upload(bytes);
     sentRevision.set(revision);
   } catch (failure) {
