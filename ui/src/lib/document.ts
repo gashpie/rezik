@@ -21,12 +21,23 @@ export interface Cut {
   kind?: Kind;
 }
 
+/** What a plotter does with a layer, beside what the laser does with it. */
+export interface Plot {
+  enabled: boolean;
+  /** A drag knife, whose way is compensated for its blade, or a pen. */
+  tool: "knife" | "pen";
+  passes: number;
+  /** The lines that a pen fills the closed shapes with, or null. */
+  fill: { /** Between two lines, in mm. */ gap: number; /** In degrees. */ angle: number } | null;
+}
+
 export interface LayerView {
   id: number;
   name: string;
   /** `#rrggbb`. */
   color: string;
   cut: Cut;
+  plot: Plot;
 }
 
 export interface PathView {

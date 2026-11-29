@@ -177,6 +177,13 @@ Names are working names.
   one `PU x,y;` or `PD x,y;` per move, absolute, in units of 0.025 mm. A job is moved so that nothing
   of it lies below the origin of the plotter, so an inverted axis mirrors the job within itself. A
   raster, a tool change and a move off the plane are refused.
+- **A layer has settings for each kind of machine** (milestone 6, the project format 3): `cut` for the
+  laser and `plot` for the plotter (on or off, a knife or a pen, the passes, a fill for the pen). The
+  client makes the toolpath for the machine that is worked with (`cam::plan_document` or
+  `cam::plan_plot`), and for a knife it takes the offset of the blade and the overcut from the settings
+  of the machine. **The way of a drag knife** (`cam::knife`) is made in millimetres of the drawing,
+  before the profile: the holder goes ahead of the tip by the offset, past every corner, and turns the
+  blade there in an arc around the corner; the direction of the blade is carried from cut to cut.
 - **The settings of the machine belong to the server** (milestone 5, version 3 of the protocol): the
   port and its speed, the directions of the axes, the scale, the full power, the speed of jogging and
   whether it may home. The state holds them, a client changes them with `SetSettings`, and the server

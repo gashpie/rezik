@@ -6,7 +6,7 @@ import { derived, get, writable } from "svelte/store";
 import { callBytes, call } from "./core";
 import { profileOf, type Pattern, type Profile, type Seen } from "./calibration";
 import { controls, type Controls } from "./controls";
-import { applyChange, isCancelled, type Cancelled, type Change, type Cut, type DocumentState } from "./document";
+import { applyChange, isCancelled, type Cancelled, type Change, type Cut, type DocumentState, type Plot } from "./document";
 import { toBase64 } from "./images";
 import { jogVector, type Direction } from "./jog";
 import type { Action } from "./keys";
@@ -83,7 +83,8 @@ export const confirming = writable(false);
 /** The user was asked whether the machine should home. */
 export const confirmingHome = writable(false);
 
-export const cutPossible = derived(document, ($document) => cutIsPossible($document));
+/** The layers make a job for the machine that is worked with. */
+export const cutPossible = derived([document, snapshot], ([$document, $snapshot]) => cutIsPossible($document, $snapshot.settings.kind));
 
 /** The job at the server is the one of the document on the screen: any change of it, also an undo, makes a new revision. */
 export const prepared = derived(
@@ -196,7 +197,7 @@ export const undo = () => edit("doc.undo");
 export const redo = () => edit("doc.redo");
 
 /** The name, the colour and the cut of a layer; what is left out stays. */
-export function updateLayer(id: number, patch: { name?: string; color?: string; cut?: Cut }) {
+export function updateLayer(id: number, patch: { name?: string; color?: string; cut?: Cut; plot?: Plot }) {
   return edit("doc.update_layer", { id, ...patch });
 }
 
@@ -213,7 +214,9 @@ export async function prepareJob(): Promise<void> {
   if (server === null || $document === null || !get(buttons).canPrepare) return;
   const revision = $document.revision;
   try {
-    const bytes = await callBytes("cam.plan");
+    // A plotter gets the layers that are on for it, with the way of the knife made for its blade.
+    const { kind, knife_offset, overcut } = get(snapshot).settings;
+    const bytes = await callBytes("cam.plan", kind === "hpgl-plotter" ? { plotter: { knife_offset, overcut } } : undefined);
     await server.upload(bytes);
     sentRevision.set(revision);
   } catch (failure) {

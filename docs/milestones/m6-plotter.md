@@ -79,9 +79,9 @@ Tick a package when its check passes.
 
 ### P4: The operations of the plotter
 
-- [ ] The pen: outlines, and hatching with `geom::hatch`.
-- [ ] The knife: the offset, the overcut, the turn before the first cut.
-- [ ] The project format 3 and the panel of layers by the kind of the machine.
+- [x] The pen: outlines, and hatching with `geom::hatch`.
+- [x] The knife: the offset, the overcut, the turn before the first cut.
+- [x] The project format 3 and the panel of layers by the kind of the machine.
 - Verified by: tests of the compensation (the tip of the knife follows the drawn path within a
   tolerance, sharp corners, a closed path with an overcut); snapshots of the toolpath; an old project
   opens.
@@ -150,5 +150,21 @@ P1, P2, P3, P4, P5, P6, P7, P8, P9. Only P9 waits for the maintainer.
 - P3: when the profile inverts an axis, a laser cuts on the other side of its origin. A plotter cannot,
   so its job is moved until nothing lies below the origin, and the drawing is mirrored within the job.
   The place of the drawing relative to the origin is lost on that axis.
+- P4: snapshots changed on purpose: the `project.rezik` of the five samples of `cam` are of the format 3
+  now (the version, and `plot` in every layer, off, with a knife and one pass), and `ui/src/lib/protocol.ts`
+  has the offset of the knife and the overcut. New: `crates/cam/tests/plot/open-and-closed-knife.txt`.
+  A project of the format 2 is kept as `crates/doc/tests/projects/version-2.rezik` and still opens.
+- P4: the compensation of the knife is checked against a model of the knife, a tip that is dragged behind
+  the holder at the distance of the offset: the tip stays within 0.02 mm of the drawn path and reaches
+  every corner, also the sharp ones of a star, and the same model without the compensation misses the
+  corners. The real blade is first seen in P9. The offset and the overcut are 0 until the user sets
+  them, which cuts as Plotcut did for the maintainer (with no filter).
+- P4: the direction of the blade at the very first cut of a job is not known. It is taken to point along
+  the first piece; if it does not, the first few tenths of a millimetre are off, and an overcut closes
+  a closed shape all the same.
+- P4: a pen that fills draws the outlines first and the lines of the fill after them. The fill of a pen
+  starts at a gap of 1 mm and 45 degrees. A layer is switched on for the plotter on its own, so a layer
+  that engraves on the laser is simply off for the plotter. A move of the plotter has no speed in the
+  toolpath (0): the speed is set on the panel.
 - P3: a plotter whose cable (not the USB adapter) is pulled out is not noticed: nothing answers
   anyway. The job is sent to its end.

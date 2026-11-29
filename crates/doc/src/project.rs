@@ -3,9 +3,10 @@
 //! ```json
 //! {
 //!   "format": "rezik-project",
-//!   "version": 2,
+//!   "version": 3,
 //!   "layers": [{ "id": 1, "name": "cut", "color": "#1f77b4",
-//!                "cut": { "enabled": true, ..., "kind": { "type": "cut" } } }],
+//!                "cut": { "enabled": true, ..., "kind": { "type": "cut" } },
+//!                "plot": { "enabled": false, "tool": "knife", "passes": 1 } }],
 //!   "objects": [{ "id": 2, "layer": 1, "transform": [1, 0, 0, 1, 0, 0], "paths": ["M0,0 L10,0 Z"] }]
 //! }
 //! ```
@@ -15,11 +16,13 @@
 //! project.
 //!
 //! Version 2 added the kind of a layer (`cut`, `engrave` or `fill`) and images. A file of version 1 is
-//! still read: its layers cut and it has no images.
+//! still read: its layers cut and it has no images. Version 3 added what the plotter does with a layer
+//! (`plot`); a layer of an older file is off for the plotter.
 
 use crate::base64;
 use crate::model::{
-    Cut, Document, Engrave, Fill, Image, Kind, Layer, LayerId, Object, ObjectId, Shading,
+    Cut, Document, Engrave, Fill, Image, Kind, Layer, LayerId, Object, ObjectId, Plot, Shading,
+    Tool,
 };
 use kurbo::{Affine, BezPath};
 use serde::{Deserialize, Serialize};
@@ -30,7 +33,7 @@ const FORMAT: &str = "rezik-project";
 /// The name the format had until the project was renamed (2026-11-26). Such files are still read.
 const OLD_FORMAT: &str = "vojeto-project";
 /// The version this program writes. A change that an older program could misread raises it.
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 /// The oldest version that is still read.
 const OLDEST: u32 = 1;
 
@@ -110,6 +113,47 @@ struct LayerFile {
     name: String,
     color: String,
     cut: CutFile,
+    /// Since version 3. A layer of an older project is off for the plotter.
+    #[serde(default)]
+    plot: PlotFile,
+}
+
+/// What the plotter does with the layer.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PlotFile {
+    enabled: bool,
+    tool: ToolFile,
+    passes: u32,
+    /// The lines that the pen fills the closed shapes with, if it does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fill: Option<FillFile>,
+}
+
+impl Default for PlotFile {
+    fn default() -> Self {
+        let plot = Plot::default();
+        PlotFile {
+            enabled: plot.enabled,
+            tool: ToolFile::Knife,
+            passes: plot.passes,
+            fill: None,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum ToolFile {
+    Knife,
+    Pen,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FillFile {
+    gap: f64,
+    angle: f64,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -238,6 +282,18 @@ pub fn save(document: &Document) -> String {
                     passes: layer.cut.passes,
                     kind: kind_file(&layer.cut.kind),
                 },
+                plot: PlotFile {
+                    enabled: layer.plot.enabled,
+                    tool: match layer.plot.tool {
+                        Tool::Knife => ToolFile::Knife,
+                        Tool::Pen => ToolFile::Pen,
+                    },
+                    passes: layer.plot.passes,
+                    fill: layer.plot.fill.as_ref().map(|fill| FillFile {
+                        gap: fill.gap,
+                        angle: fill.angle,
+                    }),
+                },
             })
             .collect(),
         objects: document
@@ -326,6 +382,18 @@ pub fn load(text: &str) -> Result<Document, ProjectError> {
             return Err(ProjectError::Twice(layer.id));
         }
         layers.push(Layer {
+            plot: Plot {
+                enabled: layer.plot.enabled,
+                tool: match layer.plot.tool {
+                    ToolFile::Knife => Tool::Knife,
+                    ToolFile::Pen => Tool::Pen,
+                },
+                passes: layer.plot.passes,
+                fill: layer.plot.fill.map(|fill| Fill {
+                    gap: fill.gap,
+                    angle: fill.angle,
+                }),
+            },
             id: LayerId(layer.id),
             name: layer.name,
             color: colour(&layer.color)?,

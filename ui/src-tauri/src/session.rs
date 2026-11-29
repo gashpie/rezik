@@ -4,7 +4,7 @@
 
 use doc::{
     Affine, Align, Axis, Command, Cut, Document, Editor, Engrave, Fill, Kind, Layer, LayerId,
-    Object, ObjectId, Shading, project,
+    Object, ObjectId, Plot, Shading, Tool, project,
 };
 
 use serde::Deserialize;
@@ -142,12 +142,52 @@ fn kind_view(kind: &Kind) -> Value {
     }
 }
 
+/// What the plotter does with a layer, as the UI sends it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PlotArgs {
+    enabled: bool,
+    tool: ToolArg,
+    passes: u32,
+    fill: Option<FillArgs>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum ToolArg {
+    Knife,
+    Pen,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FillArgs {
+    gap: f64,
+    angle: f64,
+}
+
+/// For which machine a job is made. Without a plotter it is the laser.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PlanArgs {
+    plotter: Option<PlotterArgs>,
+}
+
+/// The blade of the plotter, from the settings of the machine.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PlotterArgs {
+    knife_offset: f64,
+    overcut: f64,
+}
+
 #[derive(Deserialize)]
 struct UpdateLayerArgs {
     id: u64,
     name: Option<String>,
     color: Option<String>,
     cut: Option<CutArgs>,
+    plot: Option<PlotArgs>,
 }
 
 #[derive(Deserialize)]
@@ -249,6 +289,15 @@ fn layer_view(layer: &Layer) -> Value {
             "feed": layer.cut.feed,
             "passes": layer.cut.passes,
             "kind": kind_view(&layer.cut.kind),
+        },
+        "plot": {
+            "enabled": layer.plot.enabled,
+            "tool": match layer.plot.tool {
+                Tool::Knife => "knife",
+                Tool::Pen => "pen",
+            },
+            "passes": layer.plot.passes,
+            "fill": layer.plot.fill.as_ref().map(|fill| json!({ "gap": fill.gap, "angle": fill.angle })),
         },
     })
 }
@@ -369,9 +418,27 @@ impl Session {
             .ok_or_else(|| format!("there is no layer {id}"))
     }
 
-    /// The bytes of the toolpath of the document.
-    pub fn plan(&self) -> Result<Vec<u8>, String> {
-        let toolpath = cam::plan_document(self.document()).map_err(|e| e.to_string())?;
+    /// The bytes of the toolpath of the document, for the laser or, when the arguments name one,
+    /// for a plotter with its blade.
+    pub fn plan(&self, args: &Value) -> Result<Vec<u8>, String> {
+        let args: PlanArgs = parse(args.clone())?;
+        let toolpath = match args.plotter {
+            None => cam::plan_document(self.document()),
+            Some(plotter) => {
+                let positive = |v: f64| v.is_finite() && v >= 0.0;
+                if !positive(plotter.knife_offset) || !positive(plotter.overcut) {
+                    return Err(
+                        "the offset of the knife and the overcut must be 0 or more".to_string()
+                    );
+                }
+                let knife = cam::knife::Knife {
+                    offset: plotter.knife_offset,
+                    overcut: plotter.overcut,
+                };
+                cam::plan_plot(self.document(), &knife)
+            }
+        }
+        .map_err(|e| e.to_string())?;
         toolpath::to_bytes(&toolpath).map_err(|e| e.to_string())
     }
 
@@ -460,6 +527,7 @@ impl Session {
                     name: a.name,
                     color: doc::palette_colour(index),
                     cut: Cut::default(),
+                    plot: Plot::default(),
                 };
                 self.apply(Command::InsertLayer(index, layer), &[])
             }),
@@ -478,6 +546,20 @@ impl Session {
                         feed: cut.feed,
                         passes: cut.passes,
                         kind: cut.kind.map_or(layer.cut.kind.clone(), kind_of),
+                    };
+                }
+                if let Some(plot) = a.plot {
+                    layer.plot = Plot {
+                        enabled: plot.enabled,
+                        tool: match plot.tool {
+                            ToolArg::Knife => Tool::Knife,
+                            ToolArg::Pen => Tool::Pen,
+                        },
+                        passes: plot.passes,
+                        fill: plot.fill.map(|fill| Fill {
+                            gap: fill.gap,
+                            angle: fill.angle,
+                        }),
                     };
                 }
                 self.apply(Command::UpdateLayer(layer), &[])
@@ -1157,6 +1239,42 @@ mod tests {
     }
 
     #[test]
+    fn the_plan_for_a_plotter_is_made_of_its_own_layers_with_the_blade_that_is_given() {
+        let (mut session, dialogs) = imported();
+        let layer = session.document().layers[0].id.0;
+        let blade = json!({ "plotter": { "knife_offset": 0.25, "overcut": 0.5 } });
+        // No layer is on for the plotter yet.
+        let nothing = toolpath::from_bytes(&session.plan(&blade).unwrap()).unwrap();
+        assert!(nothing.ops.is_empty());
+
+        let view = run(
+            &mut session,
+            &dialogs,
+            "doc.update_layer",
+            json!({ "id": layer, "plot": { "enabled": true, "tool": "knife", "passes": 1, "fill": null } }),
+        );
+
+        // The view shows it, and the laser settings of the layer are as they were.
+        assert_eq!(view["layers"][0]["plot"]["enabled"], true);
+        assert_eq!(view["layers"][0]["plot"]["tool"], "knife");
+        assert_eq!(view["layers"][0]["cut"]["enabled"], false);
+        let knife = cam::knife::Knife {
+            offset: 0.25,
+            overcut: 0.5,
+        };
+        assert_eq!(
+            toolpath::from_bytes(&session.plan(&blade).unwrap()).unwrap(),
+            cam::plan_plot(session.document(), &knife).unwrap()
+        );
+        // Without a plotter it is the job of the laser, which has nothing switched on.
+        let laser = toolpath::from_bytes(&session.plan(&Value::Null).unwrap()).unwrap();
+        assert!(laser.ops.is_empty());
+        // A blade that cannot be is refused.
+        let bad = json!({ "plotter": { "knife_offset": -1.0, "overcut": 0.0 } });
+        assert!(session.plan(&bad).is_err());
+    }
+
+    #[test]
     fn the_plan_is_the_toolpath_of_the_document() {
         let (mut session, dialogs) = imported();
         let cut = session.document().layers[0].id.0;
@@ -1168,7 +1286,7 @@ mod tests {
             json!({ "id": cut, "cut": on }),
         );
 
-        let bytes = session.plan().unwrap();
+        let bytes = session.plan(&Value::Null).unwrap();
 
         assert_eq!(
             toolpath::from_bytes(&bytes).unwrap(),

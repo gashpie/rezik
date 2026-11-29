@@ -4,6 +4,7 @@ fn editor_with_a_layer() -> Editor {
     let mut editor = Editor::new(Document::default());
     let id = editor.new_layer_id();
     let layer = Layer {
+        plot: doc::Plot::default(),
         id,
         name: "cut".to_string(),
         color: [0, 0, 0],

@@ -154,6 +154,7 @@ pub fn command(random: &mut Random, editor: &mut Editor) -> Command {
         6 => {
             let id = editor.new_layer_id();
             let layer = Layer {
+                plot: doc::Plot::default(),
                 id,
                 name: format!("layer {}", id.0),
                 color: [1, 2, 3],
@@ -172,6 +173,7 @@ pub fn command(random: &mut Random, editor: &mut Editor) -> Command {
                     kind: kind(random),
                 };
                 Command::UpdateLayer(Layer {
+                    plot: doc::Plot::default(),
                     id,
                     name: format!("renamed {}", random.next() % 100),
                     color: [9, 8, 7],

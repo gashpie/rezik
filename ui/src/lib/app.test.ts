@@ -74,6 +74,7 @@ class FakeCore {
   revision = 0;
   dirty = false;
   cut = { enabled: false, power_percent: 10, feed: 600, passes: 1 };
+  plot = { enabled: false, tool: "knife" as "knife" | "pen", passes: 1, fill: null as { gap: number; angle: number } | null };
   hasObject = false;
   calls: { command: string; args: unknown; binary: boolean | undefined }[] = [];
   /** What the next project command answers: a dialog that the user cancels, or a failure. */
@@ -95,7 +96,7 @@ class FakeCore {
       path: null,
       can_undo: this.revision > 0,
       can_redo: false,
-      layers: [{ id: 1, name: "outline", color: "#1f77b4", cut: { ...this.cut } }],
+      layers: [{ id: 1, name: "outline", color: "#1f77b4", cut: { ...this.cut }, plot: { ...this.plot } }],
       order: this.hasObject ? [7] : [],
       changed: this.hasObject ? [object] : [],
       removed: [],
@@ -114,6 +115,7 @@ class FakeCore {
         break;
       case "doc.update_layer":
         this.cut = { ...this.cut, ...(args as { cut?: object }).cut };
+        this.plot = { ...this.plot, ...(args as { plot?: object }).plot };
         break;
       case "doc.undo":
         break;
@@ -557,6 +559,33 @@ describe("the settings of the machine", () => {
   it("of the server are what the application shows", () => {
     server.emit({ ...idle, settings: changed });
     expect(get(app.snapshot).settings).toEqual(changed);
+  });
+});
+
+describe("a job for the plotter", () => {
+  const plotter = {
+    ...ready,
+    origin_set: false,
+    settings: { ...DEFAULT_SETTINGS, name: "Plotter", kind: "hpgl-plotter" as const, knife_offset: 0.25, overcut: 0.5 },
+    abilities: { jog: false, origin: false, unlock: false },
+  };
+
+  it("is made of the layers that are on for the plotter, with the blade of the settings", async () => {
+    server.emit(plotter);
+    await drawingWithOutlineOn();
+    // On for the laser only: nothing for the plotter to do.
+    expect(get(app.cutPossible)).toBe(false);
+    await app.prepareJob();
+    expect(core.calls.some((c) => c.command === "cam.plan")).toBe(false);
+
+    await app.updateLayer(1, { plot: { enabled: true, tool: "knife", passes: 1, fill: null } });
+    expect(get(app.cutPossible)).toBe(true);
+    await app.prepareJob();
+
+    expect(last("cam.plan")).toEqual({ command: "cam.plan", args: { plotter: { knife_offset: 0.25, overcut: 0.5 } }, binary: true });
+    expect(get(app.prepared)).toBe(true);
+    // No origin is set in the application, and the job can start.
+    expect(get(app.buttons).canStart).toBe(true);
   });
 });
 

@@ -50,6 +50,11 @@ pub struct MachineConfig {
     /// For a plotter: the speed of its head in mm/s, as it is set on its panel. The plotter has
     /// no flow control, so the job is sent at this pace, and a number that is too high ruins the cut.
     pub speed: f64,
+    /// For a plotter with a drag knife: how far the tip of the blade is behind the axis of its
+    /// holder, in mm. 0 cuts with no compensation.
+    pub knife_offset: f64,
+    /// For a plotter with a drag knife: how far a closed shape is cut past its start, in mm.
+    pub overcut: f64,
 }
 
 impl Default for MachineConfig {
@@ -63,6 +68,8 @@ impl Default for MachineConfig {
             jog_feed: 3000.0,
             homing: false,
             speed: 100.0,
+            knife_offset: 0.0,
+            overcut: 0.0,
         }
     }
 }
@@ -138,6 +145,17 @@ impl MachineConfig {
         positive("scale_y", self.profile.scale_y)?;
         positive("jog_feed", self.jog_feed)?;
         positive("speed", self.speed)?;
+        for (name, value) in [
+            ("knife_offset", self.knife_offset),
+            ("overcut", self.overcut),
+        ] {
+            // A blade is a fraction of a millimetre behind its axis; more is a slip of the finger.
+            if !(0.0..=5.0).contains(&value) {
+                return Err(ConfigError(format!(
+                    "{name} must be from 0 to 5 mm, it is {value}"
+                )));
+            }
+        }
         if self.profile.power_max == 0 {
             return Err(ConfigError("power_max must be more than 0".to_string()));
         }

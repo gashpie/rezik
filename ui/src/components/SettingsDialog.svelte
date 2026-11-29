@@ -81,6 +81,13 @@
     <label>{$t("Speed of the head mm/s")}
       <input data-test="settings-speed" class:bad={invalid.includes("speed")} bind:value={form.speed} inputmode="decimal" />
     </label>
+    <p class="muted">{$t("The tip of a drag knife is a little behind the axis of its holder, usually 0.25 to 0.5 mm. With the offset the corners come out sharp; 0 cuts without it. The overcut cuts a closed shape past its start, so that it comes out of the foil.")}</p>
+    <label>{$t("Offset of the knife mm")}
+      <input data-test="settings-knife-offset" class:bad={invalid.includes("knife_offset")} bind:value={form.knife_offset} inputmode="decimal" />
+    </label>
+    <label>{$t("Overcut mm")}
+      <input data-test="settings-overcut" class:bad={invalid.includes("overcut")} bind:value={form.overcut} inputmode="decimal" />
+    </label>
   {:else}
     <h3>{$t("Laser and movement")}</h3>
     <label title={$t("The value of S for the full power: the setting $30 of GRBL")}>{$t("Full power (S)")}

@@ -69,7 +69,7 @@ fn the_file_says_what_it_is_and_its_version_first() {
     let text = project::save(&drawing());
 
     assert!(
-        text.starts_with("{\n  \"format\": \"rezik-project\",\n  \"version\": 2,"),
+        text.starts_with("{\n  \"format\": \"rezik-project\",\n  \"version\": 3,"),
         "{text}"
     );
     assert!(text.ends_with('\n'));
@@ -83,9 +83,9 @@ fn with(change: impl Fn(&str) -> String) -> String {
 #[test]
 fn a_file_of_a_newer_version_is_refused_with_a_message_that_says_so() {
     let error =
-        project::load(&with(|t| t.replace("\"version\": 2,", "\"version\": 3,"))).unwrap_err();
+        project::load(&with(|t| t.replace("\"version\": 3,", "\"version\": 4,"))).unwrap_err();
 
-    assert_eq!(error, ProjectError::NewerVersion(3));
+    assert_eq!(error, ProjectError::NewerVersion(4));
     assert!(error.to_string().contains("newer"), "{error}");
 }
 
@@ -99,7 +99,7 @@ fn a_file_that_is_not_a_project_or_is_damaged_is_refused() {
             "not a project",
         ),
         (
-            with(|t| t.replace("\"version\": 2,", "\"version\": 0,")),
+            with(|t| t.replace("\"version\": 3,", "\"version\": 0,")),
             "version",
         ),
         (with(|t| t.replace("\"name\"", "\"nmae\"")), "not a project"),
@@ -157,7 +157,56 @@ fn a_project_of_version_1_still_opens_and_its_layers_cut() {
     assert_eq!(document.objects[0].image, None);
     assert_eq!(document.objects[0].paths.len(), 1);
     // Saved again, it is of the version of today.
-    assert!(project::save(&document).contains("\"version\": 2,"));
+    assert!(project::save(&document).contains("\"version\": 3,"));
+}
+
+#[test]
+fn a_project_of_version_2_still_opens_and_its_layers_are_off_for_the_plotter() {
+    // The sample `layers` of cam as the release 0.1 saved it.
+    let old = include_str!("projects/version-2.rezik");
+    assert!(old.contains("\"version\": 2,") && !old.contains("plot"));
+
+    let document = project::load(old).unwrap();
+
+    assert!(document.layers.len() >= 2);
+    for layer in &document.layers {
+        assert_eq!(layer.plot, doc::Plot::default());
+        assert!(!layer.plot.enabled);
+    }
+    assert!(document.layers.iter().any(|layer| layer.cut.enabled));
+}
+
+#[test]
+fn what_the_plotter_does_with_a_layer_is_saved_and_read_back() {
+    let mut document = project::load(VERSION_1).unwrap();
+    document.layers[0].plot = doc::Plot {
+        enabled: true,
+        tool: doc::Tool::Pen,
+        passes: 3,
+        fill: Some(doc::Fill {
+            gap: 1.5,
+            angle: 45.0,
+        }),
+    };
+
+    let text = project::save(&document);
+    let read = project::load(&text).unwrap();
+
+    assert_eq!(read, document);
+    assert!(text.contains("\"tool\": \"pen\""), "{text}");
+    // A knife with no fill is written without one.
+    document.layers[0].plot = doc::Plot {
+        enabled: true,
+        ..doc::Plot::default()
+    };
+    let text = project::save(&document);
+    assert!(
+        text.contains("\"tool\": \"knife\"") && !text.contains("\"fill\""),
+        "{text}"
+    );
+    assert_eq!(project::load(&text).unwrap(), document);
+    // A tool that is not known is a mistake of the file.
+    assert!(project::load(&text.replace("\"knife\"", "\"brush\"")).is_err());
 }
 
 #[test]
@@ -190,6 +239,7 @@ fn with_image() -> Document {
         kind: Kind::Engrave(engrave),
     };
     document.layers.push(Layer {
+        plot: doc::Plot::default(),
         id,
         name: "photo".to_string(),
         color: [1, 2, 3],

@@ -1,5 +1,6 @@
 // Whether the settings of the layers make a job that can be cut.
-import type { Cut, DocumentState, Kind } from "./document";
+import type { Cut, DocumentState, Kind, Plot } from "./document";
+import type { Kind as MachineKind } from "./protocol";
 
 export type Field = "power_percent" | "feed" | "passes" | "gap" | "angle" | "lines_per_mm" | "overscan";
 
@@ -38,12 +39,32 @@ export function invalidFields(cut: Cut): Field[] {
   return bad;
 }
 
+/** The fill of a pen that a layer starts with: wider apart than the lines of a laser. */
+export const PEN_FILL = { gap: 1, angle: 45 };
+
+/** The fields of the plotter that are not usable: passes below 1, a gap that is not above zero, an angle that is no number. */
+export function invalidPlotFields(plot: Plot): Field[] {
+  const bad: Field[] = [];
+  if (!(Number.isInteger(plot.passes) && plot.passes >= 1)) bad.push("passes");
+  if (plot.fill !== null) {
+    if (!(Number.isFinite(plot.fill.gap) && plot.fill.gap > 0)) bad.push("gap");
+    if (!Number.isFinite(plot.fill.angle)) bad.push("angle");
+  }
+  return bad;
+}
+
 /**
  * Something would be done (a layer that is on and has objects of its kind: images for an
- * engraving, curves for a cut or a fill), and every layer that would do something is valid.
+ * engraving, curves for a cut or a fill), and every layer that would do something is valid. A
+ * plotter does the layers that are on for it, and only curves.
  */
-export function cutIsPossible(state: DocumentState | null): boolean {
+export function cutIsPossible(state: DocumentState | null, machine: MachineKind = "grbl-laser"): boolean {
   if (state === null) return false;
+  if (machine === "hpgl-plotter") {
+    const curves = new Set([...state.objects.values()].filter((object) => !object.image).map((object) => object.layer));
+    const working = state.layers.filter((layer) => layer.plot.enabled && curves.has(layer.id));
+    return working.length > 0 && working.every((layer) => invalidPlotFields(layer.plot).length === 0);
+  }
   const withImages = new Set<number>();
   const withCurves = new Set<number>();
   for (const object of state.objects.values()) {

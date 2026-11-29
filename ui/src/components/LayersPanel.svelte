@@ -1,12 +1,19 @@
 <script lang="ts">
   import {
-    activeLayer, addLayer, document, moveLayer, moveSelectionToLayer, removeLayer, selection, updateLayer,
+    activeLayer, addLayer, document, moveLayer, moveSelectionToLayer, removeLayer, selection, snapshot, updateLayer,
   } from "../lib/app";
-  import type { Cut, Kind, LayerView, Shading } from "../lib/document";
+  import type { Cut, Kind, LayerView, Plot, Shading } from "../lib/document";
   import { t } from "../lib/i18n";
-  import { defaultKind, invalidFields, kindOf } from "../lib/layers";
+  import { PEN_FILL, defaultKind, invalidFields, invalidPlotFields, kindOf } from "../lib/layers";
 
   const layers = $derived($document?.layers ?? []);
+  // A layer has settings for the laser and for the plotter; the ones of the machine that is worked with are shown.
+  const plotter = $derived($snapshot.settings.kind === "hpgl-plotter");
+
+  /** A setting of the plotter, given when the user leaves the field. */
+  function setPlot(layer: LayerView, patch: Partial<Plot>) {
+    void updateLayer(layer.id, { plot: { ...layer.plot, ...patch } });
+  }
 
   /** A field of the cut, given when the user leaves the field, so that every edit is one step of undo. */
   function setCut(layer: LayerView, patch: Partial<Cut>) {
@@ -54,16 +61,21 @@
           <th title={$t("New shapes go on this layer")}>✎</th>
           <th></th>
           <th>{$t("Layer")}</th>
-          <th>{$t("Power %")}</th>
-          <th>{$t("Speed mm/min")}</th>
+          {#if plotter}
+            <th colspan="2">{$t("Tool")}</th>
+          {:else}
+            <th>{$t("Power %")}</th>
+            <th>{$t("Speed mm/min")}</th>
+          {/if}
           <th>{$t("Passes")}</th>
           <th></th>
         </tr>
       </thead>
       <tbody>
         {#each layers as layer, index (layer.id)}
-          {@const bad = invalidFields(layer.cut)}
-          <tr data-test="layer-{layer.name}" class:off={!layer.cut.enabled}>
+          {@const bad = plotter ? invalidPlotFields(layer.plot) : invalidFields(layer.cut)}
+          {@const enabled = plotter ? layer.plot.enabled : layer.cut.enabled}
+          <tr data-test="layer-{layer.name}" class:off={!enabled}>
             <td>
               <input
                 type="radio" name="active-layer" data-test="active"
@@ -77,8 +89,8 @@
                 type="checkbox"
                 data-test="enabled"
                 title={$t("Cut this layer")}
-                checked={layer.cut.enabled}
-                onchange={(e) => setCut(layer, { enabled: e.currentTarget.checked })}
+                checked={enabled}
+                onchange={(e) => (plotter ? setPlot(layer, { enabled: e.currentTarget.checked }) : setCut(layer, { enabled: e.currentTarget.checked }))}
               />
             </td>
             <td>
@@ -96,31 +108,40 @@
                 />
               </div>
             </td>
-            <td>
-              <input
-                type="number" min="0" max="100" step="1"
-                data-test="power"
-                class:bad={bad.includes("power_percent")}
-                value={layer.cut.power_percent}
-                onchange={(e) => setCut(layer, { power_percent: number(e) })}
-              />
-            </td>
-            <td>
-              <input
-                type="number" min="1" step="10"
-                data-test="feed"
-                class:bad={bad.includes("feed")}
-                value={layer.cut.feed}
-                onchange={(e) => setCut(layer, { feed: number(e) })}
-              />
-            </td>
+            {#if plotter}
+              <td colspan="2">
+                <select data-test="tool" value={layer.plot.tool} onchange={(e) => setPlot(layer, { tool: e.currentTarget.value as Plot["tool"] })}>
+                  <option value="knife">{$t("Knife")}</option>
+                  <option value="pen">{$t("Pen")}</option>
+                </select>
+              </td>
+            {:else}
+              <td>
+                <input
+                  type="number" min="0" max="100" step="1"
+                  data-test="power"
+                  class:bad={bad.includes("power_percent")}
+                  value={layer.cut.power_percent}
+                  onchange={(e) => setCut(layer, { power_percent: number(e) })}
+                />
+              </td>
+              <td>
+                <input
+                  type="number" min="1" step="10"
+                  data-test="feed"
+                  class:bad={bad.includes("feed")}
+                  value={layer.cut.feed}
+                  onchange={(e) => setCut(layer, { feed: number(e) })}
+                />
+              </td>
+            {/if}
             <td>
               <input
                 type="number" min="1" step="1"
                 data-test="passes"
                 class:bad={bad.includes("passes")}
-                value={layer.cut.passes}
-                onchange={(e) => setCut(layer, { passes: number(e) })}
+                value={plotter ? layer.plot.passes : layer.cut.passes}
+                onchange={(e) => (plotter ? setPlot(layer, { passes: number(e) }) : setCut(layer, { passes: number(e) }))}
               />
             </td>
             <td class="actions">
@@ -135,9 +156,36 @@
             </td>
           </tr>
           {@const kind = kindOf(layer.cut)}
-          <tr data-test="kind-{layer.name}" class="kind" class:off={!layer.cut.enabled}>
+          <tr data-test="kind-{layer.name}" class="kind" class:off={!enabled}>
             <td></td>
             <td colspan="6">
+              {#if plotter}
+                {#if layer.plot.tool === "pen"}
+                  <label class="check">
+                    <input
+                      type="checkbox" data-test="pen-fill" checked={layer.plot.fill !== null}
+                      onchange={(e) => setPlot(layer, { fill: e.currentTarget.checked ? PEN_FILL : null })}
+                    /> {$t("Fill the shapes with lines too")}
+                  </label>
+                  {#if layer.plot.fill !== null}
+                    {@const fill = layer.plot.fill}
+                    <label>{$t("Gap mm")}
+                      <input
+                        type="number" min="0.01" step="0.5" data-test="gap" class:bad={bad.includes("gap")}
+                        value={fill.gap} onchange={(e) => setPlot(layer, { fill: { ...fill, gap: number(e) } })}
+                      />
+                    </label>
+                    <label>{$t("Angle °")}
+                      <input
+                        type="number" step="15" data-test="angle" class:bad={bad.includes("angle")}
+                        value={fill.angle} onchange={(e) => setPlot(layer, { fill: { ...fill, angle: number(e) } })}
+                      />
+                    </label>
+                  {/if}
+                {:else}
+                  <span class="muted">{$t("The knife cuts along the curves; its offset is in the settings of the machine.")}</span>
+                {/if}
+              {:else}
               <select data-test="kind" value={kind.type} onchange={(e) => setKind(layer, e.currentTarget.value)}>
                 <option value="cut">{$t("Cut along the curves")}</option>
                 <option value="fill">{$t("Fill the shapes")}</option>
@@ -174,6 +222,7 @@
                     value={kind.overscan} onchange={(e) => setOfKind(layer, { overscan: number(e) })}
                   />
                 </label>
+              {/if}
               {/if}
             </td>
           </tr>

@@ -208,5 +208,13 @@
   "The job starts at the origin that is set on the panel of the plotter. Keep your hands away from the head.": "Úloha sa začína v počiatku nastavenom na paneli plotra. Ruky držte mimo hlavy.",
   "Start cutting? The plotter will move.": "Spustiť rezanie? Ploter sa pohne.",
   "Runs the head around the job with the tool up, to show where it will be": "Prejde hlavou okolo úlohy so zdvihnutým nástrojom, aby ukázal, kde bude",
-  "Stop and Pause end the sending. The plotter still finishes the moves that it has already got.": "Stop a Pauza ukončia posielanie. Ploter ešte dokončí pohyby, ktoré už dostal."
+  "Stop and Pause end the sending. The plotter still finishes the moves that it has already got.": "Stop a Pauza ukončia posielanie. Ploter ešte dokončí pohyby, ktoré už dostal.",
+  "The tip of a drag knife is a little behind the axis of its holder, usually 0.25 to 0.5 mm. With the offset the corners come out sharp; 0 cuts without it. The overcut cuts a closed shape past its start, so that it comes out of the foil.": "Hrot vlečeného noža je kúsok za osou držiaka, zvyčajne 0,25 až 0,5 mm. S odsadením vychádzajú rohy ostré; 0 reže bez neho. Prerezanie reže uzavretý tvar kúsok za jeho začiatok, aby sa dal z fólie vybrať.",
+  "Offset of the knife mm": "Odsadenie noža mm",
+  "Overcut mm": "Prerezanie mm",
+  "Tool": "Nástroj",
+  "Knife": "Nôž",
+  "Pen": "Pero",
+  "Fill the shapes with lines too": "Tvary aj vyplniť čiarami",
+  "The knife cuts along the curves; its offset is in the settings of the machine.": "Nôž reže pozdĺž kriviek; jeho odsadenie je v nastaveniach stroja."
 }

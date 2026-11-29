@@ -4,6 +4,7 @@ use doc::{
 
 fn layer(id: u64, name: &str) -> Layer {
     Layer {
+        plot: doc::Plot::default(),
         id: LayerId(id),
         name: name.to_string(),
         color: [10, 20, 30],

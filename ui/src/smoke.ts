@@ -342,14 +342,14 @@ export async function smoke(): Promise<void> {
   await until("the failed job", () => find("job-state")?.getAttribute("data-state") === "Failed");
   if (find<HTMLButtonElement>("start")?.disabled !== true) throw new Error("smoke test: Start is possible with a lost machine");
 
-  await plotter(image, revision);
+  await plotter(revision);
 }
 
 /**
  * A second machine of another kind: a plotter is added in the settings, chosen, connected and given a
- * job. It has no origin and no jog in the application, refuses an engraving, and cuts the rest.
+ * job. It has no origin and no jog in the application, and its layers are switched on on their own.
  */
-async function plotter(image: Element, revision: () => number): Promise<void> {
+async function plotter(revision: () => number): Promise<void> {
   const machines = () => find<HTMLSelectElement>("machine")?.options.length ?? 0;
   if (machines() !== 1) throw new Error(`smoke test: ${machines()} machines before one was added`);
   (await until("the Settings button", button("open-settings"))).click();
@@ -387,13 +387,18 @@ async function plotter(image: Element, revision: () => number): Promise<void> {
   }
   if (find<HTMLSelectElement>("machine")?.disabled !== true) throw new Error("smoke test: the machine can be changed while one is connected");
 
-  // The job of before has an engraving, which a plotter cannot do, and says so.
-  (await until("the Prepare button", button("prepare"))).click();
-  await until("the refusal of the engraving", () => /HPGL/.test(find("notice")?.textContent ?? ""));
-  if (find("prepared") !== null) throw new Error("smoke test: an engraving was prepared for a plotter");
-  const on = revision();
-  image.querySelector<HTMLInputElement>('[data-test="enabled"]')!.click();
-  await until("the layer of the image switched off", () => revision() > on);
+  // A layer is on for the laser and for the plotter each on its own: what the laser did before is
+  // nothing for the plotter, so there is no job to prepare yet.
+  const outline = await until("the layer of the square", () => find("layer-outline"));
+  const enabled = outline.querySelector<HTMLInputElement>('[data-test="enabled"]')!;
+  if (enabled.checked) throw new Error("smoke test: a layer of the laser is on for the plotter");
+  if (find<HTMLButtonElement>("prepare")?.disabled !== true) throw new Error("smoke test: a job for the plotter with no layer switched on");
+  // The plotter has a tool in place of power and speed.
+  if (outline.querySelector('[data-test="power"]') !== null) throw new Error("smoke test: a plotter is asked for the power of a laser");
+  if (outline.querySelector<HTMLSelectElement>('[data-test="tool"]')?.value !== "knife") throw new Error("smoke test: the layer has no knife");
+  const off = revision();
+  enabled.click();
+  await until("the layer switched on for the plotter", () => revision() > off);
   (await until("the Prepare button", button("prepare"))).click();
   await until("the prepared job", () => find("prepared"));
 

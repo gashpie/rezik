@@ -96,6 +96,39 @@ impl Default for Cut {
     }
 }
 
+/// Which tool of the plotter does a layer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Tool {
+    /// A drag knife: the way of its holder is compensated for the offset of the blade.
+    #[default]
+    Knife,
+    /// A pen: the holder goes along the drawing as it is.
+    Pen,
+}
+
+/// What a plotter does with a layer. It is kept beside [`Cut`], so that one project goes to the
+/// laser and to the plotter with settings of its own for each.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Plot {
+    /// A layer is cut or drawn only when the user has switched it on.
+    pub enabled: bool,
+    pub tool: Tool,
+    pub passes: u32,
+    /// The pen also fills the closed shapes with lines. A knife does not.
+    pub fill: Option<Fill>,
+}
+
+impl Default for Plot {
+    fn default() -> Self {
+        Plot {
+            enabled: false,
+            tool: Tool::Knife,
+            passes: 1,
+            fill: None,
+        }
+    }
+}
+
 /// An image in shades of grey.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Image {
@@ -117,6 +150,7 @@ pub struct Layer {
     /// The colour it is drawn in, as red, green and blue.
     pub color: [u8; 3],
     pub cut: Cut,
+    pub plot: Plot,
 }
 
 /// The original curves of a drawing in millimetres, or an image, and the matrix that places them.

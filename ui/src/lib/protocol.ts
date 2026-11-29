@@ -43,7 +43,16 @@ homing: boolean,
 /**
  * For a plotter: the speed of its head in mm/s, as it is set on its panel.
  */
-speed: number, };
+speed: number, 
+/**
+ * For a drag knife: from the axis of the holder to the tip of the blade, in mm. A client
+ * that makes the job of a plotter compensates the way of the holder by it.
+ */
+knife_offset: number, 
+/**
+ * For a drag knife: how far a closed shape is cut past its start, in mm.
+ */
+overcut: number, };
 
 export type MachineSummary = { name: string, kind: Kind, };
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyChange, type Cut, type LayerView, type ObjectView } from "./document";
-import { cutIsPossible, defaultKind, invalidFields } from "./layers";
+import { applyChange, type Cut, type LayerView, type ObjectView, type Plot } from "./document";
+import { cutIsPossible, defaultKind, invalidFields, invalidPlotFields } from "./layers";
 
 const cut = (patch: Partial<Cut> = {}): Cut => ({ enabled: true, power_percent: 10, feed: 600, passes: 1, ...patch });
 
@@ -35,7 +35,8 @@ function state(layers: LayerView[], objects: { layer: number; image?: boolean }[
   });
 }
 
-const layer = (id: number, c: Cut): LayerView => ({ id, name: `l${id}`, color: "#000000", cut: c });
+const plot = (patch: Partial<Plot> = {}): Plot => ({ enabled: true, tool: "knife", passes: 1, fill: null, ...patch });
+const layer = (id: number, c: Cut, p: Plot = plot({ enabled: false })): LayerView => ({ id, name: `l${id}`, color: "#000000", cut: c, plot: p });
 
 describe("cutIsPossible", () => {
   it("needs a layer that is switched on and has something on it, and every such layer valid", () => {
@@ -86,5 +87,25 @@ describe("the kind of a layer", () => {
     // A layer with nothing of its kind is not in the job, so nonsense in it does not matter.
     const empty = layer(2, cut({ kind: { type: "engrave", lines_per_mm: 0, shading: "grey", overscan: 1 } }));
     expect(cutIsPossible(state([layer(1, cut()), empty], [{ layer: 1 }, { layer: 2 }]))).toBe(true);
+  });
+});
+
+describe("the layers of a plotter", () => {
+  it("are valid with whole passes and, for a pen that fills, a gap above zero and an angle", () => {
+    expect(invalidPlotFields(plot())).toEqual([]);
+    expect(invalidPlotFields(plot({ tool: "pen", fill: { gap: 1, angle: 45 } }))).toEqual([]);
+    expect(invalidPlotFields(plot({ passes: 0 }))).toEqual(["passes"]);
+    expect(invalidPlotFields(plot({ passes: 1.5, fill: { gap: 0, angle: NaN } }))).toEqual(["passes", "gap", "angle"]);
+  });
+
+  it("make a job when one is on for the plotter and has curves, whatever the laser does with it", () => {
+    const off = cut({ enabled: false });
+    expect(cutIsPossible(state([layer(1, off, plot())], [{ layer: 1 }]), "hpgl-plotter")).toBe(true);
+    // The same layers are nothing for the laser, and a layer of the laser is nothing for the plotter.
+    expect(cutIsPossible(state([layer(1, off, plot())], [{ layer: 1 }]), "grbl-laser")).toBe(false);
+    expect(cutIsPossible(state([layer(1, cut())], [{ layer: 1 }]), "hpgl-plotter")).toBe(false);
+    // An image is nothing that a plotter can do, and a bad layer stops the job.
+    expect(cutIsPossible(state([layer(1, off, plot())], [{ layer: 1, image: true }]), "hpgl-plotter")).toBe(false);
+    expect(cutIsPossible(state([layer(1, off, plot()), layer(2, off, plot({ passes: 0 }))], [{ layer: 1 }, { layer: 2 }]), "hpgl-plotter")).toBe(false);
   });
 });

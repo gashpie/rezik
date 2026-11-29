@@ -88,7 +88,7 @@ pub fn dispatch_bytes(command: &str, args: Value) -> Result<Vec<u8>, String> {
         // The pixels of an image of the open project.
         "doc.image" => SESSION.lock().unwrap().image_pixels(&args),
         // The toolpath of the open project.
-        "cam.plan" => SESSION.lock().unwrap().plan(),
+        "cam.plan" => SESSION.lock().unwrap().plan(&args),
         // The test pattern of the calibration guide, which is not part of the project.
         "calibration.toolpath" => crate::calibration::toolpath(args),
         other => Err(format!("unknown command {other}")),

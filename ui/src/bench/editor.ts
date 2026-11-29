@@ -19,6 +19,7 @@ function documentOfScene() {
     name: `layer ${k + 1}`,
     color,
     cut: { enabled: true, power_percent: 10, feed: 600, passes: 1 },
+    plot: { enabled: false, tool: "knife", passes: 1, fill: null },
   }));
   const objects: ObjectView[] = scene.paths.map((flat, i) => {
     const points: [number, number][] = [];

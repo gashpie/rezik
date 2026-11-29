@@ -1,5 +1,7 @@
-//! Laser, plotter and mill operations, nesting. For now: cutting along paths with a laser.
+//! Laser, plotter and mill operations, nesting. For now: the operations of the laser and of the
+//! plotter.
 
+pub mod knife;
 mod order;
 pub mod raster;
 
@@ -145,15 +147,7 @@ pub fn plan_document(document: &doc::Document) -> Result<Toolpath, PlanError> {
         } = layer.cut;
         match &layer.cut.kind {
             doc::Kind::Cut => {
-                let paths: Vec<Path> = own
-                    .flat_map(|object| {
-                        object
-                            .paths
-                            .iter()
-                            .flat_map(|path| geom::flatten_transformed(path, object.transform, ""))
-                            .collect::<Vec<_>>()
-                    })
-                    .collect();
+                let paths = curves(document, layer.id);
                 let paths: Vec<&Path> = paths.iter().collect();
                 cut(&mut ops, &paths, power(power_percent), feed, passes);
             }
@@ -177,6 +171,80 @@ pub fn plan_document(document: &doc::Document) -> Result<Toolpath, PlanError> {
                     let once = filled(object, fill, power(power_percent), feed)?;
                     for _ in 0..passes {
                         ops.extend(once.iter().cloned());
+                    }
+                }
+            }
+        }
+    }
+    Ok(Toolpath { ops })
+}
+
+/// The power that stands for "the tool is down" in the toolpath of a plotter, which has no power.
+const DOWN: u8 = 255;
+
+/// The curves of the objects of a layer as lines, after the matrix of each object.
+fn curves(document: &doc::Document, layer: doc::LayerId) -> Vec<Path> {
+    document
+        .objects
+        .iter()
+        .filter(|object| object.layer == layer)
+        .flat_map(|object| {
+            object
+                .paths
+                .iter()
+                .flat_map(|path| geom::flatten_transformed(path, object.transform, ""))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// Makes the toolpath of a document for a plotter: the layers that are switched on for it, in the
+/// order of the layers. A move with the tool down is a `Feed` with a power above zero and no
+/// speed, because the speed and the force are set on the plotter.
+///
+/// A layer of the knife cuts its curves in the order of cutting (holes before what is around
+/// them), and the way of the holder is compensated for the blade (see [`knife::compensate`]);
+/// the direction of the blade is carried from one cut to the next. A layer of the pen draws its
+/// curves as they are, and then fills the closed shapes with lines if it is told to. Images are
+/// left out: a plotter cannot engrave.
+pub fn plan_plot(document: &doc::Document, knife: &knife::Knife) -> Result<Toolpath, PlanError> {
+    let mut ops = Vec::new();
+    let mut heading = None;
+    let down = |to: [f64; 2]| Op::Feed {
+        to: at(to),
+        power: DOWN,
+        feed: 0.0,
+    };
+    for layer in document.layers.iter().filter(|layer| layer.plot.enabled) {
+        let paths = curves(document, layer.id);
+        let paths: Vec<&Path> = paths.iter().collect();
+        match layer.plot.tool {
+            doc::Tool::Pen => {
+                cut(&mut ops, &paths, DOWN, 0.0, layer.plot.passes);
+                let Some(fill) = &layer.plot.fill else {
+                    continue;
+                };
+                for object in document.objects.iter().filter(|o| o.layer == layer.id) {
+                    let once = filled(object, fill, DOWN, 0.0)?;
+                    for _ in 0..layer.plot.passes {
+                        ops.extend(once.iter().cloned());
+                    }
+                }
+            }
+            doc::Tool::Knife => {
+                for (index, reversed) in order::order(&paths, head(&ops)) {
+                    let path = paths[index];
+                    let mut points = path.points.clone();
+                    if reversed {
+                        points.reverse();
+                    }
+                    for _ in 0..layer.plot.passes {
+                        let holder = knife::compensate(&points, path.closed, knife, &mut heading);
+                        let Some((first, rest)) = holder.split_first() else {
+                            continue;
+                        };
+                        ops.push(Op::Rapid(at(*first)));
+                        ops.extend(rest.iter().map(|&to| down(to)));
                     }
                 }
             }

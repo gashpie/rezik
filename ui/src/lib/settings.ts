@@ -6,7 +6,7 @@ import type { Abilities, Kind, MachineSettings, MachineSummary } from "./protoco
 export const DEFAULT_SETTINGS: MachineSettings = {
   name: "Laser", kind: "grbl-laser",
   port: null, baud: 115200, swap_xy: false, invert_x: false, invert_y: false,
-  scale_x: 1, scale_y: 1, power_max: 1000, jog_feed: 3000, homing: false, speed: 100,
+  scale_x: 1, scale_y: 1, power_max: 1000, jog_feed: 3000, homing: false, speed: 100, knife_offset: 0, overcut: 0,
 };
 
 /** What a state says of the machines when the server has no configuration file: one laser. */
@@ -30,7 +30,7 @@ export function kindName(kind: Kind): string {
 /** The speeds of a serial line that GRBL machines use. */
 export const BAUDS = [9600, 19200, 38400, 57600, 115200, 230400, 250000];
 
-export type NumberField = "scale_x" | "scale_y" | "power_max" | "jog_feed" | "speed";
+export type NumberField = "scale_x" | "scale_y" | "power_max" | "jog_feed" | "speed" | "knife_offset" | "overcut";
 
 export interface SettingsForm {
   name: string;
@@ -46,13 +46,15 @@ export interface SettingsForm {
   power_max: string;
   jog_feed: string;
   speed: string;
+  knife_offset: string;
+  overcut: string;
 }
 
 export function toForm(settings: MachineSettings): SettingsForm {
-  const { port, scale_x, scale_y, power_max, jog_feed, speed, ...rest } = settings;
+  const { port, scale_x, scale_y, power_max, jog_feed, speed, knife_offset, overcut, ...rest } = settings;
   return {
     ...rest, port: port ?? "", scale_x: String(scale_x), scale_y: String(scale_y), power_max: String(power_max),
-    jog_feed: String(jog_feed), speed: String(speed),
+    jog_feed: String(jog_feed), speed: String(speed), knife_offset: String(knife_offset), overcut: String(overcut),
   };
 }
 
@@ -74,16 +76,20 @@ export function invalidFields(form: SettingsForm): (NumberField | "name")[] {
   if (!positive(form.power_max) || !Number.isInteger(number(form.power_max))) bad.push("power_max");
   if (!positive(form.jog_feed)) bad.push("jog_feed");
   if (!positive(form.speed)) bad.push("speed");
+  // A blade is a fraction of a millimetre behind its axis; 0 is no compensation.
+  for (const field of ["knife_offset", "overcut"] as const) {
+    if (!(number(form[field]) >= 0 && number(form[field]) <= 5)) bad.push(field);
+  }
   return bad;
 }
 
 /** The settings of a form, or null when a field is invalid. */
 export function fromForm(form: SettingsForm): MachineSettings | null {
   if (invalidFields(form).length > 0) return null;
-  const { name, port, scale_x, scale_y, power_max, jog_feed, speed, ...rest } = form;
+  const { name, port, scale_x, scale_y, power_max, jog_feed, speed, knife_offset, overcut, ...rest } = form;
   return {
     ...rest, name: name.trim(), port: port === "" ? null : port,
     scale_x: number(scale_x), scale_y: number(scale_y), power_max: number(power_max), jog_feed: number(jog_feed),
-    speed: number(speed),
+    speed: number(speed), knife_offset: number(knife_offset), overcut: number(overcut),
   };
 }

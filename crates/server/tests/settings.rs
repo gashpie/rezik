@@ -35,6 +35,8 @@ fn changed() -> MachineSettings {
         jog_feed: 1500.0,
         homing: true,
         speed: 100.0,
+        knife_offset: 0.0,
+        overcut: 0.0,
     }
 }
 
@@ -443,4 +445,35 @@ async fn a_machine_is_removed_but_never_the_last_one() {
     assert!(client.error().await.contains("last"));
     client.send(ClientMessage::SelectMachine { index: 5 }).await;
     assert!(client.error().await.contains("no machine"));
+}
+
+#[tokio::test]
+async fn the_blade_of_a_plotter_is_kept_and_a_blade_that_cannot_be_is_refused() {
+    let file = file("knife");
+    let mut client = Client::connect(start_with(config(&file)).await).await;
+    client
+        .send(ClientMessage::AddMachine {
+            kind: Kind::HpglPlotter,
+        })
+        .await;
+    let mut settings = client.state_until(|s| s.selected == 1).await.settings;
+    assert_eq!((settings.knife_offset, settings.overcut), (0.0, 0.0));
+
+    settings.knife_offset = 0.25;
+    settings.overcut = 0.5;
+    set(&mut client, settings.clone()).await;
+    client
+        .state_until(|s| s.settings.knife_offset == 0.25)
+        .await;
+    let read = Config::load(&file).unwrap();
+    assert_eq!(read.machines[1].knife_offset, 0.25);
+    assert_eq!(read.machines[1].overcut, 0.5);
+
+    for (offset, overcut) in [(-0.1, 0.0), (25.0, 0.0), (0.25, f64::NAN), (0.25, 9.0)] {
+        let mut bad = settings.clone();
+        bad.knife_offset = offset;
+        bad.overcut = overcut;
+        set(&mut client, bad).await;
+        client.error().await;
+    }
 }

@@ -12,6 +12,7 @@ fn layer(kind: Kind, passes: u32) -> Layer {
         kind,
     };
     Layer {
+        plot: doc::Plot::default(),
         id: LayerId(1),
         name: "fill".to_string(),
         color: [0, 0, 0],
