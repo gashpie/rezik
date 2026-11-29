@@ -1,0 +1,141 @@
+# Milestone 6: Plotter
+
+## Goal
+
+The maintainer cuts a sticker from foil with the drag knife and draws a drawing with a pen on the
+plotter, from the same project that can go to the laser, and changes between the machines in the
+application.
+
+## Done when
+
+- CI proves it: the HPGL postprocessor with snapshots, the compensation of the knife, the driver on a
+  fake plotter, several machines in the settings, and the smoke test with the fake plotter, and
+- the maintainer has gone through `docs/acceptance/m6-plotter.md` on the real plotter, with a short
+  check that the laser works as before, and
+- Rezik 0.2.0 is released.
+
+## Decisions made for this milestone
+
+- **A machine has a kind**: `grbl-laser` or `hpgl-plotter`. The configuration keeps a **list of
+  machines**, each with a name, a kind, a port, the speed of the line and a profile. One machine is
+  connected at a time. An old `rezik.toml` with a single `[machine]` is read as one laser. The protocol
+  becomes **version 4**: the list of machines, the choice of one, and the kind and the abilities of the
+  machine in the state.
+- **The driver of the plotter is a second implementation beside GRBL**, with the same commands and
+  events. The plotter never answers, so it has no state and no position, **the origin is set and the
+  head is moved on the panel of the plotter**, the progress is the count of bytes sent, and a lost
+  machine is known only from a failed write. Stop and pause stop sending; what is already in the memory
+  of the plotter is still cut. The UI shows only what the machine can do (by the abilities that the
+  server reports), and says so at Stop.
+- **The pace of sending is time.** After every command the driver waits the length of the move divided
+  by the speed of the machine. The speed is a setting of the machine (100 mm/s by default) and has to
+  be the one set on the panel; the guide says so. No flow control is used, because the machine has none.
+- **A layer has settings for the plotter beside those for the laser**: the tool (knife or pen), the
+  count of passes, and for the pen an optional hatching. So one project goes to both machines. The
+  project format becomes **version 3**; older ones are read.
+- **The compensation of the knife is computed in `cam`**, in millimetres, before the profile of the
+  machine: the offset of the tip, the overcut at the end of a closed path, and turning the knife before
+  the first cut. The offset and the overcut are **settings of the machine** (they belong to the blade,
+  not to the drawing). The order of cutting stays that of `cam::order` (holes before outlines).
+- **HPGL** is made in `post` from the same toolpath as G-code (`Rapid` is pen up, `Feed` is pen down),
+  with the same profile of axes and scale. The plotter refuses a raster and a move off the plane. Speed
+  and force are not sent; they are set on the panel.
+- **The calibration** uses the guide of milestone 5 with the same pattern, cut or drawn.
+- **Nothing is sent to the real plotter by the assistant.** The fake plotter is used; the check on the
+  machine is the maintainer's.
+- **Plotcut is not a source.** The maintainer's earlier program for the plotter is GPL-3.0-only (a port
+  of Inkcut). Only facts about the machine are taken from it: the values of its configuration and the
+  bytes in its log (`docs/machines/plotter.md`). Its code is not read as a model and nothing is copied.
+- **The version is 0.2.0**, released by the same workflow. The tag and the publishing wait for the
+  maintainer's word.
+
+## Work packages
+
+Tick a package when its check passes.
+
+### P1: The record of the machine
+
+- [x] `docs/machines/plotter.md`: the model, the line, the axes, the scale, the shape of the commands
+      and the pace, from the configuration and the log of Plotcut.
+- [x] A sample of the commands that were really sent, as test data.
+- Verified by: the maintainer reads the record; a test that the sample is HPGL that the fake plotter
+  of P3 takes (written with P3).
+
+### P2: Several machines and the kind of a machine
+
+- [ ] The list of machines in the configuration and in the protocol, the old file read as one laser.
+- [ ] The choice of the machine in the application.
+- [ ] One interface for the drivers.
+- Verified by: tests of the server (several machines, saved, an old file, a change refused during a
+  job); the snapshots of G-code do not change; the smoke test.
+
+### P3: HPGL and the driver of the plotter
+
+- [ ] `post::hpgl` and the outline of a job with the pen up.
+- [ ] A fake plotter (its memory, its pace, bytes lost when the memory overflows).
+- [ ] The driver with the pace of time.
+- Verified by: snapshots of HPGL from the samples of `cam` (`crates/post/tests/expected-hpgl/`); tests
+  of the driver on the fake plotter (a whole job without an overflow, stop, a pulled cable).
+
+### P4: The operations of the plotter
+
+- [ ] The pen: outlines, and hatching with `geom::hatch`.
+- [ ] The knife: the offset, the overcut, the turn before the first cut.
+- [ ] The project format 3 and the panel of layers by the kind of the machine.
+- Verified by: tests of the compensation (the tip of the knife follows the drawn path within a
+  tolerance, sharp corners, a closed path with an overcut); snapshots of the toolpath; an old project
+  opens.
+
+### P5: The plotter in the application
+
+- [ ] The panels of the machine and of the job by the abilities (no jogging, no unlock, no origin),
+      warnings of the plotter in place of those of the laser.
+- [ ] The calibration guide for the plotter.
+- [ ] The messages in both languages.
+- Verified by: tests of the UI; the smoke test with `fake:plotter` from the choice of the machine to a
+  finished job.
+
+### P6: Weeding frames
+
+- [ ] A rectangle around the job with a margin, and optional lines that divide it, as an option of a
+      job for the knife.
+- Verified by: tests of the geometry and a snapshot.
+
+### P7: Long jobs from a roll
+
+- [ ] A job divided into panels along the feed.
+- [ ] A test of the accuracy of the feed on a long path, there and back.
+- Verified by: tests of the division (no path is lost, the order of the panels); the test on the
+  machine is in the maintainer's list.
+
+### P8: The documentation and the release
+
+- [ ] The guide and the README about the plotter, `CHANGELOG.md`, the architecture (the kind of a
+      machine, the protocol 4, the stale sentence about relative moves), the version 0.2.0.
+- Verified by: the tests of the links and of the versions.
+
+### P9: The maintainer's check and the release
+
+- [ ] `docs/acceptance/m6-plotter.md`: the calibration, a cut of foil with the knife, a drawing with the
+      pen, a frame, a long job, stop, a pulled cable; and a short check of the laser.
+- [ ] The tag and the release.
+- Verified by: the list, filled in.
+
+## Suggested order
+
+This order is a suggestion, not part of the agreed plan.
+
+P1, P2, P3, P4, P5, P6, P7, P8, P9. Only P9 waits for the maintainer.
+
+## Out of scope
+
+- The other functions of Plotcut: copies, a shortest line, a test pattern of the force, an extension
+  for Inkscape
+- Registration marks and cutting what was printed
+- Plotters connected as printers, languages other than HPGL (GPGL, DMPL)
+- Finding the kind of a machine on its own, two machines connected at once
+- The mill (milestone 7)
+
+## Notes for later milestones
+
+- No new dependency is expected. If a package needs one, the maintainer is asked, with its licence.

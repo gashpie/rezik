@@ -6,7 +6,7 @@ a diode laser and a CNC mill. Rust core, Svelte UI, Tauri 2 desktop shell.
 ## Where things are
 
 - `docs/architecture.md`: decisions and constraints that cannot be read from the code. Read it before any design work.
-- `docs/milestones/`: one spec per milestone. Milestone 5 (`m5-release.md`, the release 0.1.0) is done; milestone 6 has no spec yet.
+- `docs/milestones/`: one spec per milestone. Current milestone: `m6-plotter.md`.
 - `docs/experiments/`: written conclusions of experiments, one file per experiment.
 
 ## Commands

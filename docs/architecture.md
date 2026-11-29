@@ -244,7 +244,7 @@ All three connect over a serial line.
 | --- | --- | --- | --- |
 | Laser | Grbl_ESP32 `1.5C.20220217` (ESP32 port of GRBL, also has WiFi; see `docs/machines/laser.md`) | diode, no homing, no air assist, no Z axis | jobs start from the current position or a manual zero |
 | Mill | Two Trees TTC450 Ultra, GRBL `1.1h` vendor build (firmware `1.0.41`; see `docs/machines/mill.md`) | Z probe, spindle controlled by G-code, no working limit switches (vendor sources claim some; `$H` in Universal G-code Sender drove the axes into the stops, so `$21=1` and `$22=1` are unusable as set) | probing and spindle speed can be tested, homing and limits cannot |
-| Plotter | HPGL, 9600 baud, no flow control | unbranded cutter | data is paced by machine speed; scale needs calibration |
+| Plotter | SeikiTech SK-870T: HPGL, 9600 baud, no flow control, never answers (see `docs/machines/plotter.md`) | drag knife, fed from a roll; origin, speed and force are set on its panel | data is paced by machine speed; scale needs calibration |
 
 None of the machines has working limit switches. The application must be fully usable
 without homing. Basic homing and alarm handling (`$H`, `$X`) is still added in
