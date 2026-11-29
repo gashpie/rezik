@@ -207,6 +207,28 @@ fn the_feed_test_is_a_job_that_the_plotter_takes() {
     );
 }
 
+/// The drawings that the check of milestone 6 uses on the real plotter are drawings that the
+/// program reads, of the size that the checklist says.
+#[test]
+fn the_drawings_of_the_plotter_check_can_be_read_and_have_their_size() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/acceptance/samples");
+    for (file, paths, width, height) in [
+        ("shapes-apart.svg", 5, 100.0, 60.0),
+        ("long-1000.svg", 20, 95.0, 990.0),
+    ] {
+        let svg = fs::read_to_string(dir.join(file)).unwrap();
+        let read = geom::svg::import(&svg).unwrap();
+        assert_eq!(read.len(), paths, "{file}");
+        let points: Vec<[f64; 2]> = read.iter().flat_map(|p| p.points.clone()).collect();
+        let span = |k: usize| {
+            let values = points.iter().map(|p| p[k]);
+            values.clone().fold(f64::MIN, f64::max) - values.fold(f64::MAX, f64::min)
+        };
+        assert!((span(0) - width).abs() < 0.1, "{file}: {} wide", span(0));
+        assert!((span(1) - height).abs() < 0.1, "{file}: {} high", span(1));
+    }
+}
+
 fn samples() -> Vec<PathBuf> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../cam/tests/samples");
     let mut samples: Vec<PathBuf> = fs::read_dir(dir)

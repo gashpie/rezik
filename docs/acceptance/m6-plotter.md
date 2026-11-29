@@ -114,8 +114,8 @@ too large; try 0.15 to 0.4 until they are sharp.
 
 ## 8. A sticker with a weeding frame
 
-**Do** Import a drawing with several shapes that stand apart (some text made into curves, or three
-squares). **Weeding frame** on, margin 5 mm, **Dividing lines** on. Prepare job, Start.
+**Do** Import `samples/shapes-apart.svg` (a square with a hole, a circle, a triangle and a long
+rectangle below them), choose **Knife** and switch the layer on. **Weeding frame** on, margin 5 mm, **Dividing lines** on. Prepare job, Start.
 **Expect** The shapes are cut first (inner ones before outer ones), then a rectangle 5 mm around all
 of them, then straight cuts through the gaps between the shapes. No dividing line cuts through a
 shape. The waste comes off in pieces.
@@ -128,8 +128,8 @@ shape. The waste comes off in pieces.
 
 ## 9. Stop and pause
 
-**Do** With a pen, start a job with many lines (a filled shape: Pen, "Fill the shapes with lines
-too"). Press **Pause** in the middle, wait, **Resume**. Then press **Stop**.
+**Do** With a pen, start a job with many lines: import `samples/letters.svg`, choose **Pen** and tick
+"Fill the shapes with lines too". Press **Pause** in the middle, wait, **Resume**. Then press **Stop**.
 **Expect** After Pause the plotter ends the move or two that it has and stands; Resume goes on where
 it stopped, with no gap and no line twice. After Stop it ends what it has and lifts the pen. The job
 says Stopped.
@@ -164,7 +164,8 @@ fed along the y axis of the machine" in Settings and run it again.
 **Do** Measure how far the last mark at the start is off the first, and the distance from the first
 mark to the mark at the far end.
 
-**Do** Set **Length of a panel** to 300 mm. Cut or draw a job about 1 m long with shapes all over it.
+**Do** Set **Length of a panel** to 300 mm. Import `samples/long-1000.svg` (105 mm wide, 1 m long,
+with shapes all along it) and draw or cut it.
 **Expect** The plotter finishes the first 300 mm before it goes on, and never returns over the whole
 length.
 

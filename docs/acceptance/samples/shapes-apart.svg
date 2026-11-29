@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110mm" height="70mm" viewBox="0 0 110 70">
+  <!-- Shapes that stand apart, for a weeding frame with dividing lines: a square with a hole, a circle and a triangle. -->
+  <g id="sticker" fill="none" stroke="black" stroke-width="0.2">
+    <path d="M 5 5 H 35 V 35 H 5 Z"/>
+    <path d="M 15 15 H 25 V 25 H 15 Z"/>
+    <circle cx="60" cy="20" r="15"/>
+    <path d="M 85 35 L 105 35 L 95 5 Z"/>
+    <path d="M 5 45 H 105 V 65 H 5 Z"/>
+  </g>
+</svg>

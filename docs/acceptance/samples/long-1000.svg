@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="105mm" height="1000mm" viewBox="0 0 105 1000">
+  <!-- A job of one metre for a roll: squares and circles all along it, to be done in panels. -->
+  <g id="long" fill="none" stroke="black" stroke-width="0.2">
+    <path d="M 5 5 H 45 V 45 H 5 Z"/>
+    <circle cx="80" cy="75" r="20"/>
+    <path d="M 5 105 H 45 V 145 H 5 Z"/>
+    <circle cx="80" cy="175" r="20"/>
+    <path d="M 5 205 H 45 V 245 H 5 Z"/>
+    <circle cx="80" cy="275" r="20"/>
+    <path d="M 5 305 H 45 V 345 H 5 Z"/>
+    <circle cx="80" cy="375" r="20"/>
+    <path d="M 5 405 H 45 V 445 H 5 Z"/>
+    <circle cx="80" cy="475" r="20"/>
+    <path d="M 5 505 H 45 V 545 H 5 Z"/>
+    <circle cx="80" cy="575" r="20"/>
+    <path d="M 5 605 H 45 V 645 H 5 Z"/>
+    <circle cx="80" cy="675" r="20"/>
+    <path d="M 5 705 H 45 V 745 H 5 Z"/>
+    <circle cx="80" cy="775" r="20"/>
+    <path d="M 5 805 H 45 V 845 H 5 Z"/>
+    <circle cx="80" cy="875" r="20"/>
+    <path d="M 5 905 H 45 V 945 H 5 Z"/>
+    <circle cx="80" cy="975" r="20"/>
+  </g>
+</svg>
