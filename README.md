@@ -1,13 +1,14 @@
 # Rezik
 
-Rezik prepares jobs for a diode laser and sends them to the machine: import a drawing or an image,
-arrange it, say what each layer does, and cut. A cutting plotter and a CNC mill are planned.
+Rezik prepares jobs for a diode laser and for a cutting plotter and sends them to the machine: import
+a drawing or an image, arrange it, say what each layer does, and cut. A CNC mill is planned.
 
-**Status: 0.1.0, the first public release.** It is for diode lasers with GRBL 1.1 and was checked on
-one machine (Grbl_ESP32 1.5C). The Windows installer is built and started by automated tests and was
-never tried on a real machine; reports are welcome.
+**Status: 0.2.0.** It is for diode lasers with GRBL 1.1 and for plotters with HPGL over a serial line,
+and was checked on one machine of each kind (Grbl_ESP32 1.5C, SeikiTech SK-870T). The Windows installer
+is built and started by automated tests and was never tried on a real machine; reports are welcome.
 
-A laser burns and blinds. Read [the safety rules](docs/guide.md#safety) before the first cut.
+A laser burns and blinds, and a plotter moves on its own. Read [the safety rules](docs/guide.md#safety)
+before the first cut.
 
 ## What it does
 
@@ -19,7 +20,9 @@ A laser burns and blinds. Read [the safety rules](docs/guide.md#safety) before t
 - Controls the machine: jog, set the origin where the head stands, run the outline of the job with the
   laser dark, start, pause and stop, with an explanation of every alarm
 - Sets up a machine from the application, with a guide that finds the directions of its axes and its
-  scale from a test cut
+  scale from a test cut. Several machines are kept, each with its own settings
+- A plotter cuts with a drag knife, compensated for the offset of its blade, or draws with a pen; with
+  a weeding frame, and long jobs from a roll in panels
 - English and Slovak
 
 ## Install

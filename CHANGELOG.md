@@ -2,6 +2,24 @@
 
 What changed for the people who use Rezik, newest first.
 
+## 0.2.0, not released yet
+
+A cutting plotter with HPGL beside the laser. The plotter was checked on one machine (SeikiTech
+SK-870T).
+
+- Several machines are set up in the application, each with its own settings, and one of them is
+  worked with. The configuration of 0.1.0 is read as one laser
+- A plotter with HPGL: cutting with a drag knife and drawing with a pen. The job is sent at the pace
+  of the speed of the plotter, which has no flow control
+- A layer has settings for the plotter beside those for the laser, so one project goes to both
+- The way of a drag knife is compensated for the offset of its blade, with an overcut at the end of a
+  closed shape
+- A weeding frame around a job of the knife, with dividing lines between the shapes
+- Long jobs from a roll are cut in panels, and a test shows how well the plotter feeds its material
+- The calibration guide works on the plotter
+- Projects are saved in a new version of the format; those of 0.1.0 still open, and 0.1.0 does not
+  open the new ones
+
 ## 0.1.0, 2026-11-28
 
 The first public release. It is for diode lasers with GRBL 1.1 and was checked on one machine

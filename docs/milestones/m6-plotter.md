@@ -110,7 +110,7 @@ Tick a package when its check passes.
 
 ### P8: The documentation and the release
 
-- [ ] The guide and the README about the plotter, `CHANGELOG.md`, the architecture (the kind of a
+- [x] The guide and the README about the plotter, `CHANGELOG.md`, the architecture (the kind of a
       machine, the protocol 4, the stale sentence about relative moves), the version 0.2.0.
 - Verified by: the tests of the links and of the versions.
 
@@ -150,6 +150,9 @@ P1, P2, P3, P4, P5, P6, P7, P8, P9. Only P9 waits for the maintainer.
 - P3: when the profile inverts an axis, a laser cuts on the other side of its origin. A plotter cannot,
   so its job is moved until nothing lies below the origin, and the drawing is mirrored within the job.
   The place of the drawing relative to the origin is lost on that axis.
+- P8: the stale sentence of the architecture about relative moves of the laser was put right. The example
+  configuration of milestone 2 (`docs/acceptance/rezik.example.toml`) is still of the old form with one
+  `[machine]`, which is read as one laser.
 - P7: panels put the cuts in another order and divide no path: a path belongs to the panel in which it
   begins along the feed, a hole goes with the shape around it, and a path that is longer than a panel
   is done whole. The length of a panel is a setting of the machine (`panel`, 0 is off). The fill of a

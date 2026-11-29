@@ -1,8 +1,8 @@
 # Rezik: the guide
 
-From a new installation to the first cut and the first engraving, on a diode laser with GRBL 1.1.
-The names of buttons are the English ones; the application also speaks Slovak (the buttons EN and SK
-at the top right).
+From a new installation to the first cut and the first engraving, on a diode laser with GRBL 1.1,
+and to the first sticker on [a cutting plotter with HPGL](#a-plotter). The names of buttons are the
+English ones; the application also speaks Slovak (the buttons EN and SK at the top right).
 
 ## Safety
 
@@ -17,6 +17,9 @@ at the top right).
 - An engraving runs the head past both sides of the image (the overscan, 2.5 mm unless you change
   it) with the laser dark. The table must be free there too.
 - Start with a low power and raise it on scrap.
+- **A plotter** moves its head and its material as soon as a job starts, and it cannot be stopped at
+  once from the application (see [A plotter](#a-plotter)). Keep hands, hair and sleeves away from
+  the head and the rollers, and know where its power switch is.
 
 ## The rights on the port
 
@@ -98,6 +101,74 @@ Inner shapes are cut before the ones around them, so that a part is cut while th
   lines at the gap and the angle that you choose, and holes stay empty. A gap of 0.2 mm gives an
   even fill with most diodes.
 
+## A plotter
+
+A cutting plotter with HPGL over a serial line is a machine of another kind. It never answers, so
+Rezik cannot know what it does: **the origin is set and the head is moved on the panel of the
+plotter**, and so are the speed and the force of the knife.
+
+### Setting it up
+
+1. Open **Settings** and press **Add: Plotter (HPGL)**. The new machine is the one that is worked
+   with; the list at the top of the panel **Machine** changes between the machines while none is
+   connected.
+2. Choose the port and the speed of the line (9600 is the usual one).
+3. **Speed of the head**: type the speed that is set on the panel of the plotter, in mm/s (1 inch
+   per second is 25.4 mm/s). The plotter has no way to say that it is busy, so the job is sent at
+   this pace. **If the number here is higher than the speed on the panel, the cut is ruined.** A
+   lower number only makes the job slower.
+4. Connect, load a piece of material, and run **Calibrate**: it works as for the laser, with the
+   origin set on the panel. A plotter starts every job in its corner, so only the way the letter F
+   lies counts.
+
+### Cutting and drawing
+
+A layer has settings for the plotter beside those for the laser, and is switched on for each on its
+own. With a plotter chosen, the panel **Layers** shows the tool in place of the power:
+
+- **Knife**: cuts along the curves, inner shapes first.
+- **Pen**: draws the curves, and fills the closed shapes with lines if you tick it.
+
+Set the origin on the panel of the plotter, press **Prepare job**, **Outline** (the head runs around
+the job with the tool up) and **Start**. **Stop and Pause only end the sending**: the plotter still
+carries out the moves that it has already got, a few at most. For an emergency use the switch of the
+plotter.
+
+### The blade
+
+The tip of a drag knife is a little behind the axis of its holder, usually 0.25 to 0.5 mm, so a
+knife that is led along the drawing cuts corners round. In **Settings**:
+
+- **Offset of the knife**: with the right offset the corners are sharp. Cut a square of 10 mm on
+  scrap: if its corners are round, raise the offset; if they have little hooks, lower it. 0 cuts
+  with no compensation.
+- **Overcut**: a closed shape is cut this far past its start, so that it comes out of the foil.
+  0.5 mm is a usual value.
+
+### A weeding frame
+
+In the panel **Job**, **Weeding frame** cuts a rectangle around the shapes, after them, at the margin
+that you choose. **Dividing lines** adds straight cuts across the frame wherever one crosses no
+shape, so that the waste comes off in pieces.
+
+### Long jobs from a roll
+
+Over a long job the rollers let the material slip a little every time it is fed far back and forth.
+
+- **Length of a panel** in Settings does a long job panel by panel: everything that begins in the
+  first stretch of the material, then the next stretch. 300 to 500 mm is a start. 0 does the job as
+  a whole.
+- **Test the feed** in the calibration guide, with a pen: the plotter draws a mark, feeds the
+  material by the length and back three times, and draws a mark after each run. The marks at the
+  start should lie in one line; how far the last one is off is the slip after three runs. If the
+  test runs the head across instead of feeding the material, tick **The material is fed along the y
+  axis of the machine** in Settings.
+
+### What Rezik cannot notice
+
+A plotter that is switched off, or whose cable is pulled out behind the USB adapter, looks the same
+as one that works: the job is sent to its end. Only a USB adapter that is pulled out is noticed.
+
 ## When something goes wrong
 
 | What you see | What to do |
@@ -107,6 +178,8 @@ Inner shapes are cut before the ones around them, so that a part is cut while th
 | "You have no right to use this port" | See [The rights on the port](#the-rights-on-the-port). |
 | "Another program uses this port" | Close the other sender (LaserGRBL, LightBurn, a serial monitor). |
 | "The line to the machine broke" | The cable was pulled out or the machine was switched off. Connect again and set the origin again. |
+| The plotter cuts garbage or stops in the middle | The speed in Settings is higher than the speed on the panel of the plotter: see [A plotter](#a-plotter). |
+| The plotter does nothing | It says nothing either. Check that it is switched on and online, the port and the speed of the line (9600). |
 | An alarm with a number | The panel explains it. Press **Unlock**; after an alarm the machine may have lost its position, so set the origin again. |
 | The drawing is cut mirrored, upside down or at a wrong size | Run the calibration guide. |
 

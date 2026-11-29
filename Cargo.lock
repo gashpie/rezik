@@ -137,7 +137,7 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
 name = "cam"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "doc",
  "geom",
@@ -276,7 +276,7 @@ dependencies = [
 
 [[package]]
 name = "doc"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "geom",
  "image",
@@ -381,7 +381,7 @@ dependencies = [
 
 [[package]]
 name = "geom"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kurbo",
  "usvg",
@@ -587,7 +587,7 @@ dependencies = [
 
 [[package]]
 name = "machine"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cam",
  "doc",
@@ -720,7 +720,7 @@ dependencies = [
 
 [[package]]
 name = "post"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cam",
  "doc",
@@ -921,7 +921,7 @@ dependencies = [
 
 [[package]]
 name = "server"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "axum",
  "cam",
@@ -1062,7 +1062,7 @@ dependencies = [
 
 [[package]]
 name = "testkit"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "thiserror"
@@ -1186,7 +1186,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "toolpath"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "postcard",
  "serde",

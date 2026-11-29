@@ -1,0 +1,209 @@
+# Milestone 6 acceptance: the plotter
+
+Done by the maintainer on the real plotter (SeikiTech SK-870T) and, shortly, on the laser. Nothing in
+this list was ever tried on a real plotter: the application was built against a plotter made of
+software, from what the configuration and the log of Plotcut say about the machine
+(`docs/machines/plotter.md`). Fill in every `___`. The milestone is done when every part passes or its
+record is turned into a task, and Rezik 0.2.0 is released.
+
+| | |
+| --- | --- |
+| Date | ___ |
+| Packages (the run of `release.yml`) | ___ |
+| Material, pen and knife used | ___ |
+
+## 1. Rules of safety
+
+Those of [the guide](../guide.md#safety). For this check also:
+
+- **Start with a pen on paper**, not with the knife: a pen shows what the plotter does and ruins nothing.
+- **Stop in the application does not stop the plotter at once.** Keep a hand near its switch during
+  the first jobs.
+- The first job shows whether the pace is right. If the plotter draws garbage, switch it off.
+
+## 2. The package and the old configuration
+
+**Do** On the computer at the machines start `Rezik_0.2.0_amd64.AppImage` (or the archive). The
+configuration of 0.1.0 is there from the last check (`~/.config/org.rezik.app/rezik.toml`).
+**Expect** The window opens. **About** says "Rezik 0.2.0". The list at the top of the panel
+**Machine** has one machine, "Laser", with the settings of before (Invert y ticked).
+
+| Record | |
+| --- | --- |
+| What About says | ___ |
+| The machines in the list, and the settings of the laser | ___ |
+
+## 3. The laser, as before
+
+**Do** Connect the laser, Unlock, set the origin, open a project that was saved with 0.1.0 (or import
+`samples/rectangle-100x50.svg`), Prepare job, Outline, Start at a low power on scrap.
+**Expect** Everything as in milestone 5: the outline, the cut the right way up, 100 × 50 mm. Saving
+the project and opening it again works. Disconnect.
+
+| Record | |
+| --- | --- |
+| The laser cuts as before | ___ |
+| A project of 0.1.0 opens, and saves | ___ |
+
+## 4. The plotter is set up
+
+**Do** Settings, **Add: Plotter (HPGL)**. Choose its port, the speed of the line 9600, and type the
+speed of the head that the panel of the plotter shows, in mm/s (4 inches per second is 101.6; type
+100). Save. The list of machines now has two, and the plotter is chosen.
+**Expect** `rezik.toml` has two `[[machines]]`.
+
+**Do** Switch the plotter on, load paper, put a pen in. Press **Connect**.
+**Expect** The state is Idle at once. **The plotter does not move and nothing is sent.** The panel
+shows no arrows, no origin and no Unlock, and says to use the panel of the plotter.
+
+| Record | |
+| --- | --- |
+| The speed on the panel of the plotter, and what was typed | ___ |
+| The name of the port in the list | ___ |
+| Does anything move at Connect? | ___ |
+
+## 5. The first job, with a pen
+
+**Do** Import `samples/rectangle-100x50.svg`. In **Layers** the layer shows a tool: choose **Pen**,
+switch the layer on. Set the origin on the panel of the plotter with 120 mm of paper free in both
+directions. **Prepare job**, then **Outline**.
+**Expect** The head runs around a rectangle with the pen up and comes back.
+
+**Do** **Start**, confirm.
+**Expect** One rectangle, drawn once, with closed corners, and the pen is up at the end. The plotter
+moves evenly, with no stops in the middle of a line and no garbage. Before the calibration it may lie
+turned by a quarter and be a little too small.
+
+| Record | |
+| --- | --- |
+| The outline: the pen stays up, and where it goes | ___ |
+| The drawing: one clean rectangle? Its size, long and short side, in mm | ___ |
+| How it lies compared with the screen | ___ |
+| Is the pen up after the job? Where does the head stand? | ___ |
+
+## 6. The calibration guide
+
+**Do** **Calibrate**: the steps for a plotter (no power to choose). Draw the pattern, choose the
+picture by how the letter F lies, type the two measures, save. Draw it once more on fresh paper.
+**Expect** The second pattern lies as on the screen and measures 100 × 50 mm. Settings shows **Swap x
+and y** ticked and both scales near **0.9786**, the values that Plotcut had.
+
+| Record | |
+| --- | --- |
+| Which picture matched (count from the top left) | ___ |
+| The measures of the first pattern | ___ |
+| The second pattern: how it lies, its measures | ___ |
+| What Settings shows after the calibration (swap, invert, the two scales) | ___ |
+| Was the sentence about the letter F and the dot clear? | ___ |
+
+## 7. The knife and its offset
+
+**Do** Put the knife in and load foil. Draw a square of 10 mm in the editor, choose **Knife** for its
+layer. Cut it with the offset 0 (as it is). Then set **Offset of the knife** to 0.25 mm and
+**Overcut** to 0.5 mm in Settings, prepare the job again and cut the square beside the first.
+**Expect** With 0 the corners are a little round and the square may not be closed. With the offset
+the corners are sharp and the square comes out of the foil. If the corners have hooks, the offset is
+too large; try 0.15 to 0.4 until they are sharp.
+
+| Record | |
+| --- | --- |
+| The corners with the offset 0 | ___ |
+| The offset that gives sharp corners | ___ |
+| Does the square come out whole with the overcut? | ___ |
+| A small circle and a letter: are they clean? | ___ |
+
+## 8. A sticker with a weeding frame
+
+**Do** Import a drawing with several shapes that stand apart (some text made into curves, or three
+squares). **Weeding frame** on, margin 5 mm, **Dividing lines** on. Prepare job, Start.
+**Expect** The shapes are cut first (inner ones before outer ones), then a rectangle 5 mm around all
+of them, then straight cuts through the gaps between the shapes. No dividing line cuts through a
+shape. The waste comes off in pieces.
+
+| Record | |
+| --- | --- |
+| The order: shapes, then the frame, then the lines | ___ |
+| Does any line cut a shape? | ___ |
+| Is the weeding easier with the lines? | ___ |
+
+## 9. Stop and pause
+
+**Do** With a pen, start a job with many lines (a filled shape: Pen, "Fill the shapes with lines
+too"). Press **Pause** in the middle, wait, **Resume**. Then press **Stop**.
+**Expect** After Pause the plotter ends the move or two that it has and stands; Resume goes on where
+it stopped, with no gap and no line twice. After Stop it ends what it has and lifts the pen. The job
+says Stopped.
+
+| Record | |
+| --- | --- |
+| How many moves the plotter still made after Pause, and after Stop | ___ |
+| Does Resume go on cleanly? | ___ |
+| Is the pen up after Stop? | ___ |
+
+## 10. A line that breaks
+
+**Do** Start the same long job and pull the USB adapter out of the computer.
+**Expect** The panel says that the line to the machine broke, the job says Failed, Start is not
+possible. After plugging in and Connect a new job runs.
+
+**Do** Start it again and this time switch the plotter off (or pull the cable at the plotter).
+**Expect** Rezik notices nothing and sends the job to its end. This is known and written in the guide.
+
+| Record | |
+| --- | --- |
+| What the panel says after the adapter was pulled | ___ |
+| What happens when the plotter is switched off | ___ |
+
+## 11. A long job
+
+**Do** With a pen and at least 600 mm of paper from the roll: Calibrate, **Test the feed**, length 500.
+**Expect** The plotter draws a mark, **feeds the paper** by 500 mm and back three times, and draws a
+mark at the start after each run. If instead the head runs across the paper, tick "The material is
+fed along the y axis of the machine" in Settings and run it again.
+
+**Do** Measure how far the last mark at the start is off the first, and the distance from the first
+mark to the mark at the far end.
+
+**Do** Set **Length of a panel** to 300 mm. Cut or draw a job about 1 m long with shapes all over it.
+**Expect** The plotter finishes the first 300 mm before it goes on, and never returns over the whole
+length.
+
+| Record | |
+| --- | --- |
+| Does the test feed the paper, or run the head across? The setting that is right | ___ |
+| The last mark is off the first by (mm) | ___ |
+| The fed length, measured (it should be 500 mm) | ___ |
+| The long job: done panel by panel? Do the ends of the shapes meet? | ___ |
+
+## 12. The pace (on scrap, with a pen)
+
+The memory of the plotter is not known. This part finds how much room there is.
+
+**Do** Type a speed of the head in Settings that is twice the one on the panel. Draw the filled shape.
+**Expect** Not known. Either the plotter keeps up for a while and then draws garbage, or it copes.
+Set the right speed again afterwards.
+
+| Record | |
+| --- | --- |
+| What the plotter does at twice the speed | ___ |
+| At the right speed: does a job of several minutes run clean to its end? | ___ |
+
+## 13. The guide, read as a stranger
+
+**Do** Read the part "A plotter" of `docs/guide.md` and do what it says where you have not.
+
+| Record | |
+| --- | --- |
+| What is wrong, missing or hard to follow | ___ |
+
+## 14. The release
+
+- [ ] "not released yet" in `CHANGELOG.md` replaced by the date
+- [ ] The tag `v0.2.0` pushed; the workflow makes the draft release
+- [ ] The packages of the draft compared with `SHA256SUMS.txt`
+- [ ] The draft published
+
+## 15. Finish
+
+- Findings to fix before the release, and the ones for the next milestone: ___
+- Signed (date, name): ___
