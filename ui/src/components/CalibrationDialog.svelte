@@ -12,6 +12,12 @@
   let power = $state("10");
   let feed = $state("600");
   let chosen = $state<number | null>(null);
+  // The long side of the pattern that is cut next, and of the one that was cut last.
+  let size = $state("100");
+  let drawn = $state(100);
+  const sizeValid = $derived(number(size) >= 50 && number(size) <= 2000);
+  // The pattern and 10 mm around it.
+  const room = $derived(sizeValid ? number(size) + 10 : null);
   let long = $state("");
   let short = $state("");
   let problem = $state<string | null>(null);
@@ -23,7 +29,7 @@
   const plotter = $derived($snapshot.settings.kind === "hpgl-plotter");
   // Follows the state of the machine: the text says what a cut still waits for.
   const needs = $derived(($snapshot, calibrationNeeds()));
-  const cutValid = $derived(plotter || (number(power) > 0 && number(power) <= 100 && number(feed) > 0 && Number.isFinite(number(feed))));
+  const cutValid = $derived(sizeValid && (plotter || (number(power) > 0 && number(power) <= 100 && number(feed) > 0 && Number.isFinite(number(feed)))));
   const measured = $derived(number(long) > 0 && number(short) > 0);
 
   // This cut was seen as loaded or running, so its end is not the end of an earlier job.
@@ -52,16 +58,17 @@
     dialog.showModal();
     try {
       pattern ??= await calibrationPattern();
-      long = String(pattern.long);
-      short = String(pattern.short);
     } catch (failure) {
       problem = failure instanceof Error ? failure.message : String(failure);
     }
   }
 
   async function cut() {
+    drawn = number(size);
+    long = String(drawn);
+    short = String(drawn / 2);
     // For a plotter the power only says that the tool is down.
-    problem = plotter ? await cutCalibrationPattern(100, 600) : await cutCalibrationPattern(number(power), number(feed));
+    problem = plotter ? await cutCalibrationPattern(100, 600, drawn) : await cutCalibrationPattern(number(power), number(feed), drawn);
     step = problem === null ? "cutting" : "prepare";
   }
 
@@ -73,7 +80,7 @@
 
   async function apply() {
     if (pattern === null || chosen === null) return;
-    problem = await applyCalibration(pattern.pictures[chosen].seen, number(long), number(short));
+    problem = await applyCalibration(pattern.pictures[chosen].seen, number(long), number(short), drawn);
     if (problem === null) step = "done";
   }
 
@@ -88,17 +95,25 @@
   <h2>{$t("Calibration of the machine")}</h2>
 
   {#if step === "prepare" || step === "confirm"}
-    <p>{$t("The machine cuts a test pattern: a rectangle of 100 × 50 mm with a letter F. From how it lies on the table and what it measures, the directions of the axes and the scale are set.")}</p>
+    <p>{$t("The machine cuts a test pattern: a rectangle with a letter F, twice as long as it is high. From how it lies on the table and what it measures, the directions of the axes and the scale are set.")} {$t("A larger pattern gives a finer scale: an error of the ruler counts less on a longer side.")}</p>
+    <label>{$t("Long side of the pattern mm")}
+      <input data-test="calibration-size" bind:value={size} inputmode="decimal" />
+    </label>
+    {#if room === null}
+      <p class="warn" data-test="calibration-size-bad">{$t("The long side of the pattern must be from 50 to 2000 mm.")}</p>
+    {:else}
+      <p data-test="calibration-room">{$t("Free room needed from the origin, mm")}: <strong>{room}</strong></p>
+    {/if}
     {#if plotter}
       <ol data-test="calibration-plotter">
-        <li>{$t("Load a piece of material at least 120 mm wide and long, and put a pen or the knife in the holder.")}</li>
-        <li><strong>{$t("Set the origin on the panel of the plotter, with 110 mm of free material in both directions from it.")}</strong></li>
+        <li>{$t("Load a piece of material larger than the pattern, and put a pen or the knife in the holder.")}</li>
+        <li><strong>{$t("Set the origin on the panel of the plotter, with that much free material in both directions from it.")}</strong></li>
         <li>{$t("Set the speed on the panel to the one in the settings of the machine.")}</li>
       </ol>
     {:else}
       <ol>
         <li>{$t("Put on eye protection and fix a piece of scrap on the table.")}</li>
-        <li><strong>{$t("Move the head to a place with at least 110 mm of free table in every direction: it is not known yet which way the machine will go.")}</strong></li>
+        <li><strong>{$t("Move the head to a place with that much free table in every direction: it is not known yet which way the machine will go.")}</strong></li>
         <li>{$t("Set the origin there, in the panel of the machine.")}</li>
         <li>{$t("Choose a low power that only marks the scrap.")}</li>
       </ol>
@@ -164,10 +179,10 @@
       {/each}
     </div>
     <p>{$t("Measure the rectangle on the table, in mm.")}</p>
-    <label>{$t("The long side (drawn 100 mm)")}
+    <label>{$t("The long side")} ({$t("drawn")} {drawn} mm)
       <input data-test="calibration-long" bind:value={long} inputmode="decimal" />
     </label>
-    <label>{$t("The short side (drawn 50 mm)")}
+    <label>{$t("The short side")} ({$t("drawn")} {drawn / 2} mm)
       <input data-test="calibration-short" bind:value={short} inputmode="decimal" />
     </label>
     <p class="buttons">
@@ -175,7 +190,7 @@
       <button onclick={() => dialog.close()}>{$t("Cancel")}</button>
     </p>
   {:else if step === "done"}
-    <p data-test="calibration-done">{$t("The calibration is saved. Cut the pattern once more to check it: now it should lie as on the screen (the first picture) and measure 100 × 50 mm.")}</p>
+    <p data-test="calibration-done">{$t("The calibration is saved. Cut the pattern once more to check it: now it should lie as on the screen (the first picture) and measure")} {drawn} × {drawn / 2} mm.</p>
     <p class="buttons">
       <button data-test="calibration-again" onclick={again}>{$t("Cut it once more")}</button>
       <button data-test="calibration-finish" onclick={() => dialog.close()}>{$t("Close")}</button>

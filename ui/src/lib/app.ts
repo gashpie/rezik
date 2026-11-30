@@ -326,14 +326,14 @@ export function calibrationNeeds(): string | null {
 }
 
 /**
- * Cuts the test pattern of the calibration guide. It takes the place of the job of the drawing,
- * which must be prepared again. The answer is what went wrong, or null.
+ * Cuts the test pattern of the calibration guide, with its long side `long` mm. It takes the place
+ * of the job of the drawing, which must be prepared again. The answer is what went wrong, or null.
  */
-export async function cutCalibrationPattern(power_percent: number, feed: number): Promise<string | null> {
+export async function cutCalibrationPattern(power_percent: number, feed: number, long: number): Promise<string | null> {
   const needs = calibrationNeeds();
   if (needs !== null) return needs;
   try {
-    const bytes = await callBytes("calibration.toolpath", { power_percent, feed });
+    const bytes = await callBytes("calibration.toolpath", { power_percent, feed, long });
     sentRevision.set(null);
     await server!.upload(bytes);
     // The answer to the upload comes before the state: wait until the state shows this job, so that
@@ -368,12 +368,15 @@ export async function runFeedTest(length: number): Promise<string | null> {
   }
 }
 
-/** Computes the settings from what the user saw and measured, and saves them. The answer is what went wrong, or null. */
-export async function applyCalibration(seen: Seen, long: number, short: number): Promise<string | null> {
+/**
+ * Computes the settings from what the user saw and measured on a pattern whose long side was cut
+ * as `drawn` mm, and saves them. The answer is what went wrong, or null.
+ */
+export async function applyCalibration(seen: Seen, long: number, short: number, drawn: number): Promise<string | null> {
   const settings = get(snapshot).settings;
   if (server === null || !get(buttons).canSetSettings) return "A job is running.";
   try {
-    const profile = await call<Profile>("calibration.solve", { profile: profileOf(settings), seen, long, short });
+    const profile = await call<Profile>("calibration.solve", { profile: profileOf(settings), seen, long, short, drawn });
     saveSettings({ ...settings, ...profile });
     return null;
   } catch (failure) {

@@ -13,15 +13,18 @@ use std::fmt;
 /// of lying is told apart.
 pub const PATTERN_PATH: &str = "M 0 0 H 100 V 50 H 0 Z M 10 30 V 10 H 25 M 10 19 H 21";
 
-/// The pattern as a drawing, on the layer [`PATTERN_LAYER`].
-pub fn pattern_svg() -> String {
+/// The pattern as a drawing, on the layer [`PATTERN_LAYER`], with its long side `long` mm and
+/// its short side half of that: the same pattern, made larger or smaller as a whole. A larger
+/// pattern shows a small error of the scale that a ruler cannot see on 100 mm.
+pub fn pattern_svg(long: f64) -> String {
+    let short = long * SHORT / LONG;
     format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{LONG}mm" height="{SHORT}mm" viewBox="0 0 {LONG} {SHORT}"><g id="{PATTERN_LAYER}"><path d="{PATTERN_PATH}" fill="none" stroke="black"/></g></svg>"#
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{long}mm" height="{short}mm" viewBox="0 0 {LONG} {SHORT}"><g id="{PATTERN_LAYER}"><path d="{PATTERN_PATH}" fill="none" stroke="black"/></g></svg>"#
     )
 }
 /// The layer of the pattern in [`pattern_svg`].
 pub const PATTERN_LAYER: &str = "pattern";
-/// The sides of the rectangle of the pattern, in mm. They differ, so that the user can tell
+/// The sides of the rectangle of the pattern as [`PATTERN_PATH`] has it, in mm. They differ, so that the user can tell
 /// which side is which whichever way the pattern lies.
 pub const LONG: f64 = 100.0;
 pub const SHORT: f64 = 50.0;
@@ -104,7 +107,8 @@ pub fn pictures() -> Vec<(Seen, [i8; 4])> {
 }
 
 /// The profile that makes the table show the screen, from a pattern that was cut with `current`,
-/// lies as `seen`, and whose rectangle measures `long` by `short` mm.
+/// lies as `seen`, and whose rectangle measures `long` by `short` mm. The measures are those of a
+/// pattern of [`LONG`] by [`SHORT`]; for one of another size, scale them first.
 pub fn calibrate(current: &Profile, seen: Seen, long: f64, short: f64) -> Result<Profile, Error> {
     let factor = |side: &'static str, drawn: f64, measured: f64| {
         let factor = drawn / measured;

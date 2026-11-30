@@ -17,6 +17,8 @@ SK-870T).
 - A weeding frame around a job of the knife, with dividing lines between the shapes
 - Long jobs from a roll are cut in panels, and a test shows how well the plotter feeds its material
 - The calibration guide works on the plotter
+- The size of the test pattern of the calibration can be typed (50 to 2000 mm): a larger pattern
+  gives a finer scale
 - Projects are saved in a new version of the format; those of 0.1.0 still open, and 0.1.0 does not
   open the new ones
 

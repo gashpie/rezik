@@ -192,3 +192,6 @@ P1, P2, P3, P4, P5, P6, P7, P8, P9. Only P9 waits for the maintainer.
   toolpath (0): the speed is set on the panel.
 - P3: a plotter whose cable (not the USB adapter) is pulled out is not noticed: nothing answers
   anyway. The job is sent to its end.
+- After P8, asked by the maintainer before the check: the long side of the test pattern of the
+  calibration is typed (50 to 2000 mm, 100 to start with), for the laser too. On 100 mm a ruler that
+  reads to 0.5 mm gives the scale to half a percent, which is too rough.

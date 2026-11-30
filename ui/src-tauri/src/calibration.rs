@@ -22,13 +22,42 @@ struct Solve {
     seen: Seen,
     long: f64,
     short: f64,
+    /// The long side of the pattern that was cut, in mm.
+    #[serde(default = "default_long")]
+    drawn: f64,
+}
+
+fn default_long() -> f64 {
+    LONG
+}
+
+/// The long side of a pattern that can be cut, in mm.
+const SIZES: std::ops::RangeInclusive<f64> = 50.0..=2000.0;
+
+fn check_size(long: f64) -> Result<(), String> {
+    if SIZES.contains(&long) {
+        Ok(())
+    } else {
+        Err(format!(
+            "the long side of the pattern must be from 50 to 2000 mm, it is {long}"
+        ))
+    }
 }
 
 /// The profile with which the table shows the screen.
 pub fn solve(args: Value) -> Result<Value, String> {
     let args: Solve = serde_json::from_value(args).map_err(|e| format!("bad arguments: {e}"))?;
-    let profile = calibrate::calibrate(&args.profile, args.seen, args.long, args.short)
-        .map_err(|e| e.to_string())?;
+    check_size(args.drawn)?;
+    // A scale is a ratio, so the measures of a larger pattern are those of the pattern of 100 mm
+    // made smaller by the same factor.
+    let to_usual = LONG / args.drawn;
+    let profile = calibrate::calibrate(
+        &args.profile,
+        args.seen,
+        args.long * to_usual,
+        args.short * to_usual,
+    )
+    .map_err(|e| e.to_string())?;
     Ok(json!(profile))
 }
 
@@ -37,6 +66,9 @@ pub fn solve(args: Value) -> Result<Value, String> {
 struct Cut {
     power_percent: f64,
     feed: f64,
+    /// The long side of the pattern, in mm; the short one is half of it.
+    #[serde(default = "default_long")]
+    long: f64,
 }
 
 /// The pattern as the bytes of a toolpath, cut once with this power and speed.
@@ -44,7 +76,9 @@ pub fn toolpath(args: Value) -> Result<Vec<u8>, String> {
     let Cut {
         power_percent,
         feed,
+        long,
     } = serde_json::from_value(args).map_err(|e| format!("bad arguments: {e}"))?;
+    check_size(long)?;
     if !(power_percent > 0.0 && power_percent <= 100.0) {
         return Err(format!(
             "the power must be more than 0 and at most 100 %, it is {power_percent}"
@@ -53,7 +87,7 @@ pub fn toolpath(args: Value) -> Result<Vec<u8>, String> {
     if !(feed.is_finite() && feed > 0.0) {
         return Err(format!("the speed must be more than 0, it is {feed}"));
     }
-    let paths = geom::svg::import(&calibrate::pattern_svg()).map_err(|e| e.to_string())?;
+    let paths = geom::svg::import(&calibrate::pattern_svg(long)).map_err(|e| e.to_string())?;
     let operation = cam::Operation {
         layer: PATTERN_LAYER.to_string(),
         kind: cam::Kind::Cut {
@@ -134,6 +168,33 @@ mod tests {
         // step 26, which is S102 of S1000.
         assert!(lines.iter().any(|line| line.contains("S102")), "{lines:?}");
         assert!(lines.iter().any(|line| line.contains("F600")), "{lines:?}");
+    }
+
+    #[test]
+    fn a_larger_pattern_is_the_same_pattern_and_its_measures_give_the_same_scale() {
+        let bytes = toolpath(json!({ "power_percent": 10, "feed": 600, "long": 400 })).unwrap();
+        let lines = post::gcode(
+            &toolpath::from_bytes(&bytes).unwrap(),
+            &post::Profile::default(),
+        )
+        .unwrap();
+        // The rectangle is 400 by 200 mm, and the letter F in it is four times as large too.
+        for line in ["G1 X400", "G1 Y200", "G0 X100 Y40", "G1 Y120"] {
+            assert!(lines.iter().any(|l| l == line), "{line}: {lines:?}");
+        }
+
+        let seen = json!({ "swapped": false, "mirrored_x": false, "mirrored_y": false });
+        let large = solve(
+            json!({ "profile": {}, "seen": seen, "long": 396.0, "short": 201.0, "drawn": 400.0 }),
+        );
+        let usual = solve(json!({ "profile": {}, "seen": seen, "long": 99.0, "short": 50.25 }));
+        assert_eq!(large, usual);
+        assert_eq!(large.unwrap()["scale_x"], 1.0101);
+
+        for long in [49.0, 2001.0, -100.0] {
+            assert!(toolpath(json!({ "power_percent": 10, "feed": 600, "long": long })).is_err());
+            assert!(solve(json!({ "profile": {}, "seen": seen, "long": 99.0, "short": 50.0, "drawn": long })).is_err());
+        }
     }
 
     #[test]

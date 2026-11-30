@@ -83,16 +83,23 @@ turned by a quarter and be a little too small.
 
 ## 6. The calibration guide
 
-**Do** **Calibrate**: the steps for a plotter (no power to choose). Draw the pattern, choose the
-picture by how the letter F lies, type the two measures, save. Draw it once more on fresh paper.
-**Expect** The second pattern lies as on the screen and measures 100 × 50 mm. Settings shows **Swap x
-and y** ticked and both scales near **0.9786**, the values that Plotcut had.
+**Do** **Calibrate**: the steps for a plotter (no power to choose). Leave the long side of the
+pattern at 100 mm, draw the pattern, choose the picture by how the letter F lies, type the two
+measures, save.
+**Expect** The directions are right now; the scale is only rough, because the pattern is small.
+
+**Do** Calibrate again with the long side of the pattern **400 mm** (or the largest that the paper
+holds; the guide says the room that it needs). Type the two measures, save, and draw it once more on
+fresh paper.
+**Expect** The last pattern lies as on the screen and measures what was drawn, 400 × 200 mm.
+Settings shows **Swap x and y** ticked and both scales near **0.9786**, the values that Plotcut had.
 
 | Record | |
 | --- | --- |
 | Which picture matched (count from the top left) | ___ |
-| The measures of the first pattern | ___ |
-| The second pattern: how it lies, its measures | ___ |
+| The measures of the first pattern (100 × 50) | ___ |
+| The size of the large pattern, and its measures | ___ |
+| The last pattern: how it lies, its measures | ___ |
 | What Settings shows after the calibration (swap, invert, the two scales) | ___ |
 | Was the sentence about the letter F and the dot clear? | ___ |
 

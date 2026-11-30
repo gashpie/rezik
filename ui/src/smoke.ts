@@ -84,9 +84,21 @@ async function settingShown(what: string, name: string, wanted: (field: HTMLInpu
 }
 
 /** One run of the calibration guide on the fake machine: the pattern is cut, and the answer is that it lies upside down. */
-async function calibrateUpsideDown(): Promise<void> {
+async function calibrateUpsideDown(size: number | null = null): Promise<void> {
   const step = () => find("calibration")?.getAttribute("data-step");
   (await until("the Calibrate button", button("open-calibration"))).click();
+  if (size !== null) {
+    // A pattern of another size: the room that it needs is said, and a size that cannot be is refused.
+    const field = await until("the size of the pattern", () => find<HTMLInputElement>("calibration-size"));
+    const type = (value: string) => {
+      field.value = value;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    type("10");
+    await until("a pattern of 10 mm refused", () => find("calibration-size-bad") !== null && find<HTMLButtonElement>("calibration-cut")!.disabled);
+    type(String(size));
+    await until("the room for the pattern", () => find("calibration-room")?.textContent?.includes(String(size + 10)));
+  }
   (await until("the button that cuts the pattern", button("calibration-cut"))).click();
   (await until("the confirmation of the pattern", button("calibration-confirm"))).click();
   await until("the pattern cut and the pictures", () => step() === "look" && find("calibration-picture-7") !== null, 30_000);
@@ -94,6 +106,7 @@ async function calibrateUpsideDown(): Promise<void> {
   if (!find<HTMLButtonElement>("calibration-apply")!.disabled) throw new Error("smoke test: a calibration can be saved without a picture");
   // The third picture is the pattern mirrored top to bottom.
   find<HTMLButtonElement>("calibration-picture-2")!.click();
+  if (size !== null && find<HTMLInputElement>("calibration-long")!.value !== String(size)) throw new Error("smoke test: the measures do not start at the size that was cut");
   (await until("the button that saves the calibration", button("calibration-apply"))).click();
   await until("the calibration saved", () => {
     const problem = find("calibration-problem")?.textContent?.trim();
@@ -424,7 +437,7 @@ async function plotter(revision: () => number): Promise<void> {
   await until("the steps for a plotter", () => find("calibration-plotter"));
   if (find("calibration-power") !== null) throw new Error("smoke test: the calibration of a plotter asks for the power of a laser");
   find<HTMLButtonElement>("calibration-close")!.click();
-  await calibrateUpsideDown();
+  await calibrateUpsideDown(200);
   await settingShown("y inverted by the calibration of the plotter", "invert-y", (field) => field.checked);
 
   // The test of the feed runs as a job of its own and then says what to look at.

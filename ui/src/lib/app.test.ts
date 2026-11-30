@@ -676,9 +676,9 @@ describe("the calibration guide", () => {
     expect(get(app.prepared)).toBe(true);
     server.sent = [];
 
-    expect(await app.cutCalibrationPattern(10, 600)).toBeNull();
+    expect(await app.cutCalibrationPattern(10, 600, 400)).toBeNull();
 
-    expect(core.calls.at(-1)).toEqual({ command: "calibration.toolpath", args: { power_percent: 10, feed: 600 }, binary: true });
+    expect(core.calls.at(-1)).toEqual({ command: "calibration.toolpath", args: { power_percent: 10, feed: 600, long: 400 }, binary: true });
     expect(server.uploads.at(-1)).toEqual(new Uint8Array([5, 5]));
     expect(server.sent).toEqual([{ type: "Start" }]);
     expect(get(app.prepared)).toBe(false);
@@ -688,7 +688,7 @@ describe("the calibration guide", () => {
     server.emit({ ...ready, origin_set: false });
     expect(app.calibrationNeeds()).toBe("Set the origin to start.");
 
-    expect(await app.cutCalibrationPattern(10, 600)).toBe("Set the origin to start.");
+    expect(await app.cutCalibrationPattern(10, 600, 100)).toBe("Set the origin to start.");
 
     expect(server.uploads).toEqual([]);
     expect(server.sent).toEqual([]);
@@ -696,16 +696,16 @@ describe("the calibration guide", () => {
 
   it("does not cut on a machine that is not connected or not idle", async () => {
     server.emit(idle);
-    expect(await app.cutCalibrationPattern(10, 600)).toBe("Connect the machine to start.");
+    expect(await app.cutCalibrationPattern(10, 600, 100)).toBe("Connect the machine to start.");
     server.emit({ ...ready, status: { state: "Alarm", position: null, work_position: null } });
-    expect(await app.cutCalibrationPattern(10, 600)).toBe("The machine must be idle to start.");
+    expect(await app.cutCalibrationPattern(10, 600, 100)).toBe("The machine must be idle to start.");
     expect(server.sent).toEqual([]);
   });
 
   it("does not start what the server refused to take", async () => {
     server.emit(ready);
     server.uploadError = "not a toolpath";
-    expect(await app.cutCalibrationPattern(10, 600)).toBe("not a toolpath");
+    expect(await app.cutCalibrationPattern(10, 600, 100)).toBe("not a toolpath");
     expect(server.sent).toEqual([]);
   });
 
@@ -713,11 +713,11 @@ describe("the calibration guide", () => {
     const settings = { ...DEFAULT_SETTINGS, port: "/dev/ttyUSB0", jog_feed: 1500 };
     server.emit({ ...ready, settings });
 
-    expect(await app.applyCalibration(upsideDown, 99, 50)).toBeNull();
+    expect(await app.applyCalibration(upsideDown, 396, 200, 400)).toBeNull();
 
     expect(core.calls.at(-1)).toMatchObject({
       command: "calibration.solve",
-      args: { profile: { swap_xy: false, invert_x: false, invert_y: false, scale_x: 1, scale_y: 1, power_max: 1000 }, seen: upsideDown, long: 99, short: 50 },
+      args: { profile: { swap_xy: false, invert_x: false, invert_y: false, scale_x: 1, scale_y: 1, power_max: 1000 }, seen: upsideDown, long: 396, short: 200, drawn: 400 },
     });
     expect(server.sent).toEqual([{ type: "SetSettings", settings: { ...settings, invert_y: true, scale_x: 1.01 } }]);
   });
@@ -725,7 +725,7 @@ describe("the calibration guide", () => {
   it("saves nothing when the core refuses the measures", async () => {
     server.emit(ready);
     core.fail = "the short side is not a length";
-    expect(await app.applyCalibration(upsideDown, 100, 0)).toBe("the short side is not a length");
+    expect(await app.applyCalibration(upsideDown, 100, 0, 100)).toBe("the short side is not a length");
     expect(server.sent).toEqual([]);
   });
 });

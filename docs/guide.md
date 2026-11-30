@@ -66,14 +66,18 @@ are lost when you save the settings.
 A machine may have its axes the other way round than the drawing, and it may move a little more or
 less than it is told. Press **Calibrate**:
 
-1. Fix scrap on the table and move the head (the arrows in the panel) to a place with **at least
-   110 mm of free table in every direction**: before the calibration nobody knows which way the
-   machine will go.
-2. Press **Set origin**, choose a low power, and cut the test pattern: a rectangle of 100 × 50 mm
-   with a letter F.
+1. Type the **long side of the pattern**. The pattern is a rectangle with a letter F, twice as long
+   as it is high; 100 mm is the size to start with. The guide says how much free room it needs.
+2. Fix scrap on the table and move the head (the arrows in the panel) to a place with **that much
+   free table in every direction**: before the calibration nobody knows which way the machine
+   will go. Press **Set origin**, choose a low power, and cut the test pattern.
 3. Stand where you stand when you work at the machine and choose the picture that shows the pattern
    as it lies on the table. Measure the long and the short side of the rectangle and type them in.
-4. Save, and cut the pattern once more: now it lies as on the screen and measures 100 × 50 mm.
+4. Save, and cut the pattern once more: now it lies as on the screen and measures what was drawn.
+
+A ruler reads to about half a millimetre, which is half a percent of 100 mm. When the directions are
+right, run the guide again with **the largest pattern that fits** (up to 2000 mm): the same error of
+the ruler then counts a few times less, and the scale is that much finer.
 
 ## The first cut
 

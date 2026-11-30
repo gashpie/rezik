@@ -203,7 +203,10 @@ Names are working names.
 - **The calibration guide** (milestone 5) cuts a test pattern with the profile of now, and the user says
   which of eight pictures shows how it lies on the table and what its two sides measure. The new
   profile is `profile · seen⁻¹`, computed by `post::calibrate`, which also gives the UI the pattern and
-  the pictures, so that a picture cannot mean something else to the UI than to the core. The pattern is
+  the pictures, so that a picture cannot mean something else to the UI than to the core. The user
+  chooses the long side of the pattern (50 to 2000 mm, the short one is half): the pattern is made
+  larger as a whole, and its measures are scaled back to those of 100 × 50 mm before the computation,
+  because a scale is a ratio. The pattern is
   a job of its own that takes the place of the job of the drawing. A scale belongs to an axis of the
   machine, so with swapped axes the long side corrects the scale of y.
 - **The desktop application embeds the server** (`ui/src-tauri`): it starts it on a free port of
