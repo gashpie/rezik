@@ -114,10 +114,10 @@ too large; try 0.15 to 0.4 until they are sharp.
 
 | Record | |
 | --- | --- |
-| The corners with the offset 0 | ___ |
-| The offset that gives sharp corners | ___ |
-| Does the square come out whole with the overcut? | ___ |
-| A small circle and a letter: are they clean? | ___ |
+| The corners with the offset 0 | The square is closed. As seen on the foil: top left a small hook, top right round, bottom left round, bottom right a small hook |
+| The offset that gives sharp corners | 0.25 (overcut 0.5): top right and bottom left sharp, top left and bottom right round. At 0.35 the same: top right and bottom left sharp with no hook, top left and bottom right still round. The corners differ in diagonal pairs at every offset, and the round pair does not change with the offset. Those are the corners where the axis that moves along the top and bottom edge starts again in the other direction, so the likely cause is play (backlash) in that axis of the plotter, which no offset of the blade can make up for. Offset 0.25 to 0.35 is right for the blade; the round pair is a finding |
+| Does the square come out whole with the overcut? | Yes, whole |
+| A small circle and a letter: are they clean? | Yes, both clean |
 
 ## 8. A sticker with a weeding frame
 
