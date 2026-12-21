@@ -9,8 +9,8 @@ record is turned into a task, and Rezik 0.2.0 is released.
 | | |
 | --- | --- |
 | Date | 2026-12-21 |
-| Packages (the run of `release.yml`) | ___ |
-| Material, pen and knife used | ___ |
+| Packages (the run of `release.yml`) | The AppImage of run 46391512251 (`a42be21`) for part 2; then the application built from the same commits (`rezik-app`), the last of `c90b6cf` for part 14 |
+| Material, pen and knife used | Paper from the roll and a pen; foil and the drag knife of the plotter |
 
 ## 1. Rules of safety
 
@@ -228,12 +228,12 @@ between the lines, lower it.
 
 ## 15. The release
 
-- [ ] "not released yet" in `CHANGELOG.md` replaced by the date
+- [x] "not released yet" in `CHANGELOG.md` replaced by the date
 - [ ] The tag `v0.2.0` pushed; the workflow makes the draft release
 - [ ] The packages of the draft compared with `SHA256SUMS.txt`
 - [ ] The draft published
 
 ## 16. Finish
 
-- Findings to fix before the release, and the ones for the next milestone: fixed before the release, by the maintainer's choice: the pace counted no time for the tool, so Pause and Stop came 4 to 5 s late (part 9), and with that the plotter cut two corners of a square round (part 7). Play of an axis was suspected for the corners; a test of it showed none, and it was taken out at the maintainer's choice. Both checked again in part 14. For the next milestone: ___
-- Signed (date, name): ___
+- Findings to fix before the release, and the ones for the next milestone: fixed before the release, by the maintainer's choice: the pace counted no time for the tool, so Pause and Stop came 4 to 5 s late (part 9), and with that the plotter cut two corners of a square round (part 7). Play of an axis was suspected for the corners; a test of it showed none, and it was taken out at the maintainer's choice. Both checked again in part 14. For the next milestone: none
+- Signed (date, name): 2026-12-21, gashpie

@@ -2,7 +2,7 @@
 
 What changed for the people who use Rezik, newest first.
 
-## 0.2.0, not released yet
+## 0.2.0, 2026-12-21
 
 A cutting plotter with HPGL beside the laser. The plotter was checked on one machine (SeikiTech
 SK-870T).
