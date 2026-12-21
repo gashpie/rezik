@@ -151,11 +151,12 @@ fn the_wait_has_the_time_of_the_tool_when_it_goes_up_or_down() {
         started.elapsed()
     };
 
-    // The moves alone take under 0.1 s.
-    assert!(time(Duration::ZERO) < Duration::from_millis(150));
-    let with = time(Duration::from_millis(10));
-    assert!(with >= Duration::from_millis(400), "{with:?}");
-    assert!(with < Duration::from_millis(700), "{with:?}");
+    // Forty changes of the tool at 25 ms are a second more than the moves alone. Only the
+    // difference is compared: the timer of Windows is coarse, and the moves alone take longer there.
+    let without = time(Duration::ZERO);
+    let more = time(Duration::from_millis(25)).saturating_sub(without);
+    assert!(more >= Duration::from_millis(900), "{more:?}");
+    assert!(more < Duration::from_millis(1600), "{more:?}");
 }
 
 #[test]
