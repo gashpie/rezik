@@ -226,6 +226,8 @@ impl Hub {
                     Kind::HpglPlotter => post::hpgl(&toolpath, profile)
                         .and_then(|lines| Ok((lines, post::hpgl_outline(&toolpath, profile)?)))
                         .map_err(|e| format!("cannot make HPGL of the toolpath: {e}")),
+                    // ponytail: the G-code of the mill comes with its postprocessor (P5 of M7).
+                    Kind::GrblMill => Err("a job of the mill cannot be made yet".to_string()),
                 };
                 let (lines, outline) = made?;
                 let count = lines.len() as u32;
@@ -468,7 +470,7 @@ impl Hub {
                 );
             }
             match (kind, parse_fake(fake)?) {
-                (Kind::GrblLaser, Fake::Grbl(profile, faults)) => {
+                (Kind::GrblLaser | Kind::GrblMill, Fake::Grbl(profile, faults)) => {
                     let (device, _) = FakeGrbl::spawn(profile, faults);
                     grbl::connect(device, grbl::Config::default())
                 }
@@ -493,7 +495,7 @@ impl Hub {
                 format!("cannot open {port}: {e}")
             })?;
             match kind {
-                Kind::GrblLaser => grbl::connect(device, grbl::Config::default()),
+                Kind::GrblLaser | Kind::GrblMill => grbl::connect(device, grbl::Config::default()),
                 Kind::HpglPlotter => hpgl::connect(device, hpgl_config),
             }
         };

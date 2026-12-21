@@ -58,7 +58,7 @@ Tick a package when its check passes.
 
 ### P1: The mill as a machine
 
-- [ ] The kind `grbl-mill`, its settings, protocol 5, the choice of it in the application, a warning
+- [x] The kind `grbl-mill`, its settings, protocol 5, the choice of it in the application, a warning
       against `$H`.
 - Verified by: tests of the server, the snapshot `ui/src/lib/protocol.ts`, the smoke test connects
   `fake:mill`.

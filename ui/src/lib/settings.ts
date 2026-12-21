@@ -22,6 +22,7 @@ export const DEFAULT_MACHINE: { settings: MachineSettings; abilities: Abilities;
 export const KINDS: { kind: Kind; name: string }[] = [
   { kind: "grbl-laser", name: "Laser (GRBL)" },
   { kind: "hpgl-plotter", name: "Plotter (HPGL)" },
+  { kind: "grbl-mill", name: "Mill (GRBL)" },
 ];
 
 export function kindName(kind: Kind): string {

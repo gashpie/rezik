@@ -48,7 +48,7 @@ fn every_message_of_the_server_has_a_fixed_shape() {
     };
     assert_eq!(
         json(&hello),
-        r#"{"type":"Hello","protocol":4,"server":"rezik 0.2.0"}"#
+        r#"{"type":"Hello","protocol":5,"server":"rezik 0.2.0"}"#
     );
 
     let ports = ServerMessage::Ports {

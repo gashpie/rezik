@@ -9,7 +9,7 @@ use crate::config::{Kind, MachineConfig};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-pub const PROTOCOL_VERSION: u32 = 4;
+pub const PROTOCOL_VERSION: u32 = 5;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "type")]
@@ -271,7 +271,7 @@ pub struct Abilities {
 
 impl Abilities {
     pub fn of(kind: Kind) -> Abilities {
-        let grbl = kind == Kind::GrblLaser;
+        let grbl = kind != Kind::HpglPlotter;
         Abilities {
             jog: grbl,
             origin: grbl,

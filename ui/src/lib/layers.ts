@@ -60,6 +60,8 @@ export function invalidPlotFields(plot: Plot): Field[] {
  */
 export function cutIsPossible(state: DocumentState | null, machine: MachineKind = "grbl-laser"): boolean {
   if (state === null) return false;
+  // ponytail: the layers of a mill come with its operations (P4 of M7).
+  if (machine === "grbl-mill") return false;
   if (machine === "hpgl-plotter") {
     const curves = new Set([...state.objects.values()].filter((object) => !object.image).map((object) => object.layer));
     const working = state.layers.filter((layer) => layer.plot.enabled && curves.has(layer.id));

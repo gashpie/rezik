@@ -356,6 +356,38 @@ export async function smoke(): Promise<void> {
   if (find<HTMLButtonElement>("start")?.disabled !== true) throw new Error("smoke test: Start is possible with a lost machine");
 
   await plotter(revision);
+  await mill();
+}
+
+/**
+ * A third machine: a mill is added with homing off, chosen and connected to the fake mill, where it
+ * is offered the origin and the jog as a laser is.
+ */
+async function mill(): Promise<void> {
+  (await until("the Disconnect button", button("disconnect"))).click();
+  await until("the plotter disconnected", () => find("connection")?.getAttribute("data-state") === "Disconnected");
+  (await until("the Settings button", button("open-settings"))).click();
+  await until("the settings window", () => find<HTMLDialogElement>("settings")?.open);
+  (await until("the button that adds a mill", button("add-grbl-mill"))).click();
+  await until("the settings of the mill", () => find("settings-kind")?.getAttribute("data-kind") === "grbl-mill");
+  if (setting("name")?.value !== "Mill") throw new Error(`smoke test: the new machine is called "${setting("name")?.value}"`);
+  if (setting("power-max")?.value !== "10000") throw new Error("smoke test: the mill does not have the speed of its spindle");
+  if (setting("homing")?.checked !== false) throw new Error("smoke test: a mill may home");
+  (await until("Save", button("settings-save"))).click();
+  await until("the settings window closed", () => find<HTMLDialogElement>("settings")?.open === false);
+  await until("the mill chosen in the panel", () => find<HTMLSelectElement>("machine")?.value === "2");
+
+  const port = await until("the fake mill in the list of ports", () => {
+    const select = find<HTMLSelectElement>("port");
+    return select !== null && [...select.options].some((o) => o.value === "fake:mill") ? select : null;
+  });
+  port.value = "fake:mill";
+  port.dispatchEvent(new Event("change", { bubbles: true }));
+  (await until("the Connect button", button("connect"))).click();
+  await until("the connection", () => find("connection")?.getAttribute("data-state") === "Connected");
+  await until("the state of the mill", () => find("machine-state")?.getAttribute("data-state") === "Idle");
+  for (const present of ["jog", "set-origin"]) await until(`"${present}" offered for the mill`, () => find(present));
+  if (find("home") !== null) throw new Error("smoke test: a mill is offered homing");
 }
 
 /**

@@ -100,8 +100,13 @@
       <input type="checkbox" data-test="settings-feed-axis-y" bind:checked={form.feed_axis_y} /> {$t("The material is fed along the y axis of the machine")}
     </label>
   {:else}
-    <h3>{$t("Laser and movement")}</h3>
-    <label title={$t("The value of S for the full power: the setting $30 of GRBL")}>{$t("Full power (S)")}
+    {#if form.kind === "grbl-mill"}
+      <h3>{$t("Spindle and movement")}</h3>
+    {:else}
+      <h3>{$t("Laser and movement")}</h3>
+    {/if}
+    <label title={$t("The value of S for the full power: the setting $30 of GRBL")}>
+      {form.kind === "grbl-mill" ? $t("Highest speed of the spindle (S)") : $t("Full power (S)")}
       <input data-test="settings-power-max" class:bad={invalid.includes("power_max")} bind:value={form.power_max} inputmode="numeric" />
     </label>
     <label>{$t("Speed of jogging mm/min")}

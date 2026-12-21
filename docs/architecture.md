@@ -163,6 +163,10 @@ Names are working names.
   chooses the driver and the postprocessor in the hub, and the state tells a client what the machine
   can be asked to do (`Abilities`: jogging, an origin of the application, unlocking), so that the UI
   offers only that.
+- **The mill is a third kind, `grbl-mill`** (milestone 7, version 5 of the protocol), with the driver
+  of the laser. Its `power_max` is the highest speed of the spindle (`$30`), and homing is off when it
+  is added, because `$H` drives the axes of the maintainer's mill into their stops
+  (`docs/machines/mill.md`).
 - **Every driver has one interface** (`machine::driver`): the commands it is given, the events it
   tells and its handle. The words are those of GRBL; a machine that knows less never tells some events
   and answers a command that it cannot do with `Rejected`.

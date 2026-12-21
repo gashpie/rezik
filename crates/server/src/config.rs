@@ -27,6 +27,9 @@ pub enum Kind {
     /// A cutting or drawing plotter with HPGL, which never answers.
     #[serde(rename = "hpgl-plotter")]
     HpglPlotter,
+    /// A CNC mill with GRBL: a Z axis and a spindle.
+    #[serde(rename = "grbl-mill")]
+    GrblMill,
 }
 
 /// What a machine is connected with and how its job is made.
@@ -132,6 +135,18 @@ impl MachineConfig {
                 name: "Plotter".to_string(),
                 kind,
                 baud: 9600,
+                ..MachineConfig::default()
+            },
+            // `power_max` is the highest speed of the spindle, `$30` of GRBL. Homing stays off: on
+            // the mill of the maintainer `$H` drives the axes into their stops.
+            Kind::GrblMill => MachineConfig {
+                name: "Mill".to_string(),
+                kind,
+                profile: post::Profile {
+                    power_max: 10_000,
+                    ..post::Profile::default()
+                },
+                jog_feed: 1500.0,
                 ..MachineConfig::default()
             },
         }
