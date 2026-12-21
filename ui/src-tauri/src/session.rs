@@ -3,8 +3,8 @@
 //! `project.*`, and gets back what changed, so that it never holds the document itself.
 
 use doc::{
-    Affine, Align, Axis, Command, Cut, Document, Editor, Engrave, Fill, Kind, Layer, LayerId,
-    Object, ObjectId, Plot, Shading, Tool, project,
+    Affine, Align, Axis, Command, Cut, Document, Editor, Engrave, Fill, Kind, Layer, LayerId, Mill,
+    MillOperation, Object, ObjectId, Plot, Shading, Tabs, Tool, project,
 };
 
 use serde::Deserialize;
@@ -166,11 +166,79 @@ struct FillArgs {
     angle: f64,
 }
 
-/// For which machine a job is made. Without a plotter it is the laser.
+/// What the mill does with a layer, as the UI sends it and gets it: the names of the project file.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MillArgs {
+    enabled: bool,
+    operation: MillOperationArg,
+    tool: u32,
+    depth: f64,
+    tabs: TabsArgs,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+enum MillOperationArg {
+    Outside,
+    Inside,
+    On,
+    Pocket,
+    Drill,
+    Engrave,
+}
+
+const MILL_OPERATIONS: [(MillOperationArg, MillOperation, &str); 6] = [
+    (MillOperationArg::Outside, MillOperation::Outside, "outside"),
+    (MillOperationArg::Inside, MillOperation::Inside, "inside"),
+    (MillOperationArg::On, MillOperation::On, "on"),
+    (MillOperationArg::Pocket, MillOperation::Pocket, "pocket"),
+    (MillOperationArg::Drill, MillOperation::Drill, "drill"),
+    (MillOperationArg::Engrave, MillOperation::Engrave, "engrave"),
+];
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TabsArgs {
+    count: u32,
+    width: f64,
+    height: f64,
+}
+
+/// For which machine a job is made. Without a plotter or a mill it is the laser.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PlanArgs {
     plotter: Option<PlotterArgs>,
+    mill: Option<MillJobArgs>,
+}
+
+/// The tools of the mill from its settings, and the safe height of this job.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MillJobArgs {
+    safe_z: f64,
+    tools: Vec<MillToolArgs>,
+}
+
+/// A tool as the settings of the machine have it; its name and its speed are not needed here.
+#[derive(Deserialize)]
+struct MillToolArgs {
+    number: u32,
+    shape: ShapeArg,
+    diameter: f64,
+    angle: f64,
+    feed: f64,
+    plunge: f64,
+    pass_depth: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum ShapeArg {
+    Flat,
+    Ball,
+    V,
 }
 
 /// The blade of the plotter, from the settings of the machine.
@@ -225,6 +293,7 @@ struct UpdateLayerArgs {
     color: Option<String>,
     cut: Option<CutArgs>,
     plot: Option<PlotArgs>,
+    mill: Option<MillArgs>,
 }
 
 #[derive(Deserialize)]
@@ -335,6 +404,20 @@ fn layer_view(layer: &Layer) -> Value {
             },
             "passes": layer.plot.passes,
             "fill": layer.plot.fill.as_ref().map(|fill| json!({ "gap": fill.gap, "angle": fill.angle })),
+        },
+        "mill": {
+            "enabled": layer.mill.enabled,
+            "operation": MILL_OPERATIONS
+                .iter()
+                .find(|(_, operation, _)| *operation == layer.mill.operation)
+                .map(|(_, _, name)| *name),
+            "tool": layer.mill.tool,
+            "depth": layer.mill.depth,
+            "tabs": {
+                "count": layer.mill.tabs.count,
+                "width": layer.mill.tabs.width,
+                "height": layer.mill.tabs.height,
+            },
         },
     })
 }
@@ -459,9 +542,32 @@ impl Session {
     /// for a plotter with its blade.
     pub fn plan(&self, args: &Value) -> Result<Vec<u8>, String> {
         let args: PlanArgs = parse(args.clone())?;
-        let toolpath = match args.plotter {
-            None => cam::plan_document(self.document()),
-            Some(plotter) => {
+        let toolpath = match (args.plotter, args.mill) {
+            (Some(_), Some(_)) => return Err("a job is for a plotter or for a mill".to_string()),
+            (None, Some(mill)) => {
+                let mill = cam::mill::Mill {
+                    safe_z: mill.safe_z,
+                    tools: mill
+                        .tools
+                        .into_iter()
+                        .map(|tool| cam::mill::MillTool {
+                            number: tool.number,
+                            shape: match tool.shape {
+                                ShapeArg::Flat => cam::mill::ToolShape::Flat,
+                                ShapeArg::Ball => cam::mill::ToolShape::Ball,
+                                ShapeArg::V => cam::mill::ToolShape::V(tool.angle),
+                            },
+                            diameter: tool.diameter,
+                            feed: tool.feed,
+                            plunge: tool.plunge,
+                            pass_depth: tool.pass_depth,
+                        })
+                        .collect(),
+                };
+                cam::mill::plan_mill(self.document(), &mill)
+            }
+            (None, None) => cam::plan_document(self.document()),
+            (Some(plotter), None) => {
                 let positive = |v: f64| v.is_finite() && v >= 0.0;
                 if !positive(plotter.knife_offset) || !positive(plotter.overcut) {
                     return Err(
@@ -585,6 +691,7 @@ impl Session {
                     color: doc::palette_colour(index),
                     cut: Cut::default(),
                     plot: Plot::default(),
+                    mill: Mill::default(),
                 };
                 self.apply(Command::InsertLayer(index, layer), &[])
             }),
@@ -617,6 +724,23 @@ impl Session {
                             gap: fill.gap,
                             angle: fill.angle,
                         }),
+                    };
+                }
+                if let Some(mill) = a.mill {
+                    layer.mill = Mill {
+                        enabled: mill.enabled,
+                        operation: MILL_OPERATIONS
+                            .iter()
+                            .find(|(arg, _, _)| *arg as u8 == mill.operation as u8)
+                            .map(|(_, operation, _)| *operation)
+                            .expect("every operation is in the list"),
+                        tool: mill.tool,
+                        depth: mill.depth,
+                        tabs: Tabs {
+                            count: mill.tabs.count,
+                            width: mill.tabs.width,
+                            height: mill.tabs.height,
+                        },
                     };
                 }
                 self.apply(Command::UpdateLayer(layer), &[])
@@ -1293,6 +1417,40 @@ mod tests {
         );
 
         assert!(fresh["revision"].as_u64().unwrap() > before);
+    }
+
+    #[test]
+    fn the_plan_for_a_mill_is_made_of_its_own_layers_with_the_tools_that_are_given() {
+        let (mut session, dialogs) = imported();
+        let layer = session.document().layers[0].id.0;
+        // The tools as the settings of the machine have them, with their names and speeds.
+        let job = json!({ "mill": { "safe_z": 5.0, "tools": [{
+            "number": 2, "name": "Flat", "shape": "flat", "diameter": 3.175, "angle": 0.0,
+            "feed": 600.0, "plunge": 200.0, "rpm": 10000, "pass_depth": 1.0
+        }] } });
+        let nothing = toolpath::from_bytes(&session.plan(&job).unwrap()).unwrap();
+        assert!(nothing.ops.is_empty());
+
+        let mill = json!({ "enabled": true, "operation": "pocket", "tool": 2, "depth": 1.5,
+                           "tabs": { "count": 0, "width": 4.0, "height": 1.0 } });
+        let view = run(
+            &mut session,
+            &dialogs,
+            "doc.update_layer",
+            json!({ "id": layer, "mill": mill }),
+        );
+
+        // The view gives back what was sent, and the layer is off for the laser as before.
+        assert_eq!(view["layers"][0]["mill"], mill);
+        assert_eq!(view["layers"][0]["cut"]["enabled"], false);
+        let toolpath = toolpath::from_bytes(&session.plan(&job).unwrap()).unwrap();
+        assert_eq!(toolpath.ops[0], toolpath::Op::Tool(2));
+        // A tool that the mill does not have is refused, and so is a job for two machines.
+        let other = json!({ "mill": { "safe_z": 5.0, "tools": [] } });
+        assert!(session.plan(&other).unwrap_err().contains("tool 2"));
+        let both = json!({ "mill": { "safe_z": 5.0, "tools": [] },
+                           "plotter": { "knife_offset": 0.0, "overcut": 0.0 } });
+        assert!(session.plan(&both).is_err());
     }
 
     #[test]

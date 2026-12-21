@@ -1,0 +1,539 @@
+//! The operations of a mill: outlines with the compensation of the tool, pockets, holes and
+//! engraving, in passes down to their depth.
+//!
+//! Z is 0 at the top of the material and goes down into it. Every move with the tool in the
+//! material is a `Feed` (its power is only "the spindle turns"); a move above it is a `Rapid` at
+//! the safe height. The offsets are made by cavalier_contours (experiment E4) and then divided
+//! into straight pieces within [`FLATTEN_TOLERANCE_MM`].
+
+use crate::{PlanError, curves, order};
+use cavalier_contours::core::math::Vector2;
+use cavalier_contours::polyline::{
+    PlineSource, PlineSourceMut, Polyline, seg_arc_radius_and_center,
+};
+use cavalier_contours::shape_algorithms::{Shape, ShapeOffsetOptions};
+use doc::{MillOperation, Tabs};
+use geom::Path;
+use geom::svg::FLATTEN_TOLERANCE_MM;
+use toolpath::{Op, Point, Toolpath};
+
+/// The shape of the end of a cutter.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ToolShape {
+    Flat,
+    Ball,
+    /// A V bit with the whole angle of its point, in degrees.
+    V(f64),
+}
+
+/// A cutter, as the settings of the mill have it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MillTool {
+    pub number: u32,
+    pub shape: ToolShape,
+    /// In mm.
+    pub diameter: f64,
+    /// Along the material and down into it, in mm/min.
+    pub feed: f64,
+    pub plunge: f64,
+    /// How deep it cuts in one pass, in mm.
+    pub pass_depth: f64,
+}
+
+impl MillTool {
+    /// The radius that cuts the wall at `depth`: of the cutter, or for a V bit of its point at
+    /// that depth, at most the cutter.
+    fn radius(&self, depth: f64) -> f64 {
+        match self.shape {
+            ToolShape::V(angle) => {
+                (depth * (angle.to_radians() / 2.0).tan()).min(self.diameter / 2.0)
+            }
+            ToolShape::Flat | ToolShape::Ball => self.diameter / 2.0,
+        }
+    }
+}
+
+/// What is particular to the mill and to this job of it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Mill {
+    pub tools: Vec<MillTool>,
+    /// Above the top of the material, in mm: every move between two cuts goes at this height.
+    pub safe_z: f64,
+}
+
+/// The step of a pocket from one ring to the next, of the diameter of the tool.
+const STEP: f64 = 0.4;
+/// How far above the material the tool comes fast before it goes down into it, and a drill goes
+/// out of its hole to clear the chips, in mm; and how far above the last depth a drill comes back
+/// fast.
+const CLEAR: f64 = 1.0;
+const BACK: f64 = 0.2;
+/// The spindle turns.
+const ON: u8 = 255;
+
+/// The moves, and where the tool is.
+struct Moves {
+    ops: Vec<Op>,
+    at: Point,
+    safe_z: f64,
+}
+
+impl Moves {
+    fn rapid(&mut self, to: Point) {
+        self.ops.push(Op::Rapid(to));
+        self.at = to;
+    }
+
+    fn feed(&mut self, to: Point, feed: f64) {
+        self.ops.push(Op::Feed {
+            to,
+            power: ON,
+            feed,
+        });
+        self.at = to;
+    }
+
+    /// Up to the safe height where the tool is.
+    fn up(&mut self) {
+        if self.at.z < self.safe_z {
+            self.rapid(Point {
+                z: self.safe_z,
+                ..self.at
+            });
+        }
+    }
+
+    /// Up, over to `[x, y]` at the safe height, and fast down to just above the material.
+    fn over(&mut self, to: [f64; 2]) {
+        self.up();
+        if self.at.x != to[0] || self.at.y != to[1] {
+            self.rapid(point(to, self.safe_z));
+        }
+        let clear = CLEAR.min(self.safe_z);
+        if self.at.z > clear {
+            self.rapid(point(to, clear));
+        }
+    }
+}
+
+fn point(p: [f64; 2], z: f64) -> Point {
+    Point {
+        x: p[0],
+        y: p[1],
+        z,
+    }
+}
+
+/// The heights of the passes down to `depth`, each at most `pass` below the last, as Z.
+fn levels(depth: f64, pass: f64) -> Vec<f64> {
+    let count = (depth / pass - 1e-9).ceil().max(1.0) as usize;
+    (1..=count)
+        .map(|k| -(depth * k as f64 / count as f64))
+        .collect()
+}
+
+/// Makes the toolpath of a document for a mill: the layers that are switched on for it, in the
+/// order of the layers. A tool change (`Op::Tool`) comes before the first layer and whenever a
+/// layer names another tool than the one before.
+///
+/// - An outline (outside, inside) goes around the closed shapes of the layer at the radius of the
+///   tool; a shape inside another is a hole of it. The direction is that of conventional milling
+///   with a spindle that turns clockwise (`M3`): the material is on the right of the tool.
+/// - On the line and engraving follow the curves as they are.
+/// - A pocket takes the closed shapes as areas with islands and cuts rings from the middle out.
+/// - Drilling goes down in the middle of every closed shape, a pass at a time, out of the hole
+///   after each to clear the chips.
+///
+/// Inner shapes are cut before the ones around them, as on the laser, and the passes of one path
+/// one after another, deeper each time. Tabs leave bridges on closed paths in the passes that are
+/// deeper than the depth less their height.
+pub fn plan_mill(document: &doc::Document, mill: &Mill) -> Result<Toolpath, PlanError> {
+    let bad = |why: String| PlanError::BadMill(why);
+    if !(mill.safe_z.is_finite() && mill.safe_z > 0.0) {
+        return Err(bad("the safe height must be above the material".to_string()));
+    }
+    let mut moves = Moves {
+        ops: Vec::new(),
+        at: point([0.0, 0.0], mill.safe_z),
+        safe_z: mill.safe_z,
+    };
+    let mut current = None;
+    for layer in document.layers.iter().filter(|layer| layer.mill.enabled) {
+        let settings = &layer.mill;
+        let tool = mill
+            .tools
+            .iter()
+            .find(|tool| tool.number == settings.tool)
+            .ok_or_else(|| {
+                bad(format!(
+                    "the layer {:?} names the tool {}, which the mill does not have",
+                    layer.name, settings.tool
+                ))
+            })?;
+        if !(settings.depth.is_finite() && settings.depth > 0.0) {
+            return Err(bad(format!(
+                "the depth of the layer {:?} must be more than 0",
+                layer.name
+            )));
+        }
+        if !(tool.pass_depth > 0.0 && tool.diameter > 0.0 && tool.feed > 0.0 && tool.plunge > 0.0) {
+            return Err(bad(format!("the tool {} cannot cut", tool.number)));
+        }
+        let paths = curves(document, layer.id);
+        if paths.is_empty() {
+            continue;
+        }
+        if current != Some(tool.number) {
+            moves.up();
+            moves.ops.push(Op::Tool(tool.number));
+            current = Some(tool.number);
+        }
+        let levels = levels(settings.depth, tool.pass_depth);
+        let radius = tool.radius(settings.depth);
+        let tabs = (settings.tabs.count > 0).then_some(&settings.tabs);
+        match settings.operation {
+            MillOperation::On => contours(&mut moves, &paths, tool, &levels, tabs, radius),
+            MillOperation::Engrave => contours(&mut moves, &paths, tool, &levels, None, radius),
+            MillOperation::Outside | MillOperation::Inside => {
+                let outside = settings.operation == MillOperation::Outside;
+                let shape = areas(&paths);
+                let offset = shape.parallel_offset(
+                    if outside { -radius } else { radius },
+                    &ShapeOffsetOptions::default(),
+                );
+                let around: Vec<Path> = offset
+                    .ccw_plines
+                    .iter()
+                    .chain(&offset.cw_plines)
+                    .map(|p| {
+                        let mut points = flatten(&p.polyline);
+                        // The offset has the material on its left outside a part: turned, it
+                        // is on the right, as conventional milling wants it.
+                        if outside {
+                            points.reverse();
+                        }
+                        closed(points)
+                    })
+                    .collect();
+                contours(&mut moves, &around, tool, &levels, tabs, radius);
+            }
+            MillOperation::Pocket => pocket(&mut moves, &paths, tool, &levels, radius),
+            MillOperation::Drill => drill(&mut moves, &paths, tool, &levels),
+        }
+    }
+    moves.up();
+    Ok(Toolpath { ops: moves.ops })
+}
+
+fn closed(points: Vec<[f64; 2]>) -> Path {
+    Path {
+        layer: String::new(),
+        points,
+        closed: true,
+    }
+}
+
+/// The closed paths as areas: a path inside an odd number of others is a hole (clockwise), the
+/// others are filled (counter clockwise).
+fn areas(paths: &[Path]) -> Shape<f64> {
+    let plines: Vec<Polyline> = paths
+        .iter()
+        .filter(|path| path.closed && path.points.len() > 2)
+        .map(|path| {
+            let mut pline = Polyline::new_closed();
+            for p in &path.points {
+                pline.add(p[0], p[1], 0.0);
+            }
+            pline
+        })
+        .collect();
+    let plines: Vec<Polyline> = plines
+        .iter()
+        .enumerate()
+        .map(|(k, pline)| {
+            let first = pline.at(0).pos();
+            let depth = plines
+                .iter()
+                .enumerate()
+                .filter(|(j, other)| *j != k && other.winding_number(first) != 0)
+                .count();
+            let hole = depth % 2 == 1;
+            let counter_clockwise = pline.area() > 0.0;
+            let mut pline = pline.clone();
+            if hole == counter_clockwise {
+                pline.invert_direction_mut();
+            }
+            pline
+        })
+        .collect();
+    Shape::from_plines(plines)
+}
+
+/// The points of a closed polyline with its arcs divided into straight pieces, the first point
+/// not repeated at the end.
+fn flatten(pline: &Polyline) -> Vec<[f64; 2]> {
+    let mut points = Vec::new();
+    for (a, b) in pline.iter_segments() {
+        points.push([a.x, a.y]);
+        if a.bulge_is_zero() {
+            continue;
+        }
+        let (radius, center) = seg_arc_radius_and_center(a, b);
+        let sweep = 4.0 * a.bulge.atan();
+        let start = (a.y - center.y).atan2(a.x - center.x);
+        // The most a piece may turn so that it stays within the tolerance of the arc.
+        let most = 2.0
+            * (1.0 - FLATTEN_TOLERANCE_MM / radius)
+                .clamp(-1.0, 1.0)
+                .acos();
+        let pieces = (sweep.abs() / most.max(1e-6)).ceil().max(1.0) as usize;
+        for k in 1..pieces {
+            let angle = start + sweep * k as f64 / pieces as f64;
+            points.push([
+                center.x + radius * angle.cos(),
+                center.y + radius * angle.sin(),
+            ]);
+        }
+    }
+    points
+}
+
+/// The cuts of paths that the middle of the tool follows: in the order of cutting, each in all its
+/// passes. A closed path goes round and back to its start, and stays down for the next pass; an
+/// open one goes up and back to its start.
+fn contours(
+    moves: &mut Moves,
+    paths: &[Path],
+    tool: &MillTool,
+    levels: &[f64],
+    tabs: Option<&Tabs>,
+    radius: f64,
+) {
+    let refs: Vec<&Path> = paths.iter().collect();
+    let from = [moves.at.x, moves.at.y];
+    let depth = -levels.last().copied().unwrap_or(0.0);
+    for (index, reversed) in order::order(&refs, from) {
+        let path = refs[index];
+        let mut points = path.points.clone();
+        if reversed {
+            points.reverse();
+        }
+        if path.closed {
+            points.push(points[0]);
+        }
+        let marks = match tabs {
+            Some(tabs) if path.closed => bridges(&points, tabs, radius),
+            _ => Vec::new(),
+        };
+        let top = tabs
+            .map(|tabs| -(depth - tabs.height))
+            .unwrap_or(f64::NEG_INFINITY);
+        for (k, &level) in levels.iter().enumerate() {
+            if k == 0 || !path.closed {
+                moves.over(points[0]);
+            }
+            follow(moves, &points, &marks, level, top, tool);
+        }
+        moves.up();
+    }
+}
+
+/// The places along a closed path (by their length from its start) where the tool rises over a
+/// bridge: as many as asked, evenly, each wide enough that the material left is the width of the
+/// tab. None when they do not fit on the path.
+fn bridges(points: &[[f64; 2]], tabs: &Tabs, radius: f64) -> Vec<(f64, f64)> {
+    let length: f64 = points.windows(2).map(|w| distance(w[0], w[1])).sum();
+    let gap = tabs.width + 2.0 * radius;
+    let count = tabs.count as f64;
+    // ponytail: a shape too small for its tabs gets none; a warning in the UI says so (P7).
+    if gap * count >= length {
+        return Vec::new();
+    }
+    (0..tabs.count)
+        .map(|k| {
+            let middle = (k as f64 + 0.5) * length / count;
+            (middle - gap / 2.0, middle + gap / 2.0)
+        })
+        .collect()
+}
+
+fn distance(a: [f64; 2], b: [f64; 2]) -> f64 {
+    (b[0] - a[0]).hypot(b[1] - a[1])
+}
+
+/// One pass along the points at `level`, from where the tool stands above the first one. Over a
+/// bridge the tool is at `top` when the level is below it.
+fn follow(
+    moves: &mut Moves,
+    points: &[[f64; 2]],
+    bridges: &[(f64, f64)],
+    level: f64,
+    top: f64,
+    tool: &MillTool,
+) {
+    let height = |along: f64| {
+        let over = bridges.iter().any(|&(a, b)| along > a && along < b);
+        if over && level < top { top } else { level }
+    };
+    let mut along = 0.0;
+    let mut z = height(1e-9);
+    // Down to the first height of the pass, slowly.
+    moves.feed(point(points[0], z), tool.plunge);
+    for w in points.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let length = distance(a, b);
+        // The ends of bridges on this piece, in order.
+        let mut cuts: Vec<f64> = bridges
+            .iter()
+            .flat_map(|&(s, e)| [s, e])
+            .filter(|&s| s > along && s < along + length)
+            .collect();
+        cuts.sort_by(f64::total_cmp);
+        for s in cuts {
+            let t = (s - along) / length;
+            let at = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+            moves.feed(point(at, z), tool.feed);
+            let next = height(s + 1e-9);
+            if next != z {
+                z = next;
+                moves.feed(point(at, z), tool.plunge);
+            }
+        }
+        moves.feed(point(b, z), tool.feed);
+        along += length;
+    }
+}
+
+/// The rings of a pocket from the middle out, each pass deeper. From one ring the tool goes to the
+/// next one in the material when the straight way between them keeps the radius from every wall;
+/// otherwise it goes up and over.
+fn pocket(moves: &mut Moves, paths: &[Path], tool: &MillTool, levels: &[f64], radius: f64) {
+    let shape = areas(paths);
+    let walls: Vec<&Polyline> = shape
+        .ccw_plines
+        .iter()
+        .chain(&shape.cw_plines)
+        .map(|p| &p.polyline)
+        .collect();
+    let options = ShapeOffsetOptions::default();
+    let mut rings: Vec<Vec<[f64; 2]>> = Vec::new();
+    let mut offset = radius;
+    loop {
+        // From the shape as it is, not from the last ring, so that no error adds up.
+        let ring = shape.parallel_offset(offset, &options);
+        if ring.ccw_plines.is_empty() && ring.cw_plines.is_empty() {
+            break;
+        }
+        rings.extend(
+            ring.ccw_plines
+                .iter()
+                .chain(&ring.cw_plines)
+                .map(|p| flatten(&p.polyline)),
+        );
+        offset += STEP * 2.0 * radius;
+    }
+    rings.reverse();
+    for &level in levels {
+        let mut first = true;
+        for ring in &rings {
+            let here = [moves.at.x, moves.at.y];
+            let start = nearest(ring, here);
+            let mut points = rotated(ring, start);
+            points.push(points[0]);
+            let near = !first && clear(&walls, here, points[0], radius);
+            if !near {
+                moves.over(points[0]);
+                moves.feed(point(points[0], level), tool.plunge);
+            }
+            // After a plunge the tool stands on the first point already.
+            for &p in &points[usize::from(!near)..] {
+                moves.feed(point(p, level), tool.feed);
+            }
+            first = false;
+        }
+        moves.up();
+    }
+}
+
+/// Where on the closed ring the tool comes nearest to `to`: the piece and the point on it.
+fn nearest(ring: &[[f64; 2]], to: [f64; 2]) -> (usize, [f64; 2]) {
+    let mut best = (0, ring[0], f64::INFINITY);
+    for k in 0..ring.len() {
+        let (a, b) = (ring[k], ring[(k + 1) % ring.len()]);
+        let d = [b[0] - a[0], b[1] - a[1]];
+        let length = d[0] * d[0] + d[1] * d[1];
+        let t = if length > 0.0 {
+            (((to[0] - a[0]) * d[0] + (to[1] - a[1]) * d[1]) / length).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let p = [a[0] + d[0] * t, a[1] + d[1] * t];
+        let far = distance(p, to);
+        if far < best.2 {
+            best = (k, p, far);
+        }
+    }
+    (best.0, best.1)
+}
+
+/// The ring starting at a point on its piece `k`, round to the same point (not repeated).
+fn rotated(ring: &[[f64; 2]], (k, start): (usize, [f64; 2])) -> Vec<[f64; 2]> {
+    let mut points = vec![start];
+    points.extend((1..=ring.len()).map(|j| ring[(k + j) % ring.len()]));
+    points.dedup();
+    if points.len() > 1 && points.last() == Some(&start) {
+        points.pop();
+    }
+    points
+}
+
+/// The straight way from `a` to `b` keeps the radius from every wall, looked at every tenth of a
+/// millimetre.
+fn clear(walls: &[&Polyline], a: [f64; 2], b: [f64; 2], radius: f64) -> bool {
+    let steps = (distance(a, b) / 0.1).ceil().max(1.0) as usize;
+    (0..=steps).all(|k| {
+        let t = k as f64 / steps as f64;
+        let p = Vector2::new(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
+        walls.iter().all(|wall| {
+            wall.closest_point(p, 1e-9)
+                .is_none_or(|c| c.distance >= radius - 1e-6)
+        })
+    })
+}
+
+/// A hole in the middle of the bounds of every closed path, the nearest next.
+fn drill(moves: &mut Moves, paths: &[Path], tool: &MillTool, levels: &[f64]) {
+    let mut holes: Vec<[f64; 2]> = paths
+        .iter()
+        .filter(|path| path.closed)
+        .map(|path| {
+            let (mut low, mut high) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+            for p in &path.points {
+                for k in 0..2 {
+                    low[k] = low[k].min(p[k]);
+                    high[k] = high[k].max(p[k]);
+                }
+            }
+            [(low[0] + high[0]) / 2.0, (low[1] + high[1]) / 2.0]
+        })
+        .collect();
+    while !holes.is_empty() {
+        let here = [moves.at.x, moves.at.y];
+        let next = (0..holes.len())
+            .min_by(|&a, &b| distance(holes[a], here).total_cmp(&distance(holes[b], here)))
+            .expect("there is a hole");
+        let hole = holes.remove(next);
+        moves.over(hole);
+        let clear = CLEAR.min(moves.safe_z);
+        let mut last = 0.0;
+        for &level in levels {
+            if last < 0.0 {
+                moves.rapid(point(hole, (last + BACK).min(clear)));
+            }
+            moves.feed(point(hole, level), tool.plunge);
+            moves.rapid(point(hole, clear));
+            last = level;
+        }
+        moves.up();
+    }
+}

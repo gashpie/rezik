@@ -1,0 +1,418 @@
+//! The toolpath of a document for a mill: outlines at the radius of the tool, pockets that leave
+//! nothing where the tool fits and keep away from the walls, holes, tabs, passes and tool changes.
+
+use cam::mill::{Mill, MillTool, ToolShape};
+use doc::{
+    Affine, BezPath, Cut, Document, Layer, LayerId, MillOperation, Object, ObjectId, Plot, Tabs,
+};
+use toolpath::{Op, Point, Toolpath};
+
+const SAFE: f64 = 5.0;
+
+fn tool(number: u32, diameter: f64) -> MillTool {
+    MillTool {
+        number,
+        shape: ToolShape::Flat,
+        diameter,
+        feed: 600.0,
+        plunge: 200.0,
+        pass_depth: 1.0,
+    }
+}
+
+fn mill() -> Mill {
+    Mill {
+        tools: vec![tool(1, 3.0), tool(2, 6.0)],
+        safe_z: SAFE,
+    }
+}
+
+fn layer(id: u64, operation: MillOperation, tool: u32, depth: f64) -> Layer {
+    Layer {
+        id: LayerId(id),
+        name: format!("layer {id}"),
+        color: [0, 0, 0],
+        cut: Cut::default(),
+        plot: Plot::default(),
+        mill: doc::Mill {
+            enabled: true,
+            operation,
+            tool,
+            depth,
+            tabs: Tabs::default(),
+        },
+    }
+}
+
+fn object(id: u64, layer: u64, paths: Vec<BezPath>, x: f64, y: f64) -> Object {
+    Object {
+        id: ObjectId(id),
+        layer: LayerId(layer),
+        paths,
+        image: None,
+        transform: Affine::translate((x, y)),
+    }
+}
+
+/// A plate of 40 × 30 mm with a round hole of 10 mm in the middle, its corner at (0, 0).
+fn plate() -> Vec<BezPath> {
+    let mut hole = geom::shapes::ellipse(10.0, 10.0);
+    hole.apply_affine(Affine::translate((15.0, 10.0)));
+    vec![geom::shapes::rectangle(40.0, 30.0), hole]
+}
+
+fn plan(document: &Document) -> Toolpath {
+    cam::mill::plan_mill(document, &mill()).unwrap()
+}
+
+/// The cuts: every feed with where it comes from.
+fn cuts(toolpath: &Toolpath) -> Vec<(Point, Point)> {
+    let mut at = Point {
+        x: 0.0,
+        y: 0.0,
+        z: SAFE,
+    };
+    let mut out = Vec::new();
+    for op in &toolpath.ops {
+        match op {
+            Op::Rapid(to) => at = *to,
+            Op::Feed { to, .. } => {
+                out.push((at, *to));
+                at = *to;
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+fn segment_distance(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
+    let d = [b[0] - a[0], b[1] - a[1]];
+    let length = d[0] * d[0] + d[1] * d[1];
+    let t = if length > 0.0 {
+        (((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / length).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    (p[0] - a[0] - d[0] * t).hypot(p[1] - a[1] - d[1] * t)
+}
+
+/// The distance from a point to the walls of the plate: its edge and its hole.
+fn to_plate(p: [f64; 2]) -> f64 {
+    let edge = [[0.0, 0.0], [40.0, 0.0], [40.0, 30.0], [0.0, 30.0]];
+    let sides = (0..4)
+        .map(|k| segment_distance(p, edge[k], edge[(k + 1) % 4]))
+        .fold(f64::INFINITY, f64::min);
+    sides.min(((p[0] - 20.0).hypot(p[1] - 15.0) - 5.0).abs())
+}
+
+fn inside_plate(p: [f64; 2]) -> bool {
+    p[0] > 0.0 && p[0] < 40.0 && p[1] > 0.0 && p[1] < 30.0 && (p[0] - 20.0).hypot(p[1] - 15.0) > 5.0
+}
+
+/// No move goes sideways in the material or fast into it: a rapid that moves in x or y is at the
+/// safe height, and every rapid down ends above the material.
+fn safe_moves(toolpath: &Toolpath) {
+    let mut at = Point {
+        x: 0.0,
+        y: 0.0,
+        z: SAFE,
+    };
+    for (k, op) in toolpath.ops.iter().enumerate() {
+        if let Op::Rapid(to) = op {
+            if to.x != at.x || to.y != at.y {
+                assert!(
+                    at.z == SAFE && to.z == SAFE,
+                    "op {k} goes sideways fast at {at:?}"
+                );
+            }
+            if to.z < at.z {
+                assert!(
+                    to.z >= 0.0 || k > 0,
+                    "op {k} goes fast into the material: {to:?}"
+                );
+            }
+        }
+        if let Op::Rapid(to) | Op::Feed { to, .. } = op {
+            at = *to;
+        }
+    }
+    assert_eq!(at.z, SAFE, "the job ends with the tool up");
+}
+
+#[test]
+fn an_outline_outside_keeps_the_radius_from_the_part_and_its_hole() {
+    let document = Document {
+        layers: vec![layer(1, MillOperation::Outside, 1, 3.0)],
+        objects: vec![object(2, 1, plate(), 0.0, 0.0)],
+    };
+
+    let toolpath = plan(&document);
+
+    safe_moves(&toolpath);
+    assert_eq!(toolpath.ops[0], Op::Tool(1));
+    let cuts = cuts(&toolpath);
+    let deepest: Vec<_> = cuts.iter().filter(|(_, b)| b.z == -3.0).collect();
+    assert!(!deepest.is_empty());
+    for (_, b) in &deepest {
+        let off = to_plate([b.x, b.y]) - 1.5;
+        assert!(off.abs() < 0.011, "{b:?} is {off} mm off");
+        assert!(!inside_plate([b.x, b.y]), "{b:?} cuts into the part");
+    }
+    // Three passes: 1, 2 and 3 mm deep.
+    let mut depths: Vec<f64> = cuts.iter().map(|(_, b)| b.z).collect();
+    depths.sort_by(f64::total_cmp);
+    depths.dedup();
+    assert_eq!(depths, [-3.0, -2.0, -1.0]);
+    // The hole is cut before the outline, while the plate still holds.
+    let first = deepest.first().unwrap().1;
+    assert!((first.x - 20.0).hypot(first.y - 15.0) < 5.0, "{first:?}");
+}
+
+/// The signed area of the path of the tool at one depth, from the first such cut on: more than 0
+/// is counter clockwise.
+fn turn(cuts: &[(Point, Point)], depth: f64) -> f64 {
+    let points: Vec<&Point> = cuts
+        .iter()
+        .filter(|(a, b)| a.z == depth && b.z == depth)
+        .map(|(_, b)| b)
+        .collect();
+    (0..points.len())
+        .map(|k| {
+            let (a, b) = (points[k], points[(k + 1) % points.len()]);
+            a.x * b.y - b.x * a.y
+        })
+        .sum::<f64>()
+        / 2.0
+}
+
+#[test]
+fn the_material_is_on_the_right_of_the_tool_outside_and_inside() {
+    let square = || vec![geom::shapes::rectangle(20.0, 20.0)];
+    let outside = Document {
+        layers: vec![layer(1, MillOperation::Outside, 1, 1.0)],
+        objects: vec![object(2, 1, square(), 0.0, 0.0)],
+    };
+    let inside = Document {
+        layers: vec![layer(1, MillOperation::Inside, 1, 1.0)],
+        objects: vec![object(2, 1, square(), 0.0, 0.0)],
+    };
+
+    // Around a part clockwise, around a window counter clockwise: conventional milling with M3.
+    assert!(turn(&cuts(&plan(&outside)), -1.0) < 0.0);
+    assert!(turn(&cuts(&plan(&inside)), -1.0) > 0.0);
+    // Inside the window the path is the radius from its walls.
+    for (_, b) in cuts(&plan(&inside)) {
+        let wall = b.x.min(b.y).min(20.0 - b.x).min(20.0 - b.y);
+        assert!((wall - 1.5).abs() < 1e-9, "{b:?}");
+    }
+}
+
+#[test]
+fn a_pocket_leaves_nothing_where_the_tool_fits_and_keeps_away_from_the_walls() {
+    let document = Document {
+        layers: vec![layer(1, MillOperation::Pocket, 1, 2.0)],
+        objects: vec![object(2, 1, plate(), 0.0, 0.0)],
+    };
+
+    let toolpath = plan(&document);
+
+    safe_moves(&toolpath);
+    let cuts = cuts(&toolpath);
+    let deepest: Vec<_> = cuts
+        .iter()
+        .filter(|(a, b)| a.z == -2.0 && b.z == -2.0)
+        .collect();
+    // No move at the depth, links included, comes nearer to a wall than the radius.
+    for (a, b) in &deepest {
+        for k in 0..=20 {
+            let t = k as f64 / 20.0;
+            let p = [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t];
+            assert!(inside_plate(p), "{p:?} leaves the pocket");
+            assert!(to_plate(p) > 1.5 - 0.011, "{p:?} cuts the wall");
+        }
+    }
+    // Every point that the tool can reach whole is under the tool at some time.
+    let mut worst = 0.0f64;
+    for i in 0..=400 {
+        for j in 0..=300 {
+            let p = [i as f64 * 0.1, j as f64 * 0.1];
+            if !inside_plate(p) || to_plate(p) < 1.5 {
+                continue;
+            }
+            let near = deepest
+                .iter()
+                .map(|(a, b)| segment_distance(p, [a.x, a.y], [b.x, b.y]))
+                .fold(f64::INFINITY, f64::min);
+            worst = worst.max(near);
+        }
+    }
+    assert!(worst <= 1.5, "a spot {worst} mm from the tool is left");
+}
+
+#[test]
+fn a_drill_goes_down_in_the_middle_of_every_shape_a_pass_at_a_time() {
+    let document = Document {
+        layers: vec![layer(1, MillOperation::Drill, 1, 2.5)],
+        objects: vec![
+            object(2, 1, vec![geom::shapes::ellipse(5.0, 5.0)], 10.0, 10.0),
+            object(3, 1, vec![geom::shapes::ellipse(5.0, 5.0)], 30.0, 10.0),
+        ],
+    };
+
+    let toolpath = plan(&document);
+
+    safe_moves(&toolpath);
+    let cuts = cuts(&toolpath);
+    // Each feed goes straight down in the middle of a circle.
+    for (a, b) in &cuts {
+        assert_eq!((a.x, a.y), (b.x, b.y));
+        assert!(b.z < a.z);
+        assert!([12.5, 32.5].contains(&b.x) && b.y == 12.5, "{b:?}");
+    }
+    let bottoms: Vec<f64> = cuts.iter().map(|(_, b)| b.z).collect();
+    // Three passes to 2.5 mm, in equal steps, in each hole.
+    let step = 2.5 / 3.0;
+    let expected = [-step, -2.0 * step, -2.5];
+    assert_eq!(bottoms.len(), 6);
+    for (got, want) in bottoms.iter().zip(expected.iter().chain(&expected)) {
+        assert!((got - want).abs() < 1e-9, "{bottoms:?}");
+    }
+}
+
+#[test]
+fn tabs_leave_bridges_in_the_deepest_passes_only() {
+    let mut cut = layer(1, MillOperation::Outside, 1, 3.0);
+    cut.mill.tabs = Tabs {
+        count: 4,
+        width: 4.0,
+        height: 1.0,
+    };
+    let document = Document {
+        layers: vec![cut],
+        objects: vec![object(
+            2,
+            1,
+            vec![geom::shapes::rectangle(40.0, 30.0)],
+            0.0,
+            0.0,
+        )],
+    };
+
+    let cuts = cuts(&plan(&document));
+
+    // On the tabs the tool stays 1 mm above the bottom, so in the last pass (3 mm) it rises to
+    // 2 mm four times, over 4 mm of material and the diameter of the tool.
+    let over: Vec<_> = cuts
+        .iter()
+        .filter(|(a, b)| a.z == -2.0 && b.z == -2.0 && (a.x, a.y) != (b.x, b.y))
+        .collect();
+    let rises = cuts
+        .iter()
+        .filter(|(a, b)| a.z == -3.0 && b.z == -2.0)
+        .count();
+    assert_eq!(rises, 4);
+    let lifted: f64 = over
+        .iter()
+        .map(|(a, b)| (b.x - a.x).hypot(b.y - a.y))
+        .sum::<f64>();
+    // The passes at 2 mm go all the way round; what is more is the four bridges.
+    let ring: f64 = cuts
+        .iter()
+        .filter(|(a, b)| a.z == -1.0 && b.z == -1.0)
+        .map(|(a, b)| (b.x - a.x).hypot(b.y - a.y))
+        .sum();
+    assert!(
+        (lifted - ring - 4.0 * (4.0 + 3.0)).abs() < 1e-6,
+        "{lifted} {ring}"
+    );
+}
+
+#[test]
+fn a_layer_with_another_tool_changes_the_tool_with_the_tool_up() {
+    let document = Document {
+        layers: vec![
+            layer(1, MillOperation::Engrave, 1, 0.5),
+            layer(2, MillOperation::Outside, 2, 1.0),
+            layer(3, MillOperation::On, 2, 1.0),
+        ],
+        objects: vec![
+            object(4, 1, vec![geom::shapes::line(10.0, 0.0)], 0.0, 0.0),
+            object(5, 2, vec![geom::shapes::rectangle(20.0, 20.0)], 0.0, 0.0),
+            object(6, 3, vec![geom::shapes::line(0.0, 10.0)], 50.0, 0.0),
+        ],
+    };
+
+    let toolpath = plan(&document);
+
+    safe_moves(&toolpath);
+    let tools: Vec<_> = toolpath
+        .ops
+        .iter()
+        .enumerate()
+        .filter_map(|(k, op)| matches!(op, Op::Tool(_)).then_some(k))
+        .collect();
+    assert_eq!(tools.len(), 2);
+    assert_eq!(toolpath.ops[tools[1]], Op::Tool(2));
+    let before = toolpath.ops[..tools[1]]
+        .iter()
+        .rev()
+        .find_map(|op| match op {
+            Op::Rapid(to) | Op::Feed { to, .. } => Some(to.z),
+            _ => None,
+        });
+    assert_eq!(before, Some(SAFE));
+}
+
+#[test]
+fn a_tool_that_the_mill_does_not_have_and_a_depth_of_nothing_are_refused() {
+    let unknown = Document {
+        layers: vec![layer(1, MillOperation::On, 7, 1.0)],
+        objects: vec![object(2, 1, vec![geom::shapes::line(10.0, 0.0)], 0.0, 0.0)],
+    };
+    let shallow = Document {
+        layers: vec![layer(1, MillOperation::On, 1, 0.0)],
+        objects: vec![object(2, 1, vec![geom::shapes::line(10.0, 0.0)], 0.0, 0.0)],
+    };
+
+    for document in [unknown, shallow] {
+        let error = cam::mill::plan_mill(&document, &mill()).unwrap_err();
+        assert!(matches!(error, cam::PlanError::BadMill(_)), "{error}");
+    }
+}
+
+/// A part with every operation: a text engraved, a pocket, holes and the outline with tabs, with
+/// a change of the tool between. A change of the output fails the test.
+pub fn sample() -> Document {
+    let mut engrave = layer(1, MillOperation::Engrave, 1, 0.3);
+    engrave.mill.tool = 1;
+    let pocket = layer(2, MillOperation::Pocket, 2, 2.0);
+    let drill = layer(3, MillOperation::Drill, 1, 4.0);
+    let mut outline = layer(4, MillOperation::Outside, 2, 6.0);
+    outline.mill.tabs = Tabs {
+        count: 3,
+        width: 4.0,
+        height: 1.5,
+    };
+    Document {
+        layers: vec![engrave, pocket, drill, outline],
+        objects: vec![
+            object(5, 1, vec![geom::shapes::line(20.0, 0.0)], 10.0, 50.0),
+            object(6, 2, vec![geom::shapes::rectangle(30.0, 20.0)], 5.0, 5.0),
+            object(7, 3, vec![geom::shapes::ellipse(4.0, 4.0)], 45.0, 10.0),
+            object(8, 3, vec![geom::shapes::ellipse(4.0, 4.0)], 45.0, 50.0),
+            object(9, 4, vec![geom::shapes::rectangle(60.0, 60.0)], 0.0, 0.0),
+        ],
+    }
+}
+
+#[test]
+fn the_sample_part_gives_the_toolpath_that_is_expected() {
+    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/mill/part.txt");
+    let toolpath = plan(&sample());
+    safe_moves(&toolpath);
+
+    let mut snapshots = testkit::Snapshots::new();
+    snapshots.check("a part on the mill", &file, &toolpath::to_text(&toolpath));
+    snapshots.finish("UPDATE_SNAPSHOTS=1 cargo test -p cam --test mill");
+}

@@ -78,6 +78,7 @@ pub fn import_image(editor: &mut Editor, bytes: &[u8]) -> Result<Command, ImageE
             };
             let layer = Layer {
                 plot: crate::model::Plot::default(),
+                mill: crate::model::Mill::default(),
                 id,
                 name: "image".to_string(),
                 color: palette_colour(layers),

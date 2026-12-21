@@ -34,6 +34,7 @@ fn layer(id: u64, plot: Plot) -> Layer {
         color: [0, 0, 0],
         cut: Cut::default(),
         plot,
+        mill: doc::Mill::default(),
     }
 }
 

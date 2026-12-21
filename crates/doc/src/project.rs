@@ -3,10 +3,12 @@
 //! ```json
 //! {
 //!   "format": "rezik-project",
-//!   "version": 3,
+//!   "version": 4,
 //!   "layers": [{ "id": 1, "name": "cut", "color": "#1f77b4",
 //!                "cut": { "enabled": true, ..., "kind": { "type": "cut" } },
-//!                "plot": { "enabled": false, "tool": "knife", "passes": 1 } }],
+//!                "plot": { "enabled": false, "tool": "knife", "passes": 1 },
+//!                "mill": { "enabled": false, "operation": "outside", "tool": 1, "depth": 1,
+//!                          "tabs": { "count": 0, "width": 4, "height": 1 } } }],
 //!   "objects": [{ "id": 2, "layer": 1, "transform": [1, 0, 0, 1, 0, 0], "paths": ["M0,0 L10,0 Z"] }]
 //! }
 //! ```
@@ -17,12 +19,13 @@
 //!
 //! Version 2 added the kind of a layer (`cut`, `engrave` or `fill`) and images. A file of version 1 is
 //! still read: its layers cut and it has no images. Version 3 added what the plotter does with a layer
-//! (`plot`); a layer of an older file is off for the plotter.
+//! (`plot`); a layer of an older file is off for the plotter. Version 4 added what the mill does with a
+//! layer (`mill`); a layer of an older file is off for the mill.
 
 use crate::base64;
 use crate::model::{
-    Cut, Document, Engrave, Fill, Image, Kind, Layer, LayerId, Object, ObjectId, Plot, Shading,
-    Tool,
+    Cut, Document, Engrave, Fill, Image, Kind, Layer, LayerId, Mill, MillOperation, Object,
+    ObjectId, Plot, Shading, Tabs, Tool,
 };
 use kurbo::{Affine, BezPath};
 use serde::{Deserialize, Serialize};
@@ -33,7 +36,7 @@ const FORMAT: &str = "rezik-project";
 /// The name the format had until the project was renamed (2026-11-26). Such files are still read.
 const OLD_FORMAT: &str = "vojeto-project";
 /// The version this program writes. A change that an older program could misread raises it.
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
 /// The oldest version that is still read.
 const OLDEST: u32 = 1;
 
@@ -116,6 +119,91 @@ struct LayerFile {
     /// Since version 3. A layer of an older project is off for the plotter.
     #[serde(default)]
     plot: PlotFile,
+    /// Since version 4. A layer of an older project is off for the mill.
+    #[serde(default)]
+    mill: MillFile,
+}
+
+/// What the mill does with the layer.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MillFile {
+    enabled: bool,
+    operation: MillOperationFile,
+    tool: u32,
+    depth: f64,
+    tabs: TabsFile,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum MillOperationFile {
+    Outside,
+    Inside,
+    On,
+    Pocket,
+    Drill,
+    Engrave,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TabsFile {
+    count: u32,
+    width: f64,
+    height: f64,
+}
+
+impl From<&Mill> for MillFile {
+    fn from(mill: &Mill) -> Self {
+        MillFile {
+            enabled: mill.enabled,
+            operation: match mill.operation {
+                MillOperation::Outside => MillOperationFile::Outside,
+                MillOperation::Inside => MillOperationFile::Inside,
+                MillOperation::On => MillOperationFile::On,
+                MillOperation::Pocket => MillOperationFile::Pocket,
+                MillOperation::Drill => MillOperationFile::Drill,
+                MillOperation::Engrave => MillOperationFile::Engrave,
+            },
+            tool: mill.tool,
+            depth: mill.depth,
+            tabs: TabsFile {
+                count: mill.tabs.count,
+                width: mill.tabs.width,
+                height: mill.tabs.height,
+            },
+        }
+    }
+}
+
+impl From<MillFile> for Mill {
+    fn from(file: MillFile) -> Self {
+        Mill {
+            enabled: file.enabled,
+            operation: match file.operation {
+                MillOperationFile::Outside => MillOperation::Outside,
+                MillOperationFile::Inside => MillOperation::Inside,
+                MillOperationFile::On => MillOperation::On,
+                MillOperationFile::Pocket => MillOperation::Pocket,
+                MillOperationFile::Drill => MillOperation::Drill,
+                MillOperationFile::Engrave => MillOperation::Engrave,
+            },
+            tool: file.tool,
+            depth: file.depth,
+            tabs: Tabs {
+                count: file.tabs.count,
+                width: file.tabs.width,
+                height: file.tabs.height,
+            },
+        }
+    }
+}
+
+impl Default for MillFile {
+    fn default() -> Self {
+        MillFile::from(&Mill::default())
+    }
 }
 
 /// What the plotter does with the layer.
@@ -294,6 +382,7 @@ pub fn save(document: &Document) -> String {
                         angle: fill.angle,
                     }),
                 },
+                mill: MillFile::from(&layer.mill),
             })
             .collect(),
         objects: document
@@ -404,6 +493,7 @@ pub fn load(text: &str) -> Result<Document, ProjectError> {
                 passes: layer.cut.passes,
                 kind: kind_of(layer.cut.kind),
             },
+            mill: Mill::from(layer.mill),
         });
     }
     let mut object_ids = HashSet::new();

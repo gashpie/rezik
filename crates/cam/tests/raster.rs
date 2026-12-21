@@ -376,6 +376,7 @@ fn layer(id: u64, kind: Kind, passes: u32) -> Layer {
     };
     Layer {
         plot: doc::Plot::default(),
+        mill: doc::Mill::default(),
         id: LayerId(id),
         name: format!("layer {id}"),
         color: [0, 0, 0],

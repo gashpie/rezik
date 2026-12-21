@@ -1,8 +1,9 @@
-//! Laser, plotter and mill operations, nesting. For now: the operations of the laser and of the
-//! plotter.
+//! Laser, plotter and mill operations, nesting. For now: the operations of the laser, of the
+//! plotter and of the mill.
 
 pub mod frame;
 pub mod knife;
+pub mod mill;
 mod order;
 pub mod raster;
 
@@ -40,6 +41,8 @@ pub enum PlanError {
     BadEngraving(String),
     /// The settings of a layer that fills cannot be used, and why.
     BadFill(String),
+    /// The settings of a layer or of the mill cannot be used for a job of the mill, and why.
+    BadMill(String),
 }
 
 impl fmt::Display for PlanError {
@@ -48,6 +51,7 @@ impl fmt::Display for PlanError {
             PlanError::UnknownLayer(name) => write!(f, "no path on the layer {name:?}"),
             PlanError::BadEngraving(why) => write!(f, "cannot engrave: {why}"),
             PlanError::BadFill(why) => write!(f, "cannot fill: {why}"),
+            PlanError::BadMill(why) => write!(f, "cannot mill: {why}"),
         }
     }
 }

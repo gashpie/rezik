@@ -5,6 +5,7 @@ fn editor_with_a_layer() -> Editor {
     let id = editor.new_layer_id();
     let layer = Layer {
         plot: doc::Plot::default(),
+        mill: doc::Mill::default(),
         id,
         name: "cut".to_string(),
         color: [0, 0, 0],

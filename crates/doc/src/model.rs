@@ -129,6 +129,73 @@ impl Default for Plot {
     }
 }
 
+/// What a mill does with the curves of a layer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum MillOperation {
+    /// Cuts out a part: the tool goes around the closed shapes outside them, a hole inside it.
+    #[default]
+    Outside,
+    /// Cuts out a window: the tool goes around the closed shapes inside them.
+    Inside,
+    /// The middle of the tool follows the curves, open or closed.
+    On,
+    /// Takes away all the material inside the closed shapes; a shape inside another is an
+    /// island and stays.
+    Pocket,
+    /// Drills a hole in the middle of every closed shape.
+    Drill,
+    /// Follows the curves at a small depth, usually with a V bit.
+    Engrave,
+}
+
+/// Small bridges that hold a part that is cut out in the sheet, so that it does not come loose.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Tabs {
+    /// On every closed shape that is cut out; 0 is none.
+    pub count: u32,
+    /// Of the material that stays, along the cut, in mm.
+    pub width: f64,
+    /// Of the material that stays, from the bottom of the cut, in mm.
+    pub height: f64,
+}
+
+impl Default for Tabs {
+    fn default() -> Self {
+        Tabs {
+            count: 0,
+            width: 4.0,
+            height: 1.0,
+        }
+    }
+}
+
+/// What a mill does with a layer, beside [`Cut`] and [`Plot`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct Mill {
+    /// A layer is milled only when the user has switched it on.
+    pub enabled: bool,
+    pub operation: MillOperation,
+    /// The number of a tool of the mill.
+    pub tool: u32,
+    /// How deep the cut goes below the top of the material, in mm.
+    pub depth: f64,
+    /// For a cut outside, inside or on the curves of closed shapes.
+    pub tabs: Tabs,
+}
+
+impl Default for Mill {
+    /// Off and shallow: the first thing a user does with a new layer must not go through.
+    fn default() -> Self {
+        Mill {
+            enabled: false,
+            operation: MillOperation::Outside,
+            tool: 1,
+            depth: 1.0,
+            tabs: Tabs::default(),
+        }
+    }
+}
+
 /// An image in shades of grey.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Image {
@@ -151,6 +218,7 @@ pub struct Layer {
     pub color: [u8; 3],
     pub cut: Cut,
     pub plot: Plot,
+    pub mill: Mill,
 }
 
 /// The original curves of a drawing in millimetres, or an image, and the matrix that places them.

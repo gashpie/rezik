@@ -55,6 +55,7 @@ fn the_document_of_every_sample_gives_exactly_the_toolpath_of_the_sample() {
 fn layer(id: u64, enabled: bool) -> Layer {
     Layer {
         plot: doc::Plot::default(),
+        mill: doc::Mill::default(),
         id: LayerId(id),
         name: format!("layer {id}"),
         color: [0, 0, 0],

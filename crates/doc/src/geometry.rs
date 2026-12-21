@@ -43,6 +43,7 @@ pub fn import_svg(editor: &mut Editor, text: &str) -> Result<Command, SvgError> 
                 let color = palette_colour(document.layers.len() + layers.len());
                 layers.push(Layer {
                     plot: crate::model::Plot::default(),
+                    mill: crate::model::Mill::default(),
                     id,
                     name: curve.layer.clone(),
                     color,

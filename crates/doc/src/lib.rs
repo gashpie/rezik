@@ -21,6 +21,6 @@ pub use geometry::{
 pub use image::{ImageError, import_image};
 pub use kurbo::{Affine, BezPath, Point, Rect};
 pub use model::{
-    Cut, Document, Engrave, Fill, Image, Kind, Layer, LayerId, Object, ObjectId, Plot, Shading,
-    Tool,
+    Cut, Document, Engrave, Fill, Image, Kind, Layer, LayerId, Mill, MillOperation, Object,
+    ObjectId, Plot, Shading, Tabs, Tool,
 };

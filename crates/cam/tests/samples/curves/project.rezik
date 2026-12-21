@@ -1,6 +1,6 @@
 {
   "format": "rezik-project",
-  "version": 3,
+  "version": 4,
   "layers": [
     {
       "id": 1,
@@ -19,6 +19,17 @@
         "enabled": false,
         "tool": "knife",
         "passes": 1
+      },
+      "mill": {
+        "enabled": false,
+        "operation": "outside",
+        "tool": 1,
+        "depth": 1.0,
+        "tabs": {
+          "count": 0,
+          "width": 4.0,
+          "height": 1.0
+        }
       }
     }
   ],

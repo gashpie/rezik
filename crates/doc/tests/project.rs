@@ -69,7 +69,7 @@ fn the_file_says_what_it_is_and_its_version_first() {
     let text = project::save(&drawing());
 
     assert!(
-        text.starts_with("{\n  \"format\": \"rezik-project\",\n  \"version\": 3,"),
+        text.starts_with("{\n  \"format\": \"rezik-project\",\n  \"version\": 4,"),
         "{text}"
     );
     assert!(text.ends_with('\n'));
@@ -83,9 +83,9 @@ fn with(change: impl Fn(&str) -> String) -> String {
 #[test]
 fn a_file_of_a_newer_version_is_refused_with_a_message_that_says_so() {
     let error =
-        project::load(&with(|t| t.replace("\"version\": 3,", "\"version\": 4,"))).unwrap_err();
+        project::load(&with(|t| t.replace("\"version\": 4,", "\"version\": 5,"))).unwrap_err();
 
-    assert_eq!(error, ProjectError::NewerVersion(4));
+    assert_eq!(error, ProjectError::NewerVersion(5));
     assert!(error.to_string().contains("newer"), "{error}");
 }
 
@@ -99,7 +99,7 @@ fn a_file_that_is_not_a_project_or_is_damaged_is_refused() {
             "not a project",
         ),
         (
-            with(|t| t.replace("\"version\": 3,", "\"version\": 0,")),
+            with(|t| t.replace("\"version\": 4,", "\"version\": 0,")),
             "version",
         ),
         (with(|t| t.replace("\"name\"", "\"nmae\"")), "not a project"),
@@ -157,7 +157,7 @@ fn a_project_of_version_1_still_opens_and_its_layers_cut() {
     assert_eq!(document.objects[0].image, None);
     assert_eq!(document.objects[0].paths.len(), 1);
     // Saved again, it is of the version of today.
-    assert!(project::save(&document).contains("\"version\": 3,"));
+    assert!(project::save(&document).contains("\"version\": 4,"));
 }
 
 #[test]
@@ -210,6 +210,30 @@ fn what_the_plotter_does_with_a_layer_is_saved_and_read_back() {
 }
 
 #[test]
+fn what_the_mill_does_with_a_layer_is_saved_and_read_back() {
+    let mut document = project::load(VERSION_1).unwrap();
+    // An older project is off for the mill.
+    assert_eq!(document.layers[0].mill, doc::Mill::default());
+    document.layers[0].mill = doc::Mill {
+        enabled: true,
+        operation: doc::MillOperation::Pocket,
+        tool: 3,
+        depth: 4.5,
+        tabs: doc::Tabs {
+            count: 4,
+            width: 5.0,
+            height: 1.5,
+        },
+    };
+
+    let text = project::save(&document);
+
+    assert_eq!(project::load(&text).unwrap(), document);
+    assert!(text.contains("\"operation\": \"pocket\""), "{text}");
+    assert!(project::load(&text.replace("\"pocket\"", "\"lathe\"")).is_err());
+}
+
+#[test]
 fn a_project_saved_under_the_old_name_of_the_program_still_opens() {
     let old = VERSION_1.replace("rezik-project", "vojeto-project");
     assert_ne!(old, VERSION_1);
@@ -240,6 +264,7 @@ fn with_image() -> Document {
     };
     document.layers.push(Layer {
         plot: doc::Plot::default(),
+        mill: doc::Mill::default(),
         id,
         name: "photo".to_string(),
         color: [1, 2, 3],

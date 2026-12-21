@@ -76,12 +76,12 @@ Tick a package when its check passes.
 
 ### E4: Experiment, the offset
 
-- [ ] A library for offsets and pockets: accuracy, arcs, holes, speed on 1,000 shapes, wasm.
+- [x] A library for offsets and pockets: accuracy, arcs, holes, speed on 1,000 shapes, wasm.
 - Verified by: `docs/experiments/e4-offset.md` and the maintainer's yes to the dependency.
 
 ### P4: The operations of the mill in CAM
 
-- [ ] An outline with the compensation of the tool and passes in depth, tabs, a pocket (from the
+- [x] An outline with the compensation of the tool and passes in depth, tabs, a pocket (from the
       middle out), drilling with pecks, engraving, the order (inner shapes before outer ones), the
       layer setting `mill`, the project format 4.
 - Verified by: tests of the geometry (the path is the radius away from the shape within the

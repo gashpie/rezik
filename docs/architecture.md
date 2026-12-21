@@ -128,7 +128,7 @@ Names are working names.
   applies them last, in this order: swap the axes, invert, scale. Every position is
   absolute from the origin and rounded on its own (to a micrometre for G-code, to a unit of
   0.025 mm for HPGL), so that the rounding error never adds up. A toolpath that leaves the
-  plane is refused, because neither the laser nor the plotter has a Z axis.
+  plane is refused by the postprocessors of the laser and the plotter, which have no Z axis.
 - **Stop is three steps:** feed hold, power off, soft reset.
 - **CAM runs in WebAssembly in the browser client** (experiment E2,
   `docs/experiments/e2-wasm.md`): nesting, offsets and the toolpath crate build for
@@ -178,6 +178,16 @@ Names are working names.
   number, a name, a shape (flat, ball, V with its angle), the diameter, the feed, the plunge feed, the
   speed of the spindle (at most `power_max`) and the depth of a pass. A layer names a tool by its
   number, so a project stays the same when a cutter is set up anew.
+- **The CAM of the mill** (`cam::mill`, milestone 7) works in 2.5D: Z is 0 at the top of the
+  material and goes down. A layer has a third setting, `mill` (project format 4): an outline outside
+  or inside the closed shapes at the radius of the tool, on the line, a pocket, drilling or
+  engraving, with a depth and tabs. Offsets come from cavalier_contours (experiment E4), each ring of
+  a pocket from the shape itself so that no error adds up; arcs are divided within the tolerance of
+  the import. The direction is conventional milling with `M3` (the material on the right of the
+  tool), because a light machine with play grabs less that way. Passes are equal, at most the depth
+  of a pass of the tool apart. A pocket goes from the middle out and moves from ring to ring in the
+  material only when the straight way keeps the radius from every wall. Every move sideways above
+  the material is at the safe height, and a tool change (`Op::Tool`) comes with the tool up.
 - **Every driver has one interface** (`machine::driver`): the commands it is given, the events it
   tells and its handle. The words are those of GRBL; a machine that knows less never tells some events
   and answers a command that it cannot do with `Rejected`.
