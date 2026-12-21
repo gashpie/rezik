@@ -326,11 +326,11 @@ export async function smoke(): Promise<void> {
 
   // A machine that hangs up in the middle of a job, like a pulled cable: the panel of the machine
   // must say that it is lost, and not only the panel of the job that it failed. The fake machine
-  // that closes its line after 3 replies is not in the list of ports, so it is added for the test.
+  // that closes its line after 5 replies is not in the list of ports, so it is added for the test.
   (await until("the Disconnect button", button("disconnect"))).click();
   await until("no connection", () => find("connection")?.getAttribute("data-state") === "Disconnected");
   const select = await until("the port list", () => find<HTMLSelectElement>("port"));
-  const hangs = new Option("fake:laser?drop=3", "fake:laser?drop=3");
+  const hangs = new Option("fake:laser?drop=5", "fake:laser?drop=5");
   select.add(hangs);
   select.value = hangs.value;
   select.dispatchEvent(new Event("change", { bubbles: true }));

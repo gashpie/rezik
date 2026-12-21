@@ -75,3 +75,19 @@ pub fn parse_offset(text: &str) -> Option<(f64, f64, f64)> {
         .find_map(|field| field.strip_prefix("WCO:"))?;
     xyz(numbers)
 }
+
+/// The offset of the work coordinates from the answer to `$#`: `[G54:...]` and `[G92:...]` added,
+/// and `[TLO:...]` on Z. None without G54.
+pub fn parse_parameters(lines: &[String]) -> Option<(f64, f64, f64)> {
+    let field = |name: &str| {
+        lines
+            .iter()
+            .find_map(|line| line.trim().strip_prefix(name)?.strip_suffix(']'))
+    };
+    let g54 = xyz(field("[G54:")?)?;
+    let g92 = field("[G92:").and_then(xyz).unwrap_or((0.0, 0.0, 0.0));
+    let tlo = field("[TLO:")
+        .and_then(|t| t.parse::<f64>().ok())
+        .unwrap_or(0.0);
+    Some((g54.0 + g92.0, g54.1 + g92.1, g54.2 + g92.2 + tlo))
+}

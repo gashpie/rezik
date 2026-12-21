@@ -143,3 +143,24 @@ fn a_board_with_a_fourth_axis() {
     assert_eq!(parse_status(text).unwrap().position, pos(10.0, 20.0, -5.0));
     assert_eq!(machine::status::parse_offset(text), Some((1.0, 2.0, -15.0)));
 }
+
+#[test]
+fn the_work_zero_from_the_parameters() {
+    // Real, from the mill after Rezik set its origin and zero of Z.
+    let lines: Vec<String> = [
+        "[G54:0.000,-10.000,-39.900,0.000]",
+        "[G55:0.000,0.000,0.000,0.000]",
+        "[G92:1.000,0.000,0.000,0.000]",
+        "[TLO:0.500]",
+        "[PRB:0.000,0.000,0.000,0.000:0]",
+        "ok",
+    ]
+    .map(String::from)
+    .to_vec();
+
+    assert_eq!(
+        machine::status::parse_parameters(&lines),
+        Some((1.0, -10.0, -39.4))
+    );
+    assert_eq!(machine::status::parse_parameters(&["ok".to_string()]), None);
+}

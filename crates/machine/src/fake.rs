@@ -27,6 +27,9 @@ pub struct Profile {
     pub rx_buffer: usize,
     /// The number of axes in a status report: the mill reports a fourth (`$103` and on), at 0.
     pub axes: usize,
+    /// Whether `WCO:` in a status report follows the work zero. The mill always says 0 there,
+    /// and tells its zero only to `$#`.
+    pub wco: bool,
 }
 
 impl Profile {
@@ -41,6 +44,7 @@ impl Profile {
             settings: include_str!("fake/laser_settings.txt"),
             rx_buffer: 128,
             axes: 3,
+            wco: true,
         }
     }
 
@@ -56,6 +60,7 @@ impl Profile {
             settings: include_str!("fake/mill_settings.txt"),
             rx_buffer: 511,
             axes: 4,
+            wco: false,
         }
     }
 }
@@ -401,7 +406,11 @@ impl Device {
             "Run"
         };
         let [x, y, z] = self.position;
-        let [ox, oy, oz] = self.offset;
+        let [ox, oy, oz] = if self.profile.wco {
+            self.offset
+        } else {
+            [0.0; 3]
+        };
         let a = if self.profile.axes > 3 { ",0.000" } else { "" };
         format!("<{state}|MPos:{x:.3},{y:.3},{z:.3}{a}|FS:0,0|WCO:{ox:.3},{oy:.3},{oz:.3}{a}>\r\n")
     }
@@ -453,6 +462,12 @@ impl Device {
             (_, t) if t.contains("G38.2") && !self.locked => self.probe(),
             (_, "$I") => Self::with_ok(self.profile.info),
             (_, "$$") => Self::with_ok(self.profile.settings),
+            (_, "$#") => {
+                let [x, y, z] = self.offset;
+                let a = if self.profile.axes > 3 { ",0.000" } else { "" };
+                let zero = format!("0.000,0.000,0.000{a}");
+                format!("[G54:{x:.3},{y:.3},{z:.3}{a}]\r\n[G92:{zero}]\r\n[TLO:0.000]\r\nok\r\n")
+            }
             (_, "$X") => {
                 self.locked = false;
                 self.alarmed = false;

@@ -12,7 +12,7 @@
 
 pub use crate::driver::{Command, Driver, Event, Lost, Version};
 use crate::serial::Port;
-use crate::status::{State, Status, parse_offset, parse_status};
+use crate::status::{State, Status, parse_parameters, parse_status};
 use crate::stream::{Streamer, Window, is_ok, prepare};
 use std::io::{self, ErrorKind};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
@@ -241,7 +241,8 @@ impl<P: Port> Runner<P> {
         };
         // An alarm accepts `$I`. The door state ignores every line, so it is not asked there.
         let mut version = None;
-        if matches!(status.state, State::Idle | State::Alarm) {
+        let listens = matches!(status.state, State::Idle | State::Alarm);
+        if listens {
             self.write(b"$I\n")?;
             let mut lines = Vec::new();
             self.read_until(Duration::from_secs(2), |line| {
@@ -253,6 +254,27 @@ impl<P: Port> Runner<P> {
         self.status = Some(status.clone());
         self.version = version.clone();
         self.emit(Event::Connected { version, status });
+        if listens {
+            self.read_offset()?;
+        }
+        Ok(())
+    }
+
+    /// Asks the machine where its work zero is (`$#`). Not from `WCO:` in the reports: the
+    /// mill (TTC450 Ultra) does not change that field when its zero is set.
+    fn read_offset(&mut self) -> Run<()> {
+        self.write(b"$#\n")?;
+        let mut lines = Vec::new();
+        self.read_until(Duration::from_secs(2), |line| {
+            lines.push(line.to_string());
+            is_ok(line.split('<').next().unwrap_or("").trim())
+        })?;
+        if let Some(offset) = parse_parameters(&lines)
+            && self.offset != Some(offset)
+        {
+            self.offset = Some(offset);
+            self.emit(Event::Offset(offset));
+        }
         Ok(())
     }
 
@@ -310,12 +332,6 @@ impl<P: Port> Runner<P> {
             Some(at) => line.split_at(at),
             None => (line, ""),
         };
-        if let Some(offset) = parse_offset(report)
-            && self.offset != Some(offset)
-        {
-            self.offset = Some(offset);
-            self.emit(Event::Offset(offset));
-        }
         if let Some(status) = parse_status(report) {
             self.on_status(status);
         }
@@ -594,7 +610,10 @@ impl<P: Port> Runner<P> {
             answer.is_some()
         })?;
         match answer.as_deref() {
-            Some(reply) if is_ok(reply) => self.emit(done),
+            Some(reply) if is_ok(reply) => {
+                self.emit(done);
+                self.read_offset()?;
+            }
             Some(reply) => self.reject(format!("the machine refused to set {what}: {reply}")),
             None => self.reject(format!("no answer to setting {what}")),
         }

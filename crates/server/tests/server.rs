@@ -294,7 +294,7 @@ async fn pause_resume_and_stop_show_in_the_state() {
 async fn a_machine_that_hangs_up_is_reported_as_lost_and_can_be_connected_again() {
     let address = start(true).await;
     let mut client = Client::connect(address).await;
-    client.connect_machine("fake:laser?drop=3").await;
+    client.connect_machine("fake:laser?drop=5").await;
     client.set_origin().await;
     let (bytes, _) = square();
     client.upload(bytes).await;

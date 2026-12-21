@@ -176,8 +176,8 @@ fn a_whole_job_is_sent_acknowledged_and_ends_with_the_head_where_it_should_be() 
     assert_eq!(session.acked(), lines.len());
     assert_eq!(
         session.stats.snapshot().lines,
-        lines.len() + 1,
-        "the job and the `$I` of the connection"
+        lines.len() + 2,
+        "the job, and `$I` and `$#` of the connection"
     );
     // 40 moves right, a row down, 40 back, a row down, 18 right: x = 9, y = 0.2.
     session.drain();
@@ -209,8 +209,8 @@ fn a_job_is_refused_while_the_machine_is_in_alarm_and_not_a_byte_of_it_is_sent()
     assert!(format!("{refused:?}").contains("Alarm"), "{refused:?}");
     assert_eq!(
         session.stats.snapshot().lines,
-        1,
-        "only the `$I` of the connection"
+        2,
+        "only `$I` and `$#` of the connection"
     );
 }
 
@@ -403,7 +403,7 @@ fn a_line_that_cannot_fit_into_the_buffer_is_refused() {
     session.start(&["G".repeat(200)]);
 
     session.until(|e| matches!(e, Event::Rejected { .. }));
-    assert_eq!(session.stats.snapshot().lines, 1, "only the `$I`");
+    assert_eq!(session.stats.snapshot().lines, 2, "only `$I` and `$#`");
 }
 
 #[test]
@@ -560,8 +560,8 @@ fn the_origin_and_a_jog_are_refused_when_the_machine_is_not_ready_for_them() {
     assert!(!locked.seen.iter().any(|e| is(e, &Event::OriginSet)));
     assert_eq!(
         locked.stats.snapshot().lines,
-        1,
-        "only `$I` of the handshake reached the machine"
+        2,
+        "only `$I` and `$#` of the handshake reached the machine"
     );
 
     // While a job runs.
@@ -585,9 +585,9 @@ fn the_origin_and_a_jog_are_refused_when_the_machine_is_not_ready_for_them() {
 
 #[test]
 fn an_error_of_the_machine_to_a_jog_is_reported() {
-    // The machine answers its second line, the jog, with an error (the first is `$I`).
+    // The machine answers its third line, the jog, with an error (`$I` and `$#` come first).
     let faults = Faults {
-        error_on_line: Some((2, 15)),
+        error_on_line: Some((3, 15)),
         ..Faults::default()
     };
     let mut session = Session::new(Profile::laser(), faults);
@@ -720,7 +720,7 @@ fn homing_is_stopped_by_stop_and_refused_while_a_job_runs() {
 
 #[test]
 fn an_alarm_during_a_job_fails_the_job_and_says_which_alarm_it_is() {
-    // The machine hits a limit switch at its 20th line (the first is `$I`).
+    // The machine hits a limit switch at its 20th line (the first are `$I` and `$#`).
     let limit = Faults {
         alarm_on_line: Some((20, 1)),
         ..Faults::default()
