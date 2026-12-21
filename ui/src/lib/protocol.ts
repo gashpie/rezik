@@ -142,7 +142,11 @@ position: [number, number, number] | null,
  * In millimetres of the machine from the origin (the work zero), once the machine has said
  * where that is.
  */
-work_position: [number, number, number] | null, };
+work_position: [number, number, number] | null, 
+/**
+ * The circuit of the probe is closed: the clip on the tool touches the plate.
+ */
+probe: boolean, };
 
 export type Job = { "type": "None" } | { "type": "Loaded", lines: number, } | { "type": "Running", acked: number, total: number, paused: boolean, } | { "type": "ToolChange", tool: number, next: number, parts: number, } | { "type": "Finished" } | { "type": "Stopped" } | { "type": "Failed", reason: string, };
 

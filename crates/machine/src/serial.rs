@@ -3,9 +3,10 @@
 
 use crate::fake::FakePort;
 use serialport::SerialPort;
+use std::fs::File;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub trait Port: Read + Write + Send + 'static {
     /// How long a read waits for a byte before it gives up with `TimedOut`.
@@ -26,9 +27,72 @@ impl Port for Box<dyn SerialPort> {
 }
 
 /// Opens a real serial port (`/dev/ttyUSB0`, `COM3`). Only the maintainer's machines are on the
-/// other end of it: tests use the fake device or a simulator.
-pub fn open(path: &str, baud: u32) -> io::Result<Box<dyn SerialPort>> {
-    serialport::new(path, baud).open().map_err(io::Error::from)
+/// other end of it: tests use the fake device or a simulator. With `REZIK_TRACE` set to a file,
+/// all that goes through the port is added to that file, for a check of a machine.
+pub fn open(path: &str, baud: u32) -> io::Result<Traced> {
+    let port = serialport::new(path, baud)
+        .open()
+        .map_err(io::Error::from)?;
+    let trace = match std::env::var_os("REZIK_TRACE") {
+        Some(file) => Some(
+            std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(file)?,
+        ),
+        None => None,
+    };
+    Ok(Traced {
+        port,
+        trace,
+        start: Instant::now(),
+    })
+}
+
+/// A real port, and the file where what it sends (`>`) and receives (`<`) is written.
+pub struct Traced {
+    port: Box<dyn SerialPort>,
+    trace: Option<File>,
+    start: Instant,
+}
+
+impl Traced {
+    fn note(&mut self, way: char, bytes: &[u8]) {
+        if let Some(file) = self.trace.as_mut()
+            && !bytes.is_empty()
+        {
+            let ms = self.start.elapsed().as_millis();
+            let text = String::from_utf8_lossy(bytes);
+            // A failed note must not stop the machine.
+            let _ = writeln!(file, "{ms} {way} {}", text.escape_debug());
+        }
+    }
+}
+
+impl Read for Traced {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let n = self.port.read(buf)?;
+        self.note('<', &buf[..n]);
+        Ok(n)
+    }
+}
+
+impl Write for Traced {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        let n = self.port.write(buf)?;
+        self.note('>', &buf[..n]);
+        Ok(n)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.port.flush()
+    }
+}
+
+impl Port for Traced {
+    fn set_poll_timeout(&mut self, timeout: Duration) -> io::Result<()> {
+        self.port.set_timeout(timeout).map_err(io::Error::from)
+    }
 }
 
 /// The names of the serial ports of this computer. On Linux without libudev they come from

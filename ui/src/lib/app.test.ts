@@ -10,7 +10,7 @@ import type { Server } from "./server";
 const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, homing_allowed: false, ...DEFAULT_MACHINE };
 const ready: Snapshot = {
   connection: { type: "Connected", port: "fake:laser", version: "1.5C" },
-  status: { state: "Idle", position: null, work_position: null },
+  status: { state: "Idle", position: null, work_position: null, probe: false },
   job: { type: "None" },
   origin_set: true,
   z_set: false,
@@ -336,7 +336,7 @@ describe("Start", () => {
 
   it("is not asked for when the machine is not ready", async () => {
     await readyToStart();
-    server.emit({ ...ready, status: { state: "Alarm", position: null, work_position: null } });
+    server.emit({ ...ready, status: { state: "Alarm", position: null, work_position: null, probe: false } });
 
     app.askStart();
 
@@ -352,7 +352,7 @@ describe("Start", () => {
 
     await app.prepareJob();
     app.askStart();
-    server.emit({ ...ready, job: { type: "Loaded", lines: 9 }, status: { state: "Door", position: null, work_position: null } });
+    server.emit({ ...ready, job: { type: "Loaded", lines: 9 }, status: { state: "Door", position: null, work_position: null, probe: false } });
     expect(get(app.confirming)).toBe(false);
     app.confirmStart();
     expect(server.sent).toEqual([]);
@@ -394,7 +394,7 @@ describe("jogging", () => {
   });
 
   it("is not sent when the machine is not ready, and stops when the machine stops being ready", () => {
-    server.emit({ ...ready, status: { state: "Alarm", position: null, work_position: null } });
+    server.emit({ ...ready, status: { state: "Alarm", position: null, work_position: null, probe: false } });
     app.startJog("up");
     vi.advanceTimersByTime(1000);
     expect(server.sent).toEqual([]);
@@ -403,7 +403,7 @@ describe("jogging", () => {
     app.startJog("up");
     vi.advanceTimersByTime(1000);
     const held = server.sent.length;
-    server.emit({ ...ready, job: { type: "Running", acked: 0, total: 9, paused: false }, status: { state: "Run", position: null, work_position: null } });
+    server.emit({ ...ready, job: { type: "Running", acked: 0, total: 9, paused: false }, status: { state: "Run", position: null, work_position: null, probe: false } });
     vi.advanceTimersByTime(1000);
     expect(server.sent).toHaveLength(held);
   });
@@ -459,7 +459,7 @@ describe("homing", () => {
     expect(server.sent).toEqual([]);
 
     app.askHome();
-    server.emit({ ...homing, status: { state: "Jog", position: null, work_position: null } });
+    server.emit({ ...homing, status: { state: "Jog", position: null, work_position: null, probe: false } });
     expect(get(app.confirmingHome)).toBe(false);
     app.confirmHome();
     expect(server.sent).toEqual([]);
@@ -486,7 +486,7 @@ describe("the machine", () => {
   });
 
   it("sends Pause, Resume and Stop and Unlock only when they are possible", () => {
-    server.emit({ ...ready, status: { state: "Alarm", position: null, work_position: null } });
+    server.emit({ ...ready, status: { state: "Alarm", position: null, work_position: null, probe: false } });
     app.unlock();
     app.pause();
     app.resume();
@@ -494,14 +494,14 @@ describe("the machine", () => {
     expect(server.sent).toEqual([{ type: "Unlock" }, { type: "Stop" }]);
 
     server.sent = [];
-    server.emit({ ...ready, job: { type: "Running", acked: 1, total: 9, paused: false }, status: { state: "Run", position: null, work_position: null } });
+    server.emit({ ...ready, job: { type: "Running", acked: 1, total: 9, paused: false }, status: { state: "Run", position: null, work_position: null, probe: false } });
     app.pause();
     app.resume();
     app.unlock();
     expect(server.sent).toEqual([{ type: "Pause" }]);
 
     server.sent = [];
-    server.emit({ ...ready, job: { type: "Running", acked: 1, total: 9, paused: true }, status: { state: "Hold", position: null, work_position: null } });
+    server.emit({ ...ready, job: { type: "Running", acked: 1, total: 9, paused: true }, status: { state: "Hold", position: null, work_position: null, probe: false } });
     app.pause();
     app.resume();
     expect(server.sent).toEqual([{ type: "Resume" }]);
@@ -558,7 +558,7 @@ describe("the settings of the machine", () => {
   });
 
   it("are not sent while a job runs", () => {
-    server.emit({ ...ready, status: { state: "Run", position: null, work_position: null }, job: { type: "Running", acked: 1, total: 9, paused: false } });
+    server.emit({ ...ready, status: { state: "Run", position: null, work_position: null, probe: false }, job: { type: "Running", acked: 1, total: 9, paused: false } });
     app.saveSettings(changed);
     expect(server.sent).toEqual([]);
   });
@@ -760,7 +760,7 @@ describe("the calibration guide", () => {
   it("does not cut on a machine that is not connected or not idle", async () => {
     server.emit(idle);
     expect(await app.cutCalibrationPattern(10, 600, 100)).toBe("Connect the machine to start.");
-    server.emit({ ...ready, status: { state: "Alarm", position: null, work_position: null } });
+    server.emit({ ...ready, status: { state: "Alarm", position: null, work_position: null, probe: false } });
     expect(await app.cutCalibrationPattern(10, 600, 100)).toBe("The machine must be idle to start.");
     expect(server.sent).toEqual([]);
   });

@@ -6,7 +6,7 @@ import type { Connection, Job, Snapshot } from "./protocol";
 const connected: Connection = { type: "Connected", port: "fake:laser", version: "1.5C" };
 
 function snapshot(connection: Connection, state: string | null, job: Job = { type: "None" }, origin_set = true): Snapshot {
-  const status = state === null ? null : { state, position: null, work_position: null };
+  const status = state === null ? null : { state, position: null, work_position: null, probe: false };
   return { connection, status, job, origin_set, z_set: false, alarm: null, homing_allowed: false, ...DEFAULT_MACHINE };
 }
 

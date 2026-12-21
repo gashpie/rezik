@@ -399,6 +399,8 @@ async function mill(): Promise<void> {
 
   // The tool goes down a step, and that height becomes the zero of Z; then the probe sets it again.
   await until("no zero of Z", () => find("zero-z")?.getAttribute("data-state") === "none");
+  // The fake mill says no pins, so its probe does not touch.
+  await until("the pin of the probe", () => find("probe-pin")?.getAttribute("data-state") === "open");
   const height = () => find("machine-state")?.textContent ?? "";
   const before = height();
   (await until("the button that lowers the tool", button("jog-z-down"))).click();

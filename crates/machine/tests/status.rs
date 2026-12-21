@@ -14,7 +14,8 @@ fn an_idle_laser_with_overrides() {
         status,
         Status {
             state: State::Idle,
-            position: pos(3.5, 48.7, 0.0)
+            position: pos(3.5, 48.7, 0.0),
+            probe: false,
         }
     );
 }
@@ -51,7 +52,8 @@ fn run_and_hold_with_the_number_of_the_hold() {
         run,
         Status {
             state: State::Run,
-            position: pos(3.244, 3.244, 0.0)
+            position: pos(3.244, 3.244, 0.0),
+            probe: true,
         }
     );
 
@@ -163,4 +165,21 @@ fn the_work_zero_from_the_parameters() {
         Some((1.0, -10.0, -39.4))
     );
     assert_eq!(machine::status::parse_parameters(&["ok".to_string()]), None);
+}
+
+#[test]
+fn the_pin_of_the_probe() {
+    let touching = parse_status("<Idle|MPos:0.000,0.000,0.000,0.000|FS:0,0|Pn:PZ>").unwrap();
+    assert!(touching.probe);
+    // `Pn:Z0` of the laser has no probe in it, and with no `Pn` no pin is on.
+    assert!(
+        !parse_status("<Idle|MPos:0.000,0.000,0.000|Pn:Z0>")
+            .unwrap()
+            .probe
+    );
+    assert!(
+        !parse_status("<Idle|MPos:0.000,0.000,0.000|FS:0,0>")
+            .unwrap()
+            .probe
+    );
 }

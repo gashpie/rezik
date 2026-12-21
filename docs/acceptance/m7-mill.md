@@ -93,7 +93,17 @@ material) until it drags a sheet of paper. **Set Z zero**. Then **Z ▲** by 10 
 
 ## 7. The probe
 
-First in the air: lift the tool 30 mm above the plate, clip the wire to the tool, and touch the plate
+**Do** Without any motion: clip the wire to the tool, then touch the plate to the tool by hand, and
+take it away.
+**Expect** Next to **Probe Z** the panel says "The probe touches." while they touch, and "The probe
+does not touch." when they do not. If it never changes, stop here: the machine does not feel the
+plate, and a probe would push the tool into it.
+
+| Record | |
+| --- | --- |
+| The panel follows the touch | ___ |
+
+Then in the air: lift the tool 30 mm above the plate, clip the wire to the tool, and touch the plate
 to the tool by hand while it goes down.
 
 **Do** **Probe Z**, and lift the plate against the tool before it goes 25 mm.

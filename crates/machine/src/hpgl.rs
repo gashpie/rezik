@@ -108,6 +108,7 @@ fn idle() -> Status {
     Status {
         state: State::Idle,
         position: None,
+        probe: false,
     }
 }
 
@@ -245,6 +246,7 @@ impl<P: Port> Runner<P> {
                 self.emit(Event::Status(Status {
                     state: State::Run,
                     position: None,
+                    probe: false,
                 }));
                 // The panel puts the head at the origin before a job.
                 self.at = (0, 0);

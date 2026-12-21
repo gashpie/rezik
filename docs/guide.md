@@ -217,8 +217,10 @@ again after every change of the tool.
 - **With the probe**: lay the plate on the material under the tool, clip the wire to the tool, and
   press **Probe Z**. The tool goes down slowly, at most 25 mm, until it touches the plate; the zero
   is then the thickness of the plate lower. If it touches nothing the machine stops in an alarm and
-  the zero is not set: unlock, check the clip and the plate, and try again. Whether the probe of
-  your machine works, find out first with the tool high above the plate and a finger on the switch.
+  the zero is not set: unlock, check the clip and the plate, and try again. **Before the first
+  probe**, with the clip on the tool, touch the plate to the tool by hand: next to **Probe Z** the
+  panel must change from "The probe does not touch." to "The probe touches.". If it does not, the
+  machine does not feel the plate and will push the tool into it: do not probe, check the wires.
 
 ### Milling
 
@@ -272,4 +274,6 @@ spindle off, and the panel **Job** says which tool to put in.
 | A layer of the mill "cuts nothing" | The tool is wider than its shapes: choose a narrower one. |
 
 When you report a problem, say what the application showed, which machine and firmware you have
-(the panel shows the version after it connected), and your system.
+(the panel shows the version after it connected), and your system. To record all that the application and
+a machine say to each other, start the application with `REZIK_TRACE` set to a file, for example
+`REZIK_TRACE=/tmp/rezik-trace.txt ./Rezik_0.3.0_amd64.AppImage`, and send that file.

@@ -780,6 +780,7 @@ fn convert(status: &Status) -> MachineStatus {
         state: state.to_string(),
         position: status.position,
         work_position: None,
+        probe: status.probe,
     }
 }
 

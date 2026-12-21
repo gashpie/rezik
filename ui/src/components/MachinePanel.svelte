@@ -137,6 +137,11 @@
         data-test="probe-z" onclick={probeZ} disabled={!$buttons.canZ}
         title={$t("Put the plate under the tool and the clip on the tool first")}
       >{$t("Probe Z")}</button>
+      {#if status !== null}
+        <span data-test="probe-pin" data-state={status.probe ? "touch" : "open"} title={$t("Touch the plate with the clip before you probe: this must say so, or the probe will not stop the tool")}>
+          {status.probe ? $t("The probe touches.") : $t("The probe does not touch.")}
+        </span>
+      {/if}
     </p>
   {/if}
   {#if $snapshot.alarm !== null}

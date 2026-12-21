@@ -20,6 +20,8 @@ pub struct Status {
     pub state: State,
     /// The position in mm (`MPos`, or `WPos` if that is what the machine reports).
     pub position: Option<(f64, f64, f64)>,
+    /// The circuit of the probe is closed: `P` in the pins (`Pn:P`).
+    pub probe: bool,
 }
 
 fn position(field: &str) -> Option<(f64, f64, f64)> {
@@ -45,6 +47,7 @@ pub fn parse_status(text: &str) -> Option<Status> {
     let report = &report[..report.find('>')?];
     let mut fields = report.split('|');
     let mut head = fields.next()?.split(':');
+    let fields: Vec<&str> = fields.collect();
     let name = head.next()?;
     let number = head.next().and_then(|n| n.parse::<u8>().ok());
     if name.is_empty() {
@@ -60,7 +63,12 @@ pub fn parse_status(text: &str) -> Option<Status> {
     };
     Some(Status {
         state,
-        position: fields.find_map(position),
+        position: fields.iter().find_map(|field| position(field)),
+        probe: fields.iter().any(|field| {
+            field
+                .strip_prefix("Pn:")
+                .is_some_and(|pins| pins.contains('P'))
+        }),
     })
 }
 

@@ -248,6 +248,8 @@ pub struct MachineStatus {
     /// In millimetres of the machine from the origin (the work zero), once the machine has said
     /// where that is.
     pub work_position: Option<(f64, f64, f64)>,
+    /// The circuit of the probe is closed: the clip on the tool touches the plate.
+    pub probe: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
