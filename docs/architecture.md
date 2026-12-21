@@ -188,6 +188,12 @@ Names are working names.
   of a pass of the tool apart. A pocket goes from the middle out and moves from ring to ring in the
   material only when the straight way keeps the radius from every wall. Every move sideways above
   the material is at the safe height, and a tool change (`Op::Tool`) comes with the tool up.
+- **The G-code of the mill** (`post::mill`) is one program per tool: the toolpath is divided at every
+  `Op::Tool`, so the tool is changed by hand between two programs and not by `M0` inside one. A
+  program starts with `M3 S` of its tool and a wait of 3 s for the spindle, and ends with `M5`. X and
+  Y go through the profile as for the laser; Z is written as it is. A rapid move goes up before it
+  goes sideways and sideways before it goes down, and the first move of a program goes up first,
+  because the tool may stand on the material after its zero was set.
 - **Every driver has one interface** (`machine::driver`): the commands it is given, the events it
   tells and its handle. The words are those of GRBL; a machine that knows less never tells some events
   and answers a command that it cannot do with `Rejected`.

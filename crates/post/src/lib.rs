@@ -2,8 +2,10 @@
 
 pub mod calibrate;
 mod hpgl;
+mod mill;
 
 pub use hpgl::{hpgl, hpgl_outline};
+pub use mill::{Spindle, mill, mill_outline};
 
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -50,6 +52,10 @@ pub enum Error {
     /// A raster line whose length is not its number of pixels times their size, or with a size
     /// that is not positive.
     BadRaster { op: usize },
+    /// A tool change to a tool that the mill does not have.
+    UnknownTool(u32),
+    /// A move of a mill before any tool was chosen. It is the number of the operation.
+    NoTool { op: usize },
 }
 
 impl fmt::Display for Error {
@@ -64,6 +70,8 @@ impl fmt::Display for Error {
                 f,
                 "operation {op} is a raster line that does not fit its pixels"
             ),
+            Error::UnknownTool(tool) => write!(f, "the mill has no tool {tool}"),
+            Error::NoTool { op } => write!(f, "operation {op} moves before a tool was chosen"),
         }
     }
 }

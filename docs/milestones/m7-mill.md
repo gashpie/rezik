@@ -90,7 +90,7 @@ Tick a package when its check passes.
 
 ### P5: The G-code of the mill
 
-- [ ] The postprocessor; snapshots in `crates/post/tests/expected-mill/`.
+- [x] The postprocessor; snapshots in `crates/post/tests/expected-mill/`.
 - Verified by: the snapshots and a run on grbl-sim with no error.
 
 ### P6: A change of the tool

@@ -76,15 +76,30 @@ struct Moves {
     ops: Vec<Op>,
     at: Point,
     safe_z: f64,
+    /// The tool that the next layer needs, and the one in the spindle. The change is written
+    /// before the first move with it, so a layer that cuts nothing changes nothing.
+    wanted: Option<u32>,
+    held: Option<u32>,
 }
 
 impl Moves {
+    fn change(&mut self) {
+        if self.wanted != self.held {
+            self.up();
+            self.ops
+                .push(Op::Tool(self.wanted.expect("a layer chose a tool")));
+            self.held = self.wanted;
+        }
+    }
+
     fn rapid(&mut self, to: Point) {
+        self.change();
         self.ops.push(Op::Rapid(to));
         self.at = to;
     }
 
     fn feed(&mut self, to: Point, feed: f64) {
+        self.change();
         self.ops.push(Op::Feed {
             to,
             power: ON,
@@ -96,10 +111,8 @@ impl Moves {
     /// Up to the safe height where the tool is.
     fn up(&mut self) {
         if self.at.z < self.safe_z {
-            self.rapid(Point {
-                z: self.safe_z,
-                ..self.at
-            });
+            self.at.z = self.safe_z;
+            self.ops.push(Op::Rapid(self.at));
         }
     }
 
@@ -133,8 +146,8 @@ fn levels(depth: f64, pass: f64) -> Vec<f64> {
 }
 
 /// Makes the toolpath of a document for a mill: the layers that are switched on for it, in the
-/// order of the layers. A tool change (`Op::Tool`) comes before the first layer and whenever a
-/// layer names another tool than the one before.
+/// order of the layers. A tool change (`Op::Tool`) comes before the first move, and before the
+/// first move of a layer that names another tool than the one in the spindle.
 ///
 /// - An outline (outside, inside) goes around the closed shapes of the layer at the radius of the
 ///   tool; a shape inside another is a hole of it. The direction is that of conventional milling
@@ -156,8 +169,9 @@ pub fn plan_mill(document: &doc::Document, mill: &Mill) -> Result<Toolpath, Plan
         ops: Vec::new(),
         at: point([0.0, 0.0], mill.safe_z),
         safe_z: mill.safe_z,
+        wanted: None,
+        held: None,
     };
-    let mut current = None;
     for layer in document.layers.iter().filter(|layer| layer.mill.enabled) {
         let settings = &layer.mill;
         let tool = mill
@@ -180,14 +194,7 @@ pub fn plan_mill(document: &doc::Document, mill: &Mill) -> Result<Toolpath, Plan
             return Err(bad(format!("the tool {} cannot cut", tool.number)));
         }
         let paths = curves(document, layer.id);
-        if paths.is_empty() {
-            continue;
-        }
-        if current != Some(tool.number) {
-            moves.up();
-            moves.ops.push(Op::Tool(tool.number));
-            current = Some(tool.number);
-        }
+        moves.wanted = Some(tool.number);
         let levels = levels(settings.depth, tool.pass_depth);
         let radius = tool.radius(settings.depth);
         let tabs = (settings.tabs.count > 0).then_some(&settings.tabs);
