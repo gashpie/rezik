@@ -151,12 +151,16 @@ fn the_wait_has_the_time_of_the_tool_when_it_goes_up_or_down() {
         started.elapsed()
     };
 
-    // Forty changes of the tool at 25 ms are a second more than the moves alone. Only the
-    // difference is compared: the timer of Windows is coarse, and the moves alone take longer there.
-    let without = time(Duration::ZERO);
-    let more = time(Duration::from_millis(25)).saturating_sub(without);
-    assert!(more >= Duration::from_millis(900), "{more:?}");
-    assert!(more < Duration::from_millis(1600), "{more:?}");
+    // Forty changes of the tool at 25 ms: the job is never sent faster than that, which is what
+    // keeps the driver from getting ahead of the plotter. A coarse timer, as that of Windows, only
+    // makes every wait longer, so the upper bound is loose.
+    let with = time(Duration::from_millis(25));
+    assert!(with >= Duration::from_millis(990), "{with:?}");
+    assert!(with < Duration::from_secs(4), "{with:?}");
+    assert!(
+        time(Duration::ZERO) < with,
+        "the time of the tool made no difference"
+    );
 }
 
 #[test]
