@@ -129,9 +129,9 @@ shape. The waste comes off in pieces.
 
 | Record | |
 | --- | --- |
-| The order: shapes, then the frame, then the lines | ___ |
-| Does any line cut a shape? | ___ |
-| Is the weeding easier with the lines? | ___ |
+| The order: shapes, then the frame, then the lines | Yes. One dividing line only, the horizontal one between the top row and the long rectangle: as designed, a line runs across the whole frame, and every vertical one would cross the long rectangle |
+| Does any line cut a shape? | No: the only line runs in the gap between the rows |
+| Is the weeding easier with the lines? | Yes |
 
 ## 9. Stop and pause
 
