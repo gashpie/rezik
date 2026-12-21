@@ -178,10 +178,10 @@ length.
 
 | Record | |
 | --- | --- |
-| Does the test feed the paper, or run the head across? The setting that is right | ___ |
-| The last mark is off the first by (mm) | ___ |
-| The fed length, measured (it should be 500 mm) | ___ |
-| The long job: done panel by panel? Do the ends of the shapes meet? | ___ |
+| Does the test feed the paper, or run the head across? The setting that is right | It feeds the paper: the feed is along x of the machine, the default (the box for y not ticked) |
+| The last mark is off the first by (mm) | 0: the marks at the start lie on one another |
+| The fed length, measured (it should be 500 mm) | 500 mm |
+| The long job: done panel by panel? Do the ends of the shapes meet? | Yes, panel by panel (300 mm), with no return over the whole length; the shapes meet |
 
 ## 12. The pace (on scrap, with a pen)
 
