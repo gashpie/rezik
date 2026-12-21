@@ -104,7 +104,7 @@
   "Set origin": "Nastaviť počiatok",
   "The origin is set.": "Počiatok je nastavený.",
   "From the origin": "Od počiatku",
-  "Move the head to the corner of the sheet and set the origin there.": "Presuňte hlavu na roh materiálu a nastavte tam počiatok.",
+  "Move the head to the bottom-left corner of the material and set the origin there.": "Presuňte hlavu na ľavý dolný roh materiálu a nastavte tam počiatok.",
   "A limit switch was hit while the machine moved. It stopped at once and has probably lost its position.": "Počas pohybu stroj narazil na koncový spínač. Okamžite zastavil a pravdepodobne stratil polohu.",
   "The move would have left the working area of the machine. Nothing moved and the position is kept.": "Pohyb by opustil pracovnú plochu stroja. Nič sa nepohlo a poloha ostala zachovaná.",
   "The machine was reset while it moved. It has probably lost its position.": "Stroj bol resetovaný počas pohybu. Pravdepodobne stratil polohu.",

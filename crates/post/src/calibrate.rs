@@ -9,9 +9,9 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 
 /// The test pattern, as the `d` of an SVG path in mm: a rectangle of [`LONG`] by [`SHORT`] with its
-/// top-left corner at the origin, and a letter F in it, which is not symmetric, so that every way
-/// of lying is told apart.
-pub const PATTERN_PATH: &str = "M 0 0 H 100 V 50 H 0 Z M 10 30 V 10 H 25 M 10 19 H 21";
+/// bottom-left corner at the origin (y grows down in SVG, so the rectangle is at negative y), and
+/// a letter F in it, which is not symmetric, so that every way of lying is told apart.
+pub const PATTERN_PATH: &str = "M 0 -50 H 100 V 0 H 0 Z M 10 -20 V -40 H 25 M 10 -31 H 21";
 
 /// The pattern as a drawing, on the layer [`PATTERN_LAYER`], with its long side `long` mm and
 /// its short side half of that: the same pattern, made larger or smaller as a whole. A larger

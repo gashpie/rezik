@@ -236,7 +236,8 @@ mod tests {
             )
         };
         assert_eq!(range(&x), (0.0, LONG));
-        assert_eq!(range(&y), (0.0, SHORT));
+        // The bottom-left corner of the pattern is at the origin, and y of SVG grows down.
+        assert_eq!(range(&y), (-SHORT, 0.0));
         // One pass at the power that was asked for: a toolpath has 256 steps of power, so 10 % is
         // step 26, which is S102 of S1000.
         assert!(lines.iter().any(|line| line.contains("S102")), "{lines:?}");
@@ -252,7 +253,7 @@ mod tests {
         )
         .unwrap();
         // The rectangle is 400 by 200 mm, and the letter F in it is four times as large too.
-        for line in ["G1 X400", "G1 Y200", "G0 X100 Y40", "G1 Y120"] {
+        for line in ["G1 X400", "G1 Y-200", "G1 X100", "G0 X84 Y-124"] {
             assert!(lines.iter().any(|l| l == line), "{line}: {lines:?}");
         }
 
@@ -293,7 +294,7 @@ mod tests {
 
         assert_eq!(pattern["long"], 100.0);
         assert_eq!(pattern["short"], 50.0);
-        assert!(pattern["path"].as_str().unwrap().starts_with("M 0 0"));
+        assert!(pattern["path"].as_str().unwrap().starts_with("M 0 -50"));
         let pictures = pattern["pictures"].as_array().unwrap();
         assert_eq!(pictures.len(), 8);
         assert_eq!(

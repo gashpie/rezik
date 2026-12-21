@@ -196,7 +196,9 @@ export async function smoke(): Promise<void> {
   // The rectangle was drawn in pixels, which are other millimetres in a window of another size (on a
   // Wayland session it came to lie above the origin and moved the corner of the job). It is put at a
   // place in millimetres, so that what follows does not depend on the window.
-  for (const [field, value] of [["frame-x", "60"], ["frame-y", "30"]]) {
+  // It is drawn twice as wide as high, so 20 mm wide is 10 mm high; it lies 30 to 40 mm below the
+  // origin (y counts up), out of the way of the image, which comes above the origin.
+  for (const [field, value] of [["frame-width", "20"], ["frame-x", "60"], ["frame-y", "-40"]]) {
     const input = find<HTMLInputElement>(field)!;
     const drawn = revision();
     input.value = value;
@@ -287,6 +289,7 @@ export async function smoke(): Promise<void> {
   const width = await until("the width of the selected image", () => find<HTMLInputElement>("frame-width"));
   if (find("selected-count")?.getAttribute("data-count") !== "1") throw new Error("smoke test: the imported image is not selected");
   await changed("the wider image", width, "24");
+  const imageHeight = Number(find<HTMLInputElement>("frame-height")!.value);
   await until("the image drawn in shades of grey", () => shades() > 500);
 
   // The square is filled with lines 1 mm apart and not cut.
@@ -298,12 +301,17 @@ export async function smoke(): Promise<void> {
   }
 
   // The new job: its outline runs around the image and the square and leaves the job ready, with
-  // the head at the first corner of what burns, which is the corner of the image at the origin.
+  // the head at the first corner of what burns, which is the top-left corner of the image.
   (await until("the Prepare button", button("prepare"))).click();
   await until("the prepared job", () => find("prepared"));
+  // The pattern of the calibration ends in its far corner, not at the origin.
+  (await until("the Go to origin button", button("go-to-origin"))).click();
+  await until("the head at the origin after the calibration", fromOrigin("0.0", "0.0"));
   right.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
   right.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
-  await until("the head away from the origin", fromOrigin("10.0", "0.0"));
+  await until("the head away from the origin", fromOrigin("10.0", "0.0")).catch((failure: Error) => {
+    throw new Error(`${failure.message}; the panel says "${find("origin")?.textContent?.replace(/\s+/g, " ").trim()}"`);
+  });
   // Every state of the job is noted, also one that lasts a moment: the outline is short.
   const states: string[] = [];
   const watch = new MutationObserver(() => states.push(find("job-state")?.getAttribute("data-state") ?? ""));
@@ -312,13 +320,14 @@ export async function smoke(): Promise<void> {
   await until("the outline run to its end", () => states.includes("Running") && states.at(-1) === "Loaded");
   watch.disconnect();
   if (states.includes("Finished")) throw new Error("smoke test: the outline ended the job");
-  // The first line of the engraving is half a line (0.05 mm) below the edge of the image.
+  // The image lies on the origin with its bottom-left corner, and its engraving starts at its top
+  // edge, its height away (the fake laser has y of the drawing), half a line (0.05 mm) inside.
   await until("the head back at the corner of the job", () => {
     const at = find("origin")?.textContent?.match(/(-?\d+\.\d), (-?\d+\.\d), /);
-    return at !== null && at !== undefined && Number(at[1]) === 0 && Math.abs(Number(at[2])) <= 0.1;
+    return at !== null && at !== undefined && Number(at[1]) === 0 && Math.abs(Number(at[2]) + imageHeight) <= 0.15;
   }).catch((failure: Error) => {
     // Where the head is instead, and which states the job went through.
-    throw new Error(`${failure.message}; the panel says "${find("origin")?.textContent?.replace(/\s+/g, " ").trim()}", the job went ${states.join(" > ")}`);
+    throw new Error(`${failure.message}; the panel says "${find("origin")?.textContent?.replace(/\s+/g, " ").trim()}", the job went ${states.join(" > ")}, the image is ${imageHeight} mm high`);
   });
   (await until("the Start button", button("start"))).click();
   (await until("the confirmation", button("confirm"))).click();

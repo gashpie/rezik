@@ -9,12 +9,16 @@ export interface Frame {
   height: number;
 }
 
+/**
+ * The place is that of the bottom-left corner, with y up from the origin as the rulers count. The
+ * document has y down, as SVG, so that corner is (x0, y1) and its y is -y1.
+ */
 export function frameOf([x0, y0, x1, y1]: Box): Frame {
-  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+  return { x: x0, y: -y1 || 0, width: x1 - x0, height: y1 - y0 };
 }
 
 /**
- * The matrix that gives the box a new place or size. A size is taken from the top-left corner;
+ * The matrix that gives the box a new place or size. A size is taken from the bottom-left corner;
  * `keepRatio` makes a new width change the height alike, and the other way round. A size of zero
  * or below, or a value that is not a number, gives null.
  */
@@ -28,10 +32,10 @@ export function reframe(box: Box, patch: Partial<Frame>, keepRatio: boolean): Ma
     else if (patch.height !== undefined) sx = sy;
   }
   if (!(sx > 0 && sy > 0)) return null;
-  const scaled = scaleAbout(sx, sy, frame.x, frame.y);
+  const scaled = scaleAbout(sx, sy, frame.x, -frame.y);
   const x = patch.x ?? frame.x;
   const y = patch.y ?? frame.y;
-  return multiply(translate(x - frame.x, y - frame.y), scaled);
+  return multiply(translate(x - frame.x, -(y - frame.y)), scaled);
 }
 
 /** The turn of a matrix in degrees, from -180 to 180. */

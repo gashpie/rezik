@@ -16,6 +16,8 @@
 
   /** The width of the rulers in px. */
   const RULER = 20;
+  /** px between the origin and the edges of the view of an empty canvas. */
+  const EMPTY_MARGIN = 40;
   /** How far from a line a click still hits it, and how near snapping pulls, in px. */
   const NEAR_PX = 6;
 
@@ -68,6 +70,11 @@
   /** Shows all the objects in the room beside the rulers. */
   function fitView() {
     if (size.width === 0) return;
+    if (empty) {
+      // The origin at the bottom left, and the room above it and to its right, where a drawing goes.
+      view = { scale: 1, x: RULER + EMPTY_MARGIN, y: size.height - EMPTY_MARGIN };
+      return;
+    }
     const fitted = fit(drawingBounds(objects), { width: size.width - RULER, height: size.height - RULER });
     view = { ...fitted, x: fitted.x + RULER, y: fitted.y + RULER };
   }
@@ -250,7 +257,8 @@
       ctx.save();
       ctx.translate(10, tick.px - 2);
       ctx.rotate(-Math.PI / 2);
-      ctx.fillText(String(tick.mm), 0, 0);
+      // y grows up from the origin at the bottom left, the other way than the screen.
+      ctx.fillText(String(-tick.mm || 0), 0, 0);
       ctx.restore();
     }
     ctx.stroke();

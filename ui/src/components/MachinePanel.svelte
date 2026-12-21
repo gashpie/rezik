@@ -93,7 +93,7 @@
           <span class="position">{$t("From the origin")}: {position(status.work_position)} mm</span>
         {/if}
       {:else}
-        {$t("Move the head to the corner of the sheet and set the origin there.")}
+        {$t("Move the head to the bottom-left corner of the material and set the origin there.")}
       {/if}
       <button data-test="set-origin" onclick={setOrigin} disabled={!$buttons.canSetOrigin}>{$t("Set origin")}</button>
       <button data-test="go-to-origin" onclick={goToOrigin} disabled={!$buttons.canGoToOrigin}>{$t("Go to origin")}</button>

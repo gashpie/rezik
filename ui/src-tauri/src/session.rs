@@ -682,6 +682,8 @@ impl Session {
                     .and_then(Value::as_str)
                     .ok_or("bad arguments: svg is missing")?;
                 let command = doc::import_svg(&mut self.editor, svg).map_err(|e| e.to_string())?;
+                let page = geom::svg::page_height_mm(svg).map_err(|e| e.to_string())?;
+                let command = above_origin(command, Some(page));
                 let created = created_by(&command);
                 self.apply(command, &created)
             })(),
@@ -693,6 +695,7 @@ impl Session {
                 let bytes = doc::base64::decode(data).ok_or("bad arguments: data is not base64")?;
                 let command =
                     doc::import_image(&mut self.editor, &bytes).map_err(|e| e.to_string())?;
+                let command = above_origin(command, None);
                 let created = created_by(&command);
                 self.apply(command, &created)
             })(),
@@ -917,6 +920,34 @@ impl Session {
     }
 }
 
+/// An import moved up by the height of its page, so that the bottom-left corner of the page is at
+/// the origin: the zero of the machine is at the bottom left, and the drawing lies above it, away
+/// from the user. The page of an image is the image (`page` None). The core keeps the drawing as
+/// SVG has it, with y down, and the screen and the machine show it the same way.
+fn above_origin(command: Command, page: Option<f64>) -> Command {
+    match command {
+        Command::Insert(items) => Command::Insert(
+            items
+                .into_iter()
+                .map(|(at, mut object)| {
+                    let height = page
+                        .or(object.image.as_ref().map(|image| image.height_mm))
+                        .unwrap_or(0.0);
+                    object.transform = Affine::translate((0.0, -height)) * object.transform;
+                    (at, object)
+                })
+                .collect(),
+        ),
+        Command::Batch(commands) => Command::Batch(
+            commands
+                .into_iter()
+                .map(|command| above_origin(command, page))
+                .collect(),
+        ),
+        other => other,
+    }
+}
+
 /// The objects that a command inserts.
 fn created_by(command: &Command) -> Vec<ObjectId> {
     match command {
@@ -1014,7 +1045,11 @@ mod tests {
         assert_eq!(ids(&change, "created"), ids(&change, "order"));
         let square = &change["changed"][0];
         assert_eq!(square["paths"][0]["closed"], true);
-        assert_eq!(square["transform"], json!([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]));
+        // The page is 100 mm high, and its bottom-left corner is put at the origin.
+        assert_eq!(
+            square["transform"],
+            json!([1.0, 0.0, 0.0, 1.0, 0.0, -100.0])
+        );
         assert!(change["dirty"].as_bool().unwrap());
         assert!(change["can_undo"].as_bool().unwrap());
     }
@@ -1070,14 +1105,14 @@ mod tests {
         let undone = run(&mut session, &dialogs, "doc.undo", Value::Null);
         assert_eq!(
             undone["changed"][0]["transform"],
-            json!([1.0, 0.0, 0.0, 1.0, 0.0, 0.0])
+            json!([1.0, 0.0, 0.0, 1.0, 0.0, -100.0])
         );
         assert_eq!(undone["can_redo"], true);
 
         let redone = run(&mut session, &dialogs, "doc.redo", Value::Null);
         assert_eq!(
             redone["changed"][0]["transform"],
-            json!([2.0, 0.0, 0.0, 2.0, 0.0, 0.0])
+            json!([2.0, 0.0, 0.0, 2.0, 0.0, -200.0])
         );
     }
 
@@ -1213,7 +1248,7 @@ mod tests {
                 &mut session,
                 &dialogs,
                 "doc.pick",
-                json!({ "x": 15, "y": 20.1, "tolerance": 0.5 })
+                json!({ "x": 15, "y": -79.9, "tolerance": 0.5 })
             ),
             json!(line)
         );
@@ -1222,7 +1257,7 @@ mod tests {
                 &mut session,
                 &dialogs,
                 "doc.pick",
-                json!({ "x": 90, "y": 90, "tolerance": 0.5 })
+                json!({ "x": 90, "y": -10, "tolerance": 0.5 })
             ),
             Value::Null
         );
@@ -1230,7 +1265,7 @@ mod tests {
             &mut session,
             &dialogs,
             "doc.pick_inside",
-            json!({ "x0": -1, "y0": 15, "x1": 31, "y1": 25 }),
+            json!({ "x0": -1, "y0": -85, "x1": 31, "y1": -75 }),
         );
         assert_eq!(inside, json!([line]));
     }
@@ -1622,7 +1657,8 @@ mod tests {
             json!({ "width": 4, "height": 2, "width_mm": 0.4, "height_mm": 0.2 }),
             "the pixels are not part of every answer"
         );
-        assert_eq!(object["bounds"], json!([0.0, 0.0, 0.4, 0.2]));
+        // On the origin with its bottom-left corner.
+        assert_eq!(object["bounds"], json!([0.0, -0.2, 0.4, 0.0]));
         assert_eq!(object["paths"], json!([]));
         let id = object["id"].as_u64().unwrap();
         assert_eq!(ids(&change, "created"), [id]);

@@ -6,24 +6,28 @@ const box: Box = [10, 20, 30, 60];
 const close = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
 
 describe("the frame of a selection", () => {
-  it("is its place and size in mm", () => {
-    expect(frameOf(box)).toEqual({ x: 10, y: 20, width: 20, height: 40 });
+  it("is the place of its bottom-left corner, with y up, and its size in mm", () => {
+    // The document has y down: the bottom edge of the box is y 60, which is 60 below the origin.
+    expect(frameOf(box)).toEqual({ x: 10, y: -60, width: 20, height: 40 });
+    expect(frameOf([0, -50, 100, 0]).y).toBe(0);
   });
 
   it("moves to a new place", () => {
     const m = reframe(box, { x: 0, y: 5 }, false)!;
 
-    expect(apply(m, [10, 20])).toEqual([0, 5]);
-    expect(apply(m, [30, 60])).toEqual([20, 45]);
+    // The bottom-left corner goes 5 mm above the origin, which is y -5 of the document.
+    expect(apply(m, [10, 60])).toEqual([0, -5]);
+    expect(apply(m, [30, 20])).toEqual([20, -45]);
   });
 
-  it("takes a new size from its top-left corner, and keeps the ratio when asked", () => {
+  it("takes a new size from its bottom-left corner, and keeps the ratio when asked", () => {
     const wider = reframe(box, { width: 40 }, false)!;
-    expect(close(apply(wider, [30, 60]), [50, 60])).toBe(true);
-    expect(apply(wider, [10, 20])).toEqual([10, 20]);
+    expect(close(apply(wider, [30, 20]), [50, 20])).toBe(true);
+    expect(apply(wider, [10, 60])).toEqual([10, 60]);
 
     const both = reframe(box, { width: 40 }, true)!;
-    expect(close(apply(both, [30, 60]), [50, 100])).toBe(true);
+    expect(close(apply(both, [30, 20]), [50, -20])).toBe(true);
+    expect(close(apply(both, [10, 60]), [10, 60])).toBe(true);
   });
 
   it("refuses a size of zero or below and a value that is not a number", () => {

@@ -148,8 +148,10 @@ describe("changing the selection", () => {
     await app.setFrame({ x: 100 }, false);
     expect(apply(lastMatrix(), [0, 0])).toEqual([100, 0]);
 
+    // From the bottom-left corner, which stays: the top edge (y 0 of the document) goes up.
     await app.setFrame({ width: 80 }, true);
-    expect(apply(lastMatrix(), [40, 20])).toEqual([80, 40]);
+    expect(apply(lastMatrix(), [0, 20])).toEqual([0, 20]);
+    expect(apply(lastMatrix(), [40, 0])).toEqual([80, -20]);
 
     const sent = core.sent("doc.transform").length;
     await app.setFrame({ width: 0 }, false);

@@ -93,8 +93,10 @@ the ruler then counts a few times less, and the scale is that much finer.
 1. **Import** an SVG drawing. Its layers (by the groups or the colours of the drawing) are listed in
    the panel **Layers**.
 2. Switch a layer on, leave it at "Cut along the curves", and set its power and speed. Start low.
-3. Move the head with the arrows to where the top-left corner of the drawing should be and press
-   **Set origin**. The cross in the preview is the origin.
+3. Move the head with the arrows to the bottom-left corner of the material (the near left one, as
+   you stand at the machine) and press **Set origin**. The cross in the preview is the origin: the
+   canvas counts from it to the right and up, and an imported drawing lies with the bottom-left
+   corner of its page on it.
 4. Press **Prepare job**, then **Outline**: the head runs around the job with the laser dark, so
    that you see where it will be.
 5. Press **Start** and confirm. **Pause**, **Resume** and **Stop** are in the panel **Job**.

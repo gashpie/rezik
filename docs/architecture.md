@@ -282,9 +282,18 @@ Names are working names.
   `lib/app.ts` holds the stores and asks `controls` again before it sends anything, and Start is
   a two-step action with a confirmation in the application. A layer is cut only when the user
   has switched it on, and the job starts from the origin that the user has set, which is the
-  origin (top-left corner) of the drawing, marked by a cross in the preview. An upload is answered with
+  origin of the canvas, marked by a cross in the preview. An upload is answered with
   `Uploaded { lines }`, because the state need not change (the same job again). The smoke test
   works the real interface through the DOM (`ui/src/smoke.ts`).
+- **The origin is at the bottom left (2026-12-21, on the maintainer's word at the check of M7).** As
+  in CNC programs (Kiri:Moto, Universal G-code Sender), the head stands at the near-left corner of
+  the material, and the drawing lies to the right of it and away from the user. The core keeps the
+  coordinates of SVG (y down); the editor counts y up (the ruler and the fields of a selection, which
+  give the bottom-left corner), an import is moved up by the height of its page (`session.rs`,
+  `above_origin`), and the test pattern of the calibration has its bottom-left corner at the
+  origin. The profiles of the machines do not change: the table still shows what the screen shows.
+  The functions of the core that read SVG (`cam::document_from`, the regression samples) keep y as
+  SVG has it, so their snapshots did not change. A plotter moves the job into its corner anyway.
 - **An image in the UI.** The answers of the core carry only the size of an image; its pixels are
   asked for once (`doc.image`, as bytes) and kept as a small canvas that is drawn with the matrix
   of the object, under every curve. The frame of an image is drawn like a curve of its layer.
