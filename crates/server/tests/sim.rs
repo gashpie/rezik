@@ -78,3 +78,67 @@ fn a_drawing_is_cut_on_grbl_sim_through_the_server() {
         });
     });
 }
+
+#[test]
+#[ignore = "needs socat and grbl-sim: run scripts/build-grbl-sim.sh and set GRBL_SIM"]
+fn a_job_of_a_mill_with_two_tools_runs_on_grbl_sim_through_the_server() {
+    use toolpath::{Op, Point, Toolpath};
+    twice(|| {
+        tokio::runtime::Runtime::new().unwrap().block_on(async {
+            let sim = testkit::sim::start("server-mill");
+            let tool = |n: u32| {
+                format!(
+                    "[[machines.tools]]\nnumber = {n}\nname = \"T{n}\"\nshape = \"flat\"\n\
+                     diameter = 3.0\nangle = 0.0\nfeed = 300.0\nplunge = 100.0\nrpm = 1000\n\
+                     pass_depth = 1.0\n"
+                )
+            };
+            let text = format!(
+                "[[machines]]\nname = \"Mill\"\nkind = \"grbl-mill\"\n{}{}",
+                tool(1),
+                tool(2)
+            );
+            let address = start_with(Config::from_toml(&text).unwrap()).await;
+            let mut client = Client::connect(address).await;
+            let at = |x: f64, z: f64| Point { x, y: 0.0, z };
+            let cut = |x: f64| Op::Feed {
+                to: at(x, -1.0),
+                power: 255,
+                feed: 300.0,
+            };
+            let ops = vec![
+                Op::Tool(1),
+                Op::Rapid(at(0.0, 2.0)),
+                cut(0.0),
+                cut(2.0),
+                Op::Rapid(at(2.0, 2.0)),
+                Op::Tool(2),
+                Op::Rapid(at(4.0, 2.0)),
+                cut(4.0),
+                cut(6.0),
+                Op::Rapid(at(6.0, 2.0)),
+            ];
+
+            client.connect_machine(sim.link.to_str().unwrap()).await;
+            client.set_origin().await;
+            client.send(ClientMessage::SetZeroZ).await;
+            client.state_until(|s| s.z_set).await;
+            client
+                .upload(toolpath::to_bytes(&Toolpath { ops }).unwrap())
+                .await;
+            client.uploaded().await;
+            client.send(ClientMessage::Start).await;
+            client
+                .state_until(|s| matches!(s.job, Job::ToolChange { tool: 2, .. }))
+                .await;
+            client.send(ClientMessage::SetZeroZ).await;
+            client.state_until(|s| s.z_set).await;
+            client.send(ClientMessage::Continue).await;
+            let finished = client.state_until(|s| s.job == Job::Finished).await;
+
+            // The second tool ends 2 mm above the zero of its own, at x = 6.
+            let (x, _, z) = finished.status.unwrap().work_position.unwrap();
+            assert!((x - 6.0).abs() < 0.01 && (z - 2.0).abs() < 0.01, "{x} {z}");
+        });
+    });
+}

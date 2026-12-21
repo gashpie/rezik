@@ -183,6 +183,31 @@ describe("a plotter, whose origin is set and whose head is moved on its panel", 
   });
 });
 
+describe("a mill, which needs the zero of Z and changes its tool between two programs", () => {
+  const mill = (job: Job = { type: "Loaded", lines: 5 }, z_set = true): Snapshot => ({
+    ...snapshot({ type: "Connected", port: "fake:mill", version: "1.1h" }, "Idle", job),
+    z_set,
+    settings: { ...DEFAULT_MACHINE.settings, name: "Mill", kind: "grbl-mill" },
+    abilities: { jog: true, origin: true, unlock: true, z: true },
+  });
+  const change: Job = { type: "ToolChange", tool: 2, next: 2, parts: 2 };
+
+  it("starts only when the zero of Z is set, and says so", () => {
+    expect(controls(mill(), true, true).canStart).toBe(true);
+    const buttons = controls(mill(undefined, false), true, true);
+    expect(buttons.canStart).toBe(false);
+    expect(buttons.startNeeds).toBe("Set the zero of Z to start.");
+  });
+
+  it("continues after a tool change only with the new zero of Z, and does not start anew", () => {
+    expect(controls(mill(change, false), true, true).canContinue).toBe(false);
+    const buttons = controls(mill(change), true, true);
+    expect([buttons.canContinue, buttons.canStart, buttons.canStop, buttons.canZ]).toEqual([true, false, true, true]);
+    expect(buttons.startNeeds).toBeNull();
+    expect(controls(mill(), true, true).canContinue).toBe(false);
+  });
+});
+
 describe("the list of machines", () => {
   it("changes only while no machine is connected", () => {
     expect(controls(snapshot({ type: "Disconnected" }, null), false, false).canChangeMachines).toBe(true);

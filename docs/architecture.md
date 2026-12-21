@@ -194,6 +194,11 @@ Names are working names.
   Y go through the profile as for the laser; Z is written as it is. A rapid move goes up before it
   goes sideways and sideways before it goes down, and the first move of a program goes up first,
   because the tool may stand on the material after its zero was set.
+- **A change of the tool** is a state of the job in the server (`Job::ToolChange`), not `M0` in the
+  G-code: GRBL in a feed hold allows no jog, and the new tool needs its zero of Z. The server sends
+  one program per tool; after one finishes it forgets the zero of Z and waits. `Continue` sends the
+  next program once the zero is set again; `Stop` ends the job there. A mill starts a job only
+  with the zero of Z set in this connection.
 - **Every driver has one interface** (`machine::driver`): the commands it is given, the events it
   tells and its handle. The words are those of GRBL; a machine that knows less never tells some events
   and answers a command that it cannot do with `Rejected`.

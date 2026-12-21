@@ -24,6 +24,8 @@ export interface Controls {
   canGoToOrigin: boolean;
   /** Move the tool up and down, set the zero of Z by hand or with the probe. */
   canZ: boolean;
+  /** Run the next program of a mill, after its tool was changed and its zero of Z set. */
+  canContinue: boolean;
   /** Change the settings of the machine: not while a job runs. */
   canSetSettings: boolean;
   /** Work with another machine, add one or remove one: only while none is connected. */
@@ -42,11 +44,16 @@ export function controls(snapshot: Snapshot, prepared: boolean, cutPossible: boo
   const able = snapshot.abilities;
   // A machine whose origin is set on its own panel is not asked for one.
   const origin = snapshot.origin_set || !able.origin;
+  // A machine with Z needs its zero of this connection, as the origin.
+  const zero = snapshot.z_set || !able.z;
+  // A mill waits between two programs for its tool to be changed: that is no time to start anew.
+  const changing = snapshot.job.type === "ToolChange";
   let startNeeds: string | null = null;
-  if (prepared && cutPossible && !running) {
+  if (prepared && cutPossible && !running && !changing) {
     if (!connected) startNeeds = "Connect the machine to start.";
     else if (state !== "Idle") startNeeds = "The machine must be idle to start.";
     else if (!origin) startNeeds = "Set the origin to start.";
+    else if (!zero) startNeeds = "Set the zero of Z to start.";
   }
   return {
     startNeeds,
@@ -54,7 +61,7 @@ export function controls(snapshot: Snapshot, prepared: boolean, cutPossible: boo
     canDisconnect: connected && !running,
     canPrepare: cutPossible && !running,
     // The origin of this connection: the machine remembers an old one, which may be anywhere.
-    canStart: connected && state === "Idle" && !running && prepared && cutPossible && origin,
+    canStart: connected && state === "Idle" && !running && !changing && prepared && cutPossible && origin && zero,
     canPause: running && !paused,
     canResume: running && paused,
     canStop: connected,
@@ -63,6 +70,7 @@ export function controls(snapshot: Snapshot, prepared: boolean, cutPossible: boo
     canHome: able.unlock && connected && !running && snapshot.homing_allowed && (state === "Idle" || state === "Alarm"),
     canJog: able.jog && connected && !running && (state === "Idle" || state === "Jog"),
     canZ: able.z && connected && !running && state === "Idle",
+    canContinue: changing && connected && state === "Idle" && snapshot.z_set,
     canGoToOrigin: able.jog && connected && state === "Idle" && !running && snapshot.origin_set,
     canSetSettings: !running,
     canChangeMachines: !connected && !running,

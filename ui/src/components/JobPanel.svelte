@@ -1,12 +1,18 @@
 <script lang="ts">
   import {
-    askStart, buttons, cancelStart, confirmStart, confirming, cutPossible, outline, pause, prepareJob, prepared, resume,
+    askStart, buttons, cancelStart, confirmStart, confirming, continueJob, cutPossible, outline, pause, prepareJob, prepared, resume,
     setWeeding, snapshot, stop, weeding,
   } from "../lib/app";
   import { t } from "../lib/i18n";
 
   const job = $derived($snapshot.job);
   const plotter = $derived($snapshot.settings.kind === "hpgl-plotter");
+  const mill = $derived($snapshot.settings.kind === "grbl-mill");
+  /** The name of a tool of the mill, by its number. */
+  function toolName(number: number): string {
+    const tool = $snapshot.settings.tools.find((tool) => tool.number === number);
+    return tool === undefined ? `${number}` : `${number} (${tool.name})`;
+  }
 </script>
 
 <section>
@@ -31,6 +37,8 @@
         </label>
       {/if}
     </p>
+  {:else if mill}
+    <p>{$t("The tool must stand where the cross in the picture is, with its zero of Z set. Wear eye protection and keep your hands away from the spindle.")}</p>
   {:else}
     <p>{$t("The head must stand where the cross in the picture is, and nobody may be near the laser without eye protection.")}</p>
   {/if}
@@ -47,7 +55,7 @@
 
   {#if $confirming}
     <div class="confirm" data-test="confirm-box">
-      <p>{$t(plotter ? "Start cutting? The plotter will move." : "Start cutting? The laser will move and switch on.")}</p>
+      <p>{$t(plotter ? "Start cutting? The plotter will move." : mill ? "Start milling? The spindle will start and the mill will move." : "Start cutting? The laser will move and switch on.")}</p>
       <button data-test="confirm" class="danger" onclick={confirmStart} disabled={!$buttons.canStart}>
         {$t("Start cutting")}
       </button>
@@ -77,6 +85,12 @@
       <progress max={job.total} value={job.acked}></progress>
       {job.acked} / {job.total}
       {#if job.paused}<strong>{$t("Paused")}</strong>{/if}
+    {:else if job.type === "ToolChange"}
+      <span data-test="tool-change">
+        <strong>{$t("Change the tool")}</strong> ({$t("part")} {job.next} / {job.parts}):
+        {$t("put in the tool")} {toolName(job.tool)}, {$t("then set its zero of Z.")}
+      </span>
+      <button data-test="continue" onclick={continueJob} disabled={!$buttons.canContinue}>{$t("Continue")}</button>
     {:else if job.type === "Loaded"}
       {$t("Loaded")}: {job.lines} {$t("lines")}
     {:else if job.type === "Finished"}

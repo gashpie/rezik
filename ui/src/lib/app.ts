@@ -37,6 +37,7 @@ const NO_CONTROLS: Controls = {
   canJog: false,
   canGoToOrigin: false,
   canZ: false,
+  canContinue: false,
 };
 
 /** The document as the core last showed it, or null before the first answer. */
@@ -403,7 +404,7 @@ export function confirmStart(): void {
 }
 
 function command(
-  type: "Pause" | "Resume" | "Stop" | "Unlock" | "SetOrigin" | "GoToOrigin" | "Outline" | "SetZeroZ" | "ProbeZ",
+  type: "Pause" | "Resume" | "Stop" | "Unlock" | "SetOrigin" | "GoToOrigin" | "Outline" | "SetZeroZ" | "ProbeZ" | "Continue",
   allowed: keyof Controls,
 ): void {
   if (server !== null && get(buttons)[allowed]) server.send({ type });
@@ -414,6 +415,8 @@ export const resume = () => command("Resume", "canResume");
 export const stop = () => command("Stop", "canStop");
 export const unlock = () => command("Unlock", "canUnlock");
 export const goToOrigin = () => command("GoToOrigin", "canGoToOrigin");
+/** The next program of a mill, after the tool was changed and its zero of Z set. */
+export const continueJob = () => command("Continue", "canContinue");
 /** Runs the head around what the job burns, with the laser off. Possible when Start is. */
 export const outline = () => command("Outline", "canStart");
 

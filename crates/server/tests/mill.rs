@@ -227,3 +227,124 @@ async fn the_tools_of_the_mill_are_kept_and_a_tool_that_cannot_be_is_refused() {
     }
     let _ = std::fs::remove_file(&file);
 }
+
+/// A mill with two tools, which have nothing to wait for.
+async fn mill_with_tools() -> Client {
+    let tool = |n: u32| {
+        format!(
+            "[[machines.tools]]\nnumber = {n}\nname = \"T{n}\"\nshape = \"flat\"\ndiameter = 3.0\n\
+             angle = 0.0\nfeed = 600.0\nplunge = 200.0\nrpm = {}\npass_depth = 1.0\n",
+            1000 * n
+        )
+    };
+    let text = format!(
+        "fake = true\n[[machines]]\nname = \"Mill\"\nkind = \"grbl-mill\"\n\
+         [machines.profile]\npower_max = 10000\n{}{}",
+        tool(1),
+        tool(2)
+    );
+    Client::connect(start_with(Config::from_toml(&text).unwrap()).await).await
+}
+
+/// A cut with tool 1, then one with tool 2.
+fn two_tools() -> Vec<u8> {
+    use toolpath::{Op, Point, Toolpath};
+    let at = |x: f64, z: f64| Point { x, y: 0.0, z };
+    let cut = |x: f64| Op::Feed {
+        to: at(x, -1.0),
+        power: 255,
+        feed: 600.0,
+    };
+    let ops = vec![
+        Op::Tool(1),
+        Op::Rapid(at(0.0, 5.0)),
+        cut(0.0),
+        cut(10.0),
+        Op::Rapid(at(10.0, 5.0)),
+        Op::Tool(2),
+        Op::Rapid(at(20.0, 5.0)),
+        cut(20.0),
+        cut(30.0),
+        Op::Rapid(at(30.0, 5.0)),
+    ];
+    toolpath::to_bytes(&Toolpath { ops }).unwrap()
+}
+
+/// Connected to the fake mill, with the origin and the zero of Z set and the job uploaded.
+async fn ready() -> Client {
+    let mut client = mill_with_tools().await;
+    client.connect_machine("fake:mill").await;
+    client
+        .state_until(|s| s.status.as_ref().is_some_and(|s| s.state == "Idle"))
+        .await;
+    client.upload(two_tools()).await;
+    // Each program: 3 lines of start, M3, G4, the moves and M5.
+    assert!(client.uploaded().await > 10);
+    client.set_origin().await;
+    client.send(ClientMessage::SetZeroZ).await;
+    client.state_until(|s| s.z_set).await;
+    client
+}
+
+#[tokio::test]
+async fn a_job_of_a_mill_waits_for_the_next_tool_and_its_zero_of_z() {
+    let mut client = ready().await;
+    client.send(ClientMessage::Start).await;
+
+    let state = client
+        .state_until(|s| matches!(s.job, Job::ToolChange { .. }))
+        .await;
+    assert_eq!(
+        state.job,
+        Job::ToolChange {
+            tool: 2,
+            next: 2,
+            parts: 2
+        }
+    );
+    // The zero of Z belongs to the tool that was taken out.
+    assert!(!state.z_set);
+    client.send(ClientMessage::Continue).await;
+    assert!(client.error().await.contains("zero of Z"));
+    // Start would begin again from the first tool.
+    client.send(ClientMessage::Start).await;
+    assert!(client.error().await.contains("tool change"));
+
+    // The tool may be moved and its zero set while the job waits.
+    client.send(ClientMessage::JogZ { dz: 2.0 }).await;
+    client.send(ClientMessage::SetZeroZ).await;
+    client.state_until(|s| s.z_set).await;
+    client.send(ClientMessage::Continue).await;
+    client.state_until(|s| s.job == Job::Finished).await;
+}
+
+#[tokio::test]
+async fn a_stop_during_a_tool_change_ends_the_job() {
+    let mut client = ready().await;
+    client.send(ClientMessage::Start).await;
+    client
+        .state_until(|s| matches!(s.job, Job::ToolChange { .. }))
+        .await;
+
+    client.send(ClientMessage::Stop).await;
+
+    client.state_until(|s| s.job == Job::Stopped).await;
+    client.send(ClientMessage::Continue).await;
+    assert!(client.error().await.contains("no tool"));
+}
+
+#[tokio::test]
+async fn a_job_of_a_mill_needs_the_zero_of_z_of_this_connection() {
+    let mut client = mill_with_tools().await;
+    client.connect_machine("fake:mill").await;
+    client
+        .state_until(|s| s.status.as_ref().is_some_and(|s| s.state == "Idle"))
+        .await;
+    client.upload(two_tools()).await;
+    client.uploaded().await;
+    client.set_origin().await;
+
+    client.send(ClientMessage::Start).await;
+
+    assert!(client.error().await.contains("zero of Z"));
+}

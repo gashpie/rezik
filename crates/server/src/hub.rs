@@ -30,6 +30,8 @@ pub enum Action {
     Stop,
     Unlock,
     SetOrigin,
+    /// The next program of a mill, after its tool was changed.
+    Continue,
     SetZeroZ,
     ProbeZ,
     /// By this many mm of the drawing.
@@ -86,6 +88,8 @@ pub fn spawn(config: Arc<Config>) -> (Handle, impl Future<Output = ()>) {
         generation: 0,
         port: String::new(),
         lines: None,
+        later: Vec::new(),
+        queue: Vec::new(),
         outline: None,
         outlining: false,
         position: None,
@@ -108,8 +112,12 @@ struct Hub {
     /// Which driver the events belong to, so that those of an old one are ignored.
     generation: u64,
     port: String,
-    /// The G-code of the uploaded job.
+    /// The G-code of the uploaded job: of a mill its first program.
     lines: Option<Vec<String>>,
+    /// The other programs of a job of a mill, each with its tool, which is changed by hand before it.
+    later: Vec<(u32, Vec<String>)>,
+    /// What is left of them in the job that runs.
+    queue: Vec<(u32, Vec<String>)>,
     /// The G-code that runs around what the job burns, if it burns anything.
     outline: Option<Vec<String>>,
     /// What runs is the outline, after which the job is ready again.
@@ -175,6 +183,7 @@ impl Hub {
         self.selected = selected;
         self.snapshot.show_machines(&self.machines, selected);
         self.lines = None;
+        self.later.clear();
         self.outline = None;
         if !self.running() {
             self.snapshot.job = Job::None;
@@ -234,12 +243,41 @@ impl Hub {
                     Kind::HpglPlotter => post::hpgl(&toolpath, profile)
                         .and_then(|lines| Ok((lines, post::hpgl_outline(&toolpath, profile)?)))
                         .map_err(|e| format!("cannot make HPGL of the toolpath: {e}")),
-                    // ponytail: the G-code of the mill comes with its postprocessor (P5 of M7).
-                    Kind::GrblMill => Err("a job of the mill cannot be made yet".to_string()),
+                    Kind::GrblMill => {
+                        let spindles: Vec<post::Spindle> = self
+                            .machine()
+                            .tools
+                            .iter()
+                            .map(|tool| post::Spindle {
+                                tool: tool.number,
+                                rpm: tool.rpm,
+                            })
+                            .collect();
+                        post::mill(&toolpath, profile, &spindles)
+                            .map(|programs| (programs, post::mill_outline(&toolpath, profile)))
+                            .map_err(|e| format!("cannot make G-code of the toolpath: {e}"))
+                            .and_then(|(programs, outline)| {
+                                // The tool of every program, in the order of the toolpath.
+                                let tools = toolpath.ops.iter().filter_map(|op| match op {
+                                    toolpath::Op::Tool(n) => Some(*n),
+                                    _ => None,
+                                });
+                                let mut programs = tools.zip(programs);
+                                let (_, first) =
+                                    programs.next().ok_or("the job cuts nothing".to_string())?;
+                                self.later = programs.collect();
+                                Ok((first, outline))
+                            })
+                    }
                 };
+                if self.machine().kind != Kind::GrblMill {
+                    self.later.clear();
+                }
                 let (lines, outline) = made?;
-                let count = lines.len() as u32;
+                let count =
+                    (lines.len() + self.later.iter().map(|(_, l)| l.len()).sum::<usize>()) as u32;
                 self.snapshot.job = Job::Loaded { lines: count };
+                self.queue.clear();
                 self.lines = Some(lines);
                 self.outline = outline;
                 Ok(Some(count))
@@ -247,6 +285,11 @@ impl Hub {
             Action::Start | Action::Outline => {
                 if self.running() {
                     return Err("a job is running".to_string());
+                }
+                if matches!(self.snapshot.job, Job::ToolChange { .. }) {
+                    return Err(
+                        "the job waits for a tool change: continue it or stop it".to_string()
+                    );
                 }
                 let lines = self.lines.clone().ok_or("no job is uploaded")?;
                 let outlining = matches!(action, Action::Outline);
@@ -257,9 +300,28 @@ impl Hub {
                 };
                 self.driver()?;
                 self.with_origin()?;
+                if !outlining {
+                    self.with_zero_z()?;
+                }
                 self.send(Command::Start(lines))?;
                 self.outlining = outlining;
+                self.queue = if outlining {
+                    Vec::new()
+                } else {
+                    self.later.clone()
+                };
                 Ok(None)
+            }
+            Action::Continue => {
+                if !matches!(self.snapshot.job, Job::ToolChange { .. }) {
+                    return Err("no tool is being changed".to_string());
+                }
+                self.driver()?;
+                if !self.snapshot.z_set {
+                    return Err("set the zero of Z of the new tool first".to_string());
+                }
+                let (_, lines) = self.queue.remove(0);
+                self.send(Command::Start(lines)).map(|()| None)
             }
             Action::SetOrigin => {
                 if self.running() {
@@ -391,7 +453,14 @@ impl Hub {
             }
             Action::Pause => self.send(Command::Pause).map(|()| None),
             Action::Resume => self.send(Command::Resume).map(|()| None),
-            Action::Stop => self.send(Command::Stop).map(|()| None),
+            Action::Stop => {
+                // A job that waits for a tool change runs no program: it ends here.
+                if matches!(self.snapshot.job, Job::ToolChange { .. }) {
+                    self.snapshot.job = Job::Stopped;
+                }
+                self.queue.clear();
+                self.send(Command::Stop).map(|()| None)
+            }
             Action::Unlock => {
                 if self.running() {
                     return Err("a job is running".to_string());
@@ -420,6 +489,16 @@ impl Hub {
             Ok(())
         } else {
             Err(format!("{} has no Z axis", self.machine().name))
+        }
+    }
+
+    /// A machine with Z has its zero set in this connection, as the origin. Only checked where Z
+    /// exists.
+    fn with_zero_z(&self) -> Result<(), String> {
+        if self.snapshot.z_set || !self.snapshot.abilities.z {
+            Ok(())
+        } else {
+            Err("set the zero of Z first: lower the tool onto the material and set it".to_string())
         }
     }
 
@@ -625,9 +704,22 @@ impl Hub {
                 let lines = self.lines.as_ref().map_or(0, |lines| lines.len() as u32);
                 self.snapshot.job = Job::Loaded { lines };
             }
+            // A mill with programs left waits for the next tool, whose zero of Z is not known.
+            Event::Finished if !self.queue.is_empty() => {
+                let parts = self.later.len() as u32 + 1;
+                self.snapshot.job = Job::ToolChange {
+                    tool: self.queue[0].0,
+                    next: parts - self.queue.len() as u32 + 1,
+                    parts,
+                };
+                self.snapshot.z_set = false;
+            }
             Event::Finished => self.snapshot.job = Job::Finished,
             Event::Stopped => self.snapshot.job = Job::Stopped,
-            Event::Failed { reason } => self.snapshot.job = Job::Failed { reason },
+            Event::Failed { reason } => {
+                self.queue.clear();
+                self.snapshot.job = Job::Failed { reason };
+            }
             Event::Rejected { reason } | Event::UnlockFailed { reason } => {
                 let _ = self.errors.send(reason);
             }

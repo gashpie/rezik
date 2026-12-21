@@ -30,6 +30,9 @@ pub enum ClientMessage {
     Unlock,
     /// Makes the place of the head the origin of the drawing (the work zero of the machine).
     SetOrigin,
+    /// Runs the next program of a job of a mill after its tool was changed and the zero of Z was
+    /// set again.
+    Continue,
     /// Makes the height of the tip of the tool the zero of Z, as found by hand on the material.
     SetZeroZ,
     /// Lowers the tool onto the plate of the probe and sets the zero of Z from where it touched,
@@ -255,10 +258,18 @@ pub enum Job {
     Loaded {
         lines: u32,
     },
+    /// The progress of the program that runs: of a mill, of the program of one tool.
     Running {
         acked: u32,
         total: u32,
         paused: bool,
+    },
+    /// A mill has done a program and waits until its tool is changed by hand to `tool` and its
+    /// zero of Z is set again; then `Continue` runs the program `next` of `parts`.
+    ToolChange {
+        tool: u32,
+        next: u32,
+        parts: u32,
     },
     Finished,
     Stopped,

@@ -137,6 +137,7 @@ async fn handle(message: Message, shared: &Shared) -> Option<ServerMessage> {
             Ok(ClientMessage::Stop) => Action::Stop,
             Ok(ClientMessage::Unlock) => Action::Unlock,
             Ok(ClientMessage::SetOrigin) => Action::SetOrigin,
+            Ok(ClientMessage::Continue) => Action::Continue,
             Ok(ClientMessage::SetZeroZ) => Action::SetZeroZ,
             Ok(ClientMessage::ProbeZ) => Action::ProbeZ,
             Ok(ClientMessage::JogZ { dz }) => Action::JogZ(dz),

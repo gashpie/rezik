@@ -95,8 +95,9 @@ Tick a package when its check passes.
 
 ### P6: A change of the tool
 
-- [ ] The job divided at the changes, the state of a change, Continue, Stop during a change.
+- [x] The job divided at the changes, the state of a change, Continue, Stop during a change.
 - Verified by: tests of the server on the fake device, a run with two tools on grbl-sim, the smoke test.
+  The smoke test of a change comes with P7, where the application can first prepare a job of the mill.
 
 ### P7: The mill in the application
 
