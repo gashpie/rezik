@@ -8,8 +8,8 @@ Rezik 0.3.0 is released.
 
 | | |
 | --- | --- |
-| Date | ___ |
-| Packages (the run of `release.yml`) | ___ |
+| Date | 2026-12-21 (sections 2 and 4 to 7) |
+| Packages (the run of `release.yml`) | AppImage of runs 50794349084, 50844557043, 50850066814 and 50854702877, each after a fix found here |
 | Material, tools and spoilboard used | ___ |
 
 ## 1. Rules of safety
@@ -30,8 +30,8 @@ plotter, with their settings of before.
 
 | Record | |
 | --- | --- |
-| What About says | ___ |
-| The machines in the list, and their settings | ___ |
+| What About says | "Rezik 0.3.0" |
+| The machines in the list, and their settings | The computer at the mill had no Rezik before: only the default laser. Section 3 is done on the other computer. |
 
 ## 3. The laser and the plotter, as before
 
@@ -58,8 +58,8 @@ two tools.
 
 | Record | |
 | --- | --- |
-| The tools as typed | ___ |
-| `rezik.toml` | ___ |
+| The tools as typed | 1: flat 1 mm; 2: V 20°. Spindle S 1000 for both (10000 was typed first; the maintainer runs S1000 in Kiri:Moto) |
+| `rezik.toml` | `kind = "grbl-mill"`, `homing = false`, the two tools, port by `/dev/serial/by-id`; the maintainer set `invert_y = true` |
 
 **Do** Switch the mill on and press **Connect**.
 **Expect** The mill says it is in an alarm (it starts so). **Unlock** ends it. Nothing moves. No
@@ -67,8 +67,8 @@ two tools.
 
 | Record | |
 | --- | --- |
-| The alarm after connecting, and Unlock | ___ |
-| Nothing moved | ___ |
+| The alarm after connecting, and Unlock | **No alarm**: the mill starts idle although `$22=1`. At the first connection after Universal G-code Sender the jog was disabled until Stop (a state left by the other program, probably Hold; task: say why the jog is disabled). |
+| Nothing moved | Yes |
 
 ## 5. Jogging
 
@@ -78,8 +78,8 @@ two tools.
 
 | Record | |
 | --- | --- |
-| X and Y the way of the arrows | ___ |
-| Z ▲ lifts, Z ▼ lowers, by the step | ___ |
+| X and Y the way of the arrows | Yes |
+| Z ▲ lifts, Z ▼ lowers, by the step | Yes |
 
 ## 6. The zero of Z by paper
 
@@ -89,7 +89,7 @@ material) until it drags a sheet of paper. **Set Z zero**. Then **Z ▲** by 10 
 
 | Record | |
 | --- | --- |
-| Z after the zero, and 10 mm up | ___ |
+| Z after the zero, and 10 mm up | 0.0, then 10.0, after two fixes: the mill reports four axes (`MPos:x,y,z,a`, fixed in `dc3bb8c`), and the work zero is read from `$#` (`5478690`) |
 
 ## 7. The probe
 
@@ -101,7 +101,7 @@ plate, and a probe would push the tool into it.
 
 | Record | |
 | --- | --- |
-| The panel follows the touch | ___ |
+| The panel follows the touch | No. The mill reports no `Pn:` at all, even at a touch |
 
 Then in the air: lift the tool 30 mm above the plate, clip the wire to the tool, and touch the plate
 to the tool by hand while it goes down.
@@ -112,8 +112,8 @@ touched.
 
 | Record | |
 | --- | --- |
-| The tool stops at the touch | ___ |
-| Z of the work position after it (should be the thickness of the plate) | ___ |
+| The tool stops at the touch | **No: the tool went on and the 1 mm cutter broke.** (Done before the check without motion was in this list; it was added in `49e1bde`.) |
+| Z of the work position after it (should be the thickness of the plate) | Not set: the maintainer pressed Stop |
 
 **Do** Lay the plate on the material under the tool, 5 to 10 mm below it, and **Probe Z**. Then take
 the plate away and jog down to the material with paper.
@@ -122,7 +122,7 @@ within 0.1 mm.
 
 | Record | |
 | --- | --- |
-| Z by paper after the probe | ___ |
+| Z by paper after the probe | Not done |
 
 **Do** Lift the tool 30 mm above anything, clip the wire, and **Probe Z** with no plate under it.
 **Expect** The tool goes down 25 mm and stops in alarm 5, "the probe touched nothing". The zero of Z
@@ -130,9 +130,9 @@ is not set. **Unlock** ends it.
 
 | Record | |
 | --- | --- |
-| What the panel said | ___ |
+| What the panel said | Alarm 5 after 25 mm, as expected (trace: `ALARM:5`, then `[PRB:...:0]` and `ok`) |
 
-If the probe does not work at all, say so here, and do the rest by paper: ___
+If the probe does not work at all, say so here, and do the rest by paper: **The probe does not work: a fault of the controller.** The plate and the wire measure right, and the mill does not feel the touch even in its own measurement from its panel (`[MSG:Focus start]`). The rest is done by paper.
 
 ## 8. The calibration guide
 
@@ -223,7 +223,7 @@ in, connect, Unlock.
 
 | Record | |
 | --- | --- |
-| What the panel said | ___ |
+| What the panel said | Alarm 5 after 25 mm, as expected (trace: `ALARM:5`, then `[PRB:...:0]` and `ok`) |
 | What the mill did, how long | ___ |
 
 ## 12. Signed
