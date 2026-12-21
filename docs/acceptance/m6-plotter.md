@@ -158,8 +158,8 @@ possible. After plugging in and Connect a new job runs.
 
 | Record | |
 | --- | --- |
-| What the panel says after the adapter was pulled | ___ |
-| What happens when the plotter is switched off | ___ |
+| What the panel says after the adapter was pulled | The panel Machine of Rezik says that the line broke; the job Failed, Start not possible. After plugging in and Connect a job ran again |
+| What happens when the plotter is switched off | Rezik notices nothing and sends the job to its end, as known and written in the guide |
 
 ## 11. A long job
 
