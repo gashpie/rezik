@@ -143,9 +143,9 @@ says Stopped.
 
 | Record | |
 | --- | --- |
-| How many moves the plotter still made after Pause, and after Stop | ___ |
-| Does Resume go on cleanly? | ___ |
-| Is the pen up after Stop? | ___ |
+| How many moves the plotter still made after Pause, and after Stop | After Pause many moves, for about 4 s, not one or two: Rezik had sent well ahead of the plotter. The pace counts only the length of a move at the speed of the head, not the time to lift and lower the pen nor to speed up and slow down, which on the short lines of a fill is most of the time. Finding. After Stop about 5 s more, for the same reason |
+| Does Resume go on cleanly? | Yes, with no gap and no line twice |
+| Is the pen up after Stop? | Yes; the job says Stopped |
 
 ## 10. A line that breaks
 
