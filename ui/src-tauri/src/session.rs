@@ -216,13 +216,13 @@ struct PlanArgs {
 /// The tools of the mill from its settings, and the safe height of this job.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct MillJobArgs {
-    safe_z: f64,
-    tools: Vec<MillToolArgs>,
+pub(crate) struct MillJobArgs {
+    pub(crate) safe_z: f64,
+    pub(crate) tools: Vec<MillToolArgs>,
 }
 
 /// The mill of `cam` with the tools that the UI gave.
-fn mill_of(mill: MillJobArgs) -> cam::mill::Mill {
+pub(crate) fn mill_of(mill: MillJobArgs) -> cam::mill::Mill {
     cam::mill::Mill {
         safe_z: mill.safe_z,
         tools: mill
@@ -246,8 +246,8 @@ fn mill_of(mill: MillJobArgs) -> cam::mill::Mill {
 
 /// A tool as the settings of the machine have it; its name and its speed are not needed here.
 #[derive(Deserialize)]
-struct MillToolArgs {
-    number: u32,
+pub(crate) struct MillToolArgs {
+    pub(crate) number: u32,
     shape: ShapeArg,
     diameter: f64,
     angle: f64,
@@ -258,7 +258,7 @@ struct MillToolArgs {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
-enum ShapeArg {
+pub(crate) enum ShapeArg {
     Flat,
     Ball,
     V,

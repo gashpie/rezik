@@ -365,11 +365,22 @@ export function calibrationNeeds(): string | null {
  * Cuts the test pattern of the calibration guide, with its long side `long` mm. It takes the place
  * of the job of the drawing, which must be prepared again. The answer is what went wrong, or null.
  */
-export async function cutCalibrationPattern(power_percent: number, feed: number, long: number): Promise<string | null> {
+export async function cutCalibrationPattern(
+  power_percent: number,
+  feed: number,
+  long: number,
+  engraving: { tool: number; depth: number } | null = null,
+): Promise<string | null> {
   const needs = calibrationNeeds();
   if (needs !== null) return needs;
   try {
-    const bytes = await callBytes("calibration.toolpath", { power_percent, feed, long });
+    // A mill engraves it with one of its tools, shallow.
+    const tool = get(snapshot).settings.tools.find((tool) => tool.number === engraving?.tool);
+    if (engraving !== null && tool === undefined) return "Choose a tool of the mill.";
+    const bytes =
+      engraving === null
+        ? await callBytes("calibration.toolpath", { power_percent, feed, long })
+        : await callBytes("calibration.mill_toolpath", { long, depth: engraving.depth, safe_z: get(millJob).safe_z, tool });
     sentRevision.set(null);
     await server!.upload(bytes);
     // The answer to the upload comes before the state: wait until the state shows this job, so that

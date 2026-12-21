@@ -101,7 +101,7 @@ Tick a package when its check passes.
 
 ### P7: The mill in the application
 
-- [ ] The layers panel (operation, tool, depth, tabs), the options of the job (thickness, safe height),
+- [x] The layers panel (operation, tool, depth, tabs), the options of the job (thickness, safe height),
       the preview by depth, the estimate of the time, the warnings, the calibration guide by shallow
       engraving, both languages.
 - Verified by: tests of the UI, the smoke test from the choice of the mill to a finished job with a

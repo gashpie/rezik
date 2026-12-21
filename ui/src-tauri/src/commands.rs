@@ -93,6 +93,8 @@ pub fn dispatch_bytes(command: &str, args: Value) -> Result<Vec<u8>, String> {
         "cam.plan" => SESSION.lock().unwrap().plan(&args),
         // The test pattern of the calibration guide, which is not part of the project.
         "calibration.toolpath" => crate::calibration::toolpath(args),
+        // The same pattern engraved by a mill.
+        "calibration.mill_toolpath" => crate::calibration::mill_toolpath(args),
         // The test of the feed of a plotter.
         "calibration.feed_test" => crate::calibration::feed_test(args),
         other => Err(format!("unknown command {other}")),

@@ -27,9 +27,19 @@
   const job = $derived($snapshot.job);
   // A plotter has no power and no speed of the application, and its origin is set on its panel.
   const plotter = $derived($snapshot.settings.kind === "hpgl-plotter");
+  // A mill engraves the pattern with one of its tools, a few tenths of a millimetre deep.
+  const mill = $derived($snapshot.settings.kind === "grbl-mill");
+  let millTool = $state<number | null>(null);
+  let depth = $state("0.2");
+  const engraveTool = $derived(millTool ?? $snapshot.settings.tools[0]?.number ?? null);
   // Follows the state of the machine: the text says what a cut still waits for.
   const needs = $derived(($snapshot, calibrationNeeds()));
-  const cutValid = $derived(sizeValid && (plotter || (number(power) > 0 && number(power) <= 100 && number(feed) > 0 && Number.isFinite(number(feed)))));
+  const cutValid = $derived(
+    sizeValid &&
+      (plotter ||
+        (mill && engraveTool !== null && number(depth) > 0 && number(depth) <= 2) ||
+        (!mill && number(power) > 0 && number(power) <= 100 && number(feed) > 0 && Number.isFinite(number(feed)))),
+  );
   const measured = $derived(number(long) > 0 && number(short) > 0);
 
   // This cut was seen as loaded or running, so its end is not the end of an earlier job.
@@ -68,7 +78,11 @@
     long = String(drawn);
     short = String(drawn / 2);
     // For a plotter the power only says that the tool is down.
-    problem = plotter ? await cutCalibrationPattern(100, 600, drawn) : await cutCalibrationPattern(number(power), number(feed), drawn);
+    problem = plotter
+      ? await cutCalibrationPattern(100, 600, drawn)
+      : mill
+        ? await cutCalibrationPattern(100, 600, drawn, { tool: engraveTool!, depth: number(depth) })
+        : await cutCalibrationPattern(number(power), number(feed), drawn);
     step = problem === null ? "cutting" : "prepare";
   }
 
@@ -110,6 +124,23 @@
         <li><strong>{$t("Set the origin on the panel of the plotter, with that much free material in both directions from it.")}</strong></li>
         <li>{$t("Set the speed on the panel to the one in the settings of the machine.")}</li>
       </ol>
+    {:else if mill}
+      <ol data-test="calibration-mill">
+        <li>{$t("Put on eye protection and clamp a flat piece of scrap on the table.")}</li>
+        <li><strong>{$t("Move the tool to a place with that much free scrap in every direction: it is not known yet which way the machine will go.")}</strong></li>
+        <li>{$t("Set the origin there, and the zero of Z on the top of the scrap.")}</li>
+        <li>{$t("The pattern is only engraved: a V bit or a small tool, a few tenths of a millimetre deep.")}</li>
+      </ol>
+      <label>{$t("Tool")}
+        <select data-test="calibration-tool" value={engraveTool} onchange={(e) => (millTool = Number(e.currentTarget.value))}>
+          {#each $snapshot.settings.tools as tool (tool.number)}
+            <option value={tool.number}>{tool.number} {tool.name}</option>
+          {/each}
+        </select>
+      </label>
+      <label>{$t("Depth mm")}
+        <input data-test="calibration-depth" bind:value={depth} inputmode="decimal" />
+      </label>
     {:else}
       <ol>
         <li>{$t("Put on eye protection and fix a piece of scrap on the table.")}</li>
@@ -129,7 +160,7 @@
     {/if}
     {#if step === "confirm"}
       <div class="confirm">
-        <p>{$t(plotter ? "Start cutting? The plotter will move." : "Start cutting? The laser will move and switch on.")}</p>
+        <p>{$t(plotter ? "Start cutting? The plotter will move." : mill ? "Start milling? The spindle will start and the mill will move." : "Start cutting? The laser will move and switch on.")}</p>
         <button data-test="calibration-confirm" class="danger" onclick={cut} disabled={needs !== null || !cutValid}>{$t("Start cutting")}</button>
         <button onclick={() => (step = "prepare")}>{$t("Cancel")}</button>
       </div>

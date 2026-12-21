@@ -199,6 +199,11 @@ Names are working names.
   one program per tool; after one finishes it forgets the zero of Z and waits. `Continue` sends the
   next program once the zero is set again; `Stop` ends the job there. A mill starts a job only
   with the zero of Z set in this connection.
+- **The preview of a job of the mill** is drawn from what the core says of it (`cam.mill_preview`):
+  the cuts by depth, the time and the layers that cut nothing. It is a view from above, with no
+  simulation of the material that is taken away. The thickness of the material is only for the
+  warnings and the colours; it changes no toolpath. The calibration guide engraves its pattern with
+  a tool of the mill a few tenths of a millimetre deep, and computes the profile as for the laser.
 - **Every driver has one interface** (`machine::driver`): the commands it is given, the events it
   tells and its handle. The words are those of GRBL; a machine that knows less never tells some events
   and answers a command that it cannot do with `Rejected`.

@@ -135,6 +135,8 @@ class FakeCore {
         return { cuts: [{ depth: 2, points: [[0, 0], [10, 0]] }], seconds: 150, idle: ["holes"] };
       case "calibration.toolpath":
         return new Uint8Array([5, 5]).buffer;
+      case "calibration.mill_toolpath":
+        return new Uint8Array([6, 6]).buffer;
       case "calibration.solve":
         return { swap_xy: false, invert_x: false, invert_y: true, scale_x: 1.01, scale_y: 1, power_max: 1000 };
       default:
@@ -722,6 +724,27 @@ describe("the calibration guide", () => {
     expect(server.uploads.at(-1)).toEqual(new Uint8Array([5, 5]));
     expect(server.sent).toEqual([{ type: "Start" }]);
     expect(get(app.prepared)).toBe(false);
+  });
+
+  it("is engraved by a mill with the tool that is chosen, and only with the zero of Z", async () => {
+    const tool = { number: 2, name: "V", shape: "v" as const, diameter: 6, angle: 60, feed: 400, plunge: 100, rpm: 12000, pass_depth: 0.5 };
+    const mill = {
+      ...ready,
+      settings: { ...DEFAULT_SETTINGS, kind: "grbl-mill" as const, tools: [tool] },
+      abilities: { jog: true, origin: true, unlock: true, z: true },
+    };
+    app.setMillJob({ safe_z: 5 });
+    server.emit(mill);
+    expect(await app.cutCalibrationPattern(100, 600, 100, { tool: 2, depth: 0.2 })).toBe("Set the zero of Z to start.");
+    server.emit({ ...mill, z_set: true });
+    expect(await app.cutCalibrationPattern(100, 600, 100, { tool: 9, depth: 0.2 })).toBe("Choose a tool of the mill.");
+
+    expect(await app.cutCalibrationPattern(100, 600, 100, { tool: 2, depth: 0.2 })).toBeNull();
+
+    expect(core.calls.at(-1)).toEqual({
+      command: "calibration.mill_toolpath", args: { long: 100, depth: 0.2, safe_z: 5, tool }, binary: true,
+    });
+    expect(server.uploads.at(-1)).toEqual(new Uint8Array([6, 6]));
   });
 
   it("does not cut without the origin, and says what it waits for", async () => {

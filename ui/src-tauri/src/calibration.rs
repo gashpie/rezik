@@ -102,6 +102,53 @@ pub fn toolpath(args: Value) -> Result<Vec<u8>, String> {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Engraving {
+    #[serde(default = "default_long")]
+    long: f64,
+    /// Below the top of the material, in mm: only deep enough to be seen.
+    depth: f64,
+    safe_z: f64,
+    tool: crate::session::MillToolArgs,
+}
+
+/// The deepest engraving of the pattern, in mm: it is a mark, not a cut.
+const DEEPEST_MARK: f64 = 2.0;
+
+/// The pattern as the bytes of the toolpath of a mill, engraved with one tool along its lines.
+pub fn mill_toolpath(args: Value) -> Result<Vec<u8>, String> {
+    let Engraving {
+        long,
+        depth,
+        safe_z,
+        tool,
+    } = serde_json::from_value(args).map_err(|e| format!("bad arguments: {e}"))?;
+    check_size(long)?;
+    if !(depth > 0.0 && depth <= DEEPEST_MARK) {
+        return Err(format!(
+            "the depth must be more than 0 and at most {DEEPEST_MARK} mm, it is {depth}"
+        ));
+    }
+    let mut document =
+        cam::document_from(&calibrate::pattern_svg(long), &[]).map_err(|e| e.to_string())?;
+    for layer in document.layers.iter_mut().filter(|l| l.name == PATTERN_LAYER) {
+        layer.mill = doc::Mill {
+            enabled: true,
+            operation: doc::MillOperation::Engrave,
+            tool: tool.number,
+            depth,
+            tabs: doc::Tabs::default(),
+        };
+    }
+    let mill = crate::session::mill_of(crate::session::MillJobArgs {
+        safe_z,
+        tools: vec![tool],
+    });
+    let toolpath = cam::mill::plan_mill(&document, &mill).map_err(|e| e.to_string())?;
+    toolpath::to_bytes(&toolpath).map_err(|e| e.to_string())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct FeedTest {
     /// How far the material is fed, in mm.
     length: f64,
@@ -128,6 +175,28 @@ pub fn feed_test(args: Value) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_pattern_is_engraved_by_a_mill_with_its_tool_at_the_depth_given() {
+        let tool = json!({ "number": 3, "name": "V 60", "shape": "v", "diameter": 6.0, "angle": 60.0,
+                           "feed": 400.0, "plunge": 100.0, "rpm": 12000, "pass_depth": 0.5 });
+        let args = json!({ "long": 100, "depth": 0.2, "safe_z": 5.0, "tool": tool });
+        let toolpath = toolpath::from_bytes(&mill_toolpath(args.clone()).unwrap()).unwrap();
+
+        assert_eq!(toolpath.ops[0], toolpath::Op::Tool(3));
+        let lowest = toolpath
+            .ops
+            .iter()
+            .filter_map(|op| match op {
+                toolpath::Op::Feed { to, .. } => Some(to.z),
+                _ => None,
+            })
+            .fold(0.0, f64::min);
+        assert!((lowest + 0.2).abs() < 1e-9, "{lowest}");
+        let mut deep = args;
+        deep["depth"] = json!(5.0);
+        assert!(mill_toolpath(deep).unwrap_err().contains("depth"));
+    }
 
     #[test]
     fn the_feed_test_is_the_job_of_the_core_and_refuses_a_length_that_cannot_be() {

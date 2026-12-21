@@ -449,6 +449,14 @@ async function mill(): Promise<void> {
   (await until("Set Z zero", button("set-zero-z"))).click();
   (await until("the Continue button", button("continue"))).click();
   await until("the end of the job of the mill", () => find("job-state")?.getAttribute("data-state") === "Finished", 30_000);
+
+  // The calibration guide engraves its pattern with a tool of the mill and saves what was seen.
+  (await until("the Calibrate button", button("open-calibration"))).click();
+  await until("the steps for a mill", () => find("calibration-mill"));
+  if (find("calibration-power") !== null) throw new Error("smoke test: the calibration of a mill asks for the power of a laser");
+  find<HTMLButtonElement>("calibration-close")!.click();
+  await calibrateUpsideDown();
+  await settingShown("y inverted by the calibration of the mill", "invert-y", (field) => field.checked);
 }
 
 /**
