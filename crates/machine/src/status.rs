@@ -26,9 +26,14 @@ fn position(field: &str) -> Option<(f64, f64, f64)> {
     let numbers = field
         .strip_prefix("MPos:")
         .or_else(|| field.strip_prefix("WPos:"))?;
+    xyz(numbers)
+}
+
+/// X, Y and Z, the first three of the numbers. A board built for more axes (the mill reports
+/// `MPos:0.000,0.000,0.000,0.000`, with A) says them after these, and they are not used.
+fn xyz(numbers: &str) -> Option<(f64, f64, f64)> {
     let mut parts = numbers.split(',').map(|part| part.parse::<f64>().ok());
-    let position = (parts.next()??, parts.next()??, parts.next()??);
-    parts.next().is_none().then_some(position)
+    Some((parts.next()??, parts.next()??, parts.next()??))
 }
 
 /// The last report in `text`, which may have lines before it, such as `[MSG:Check door]`. A
@@ -68,7 +73,5 @@ pub fn parse_offset(text: &str) -> Option<(f64, f64, f64)> {
     let numbers = report
         .split('|')
         .find_map(|field| field.strip_prefix("WCO:"))?;
-    let mut parts = numbers.split(',').map(|part| part.parse::<f64>().ok());
-    let offset = (parts.next()??, parts.next()??, parts.next()??);
-    parts.next().is_none().then_some(offset)
+    xyz(numbers)
 }

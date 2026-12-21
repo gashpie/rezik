@@ -134,3 +134,12 @@ fn the_offset_of_the_work_coordinates_is_read_when_the_report_has_it() {
     assert_eq!(parse_offset("<Idle|MPos:0,0,0|WCO:1.5,x,0>"), None);
     assert_eq!(parse_offset("WCO:1,2,3"), None);
 }
+
+#[test]
+fn a_board_with_a_fourth_axis() {
+    // The mill is built for an A axis ($103), and reports it after X, Y and Z.
+    let text = "<Idle|MPos:10.000,20.000,-5.000,0.000|FS:0,0|WCO:1.000,2.000,-15.000,0.000>";
+
+    assert_eq!(parse_status(text).unwrap().position, pos(10.0, 20.0, -5.0));
+    assert_eq!(machine::status::parse_offset(text), Some((1.0, 2.0, -15.0)));
+}

@@ -25,6 +25,8 @@ pub struct Profile {
     pub settings: &'static str,
     /// Size of the serial receive buffer in bytes.
     pub rx_buffer: usize,
+    /// The number of axes in a status report: the mill reports a fourth (`$103` and on), at 0.
+    pub axes: usize,
 }
 
 impl Profile {
@@ -38,6 +40,7 @@ impl Profile {
             info: include_str!("fake/laser_info.txt"),
             settings: include_str!("fake/laser_settings.txt"),
             rx_buffer: 128,
+            axes: 3,
         }
     }
 
@@ -52,6 +55,7 @@ impl Profile {
             info: include_str!("fake/mill_info.txt"),
             settings: include_str!("fake/mill_settings.txt"),
             rx_buffer: 511,
+            axes: 4,
         }
     }
 }
@@ -398,7 +402,8 @@ impl Device {
         };
         let [x, y, z] = self.position;
         let [ox, oy, oz] = self.offset;
-        format!("<{state}|MPos:{x:.3},{y:.3},{z:.3}|FS:0,0|WCO:{ox:.3},{oy:.3},{oz:.3}>\r\n")
+        let a = if self.profile.axes > 3 { ",0.000" } else { "" };
+        format!("<{state}|MPos:{x:.3},{y:.3},{z:.3}{a}|FS:0,0|WCO:{ox:.3},{oy:.3},{oz:.3}{a}>\r\n")
     }
 
     /// A byte that goes into the receive buffer.
