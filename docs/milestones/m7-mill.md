@@ -112,6 +112,8 @@ Tick a package when its check passes.
 - [x] The guide (with safety: glasses, the dust of fibreglass and aluminium, clamping), README,
       CHANGELOG, architecture, the version 0.3.0, samples and the maintainer's checklist.
 - Verified by: the tests of the links and of the versions.
+- A manual run of `release.yml` (2026-12-21, commit `54e2967`, run 50794349084) built every package of
+  0.3.0 and tried it on Linux and Windows. No release was made.
 
 ### P9: The maintainer's check and the release
 
