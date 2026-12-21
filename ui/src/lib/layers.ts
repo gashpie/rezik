@@ -76,11 +76,15 @@ export function invalidMillFields(mill: Mill, tools: Tool[]): Field[] {
   return bad;
 }
 
-/** What the core says of a job of the mill: its cuts by depth in mm, its time in s, the layers that cut nothing. */
+/**
+ * What the core says of a job of the mill: its cuts by depth in mm, its time in s, the layers that
+ * cut nothing, and the tool that the job starts with (null when it cuts nothing).
+ */
 export interface MillPreview {
   cuts: { depth: number; points: [number, number][] }[];
   seconds: number;
   idle: string[];
+  first_tool: number | null;
 }
 
 /** A warning about a job of the mill: a text for the user, and the layers that it is about. */

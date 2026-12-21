@@ -591,7 +591,14 @@ impl Session {
             .iter()
             .map(|(depth, points)| json!({ "depth": depth, "points": points }))
             .collect();
-        Ok(json!({ "cuts": cuts, "seconds": preview.seconds, "idle": idle }))
+        // The tool that has to be in the collet when the job starts.
+        let first_tool = toolpath.ops.iter().find_map(|op| match op {
+            toolpath::Op::Tool(number) => Some(*number),
+            _ => None,
+        });
+        Ok(
+            json!({ "cuts": cuts, "seconds": preview.seconds, "idle": idle, "first_tool": first_tool }),
+        )
     }
 
     /// The bytes of the toolpath of the document, for the laser or, when the arguments name one,
@@ -1526,6 +1533,8 @@ mod tests {
         assert_eq!(deepest, 1.5);
         assert!(preview["seconds"].as_f64().unwrap() > 0.0);
         assert_eq!(preview["idle"], json!([]));
+        // The tool to put in before the job starts.
+        assert_eq!(preview["first_tool"], 2);
         // A tool wider than the shapes cuts no pocket in them, and the layer is named.
         let mut wide = job.clone();
         wide["mill"]["tools"][0]["diameter"] = json!(1000.0);

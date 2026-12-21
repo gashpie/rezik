@@ -28,7 +28,7 @@ fn feed(x: f64, y: f64, z: f64, feed: f64) -> Op {
 }
 
 #[test]
-fn a_cut_is_the_spindle_on_a_plunge_a_cut_and_the_tool_up() {
+fn a_cut_is_the_tool_up_the_spindle_on_a_plunge_a_cut_and_the_tool_up() {
     let toolpath = Toolpath {
         ops: vec![
             Op::Tool(1),
@@ -49,9 +49,10 @@ fn a_cut_is_the_spindle_on_a_plunge_a_cut_and_the_tool_up() {
             "G21",
             "G90",
             "G54",
+            // Up first: the tool stood on the material for its zero of Z.
+            "G0 Z5",
             "M3 S10000",
             "G4 P3",
-            "G0 Z5",
             "G0 X10 Y5",
             "G0 Z1",
             "G1 Z-1.5 F200",
@@ -85,9 +86,8 @@ fn every_tool_has_its_own_program_and_the_rapid_moves_go_up_before_they_go_over(
 
     assert_eq!(programs.len(), 2);
     assert_eq!(
-        programs[0][5..],
+        programs[0][6..],
         [
-            "G0 Z5",
             "G0 X0 Y0",
             "G1 Z-1 F100",
             "G0 Z5",
@@ -97,9 +97,11 @@ fn every_tool_has_its_own_program_and_the_rapid_moves_go_up_before_they_go_over(
             "M5"
         ]
     );
-    assert_eq!(programs[1][3], "M3 S8000");
-    // The second program does not know where the tool was left: up, then over.
-    assert_eq!(programs[1][5..7], ["G0 Z5", "G0 X40 Y0"]);
+    // The second program does not know where the tool was left: up, the spindle on, then over.
+    assert_eq!(
+        programs[1][3..7],
+        ["G0 Z5", "M3 S8000", "G4 P3", "G0 X40 Y0"]
+    );
     assert_eq!(programs[1].last().unwrap(), "M5");
 }
 
@@ -294,8 +296,8 @@ fn the_part_of_the_checklist_is_milled_with_two_tools_within_its_bounds() {
 
     // The engraving with tool 2 first, then the rest with tool 1 after one change.
     assert_eq!(programs.len(), 2);
-    assert_eq!(programs[0][3], "M3 S8000");
-    assert_eq!(programs[1][3], "M3 S10000");
+    assert_eq!(programs[0][4], "M3 S8000");
+    assert_eq!(programs[1][4], "M3 S10000");
     // Tool 1 goes round the part 1.5875 mm outside it, and no deeper than 3 mm.
     let mut low = [f64::MAX; 3];
     let mut high = [f64::MIN; 3];

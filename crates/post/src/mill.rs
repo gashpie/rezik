@@ -17,8 +17,10 @@ pub struct Spindle {
 /// The G-code of a toolpath of a mill, one program per tool: a toolpath is divided at every
 /// tool change, and the tool is changed by hand between two programs.
 ///
-/// Algorithm: every program starts with the spindle at the speed of its tool (`M3 S`) and a wait
-/// until it turns at speed, and ends with the spindle off (`M5`). X and Y go through the profile
+/// Algorithm: every program lifts the tool to its first height, then starts the spindle at the
+/// speed of its tool (`M3 S`) and waits until it turns at speed, so that the spindle never starts
+/// with the tool on the material (where it stood for its zero of Z); it ends with the spindle off
+/// (`M5`). X and Y go through the profile
 /// of the machine as for the laser; Z is the height above the top of the material, as it is. A
 /// rapid move goes up first and then sideways, or sideways first and then down, so that the tool
 /// never crosses the material fast; the first move of a program, from wherever the tool is, goes
@@ -60,6 +62,8 @@ pub fn mill(
 struct Writer<'a> {
     profile: &'a Profile,
     lines: Vec<String>,
+    /// The speed of the spindle until it is started, after the first lift.
+    start: Option<u32>,
     /// In micrometres: X and Y of the machine, Z as it is. Not known before the first move.
     at: Option<(i64, i64, i64)>,
     speed: Option<f64>,
@@ -67,14 +71,19 @@ struct Writer<'a> {
 
 impl<'a> Writer<'a> {
     fn new(profile: &'a Profile, rpm: u32) -> Self {
-        let mut lines: Vec<String> = START.iter().map(|line| line.to_string()).collect();
-        lines.push(format!("M3 S{rpm}"));
-        lines.push(format!("G4 P{SPIN_UP}"));
         Writer {
             profile,
-            lines,
+            lines: START.iter().map(|line| line.to_string()).collect(),
+            start: Some(rpm),
             at: None,
             speed: None,
+        }
+    }
+
+    fn spin(&mut self) {
+        if let Some(rpm) = self.start.take() {
+            self.lines.push(format!("M3 S{rpm}"));
+            self.lines.push(format!("G4 P{SPIN_UP}"));
         }
     }
 
@@ -103,10 +112,12 @@ impl<'a> Writer<'a> {
         let Some(at) = self.at else {
             // From wherever the tool is: up (or down) first, then over.
             self.line("G0", target, [false, false, true], None);
+            self.spin();
             self.line("G0", target, [true, true, false], None);
             self.at = Some(target);
             return;
         };
+        self.spin();
         let sideways = at.0 != target.0 || at.1 != target.1;
         let up = target.2 > at.2;
         if up {
@@ -127,6 +138,7 @@ impl<'a> Writer<'a> {
     }
 
     fn feed(&mut self, to: &Point, feed: f64) {
+        self.spin();
         let target = self.target(to);
         let axes = match self.at {
             Some(at) => [at.0 != target.0, at.1 != target.1, at.2 != target.2],

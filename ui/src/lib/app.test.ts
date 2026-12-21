@@ -132,7 +132,7 @@ class FakeCore {
       case "cam.plan":
         return new Uint8Array([7, 7, 7]).buffer;
       case "cam.mill_preview":
-        return { cuts: [{ depth: 2, points: [[0, 0], [10, 0]] }], seconds: 150, idle: ["holes"] };
+        return { cuts: [{ depth: 2, points: [[0, 0], [10, 0]] }], seconds: 150, idle: ["holes"], first_tool: 2 };
       case "calibration.toolpath":
         return new Uint8Array([5, 5]).buffer;
       case "calibration.mill_toolpath":

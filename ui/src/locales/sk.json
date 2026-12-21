@@ -223,6 +223,7 @@
   "The tool must stand where the cross in the picture is, with its zero of Z set. Wear eye protection and keep your hands away from the spindle.": "Nástroj musí stáť tam, kde je krížik na obrázku, s nastavenou nulou Z. Noste ochranné okuliare a nedávajte ruky k vretenu.",
   "Start milling? The spindle will start and the mill will move.": "Spustiť frézovanie? Vreteno sa roztočí a fréza sa pohne.",
   "Change the tool": "Vymeňte nástroj",
+  "starts with the tool": "začína nástrojom",
   "part": "časť",
   "put in the tool": "vložte nástroj",
   "then set its zero of Z.": "potom nastavte jeho nulu Z.",

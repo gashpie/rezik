@@ -181,7 +181,7 @@ spindle stops, and the panel says to put in tool 1 (part 2 of 2). **Continue** i
 
 | Record | |
 | --- | --- |
-| The engraving and the stop for the change | Yes. Task: the panel did not say which tool the job starts with |
+| The engraving and the stop for the change | Yes. Task: the panel did not say which tool the job starts with (done: it says so since this commit) |
 
 **Do** Change to tool 1, set the zero of Z again (paper or probe), **Continue**.
 **Expect** The pocket, the two holes and the outline in passes of 1 mm; the outline leaves two tabs.
@@ -189,7 +189,7 @@ The job ends with the tool up and the spindle off.
 
 | Record | |
 | --- | --- |
-| The job to its end | Yes, with two tabs. Task: each part starts the spindle (`M3`) before it lifts the tool to the safe height |
+| The job to its end | Yes, with two tabs. Task: each part starts the spindle (`M3`) before it lifts the tool to the safe height (done: up first since this commit) |
 | The part: outside 60 × 40 mm (calipers) | 59.69 × 39.82 |
 | The pocket: 20 × 10 mm, 1.5 mm deep | 19.52 × 9.52, **1.82 deep**. The toolpath in the trace is exact (the centre of the tool from 20.5 to 39.5 and 17.5 to 26.5). Z travels right (30 mm jogged, 30.1 measured); Kiri:Moto with UGS cuts too deep on this mill as well. Cause not known yet |
 | The holes: 44 mm apart, through | 43.67, not measurable exactly |

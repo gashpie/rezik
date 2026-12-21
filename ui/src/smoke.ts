@@ -446,6 +446,10 @@ async function mill(): Promise<void> {
   (await until("the Prepare button", button("prepare"))).click();
   await until("the prepared job", () => find("prepared"));
   await until("the estimate of the time", () => find("estimate"));
+  // The outline comes first, so the job starts with tool 1; the change goes to tool 2.
+  await until("the first tool", () => find("first-tool")?.textContent?.includes(" 1 (") === true).catch((failure: Error) => {
+    throw new Error(`${failure.message}; the panel says "${find("first-tool")?.textContent ?? "nothing"}", "${find("prepared")?.parentElement?.textContent?.replace(/\s+/g, " ")}"`);
+  });
   if (find("mill-warning") !== null) throw new Error(`smoke test: a warning about the job: ${find("mill-warning")?.textContent}`);
   // The zero of Z of the probe is set, and the origin was not set yet in this connection.
   await until("the hint about the origin", () => find("start-needs"));

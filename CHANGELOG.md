@@ -24,6 +24,8 @@ Trees TTC450 Ultra).
   the material, the canvas counts right and up from it, and an imported drawing lies with the
   bottom-left corner of its page on the origin. A project of 0.2.0 keeps its drawings where they
   were, which is now below the origin: move them up before cutting
+- A job of the mill says which tool it starts with, and every part of it lifts the tool before the
+  spindle starts
 - The panel of a mill shows whether the probe touches, so that the probe can be tried without a
   move
 - With `REZIK_TRACE` set to a file, all that goes to and from a machine is written to it

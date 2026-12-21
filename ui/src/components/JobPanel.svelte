@@ -64,6 +64,9 @@
         <span data-test="estimate" title={$t("Without the changes of the tool")}>
           · {$t("about")} {Math.max(1, Math.round($shownMillPreview.seconds / 60))} min
         </span>
+        {#if $shownMillPreview.first_tool !== null}
+          <span data-test="first-tool">· {$t("starts with the tool")} {toolName($shownMillPreview.first_tool)}</span>
+        {/if}
       {/if}
     {:else if $cutPossible}
       <span class="muted">{$t("The job is not prepared.")}</span>
