@@ -410,6 +410,43 @@ async function mill(): Promise<void> {
   (await until("Probe Z", button("probe-z"))).click();
   await until("the tool on the plate", () => height() !== above && find("machine-state")?.getAttribute("data-state") === "Idle");
   if (find("alarm") !== null) throw new Error("smoke test: the probe ended in an alarm");
+
+  // A job of two tools: the square cut out with the first, the line engraved with the second.
+  const revision = () => Number(find("title")?.getAttribute("data-revision"));
+  const millLayer = async (name: string, operation: string, tool: string) => {
+    const row = await until(`the layer ${name}`, () => find(`layer-${name}`));
+    if (row.querySelector('[data-test="power"]') !== null) throw new Error("smoke test: a mill is asked for the power of a laser");
+    for (const [field, value] of [["operation", operation], ["mill-tool", tool]]) {
+      const select = row.querySelector<HTMLSelectElement>(`[data-test="${field}"]`)!;
+      const before = revision();
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      await until(`the ${field} of ${name}`, () => revision() > before);
+    }
+    const enabled = row.querySelector<HTMLInputElement>('[data-test="enabled"]')!;
+    if (enabled.checked) throw new Error(`smoke test: the layer ${name} is on for the mill before it was switched on`);
+    const before = revision();
+    enabled.click();
+    await until(`the layer ${name} on for the mill`, () => revision() > before);
+  };
+  await millLayer("outline", "outside", "1");
+  await millLayer("marks", "engrave", "2");
+  await until("the options of the job of the mill", () => find("safe-z"));
+  (await until("the Prepare button", button("prepare"))).click();
+  await until("the prepared job", () => find("prepared"));
+  // The zero of Z of the probe is set, and the origin was not set yet in this connection.
+  await until("the hint about the origin", () => find("start-needs"));
+  (await until("the Set origin button", button("set-origin"))).click();
+  (await until("the Start button", button("start"))).click();
+  await until("the question about the mill", () => /spindle|vreteno/i.test(find("confirm-box")?.textContent ?? ""));
+  (await until("the confirmation", button("confirm"))).click();
+  await until("the change of the tool", () => find("tool-change"), 30_000);
+  if (!/ 2 /.test(find("tool-change")?.textContent ?? "")) throw new Error(`smoke test: the change does not name tool 2: ${find("tool-change")?.textContent}`);
+  await until("no zero of Z for the new tool", () => find("zero-z")?.getAttribute("data-state") === "none");
+  if (find<HTMLButtonElement>("continue")?.disabled !== true) throw new Error("smoke test: Continue without the zero of Z of the new tool");
+  (await until("Set Z zero", button("set-zero-z"))).click();
+  (await until("the Continue button", button("continue"))).click();
+  await until("the end of the job of the mill", () => find("job-state")?.getAttribute("data-state") === "Finished", 30_000);
 }
 
 /**

@@ -3,7 +3,7 @@ import { DEFAULT_MACHINE, DEFAULT_SETTINGS } from "./settings";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as app from "./app";
 import { setTransport } from "./core";
-import type { Change } from "./document";
+import type { Change, Mill } from "./document";
 import type { ClientMessage, Fault, Snapshot } from "./protocol";
 import type { Server } from "./server";
 
@@ -76,6 +76,7 @@ class FakeCore {
   dirty = false;
   cut = { enabled: false, power_percent: 10, feed: 600, passes: 1 };
   plot = { enabled: false, tool: "knife" as "knife" | "pen", passes: 1, fill: null as { gap: number; angle: number } | null };
+  mill: Mill = { enabled: false, operation: "outside", tool: 1, depth: 1, tabs: { count: 0, width: 4, height: 1 } };
   hasObject = false;
   calls: { command: string; args: unknown; binary: boolean | undefined }[] = [];
   /** What the next project command answers: a dialog that the user cancels, or a failure. */
@@ -97,7 +98,7 @@ class FakeCore {
       path: null,
       can_undo: this.revision > 0,
       can_redo: false,
-      layers: [{ id: 1, name: "outline", color: "#1f77b4", cut: { ...this.cut }, plot: { ...this.plot } }],
+      layers: [{ id: 1, name: "outline", color: "#1f77b4", cut: { ...this.cut }, plot: { ...this.plot }, mill: { ...this.mill } }],
       order: this.hasObject ? [7] : [],
       changed: this.hasObject ? [object] : [],
       removed: [],
@@ -117,6 +118,7 @@ class FakeCore {
       case "doc.update_layer":
         this.cut = { ...this.cut, ...(args as { cut?: object }).cut };
         this.plot = { ...this.plot, ...(args as { plot?: object }).plot };
+        this.mill = { ...this.mill, ...(args as { mill?: object }).mill };
         break;
       case "doc.undo":
         break;
@@ -587,6 +589,33 @@ describe("a job for the plotter", () => {
     expect(get(app.prepared)).toBe(true);
     // No origin is set in the application, and the job can start.
     expect(get(app.buttons).canStart).toBe(true);
+  });
+});
+
+describe("a job of the mill", () => {
+  const tool = { number: 1, name: "Flat", shape: "flat" as const, diameter: 3, angle: 0, feed: 600, plunge: 200, rpm: 10000, pass_depth: 1 };
+  const mill = {
+    ...ready,
+    z_set: true,
+    settings: { ...DEFAULT_SETTINGS, name: "Mill", kind: "grbl-mill" as const, tools: [tool] },
+    abilities: { jog: true, origin: true, unlock: true, z: true },
+  };
+
+  it("is made of the layers that are on for the mill, with its tools and the safe height", async () => {
+    app.setMillJob({ safe_z: 5, thickness: 6 });
+    server.emit(mill);
+    await drawingWithOutlineOn();
+    expect(get(app.cutPossible)).toBe(false);
+
+    await app.updateLayer(1, { mill: { enabled: true, operation: "outside", tool: 1, depth: 2, tabs: { count: 0, width: 4, height: 1 } } });
+    expect(get(app.cutPossible)).toBe(true);
+    await app.prepareJob();
+
+    expect(last("cam.plan")).toEqual({ command: "cam.plan", args: { mill: { safe_z: 5, tools: [tool] } }, binary: true });
+    expect(get(app.buttons).canStart).toBe(true);
+    // Another safe height makes the job stale.
+    app.setMillJob({ safe_z: 10 });
+    expect(get(app.prepared)).toBe(false);
   });
 });
 

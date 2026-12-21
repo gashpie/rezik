@@ -1,8 +1,10 @@
 // Whether the settings of the layers make a job that can be cut.
-import type { Cut, DocumentState, Kind, Plot } from "./document";
-import type { Kind as MachineKind } from "./protocol";
+import type { Cut, DocumentState, Kind, Mill, Plot } from "./document";
+import type { Kind as MachineKind, Tool } from "./protocol";
 
-export type Field = "power_percent" | "feed" | "passes" | "gap" | "angle" | "lines_per_mm" | "overscan";
+export type Field =
+  | "power_percent" | "feed" | "passes" | "gap" | "angle" | "lines_per_mm" | "overscan"
+  | "tool" | "depth" | "tabs_count" | "tabs_width" | "tabs_height";
 
 /** The kind of a layer with the settings that a new one starts with. */
 export function defaultKind(type: Kind["type"]): Kind {
@@ -53,19 +55,42 @@ export function invalidPlotFields(plot: Plot): Field[] {
   return bad;
 }
 
+/** The operations of a mill that go along a closed outline and can leave tabs. */
+export const WITH_TABS: Mill["operation"][] = ["outside", "inside", "on"];
+
+/**
+ * The fields of the mill that are not usable: a tool that the machine does not have, a depth that
+ * is not above zero, tabs that are not a whole number of 0 or more, or that are not above zero in
+ * width and height when there are any.
+ */
+export function invalidMillFields(mill: Mill, tools: Tool[]): Field[] {
+  const bad: Field[] = [];
+  if (!tools.some((tool) => tool.number === mill.tool)) bad.push("tool");
+  if (!(Number.isFinite(mill.depth) && mill.depth > 0)) bad.push("depth");
+  if (WITH_TABS.includes(mill.operation)) {
+    const { count, width, height } = mill.tabs;
+    if (!(Number.isInteger(count) && count >= 0)) bad.push("tabs_count");
+    if (count > 0 && !(Number.isFinite(width) && width > 0)) bad.push("tabs_width");
+    if (count > 0 && !(Number.isFinite(height) && height > 0)) bad.push("tabs_height");
+  }
+  return bad;
+}
+
 /**
  * Something would be done (a layer that is on and has objects of its kind: images for an
  * engraving, curves for a cut or a fill), and every layer that would do something is valid. A
- * plotter does the layers that are on for it, and only curves.
+ * plotter and a mill do the layers that are on for them, and only curves; a mill needs the tool of
+ * a layer among its `tools`.
  */
-export function cutIsPossible(state: DocumentState | null, machine: MachineKind = "grbl-laser"): boolean {
+export function cutIsPossible(state: DocumentState | null, machine: MachineKind = "grbl-laser", tools: Tool[] = []): boolean {
   if (state === null) return false;
-  // ponytail: the layers of a mill come with its operations (P4 of M7).
-  if (machine === "grbl-mill") return false;
-  if (machine === "hpgl-plotter") {
+  if (machine !== "grbl-laser") {
     const curves = new Set([...state.objects.values()].filter((object) => !object.image).map((object) => object.layer));
-    const working = state.layers.filter((layer) => layer.plot.enabled && curves.has(layer.id));
-    return working.length > 0 && working.every((layer) => invalidPlotFields(layer.plot).length === 0);
+    const mill = machine === "grbl-mill";
+    const working = state.layers.filter((layer) => (mill ? layer.mill.enabled : layer.plot.enabled) && curves.has(layer.id));
+    const valid = (layer: (typeof working)[number]) =>
+      (mill ? invalidMillFields(layer.mill, tools) : invalidPlotFields(layer.plot)).length === 0;
+    return working.length > 0 && working.every(valid);
   }
   const withImages = new Set<number>();
   const withCurves = new Set<number>();

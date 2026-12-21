@@ -2,13 +2,32 @@
   import {
     activeLayer, addLayer, document, moveLayer, moveSelectionToLayer, removeLayer, selection, snapshot, updateLayer,
   } from "../lib/app";
-  import type { Cut, Kind, LayerView, Plot, Shading } from "../lib/document";
+  import type { Cut, Kind, LayerView, Mill, Plot, Shading } from "../lib/document";
   import { t } from "../lib/i18n";
-  import { PEN_FILL, defaultKind, invalidFields, invalidPlotFields, kindOf } from "../lib/layers";
+  import { PEN_FILL, WITH_TABS, defaultKind, invalidFields, invalidMillFields, invalidPlotFields, kindOf } from "../lib/layers";
 
   const layers = $derived($document?.layers ?? []);
   // A layer has settings for the laser and for the plotter; the ones of the machine that is worked with are shown.
   const plotter = $derived($snapshot.settings.kind === "hpgl-plotter");
+  const mill = $derived($snapshot.settings.kind === "grbl-mill");
+  const tools = $derived($snapshot.settings.tools);
+
+  /** A setting of the mill, given when the user leaves the field. */
+  function setMill(layer: LayerView, patch: Partial<Mill>) {
+    void updateLayer(layer.id, { mill: { ...layer.mill, ...patch } });
+  }
+
+  function setTabs(layer: LayerView, patch: Partial<Mill["tabs"]>) {
+    setMill(layer, { tabs: { ...layer.mill.tabs, ...patch } });
+  }
+
+  /** Whether the layer is on for the machine that is worked with, and how to switch it. */
+  const enabledOf = (layer: LayerView) => (mill ? layer.mill.enabled : plotter ? layer.plot.enabled : layer.cut.enabled);
+  function setEnabled(layer: LayerView, enabled: boolean) {
+    if (mill) setMill(layer, { enabled });
+    else if (plotter) setPlot(layer, { enabled });
+    else setCut(layer, { enabled });
+  }
 
   /** A setting of the plotter, given when the user leaves the field. */
   function setPlot(layer: LayerView, patch: Partial<Plot>) {
@@ -61,20 +80,25 @@
           <th title={$t("New shapes go on this layer")}>✎</th>
           <th></th>
           <th>{$t("Layer")}</th>
-          {#if plotter}
+          {#if mill}
+            <th>{$t("Operation")}</th>
+            <th>{$t("Tool")}</th>
+            <th>{$t("Depth mm")}</th>
+          {:else if plotter}
             <th colspan="2">{$t("Tool")}</th>
+            <th>{$t("Passes")}</th>
           {:else}
             <th>{$t("Power %")}</th>
             <th>{$t("Speed mm/min")}</th>
+            <th>{$t("Passes")}</th>
           {/if}
-          <th>{$t("Passes")}</th>
           <th></th>
         </tr>
       </thead>
       <tbody>
         {#each layers as layer, index (layer.id)}
-          {@const bad = plotter ? invalidPlotFields(layer.plot) : invalidFields(layer.cut)}
-          {@const enabled = plotter ? layer.plot.enabled : layer.cut.enabled}
+          {@const bad = mill ? invalidMillFields(layer.mill, tools) : plotter ? invalidPlotFields(layer.plot) : invalidFields(layer.cut)}
+          {@const enabled = enabledOf(layer)}
           <tr data-test="layer-{layer.name}" class:off={!enabled}>
             <td>
               <input
@@ -90,7 +114,7 @@
                 data-test="enabled"
                 title={$t("Cut this layer")}
                 checked={enabled}
-                onchange={(e) => (plotter ? setPlot(layer, { enabled: e.currentTarget.checked }) : setCut(layer, { enabled: e.currentTarget.checked }))}
+                onchange={(e) => setEnabled(layer, e.currentTarget.checked)}
               />
             </td>
             <td>
@@ -108,12 +132,54 @@
                 />
               </div>
             </td>
-            {#if plotter}
+            {#if mill}
+              <td>
+                <select
+                  data-test="operation" value={layer.mill.operation}
+                  onchange={(e) => setMill(layer, { operation: e.currentTarget.value as Mill["operation"] })}
+                >
+                  <option value="outside">{$t("Cut out (outside)")}</option>
+                  <option value="inside">{$t("Cut a hole (inside)")}</option>
+                  <option value="on">{$t("Along the line")}</option>
+                  <option value="pocket">{$t("Pocket")}</option>
+                  <option value="drill">{$t("Drill")}</option>
+                  <option value="engrave">{$t("Engrave")}</option>
+                </select>
+              </td>
+              <td>
+                <select
+                  data-test="mill-tool" class:bad={bad.includes("tool")} value={layer.mill.tool}
+                  onchange={(e) => setMill(layer, { tool: Number(e.currentTarget.value) })}
+                >
+                  {#if !tools.some((tool) => tool.number === layer.mill.tool)}
+                    <option value={layer.mill.tool}>{layer.mill.tool} ({$t("not in the settings")})</option>
+                  {/if}
+                  {#each tools as tool (tool.number)}
+                    <option value={tool.number}>{tool.number} {tool.name}</option>
+                  {/each}
+                </select>
+              </td>
+              <td>
+                <input
+                  type="number" min="0.05" step="0.5" data-test="depth" class:bad={bad.includes("depth")}
+                  value={layer.mill.depth} onchange={(e) => setMill(layer, { depth: number(e) })}
+                />
+              </td>
+            {:else if plotter}
               <td colspan="2">
                 <select data-test="tool" value={layer.plot.tool} onchange={(e) => setPlot(layer, { tool: e.currentTarget.value as Plot["tool"] })}>
                   <option value="knife">{$t("Knife")}</option>
                   <option value="pen">{$t("Pen")}</option>
                 </select>
+              </td>
+              <td>
+                <input
+                  type="number" min="1" step="1"
+                  data-test="passes"
+                  class:bad={bad.includes("passes")}
+                  value={layer.plot.passes}
+                  onchange={(e) => setPlot(layer, { passes: number(e) })}
+                />
               </td>
             {:else}
               <td>
@@ -134,16 +200,16 @@
                   onchange={(e) => setCut(layer, { feed: number(e) })}
                 />
               </td>
+              <td>
+                <input
+                  type="number" min="1" step="1"
+                  data-test="passes"
+                  class:bad={bad.includes("passes")}
+                  value={layer.cut.passes}
+                  onchange={(e) => setCut(layer, { passes: number(e) })}
+                />
+              </td>
             {/if}
-            <td>
-              <input
-                type="number" min="1" step="1"
-                data-test="passes"
-                class:bad={bad.includes("passes")}
-                value={plotter ? layer.plot.passes : layer.cut.passes}
-                onchange={(e) => (plotter ? setPlot(layer, { passes: number(e) }) : setCut(layer, { passes: number(e) }))}
-              />
-            </td>
             <td class="actions">
               <button title={$t("Cut earlier")} disabled={index === 0} onclick={() => moveLayer(layer.id, index - 1)}>↑</button>
               <button title={$t("Cut later")} disabled={index === layers.length - 1} onclick={() => moveLayer(layer.id, index + 1)}>↓</button>
@@ -159,7 +225,35 @@
           <tr data-test="kind-{layer.name}" class="kind" class:off={!enabled}>
             <td></td>
             <td colspan="6">
-              {#if plotter}
+              {#if mill}
+                {#if WITH_TABS.includes(layer.mill.operation)}
+                  {@const tabs = layer.mill.tabs}
+                  <label title={$t("Bridges that hold the part in the material until they are cut by hand")}>{$t("Tabs")}
+                    <input
+                      type="number" min="0" step="1" data-test="tabs-count" class:bad={bad.includes("tabs_count")}
+                      value={tabs.count} onchange={(e) => setTabs(layer, { count: number(e) })}
+                    />
+                  </label>
+                  {#if tabs.count > 0}
+                    <label>{$t("Width mm")}
+                      <input
+                        type="number" min="0.5" step="0.5" data-test="tabs-width" class:bad={bad.includes("tabs_width")}
+                        value={tabs.width} onchange={(e) => setTabs(layer, { width: number(e) })}
+                      />
+                    </label>
+                    <label>{$t("Height mm")}
+                      <input
+                        type="number" min="0.1" step="0.1" data-test="tabs-height" class:bad={bad.includes("tabs_height")}
+                        value={tabs.height} onchange={(e) => setTabs(layer, { height: number(e) })}
+                      />
+                    </label>
+                  {/if}
+                {:else if layer.mill.operation === "drill"}
+                  <span class="muted">{$t("A hole at the centre of every shape, with the tool lifted to clear the chips.")}</span>
+                {:else if layer.mill.operation === "pocket"}
+                  <span class="muted">{$t("The inside of the closed shapes is cleared to the depth.")}</span>
+                {/if}
+              {:else if plotter}
                 {#if layer.plot.tool === "pen"}
                   <label class="check">
                     <input

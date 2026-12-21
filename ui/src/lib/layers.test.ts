@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { applyChange, type Cut, type LayerView, type ObjectView, type Plot } from "./document";
-import { cutIsPossible, defaultKind, invalidFields, invalidPlotFields } from "./layers";
+import { applyChange, type Cut, type LayerView, type Mill, type ObjectView, type Plot } from "./document";
+import { cutIsPossible, defaultKind, invalidFields, invalidMillFields, invalidPlotFields } from "./layers";
+import type { Tool } from "./protocol";
 
 const cut = (patch: Partial<Cut> = {}): Cut => ({ enabled: true, power_percent: 10, feed: 600, passes: 1, ...patch });
 
@@ -36,7 +37,36 @@ function state(layers: LayerView[], objects: { layer: number; image?: boolean }[
 }
 
 const plot = (patch: Partial<Plot> = {}): Plot => ({ enabled: true, tool: "knife", passes: 1, fill: null, ...patch });
-const layer = (id: number, c: Cut, p: Plot = plot({ enabled: false })): LayerView => ({ id, name: `l${id}`, color: "#000000", cut: c, plot: p });
+const mill = (patch: Partial<Mill> = {}): Mill => ({
+  enabled: true, operation: "outside", tool: 1, depth: 2, tabs: { count: 0, width: 4, height: 1 }, ...patch,
+});
+const layer = (id: number, c: Cut, p: Plot = plot({ enabled: false }), m: Mill = mill({ enabled: false })): LayerView => ({
+  id, name: `l${id}`, color: "#000000", cut: c, plot: p, mill: m,
+});
+const tool: Tool = {
+  number: 1, name: "Flat 3", shape: "flat", diameter: 3, angle: 0, feed: 600, plunge: 200, rpm: 10000, pass_depth: 1,
+};
+
+describe("the layers of a mill", () => {
+  it("need a tool of the machine, a depth above zero and tabs that can be made", () => {
+    expect(invalidMillFields(mill(), [tool])).toEqual([]);
+    expect(invalidMillFields(mill({ tool: 2, depth: 0 }), [tool])).toEqual(["tool", "depth"]);
+    expect(invalidMillFields(mill({ tabs: { count: 1.5, width: 0, height: NaN } }), [tool])).toEqual([
+      "tabs_count", "tabs_width", "tabs_height",
+    ]);
+    // A pocket has no tabs, so what is in them does not matter.
+    expect(invalidMillFields(mill({ operation: "pocket", tabs: { count: -1, width: 0, height: 0 } }), [tool])).toEqual([]);
+  });
+
+  it("make a job only from the layers that are on for the mill, with curves", () => {
+    const laserOnly = layer(1, cut(), undefined, mill({ enabled: false }));
+    expect(cutIsPossible(state([laserOnly], [{ layer: 1 }]), "grbl-mill", [tool])).toBe(false);
+    const milled = layer(1, cut({ enabled: false }), undefined, mill());
+    expect(cutIsPossible(state([milled], [{ layer: 1 }]), "grbl-mill", [tool])).toBe(true);
+    expect(cutIsPossible(state([milled], [{ layer: 1 }]), "grbl-mill", [])).toBe(false);
+    expect(cutIsPossible(state([milled], [{ layer: 1, image: true }]), "grbl-mill", [tool])).toBe(false);
+  });
+});
 
 describe("cutIsPossible", () => {
   it("needs a layer that is switched on and has something on it, and every such layer valid", () => {

@@ -1,7 +1,7 @@
 <script lang="ts">
   import {
-    askStart, buttons, cancelStart, confirmStart, confirming, continueJob, cutPossible, outline, pause, prepareJob, prepared, resume,
-    setWeeding, snapshot, stop, weeding,
+    askStart, buttons, cancelStart, confirmStart, confirming, continueJob, cutPossible, millJob, outline, pause, prepareJob, prepared, resume,
+    setMillJob, setWeeding, snapshot, stop, weeding,
   } from "../lib/app";
   import { t } from "../lib/i18n";
 
@@ -39,6 +39,20 @@
     </p>
   {:else if mill}
     <p>{$t("The tool must stand where the cross in the picture is, with its zero of Z set. Wear eye protection and keep your hands away from the spindle.")}</p>
+    <p class="frame">
+      <label title={$t("Of the material, for the warnings")}>{$t("Thickness mm")}
+        <input
+          type="number" min="0.1" step="0.5" data-test="thickness" value={$millJob.thickness}
+          onchange={(e) => setMillJob({ thickness: e.currentTarget.valueAsNumber })}
+        />
+      </label>
+      <label title={$t("Above the top of the material, at which the tool moves over it")}>{$t("Safe height mm")}
+        <input
+          type="number" min="1" step="1" data-test="safe-z" value={$millJob.safe_z}
+          onchange={(e) => setMillJob({ safe_z: e.currentTarget.valueAsNumber })}
+        />
+      </label>
+    </p>
   {:else}
     <p>{$t("The head must stand where the cross in the picture is, and nobody may be near the laser without eye protection.")}</p>
   {/if}

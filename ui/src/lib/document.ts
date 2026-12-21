@@ -31,6 +31,17 @@ export interface Plot {
   fill: { /** Between two lines, in mm. */ gap: number; /** In degrees. */ angle: number } | null;
 }
 
+/** What a mill does with a layer: the operation, the number of its tool, the depth below the top of the material. */
+export interface Mill {
+  enabled: boolean;
+  operation: "outside" | "inside" | "on" | "pocket" | "drill" | "engrave";
+  tool: number;
+  /** In mm. */
+  depth: number;
+  /** Bridges that hold a part cut out along its outline; `height` in mm above the bottom of the cut. */
+  tabs: { count: number; width: number; height: number };
+}
+
 export interface LayerView {
   id: number;
   name: string;
@@ -38,6 +49,7 @@ export interface LayerView {
   color: string;
   cut: Cut;
   plot: Plot;
+  mill: Mill;
 }
 
 export interface PathView {

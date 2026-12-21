@@ -6,7 +6,7 @@ import { derived, get, writable } from "svelte/store";
 import { callBytes, call } from "./core";
 import { profileOf, type Pattern, type Profile, type Seen } from "./calibration";
 import { controls, type Controls } from "./controls";
-import { applyChange, isCancelled, type Cancelled, type Change, type Cut, type DocumentState, type Plot } from "./document";
+import { applyChange, isCancelled, type Cancelled, type Change, type Cut, type DocumentState, type Mill, type Plot } from "./document";
 import { toBase64 } from "./images";
 import { jogVector, type Direction } from "./jog";
 import type { Action } from "./keys";
@@ -102,7 +102,23 @@ export function setWeeding(patch: Partial<Weeding>): void {
 }
 
 /** The layers make a job for the machine that is worked with. */
-export const cutPossible = derived([document, snapshot], ([$document, $snapshot]) => cutIsPossible($document, $snapshot.settings.kind));
+export const cutPossible = derived([document, snapshot], ([$document, $snapshot]) =>
+  cutIsPossible($document, $snapshot.settings.kind, $snapshot.settings.tools),
+);
+
+/** The options of a job of the mill, in mm: the height above the material at which the tool moves over it, and the thickness of the material. */
+export interface MillJob {
+  safe_z: number;
+  thickness: number;
+}
+
+export const millJob = writable<MillJob>({ safe_z: 5, thickness: 6 });
+
+/** Changes the options of a job of the mill. A job that was prepared without the change must be prepared again. */
+export function setMillJob(patch: Partial<MillJob>): void {
+  millJob.update((current) => ({ ...current, ...patch }));
+  sentRevision.set(null);
+}
 
 /** The job at the server is the one of the document on the screen: any change of it, also an undo, makes a new revision. */
 export const prepared = derived(
@@ -215,7 +231,7 @@ export const undo = () => edit("doc.undo");
 export const redo = () => edit("doc.redo");
 
 /** The name, the colour and the cut of a layer; what is left out stays. */
-export function updateLayer(id: number, patch: { name?: string; color?: string; cut?: Cut; plot?: Plot }) {
+export function updateLayer(id: number, patch: { name?: string; color?: string; cut?: Cut; plot?: Plot; mill?: Mill }) {
   return edit("doc.update_layer", { id, ...patch });
 }
 
@@ -243,7 +259,14 @@ export async function prepareJob(): Promise<void> {
       // A long job from a roll is done panel by panel along the feed.
       ...(panel > 0 ? { panels: { length: panel, along: feedAxis(settings) } } : {}),
     };
-    const bytes = await callBytes("cam.plan", kind === "hpgl-plotter" ? { plotter } : undefined);
+    // A mill gets its tools and the safe height. The thickness is only for the warnings.
+    const { safe_z } = get(millJob);
+    if (kind === "grbl-mill" && !(safe_z > 0)) throw new Error("The safe height must be above 0.");
+    const mill = { safe_z, tools: settings.tools };
+    const bytes = await callBytes(
+      "cam.plan",
+      kind === "hpgl-plotter" ? { plotter } : kind === "grbl-mill" ? { mill } : undefined,
+    );
     await server.upload(bytes);
     sentRevision.set(revision);
   } catch (failure) {
