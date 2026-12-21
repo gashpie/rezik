@@ -8,7 +8,7 @@ record is turned into a task, and Rezik 0.2.0 is released.
 
 | | |
 | --- | --- |
-| Date | ___ |
+| Date | 2026-12-21 |
 | Packages (the run of `release.yml`) | ___ |
 | Material, pen and knife used | ___ |
 
@@ -30,8 +30,8 @@ configuration of 0.1.0 is there from the last check (`~/.config/org.rezik.app/re
 
 | Record | |
 | --- | --- |
-| What About says | ___ |
-| The machines in the list, and the settings of the laser | ___ |
+| What About says | The window opened; "Rezik 0.2.0" (the AppImage) |
+| The machines in the list, and the settings of the laser | Laser and Plotter: the plotter was added by the maintainer earlier, when trying the application. Invert y ticked, as before |
 
 ## 3. The laser, as before
 
@@ -42,8 +42,8 @@ the project and opening it again works. Disconnect.
 
 | Record | |
 | --- | --- |
-| The laser cuts as before | ___ |
-| A project of 0.1.0 opens, and saves | ___ |
+| The laser cuts as before | Yes: the rectangle cut the right way up, 100 × 50 mm, as in milestone 5 |
+| A project of 0.1.0 opens, and saves | Yes: `crates/doc/tests/projects/version-2.rezik` (the format of 0.1.0; the maintainer had no project of their own) opened, was saved under another name and opened again the same |
 
 ## 4. The plotter is set up
 
@@ -58,9 +58,9 @@ shows no arrows, no origin and no Unlock, and says to use the panel of the plott
 
 | Record | |
 | --- | --- |
-| The speed on the panel of the plotter, and what was typed | ___ |
-| The name of the port in the list | ___ |
-| Does anything move at Connect? | ___ |
+| The speed on the panel of the plotter, and what was typed | 100 mm/s on the panel, 100 in Rezik |
+| The name of the port in the list | `/dev/ttyUSB0` |
+| Does anything move at Connect? | No. The state is Idle at once, and the panel shows no arrows |
 
 ## 5. The first job, with a pen
 
@@ -76,10 +76,10 @@ turned by a quarter and be a little too small.
 
 | Record | |
 | --- | --- |
-| The outline: the pen stays up, and where it goes | ___ |
-| The drawing: one clean rectangle? Its size, long and short side, in mm | ___ |
-| How it lies compared with the screen | ___ |
-| Is the pen up after the job? Where does the head stand? | ___ |
+| The outline: the pen stays up, and where it goes | The pen stayed up; the head went around the rectangle and came back |
+| The drawing: one clean rectangle? Its size, long and short side, in mm | One clean rectangle, drawn once. About 102 × 51 mm before the calibration: the plotter moves 1/0.978593 = 1.022 times what it is told, which is why Plotcut had the scale 0.978593 |
+| How it lies compared with the screen | The long side as on the screen. A rectangle cannot show a mirror; the pattern with the letter F of part 6 does |
+| Is the pen up after the job? Where does the head stand? | Up; the head stands at 0,0, where the rectangle starts and ends |
 
 ## 6. The calibration guide
 
@@ -96,12 +96,12 @@ Settings shows **Swap x and y** ticked and both scales near **0.9786**, the valu
 
 | Record | |
 | --- | --- |
-| Which picture matched (count from the top left) | ___ |
-| The measures of the first pattern (100 × 50) | ___ |
-| The size of the large pattern, and its measures | ___ |
-| The last pattern: how it lies, its measures | ___ |
-| What Settings shows after the calibration (swap, invert, the two scales) | ___ |
-| Was the sentence about the letter F and the dot clear? | ___ |
+| Which picture matched (count from the top left) | The third of the first row: the pattern upside down (mirrored top to bottom) |
+| The measures of the first pattern (100 × 50) | 101.2 × 50.59 mm |
+| The size of the large pattern, and its measures | 400 mm (400 × 200 drawn), measured 402.2 × 201.1 mm, after the calibration with the first pattern |
+| The last pattern: how it lies, its measures | As on the screen, 400 × 200 mm. The scale of Rezik, 0.9827, is right for this plotter, not the 0.978593 of Plotcut |
+| What Settings shows after the calibration (swap, invert, the two scales) | Swap x and y, Invert x and Invert y all ticked; both scales 0.9827 (Plotcut had 0.978593, 0.4 % less) |
+| Was the sentence about the letter F and the dot clear? | Yes |
 
 ## 7. The knife and its offset
 
