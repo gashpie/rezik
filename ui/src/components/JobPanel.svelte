@@ -87,7 +87,14 @@
   {:else}
     <p>
       <button
-        data-test="outline" title={$t(plotter ? "Runs the head around the job with the tool up, to show where it will be" : "Runs the head around the job with the laser off, to show where it will be")}
+        data-test="outline"
+        title={$t(
+          plotter
+            ? "Runs the head around the job with the tool up, to show where it will be"
+            : mill
+              ? "Runs the tool around the job at the safe height with the spindle off, to show where it will be"
+              : "Runs the head around the job with the laser off, to show where it will be",
+        )}
         onclick={outline} disabled={!$buttons.canStart}
       >{$t("Outline")}</button>
       <button data-test="start" onclick={askStart} disabled={!$buttons.canStart}>{$t("Start")}</button>

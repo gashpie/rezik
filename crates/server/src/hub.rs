@@ -300,9 +300,8 @@ impl Hub {
                 };
                 self.driver()?;
                 self.with_origin()?;
-                if !outlining {
-                    self.with_zero_z()?;
-                }
+                // The outline too: it goes to a height from the zero of Z, which an old zero would make wrong.
+                self.with_zero_z()?;
                 self.send(Command::Start(lines))?;
                 self.outlining = outlining;
                 self.queue = if outlining {

@@ -2,6 +2,25 @@
 
 What changed for the people who use Rezik, newest first.
 
+## 0.3.0, not released yet
+
+A CNC mill with GRBL beside the laser and the plotter. The mill was built against one machine (Two
+Trees TTC450 Ultra).
+
+- A mill is a machine of its own kind, with homing off, the highest speed of its spindle and a list
+  of its tools (flat, ball and V cutters, each with its feeds, its speed and its depth of a pass)
+- The tool is moved up and down, and the zero of Z is set by hand on the material or with a probe
+- A layer has settings for the mill beside those for the laser and the plotter: cut out outside,
+  cut a hole inside, along the line, pocket, drill or engrave, with a tool, a depth, and tabs that
+  hold a part that is cut out
+- A job of the mill shows its cuts by depth, about how long it takes, and warnings of a cut deeper
+  than the material or a layer that cuts nothing
+- A job with several tools stops for each change: the new tool gets its zero of Z, and Continue goes
+  on
+- The calibration guide engraves its pattern on the mill
+- Projects are saved in a new version of the format; those of 0.2.0 still open, and 0.2.0 does not
+  open the new ones
+
 ## 0.2.0, 2026-12-21
 
 A cutting plotter with HPGL beside the laser. The plotter was checked on one machine (SeikiTech

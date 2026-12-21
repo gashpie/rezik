@@ -345,6 +345,8 @@ async fn a_job_of_a_mill_needs_the_zero_of_z_of_this_connection() {
     client.set_origin().await;
 
     client.send(ClientMessage::Start).await;
+    assert!(client.error().await.contains("zero of Z"));
+    client.send(ClientMessage::Outline).await;
 
     assert!(client.error().await.contains("zero of Z"));
 }

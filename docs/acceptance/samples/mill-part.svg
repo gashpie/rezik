@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="70mm" height="50mm" viewBox="0 0 70 50">
+  <!-- A part of 60 x 40 mm for the mill, a layer for each operation, in the order of milling:
+       a zigzag engraved, a pocket of 20 x 10 mm, two holes, and the outline cut out. -->
+  <g id="engrave" fill="none" stroke="black" stroke-width="0.2">
+    <path d="M 20 40 L 25 35 L 30 40 L 35 35 L 40 40 L 45 35 L 50 40"/>
+  </g>
+  <g id="pocket" fill="none" stroke="black" stroke-width="0.2">
+    <path d="M 25 18 H 45 V 28 H 25 Z"/>
+  </g>
+  <g id="holes" fill="none" stroke="black" stroke-width="0.2">
+    <circle cx="13" cy="13" r="3"/>
+    <circle cx="57" cy="13" r="3"/>
+  </g>
+  <g id="outline" fill="none" stroke="black" stroke-width="0.2">
+    <path d="M 5 5 H 65 V 45 H 5 Z"/>
+  </g>
+</svg>

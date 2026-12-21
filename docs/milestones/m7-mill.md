@@ -109,7 +109,7 @@ Tick a package when its check passes.
 
 ### P8: Documentation and the release prepared
 
-- [ ] The guide (with safety: glasses, the dust of fibreglass and aluminium, clamping), README,
+- [x] The guide (with safety: glasses, the dust of fibreglass and aluminium, clamping), README,
       CHANGELOG, architecture, the version 0.3.0, samples and the maintainer's checklist.
 - Verified by: the tests of the links and of the versions.
 

@@ -236,3 +236,92 @@ fn the_outline_of_a_mill_goes_up_first_and_round_what_is_cut() {
         None
     );
 }
+
+/// The sample of the checklist of milestone 7 (`docs/acceptance/m7-mill.md`) as the checklist sets
+/// it up, and the numbers that it tells the maintainer to expect.
+#[test]
+fn the_part_of_the_checklist_is_milled_with_two_tools_within_its_bounds() {
+    use doc::{Mill, MillOperation, Tabs};
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/acceptance/samples/mill-part.svg");
+    let mut document = cam::document_from(&fs::read_to_string(path).unwrap(), &[]).unwrap();
+    for layer in &mut document.layers {
+        let (operation, tool, depth) = match layer.name.as_str() {
+            "engrave" => (MillOperation::Engrave, 2, 0.3),
+            "pocket" => (MillOperation::Pocket, 1, 1.5),
+            "holes" => (MillOperation::Drill, 1, 3.0),
+            "outline" => (MillOperation::Outside, 1, 3.0),
+            other => panic!("a layer {other} in the sample"),
+        };
+        let tabs = Tabs {
+            count: if operation == MillOperation::Outside {
+                2
+            } else {
+                0
+            },
+            ..Tabs::default()
+        };
+        layer.mill = Mill {
+            enabled: true,
+            operation,
+            tool,
+            depth,
+            tabs,
+        };
+    }
+    let flat = cam::mill::MillTool {
+        number: 1,
+        shape: cam::mill::ToolShape::Flat,
+        diameter: 3.175,
+        feed: 600.0,
+        plunge: 200.0,
+        pass_depth: 1.0,
+    };
+    let v = cam::mill::MillTool {
+        number: 2,
+        shape: cam::mill::ToolShape::V(60.0),
+        diameter: 3.175,
+        plunge: 100.0,
+        ..flat
+    };
+    let mill = cam::mill::Mill {
+        tools: vec![flat, v],
+        safe_z: 5.0,
+    };
+    let toolpath = cam::mill::plan_mill(&document, &mill).unwrap();
+
+    let programs = post::mill(&toolpath, &Profile::default(), &SPINDLES).unwrap();
+
+    // The engraving with tool 2 first, then the rest with tool 1 after one change.
+    assert_eq!(programs.len(), 2);
+    assert_eq!(programs[0][3], "M3 S8000");
+    assert_eq!(programs[1][3], "M3 S10000");
+    // Tool 1 goes round the part 1.5875 mm outside it, and no deeper than 3 mm.
+    let mut low = [f64::MAX; 3];
+    let mut high = [f64::MIN; 3];
+    let mut at = [0.0; 3];
+    for line in &programs[1] {
+        for word in line.split_whitespace().skip(1) {
+            if let Some(axis) = "XYZ".find(&word[..1]) {
+                at[axis] = word[1..].parse().unwrap();
+            }
+        }
+        if !line.starts_with("G1") {
+            continue;
+        }
+        for axis in 0..3 {
+            low[axis] = low[axis].min(at[axis]);
+            high[axis] = high[axis].max(at[axis]);
+        }
+    }
+    let r = 3.175 / 2.0;
+    assert!(
+        (low[0] - (5.0 - r)).abs() < 0.01 && (high[0] - (65.0 + r)).abs() < 0.01,
+        "{low:?} {high:?}"
+    );
+    assert!(
+        (low[1] - (5.0 - r)).abs() < 0.01 && (high[1] - (45.0 + r)).abs() < 0.01,
+        "{low:?} {high:?}"
+    );
+    assert_eq!(low[2], -3.0);
+}

@@ -1,7 +1,8 @@
 # Rezik: the guide
 
 From a new installation to the first cut and the first engraving, on a diode laser with GRBL 1.1,
-and to the first sticker on [a cutting plotter with HPGL](#a-plotter). The names of buttons are the
+to the first sticker on [a cutting plotter with HPGL](#a-plotter), and to the first part on
+[a CNC mill with GRBL](#a-mill). The names of buttons are the
 English ones; the application also speaks Slovak (the buttons EN and SK at the top right).
 
 ## Safety
@@ -20,6 +21,14 @@ English ones; the application also speaks Slovak (the buttons EN and SK at the t
 - **A plotter** moves its head and its material as soon as a job starts, and it cannot be stopped at
   once from the application (see [A plotter](#a-plotter)). Keep hands, hair and sleeves away from
   the head and the rollers, and know where its power switch is.
+- **A mill** throws chips. Wear **eye protection** and keep hands, hair and sleeves away from the
+  spindle while it turns; it runs on for a moment after it was stopped. **Clamp the material** so
+  that it cannot move or lift, and keep the clamps out of the way of the tool.
+- The dust of **fibreglass and of aluminium** harms the lungs: use a vacuum at the tool and wear a
+  dust mask. Never mill fibreglass dry with no extraction. Aluminium needs a sharp tool, slow passes
+  and attention: chips that weld to the tool break it.
+- **Never home the Two Trees TTC450**: its limit switches do not work, and homing drives the axes into
+  their ends. Rezik leaves homing off for a mill.
 
 ## The rights on the port
 
@@ -177,6 +186,73 @@ Over a long job the rollers let the material slip a little every time it is fed 
 A plotter that is switched off, or whose cable is pulled out behind the USB adapter, looks the same
 as one that works: the job is sent to its end. Only a USB adapter that is pulled out is noticed.
 
+## A mill
+
+A CNC mill with GRBL 1.1 is a machine of the third kind. It was built against the Two Trees TTC450
+Ultra (`docs/machines/mill.md`). The top of the material is the zero of Z: a depth is how far below
+it the tool goes.
+
+### Setting it up
+
+1. Open **Settings** and press **Add: Mill (GRBL)**. Homing is off; leave it off on the TTC450.
+2. Choose the port. **Highest speed of the spindle (S)** is the `$30` of the machine (10000 on the
+   TTC450).
+3. **Tools**: every cutter that you use, with its number, its shape (flat, ball or V with its
+   angle), its diameter, the feed along the material and when it goes down (plunge), the speed of
+   the spindle and how deep one pass goes. A new mill has one flat cutter of 3.175 mm. Start with
+   the values of the maker of the cutter and with shallow passes.
+4. **Thickness of the probe plate**, if you have a probe (see below). Measure it.
+5. Connect. The TTC450 starts in an alarm: press **Unlock**.
+6. Run **Calibrate**: the test pattern is only engraved, a few tenths of a millimetre deep, with a
+   tool that you choose. Clamp a flat piece of scrap, set the origin and the zero of Z on it first.
+
+### The zero of Z
+
+Every job needs the zero of Z on the top of the material, set after the machine was connected and
+again after every change of the tool.
+
+- **By hand with paper**: put a sheet of paper on the material, move the tool down with **Z ▼**
+  (choose a small step near the material) until it just drags the paper, and press **Set Z zero**.
+  The paper is about 0.1 mm: that much shallower are the cuts.
+- **With the probe**: lay the plate on the material under the tool, clip the wire to the tool, and
+  press **Probe Z**. The tool goes down slowly, at most 25 mm, until it touches the plate; the zero
+  is then the thickness of the plate lower. If it touches nothing the machine stops in an alarm and
+  the zero is not set: unlock, check the clip and the plate, and try again. Whether the probe of
+  your machine works, find out first with the tool high above the plate and a finger on the switch.
+
+### Milling
+
+With a mill chosen, the panel **Layers** shows, for every layer:
+
+- **Operation**: **Cut out (outside)** goes round a shape outside it, so the part keeps its size;
+  **Cut a hole (inside)** goes inside it; **Along the line** follows the line with the middle of the
+  tool; **Pocket** clears the inside of the closed shapes; **Drill** makes a hole at the middle of
+  every shape, lifting the tool to clear the chips; **Engrave** follows the lines, for text and
+  marks.
+- **Tool** of the settings, and the **depth**. A deep cut is made in passes of the depth of the tool.
+- **Tabs** for a part that is cut out: bridges that hold it in the material until the end, so that
+  it does not fly away. Cut them by hand afterwards.
+
+Order the layers as they are to be milled: engravings and pockets first, holes, and the outline last.
+
+In the panel **Job** type the **thickness** of the material (it is only for the warnings) and the
+**safe height** at which the tool moves over the material. **Prepare job** shows the cuts on the
+drawing, light where they are shallow and dark where they are deep, red where they go below the
+material, and about how long the job takes. A warning names the layers that go deeper than the
+material, and those that cut nothing because the tool is too wide for their shapes.
+
+Set the origin and the zero of Z, press **Outline** (the tool runs around the job at the safe height
+with the spindle off), then **Start**. The spindle starts and waits a moment before the first move.
+
+### A change of the tool
+
+A job whose layers use several tools stops after the last cut of a tool. The tool is up and the
+spindle off, and the panel **Job** says which tool to put in.
+
+1. Change the tool. The spindle must stand still; switch the machine off for it if you can.
+2. Set the zero of Z again, by paper or with the probe: the new tool is not as long as the old one.
+3. Press **Continue**. **Stop** ends the job here instead.
+
 ## When something goes wrong
 
 | What you see | What to do |
@@ -190,6 +266,10 @@ as one that works: the job is sent to its end. Only a USB adapter that is pulled
 | The plotter does nothing | It says nothing either. Check that it is switched on and online, the port and the speed of the line (9600). |
 | An alarm with a number | The panel explains it. Press **Unlock**; after an alarm the machine may have lost its position, so set the origin again. |
 | The drawing is cut mirrored, upside down or at a wrong size | Run the calibration guide. |
+| Start says "Set the zero of Z to start" | The zero belongs to one connection and one tool: see [The zero of Z](#the-zero-of-z). |
+| The probe ends in alarm 5 | It touched nothing: unlock, check the clip on the tool and the plate under it, and probe again. |
+| The mill cuts too shallow or into the board under the material | The zero of Z is off: set it again on the top of the material, after every change of the tool. |
+| A layer of the mill "cuts nothing" | The tool is wider than its shapes: choose a narrower one. |
 
 When you report a problem, say what the application showed, which machine and firmware you have
 (the panel shows the version after it connected), and your system.
