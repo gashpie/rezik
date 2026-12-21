@@ -174,6 +174,10 @@ Names are working names.
   A probe that touches nothing ends in `ALARM:5`. A jog in Z sends `Z` only when it is not 0, so the
   way to the origin keeps the height of the tool. The state says whether the zero of Z was set in
   this connection (`z_set`), as for the origin.
+- **The cutters belong to the mill** (`tools` of its settings, `[[machines.tools]]` in the file): a
+  number, a name, a shape (flat, ball, V with its angle), the diameter, the feed, the plunge feed, the
+  speed of the spindle (at most `power_max`) and the depth of a pass. A layer names a tool by its
+  number, so a project stays the same when a cutter is set up anew.
 - **Every driver has one interface** (`machine::driver`): the commands it is given, the events it
   tells and its handle. The words are those of GRBL; a machine that knows less never tells some events
   and answers a command that it cannot do with `Rejected`.

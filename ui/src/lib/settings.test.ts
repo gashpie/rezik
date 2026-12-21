@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, feedAxis, fromForm, invalidFields, toForm } from "./settings";
+import { DEFAULT_SETTINGS, feedAxis, fromForm, invalidFields, invalidToolFields, newTool, toForm } from "./settings";
 
 describe("the form of the settings", () => {
   it("gives back the settings it was made of", () => {
@@ -41,5 +41,38 @@ describe("the form of the settings", () => {
     expect(feedAxis({ swap_xy: true, feed_axis_y: false })).toBe("y");
     expect(feedAxis({ swap_xy: false, feed_axis_y: true })).toBe("y");
     expect(feedAxis({ swap_xy: true, feed_axis_y: true })).toBe("x");
+  });
+});
+
+describe("the tools of a mill in the form", () => {
+  const flat = { number: 1, name: "Flat", shape: "flat" as const, diameter: 3.175, angle: 0, feed: 600, plunge: 200, rpm: 10000, pass_depth: 1 };
+  const v = { ...flat, number: 2, name: "V", shape: "v" as const, angle: 30, pass_depth: 0.2 };
+  const mill = { ...DEFAULT_SETTINGS, kind: "grbl-mill" as const, power_max: 10000, tools: [flat, v] };
+
+  it("gives back the tools it was made of", () => {
+    expect(fromForm(toForm(mill))).toEqual(mill);
+  });
+
+  it("adds a tool with the next number and the values of the last one", () => {
+    const form = toForm(mill);
+    expect(newTool(form.tools)).toMatchObject({ number: "3", name: "", shape: "v", angle: "30" });
+    expect(newTool([])).toMatchObject({ number: "1", shape: "flat", diameter: "3.175" });
+  });
+
+  it("names the fields of a tool that cannot be, and then gives no settings", () => {
+    const form = toForm(mill);
+    expect(invalidFields(form)).toEqual([]);
+    for (const [field, text] of [
+      ["number", "0"], ["number", "1.5"], ["number", "1"], ["diameter", "0"], ["diameter", "60"], ["angle", "180"], ["angle", ""],
+      ["feed", "0"], ["plunge", "-1"], ["rpm", "20000"], ["rpm", "100.5"], ["pass_depth", "0"],
+    ] as const) {
+      const tools = [form.tools[0], { ...form.tools[1], [field]: text }];
+      expect(invalidToolFields(tools[1], tools, 10000), `${field} = "${text}"`).toContain(field);
+      expect(invalidFields({ ...form, tools }), `${field} = "${text}"`).toEqual(["tools"]);
+      expect(fromForm({ ...form, tools })).toBeNull();
+    }
+    // The angle of a flat cutter is not looked at.
+    expect(invalidToolFields({ ...form.tools[0], angle: "" }, form.tools, 10000)).toEqual([]);
+    expect(fromForm({ ...form, tools: [{ ...form.tools[0], angle: "" }] })?.tools[0].angle).toBe(0);
   });
 });

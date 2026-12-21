@@ -41,6 +41,7 @@ fn changed() -> MachineSettings {
         feed_axis_y: false,
         tool_time: 80.0,
         probe_plate: 20.0,
+        tools: Vec::new(),
     }
 }
 

@@ -32,6 +32,76 @@ pub enum Kind {
     GrblMill,
 }
 
+/// The shape of the end of a cutter of a mill.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum Shape {
+    /// A flat end mill: outlines and pockets.
+    #[default]
+    Flat,
+    /// A ball end mill.
+    Ball,
+    /// A V bit, with the angle of its point: engraving.
+    V,
+}
+
+/// A cutter of a mill, as the user has it in the holder. The tools belong to the machine; the
+/// layers of a project name one by its number.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct Tool {
+    /// The number by which a layer names it, from 1. Each number once.
+    pub number: u32,
+    pub name: String,
+    pub shape: Shape,
+    /// In mm; for a V bit the width at the top of its point.
+    pub diameter: f64,
+    /// For a V bit: the whole angle of the point, in degrees. Ignored for other shapes.
+    pub angle: f64,
+    /// Along the material and down into it, in mm/min.
+    pub feed: f64,
+    pub plunge: f64,
+    /// The speed of the spindle, the `S` of G-code.
+    pub rpm: u32,
+    /// How deep it cuts in one pass, in mm.
+    pub pass_depth: f64,
+}
+
+impl Tool {
+    /// What cannot be a tool of a machine whose spindle turns at most `rpm_max`.
+    fn check(&self, rpm_max: u32) -> Result<(), String> {
+        let within = |name: &str, value: f64, most: f64| {
+            if value.is_finite() && value > 0.0 && value <= most {
+                Ok(())
+            } else {
+                Err(format!(
+                    "{name} must be more than 0 and at most {most}, it is {value}"
+                ))
+            }
+        };
+        if self.number == 0 {
+            return Err("its number must be 1 or more".to_string());
+        }
+        within("the diameter", self.diameter, 50.0)?;
+        within("the feed", self.feed, 100_000.0)?;
+        within("the plunge feed", self.plunge, 100_000.0)?;
+        within("the depth of a pass", self.pass_depth, 50.0)?;
+        if self.shape == Shape::V && !(self.angle > 0.0 && self.angle < 180.0) {
+            return Err(format!(
+                "the angle must be between 0 and 180 degrees, it is {}",
+                self.angle
+            ));
+        }
+        if self.rpm == 0 || self.rpm > rpm_max {
+            return Err(format!(
+                "the speed of the spindle must be from 1 to {rpm_max}, it is {}",
+                self.rpm
+            ));
+        }
+        Ok(())
+    }
+}
+
 /// What a machine is connected with and how its job is made.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
@@ -69,6 +139,9 @@ pub struct MachineConfig {
     /// For a mill: the thickness of the plate of the probe, in mm. Too much leaves the tool above
     /// the material, too little drives it in, so it is measured and not guessed.
     pub probe_plate: f64,
+    /// For a mill: its cutters.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tools: Vec<Tool>,
 }
 
 impl Default for MachineConfig {
@@ -88,6 +161,7 @@ impl Default for MachineConfig {
             feed_axis_y: false,
             tool_time: 80.0,
             probe_plate: 20.0,
+            tools: Vec::new(),
         }
     }
 }
@@ -151,6 +225,18 @@ impl MachineConfig {
                     ..post::Profile::default()
                 },
                 jog_feed: 1500.0,
+                // A cutter that comes with most small mills, with cautious values for wood.
+                tools: vec![Tool {
+                    number: 1,
+                    name: "Flat 3.175 mm".to_string(),
+                    shape: Shape::Flat,
+                    diameter: 3.175,
+                    angle: 0.0,
+                    feed: 600.0,
+                    plunge: 200.0,
+                    rpm: 10_000,
+                    pass_depth: 1.0,
+                }],
                 ..MachineConfig::default()
             },
         }
@@ -197,6 +283,16 @@ impl MachineConfig {
                 "probe_plate must be from 0 to 100 mm, it is {}",
                 self.probe_plate
             )));
+        }
+        for (at, tool) in self.tools.iter().enumerate() {
+            tool.check(self.profile.power_max)
+                .map_err(|e| ConfigError(format!("tool {}: {e}", tool.number)))?;
+            if self.tools[..at].iter().any(|t| t.number == tool.number) {
+                return Err(ConfigError(format!(
+                    "tool {}: two tools have this number",
+                    tool.number
+                )));
+            }
         }
         if !(self.panel.is_finite() && self.panel >= 0.0) {
             return Err(ConfigError(format!(

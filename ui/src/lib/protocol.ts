@@ -68,7 +68,39 @@ tool_time: number,
 /**
  * For a mill: the thickness of the plate of the probe, in mm.
  */
-probe_plate: number, };
+probe_plate: number, 
+/**
+ * For a mill: its cutters.
+ */
+tools: Array<Tool>, };
+
+export type Tool = { 
+/**
+ * The number by which a layer names it, from 1. Each number once.
+ */
+number: number, name: string, shape: Shape, 
+/**
+ * In mm; for a V bit the width at the top of its point.
+ */
+diameter: number, 
+/**
+ * For a V bit: the whole angle of the point, in degrees. Ignored for other shapes.
+ */
+angle: number, 
+/**
+ * Along the material and down into it, in mm/min.
+ */
+feed: number, plunge: number, 
+/**
+ * The speed of the spindle, the `S` of G-code.
+ */
+rpm: number, 
+/**
+ * How deep it cuts in one pass, in mm.
+ */
+pass_depth: number, };
+
+export type Shape = "flat" | "ball" | "v";
 
 export type MachineSummary = { name: string, kind: Kind, };
 

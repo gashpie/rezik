@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use server::config::{Config, Kind};
+use server::config::{Config, Kind, Shape, Tool};
 use server::protocol::*;
 
 /// A server whose only machine is a mill.
@@ -143,4 +143,87 @@ async fn a_laser_has_no_z() {
         client.send(message).await;
         assert!(client.error().await.contains("no Z axis"));
     }
+}
+
+#[tokio::test]
+async fn the_tools_of_the_mill_are_kept_and_a_tool_that_cannot_be_is_refused() {
+    let file = std::env::temp_dir().join(format!("rezik-mill-tools-{}.toml", std::process::id()));
+    let _ = std::fs::remove_file(&file);
+    let mut config =
+        Config::from_toml("fake = true\n[[machines]]\nname = \"Mill\"\nkind = \"grbl-mill\"")
+            .unwrap();
+    config.file = Some(file.clone());
+    let mut client = Client::connect(start_with(config).await).await;
+    // A mill written by hand with no tools; one added in the application starts with one.
+    let mut settings = client.state_until(|_| true).await.settings;
+    assert!(settings.tools.is_empty());
+    client
+        .send(ClientMessage::AddMachine {
+            kind: Kind::GrblMill,
+        })
+        .await;
+    let added = client.state_until(|s| s.selected == 1).await.settings;
+    assert_eq!(added.tools.len(), 1);
+    assert_eq!(added.tools[0].diameter, 3.175);
+    client.send(ClientMessage::SelectMachine { index: 0 }).await;
+    client.state_until(|s| s.selected == 0).await;
+
+    let v = Tool {
+        number: 2,
+        name: "V 30°".to_string(),
+        shape: Shape::V,
+        diameter: 3.175,
+        angle: 30.0,
+        feed: 400.0,
+        plunge: 100.0,
+        rpm: 10_000,
+        pass_depth: 0.2,
+    };
+    // The file says nothing of the spindle, so it has the 1000 of a laser.
+    settings.power_max = 10_000;
+    settings.tools = vec![added.tools[0].clone(), v.clone()];
+    client
+        .send(ClientMessage::SetSettings {
+            settings: settings.clone(),
+        })
+        .await;
+    client.state_until(|s| s.settings.tools.len() == 2).await;
+    let read = Config::load(&file).unwrap();
+    assert_eq!(read.machines[0].tools[1], v);
+
+    let bad_tools = [
+        Tool {
+            number: 1,
+            ..v.clone()
+        },
+        Tool {
+            number: 0,
+            ..v.clone()
+        },
+        Tool {
+            diameter: 0.0,
+            ..v.clone()
+        },
+        Tool {
+            angle: 180.0,
+            ..v.clone()
+        },
+        Tool {
+            rpm: 20_000,
+            ..v.clone()
+        },
+        Tool {
+            pass_depth: 60.0,
+            ..v.clone()
+        },
+    ];
+    for bad in bad_tools {
+        let mut wrong = settings.clone();
+        wrong.tools = vec![added.tools[0].clone(), bad.clone()];
+        client
+            .send(ClientMessage::SetSettings { settings: wrong })
+            .await;
+        assert!(client.error().await.contains("tool"), "{bad:?}");
+    }
+    let _ = std::fs::remove_file(&file);
 }

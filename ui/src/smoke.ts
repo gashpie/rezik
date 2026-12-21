@@ -373,8 +373,16 @@ async function mill(): Promise<void> {
   if (setting("name")?.value !== "Mill") throw new Error(`smoke test: the new machine is called "${setting("name")?.value}"`);
   if (setting("power-max")?.value !== "10000") throw new Error("smoke test: the mill does not have the speed of its spindle");
   if (setting("homing")?.checked !== false) throw new Error("smoke test: a mill may home");
+  // It comes with one cutter, and a second one gets the next number.
+  await until("the first tool", () => find("tool-0"));
+  (await until("the button that adds a tool", button("tool-add"))).click();
+  const second = await until("the second tool", () => find("tool-1")?.querySelector<HTMLInputElement>('[data-test="tool-number"]'));
+  if (second.value !== "2") throw new Error(`smoke test: the second tool has the number ${second.value}`);
   (await until("Save", button("settings-save"))).click();
   await until("the settings window closed", () => find<HTMLDialogElement>("settings")?.open === false);
+  (await until("the Settings button", button("open-settings"))).click();
+  await until("the two tools kept", () => find("tool-1"));
+  find<HTMLButtonElement>("settings-cancel")!.click();
   await until("the mill chosen in the panel", () => find<HTMLSelectElement>("machine")?.value === "2");
 
   const port = await until("the fake mill in the list of ports", () => {

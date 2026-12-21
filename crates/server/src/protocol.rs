@@ -5,7 +5,7 @@
 //! message of the server is [`ServerMessage::Hello`], with the version of the protocol, and then
 //! comes the current [`Snapshot`], so that a client that joins late knows everything.
 
-use crate::config::{Kind, MachineConfig};
+use crate::config::{Kind, MachineConfig, Shape, Tool};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -112,6 +112,8 @@ pub struct MachineSettings {
     pub tool_time: f64,
     /// For a mill: the thickness of the plate of the probe, in mm.
     pub probe_plate: f64,
+    /// For a mill: its cutters.
+    pub tools: Vec<Tool>,
 }
 
 impl From<&MachineConfig> for MachineSettings {
@@ -136,6 +138,7 @@ impl From<&MachineConfig> for MachineSettings {
             feed_axis_y: machine.feed_axis_y,
             tool_time: machine.tool_time,
             probe_plate: machine.probe_plate,
+            tools: machine.tools.clone(),
         }
     }
 }
@@ -164,6 +167,7 @@ impl From<MachineSettings> for MachineConfig {
             feed_axis_y: settings.feed_axis_y,
             tool_time: settings.tool_time,
             probe_plate: settings.probe_plate,
+            tools: settings.tools,
         }
     }
 }
@@ -364,6 +368,8 @@ pub fn typescript() -> String {
         ClientMessage::decl(&cfg),
         Kind::decl(&cfg),
         MachineSettings::decl(&cfg),
+        Tool::decl(&cfg),
+        Shape::decl(&cfg),
         MachineSummary::decl(&cfg),
         Abilities::decl(&cfg),
         ServerMessage::decl(&cfg),

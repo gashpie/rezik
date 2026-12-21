@@ -71,7 +71,7 @@ Tick a package when its check passes.
 
 ### P3: Tools
 
-- [ ] The list of tools in the settings of the machine and in the UI.
+- [x] The list of tools in the settings of the machine and in the UI.
 - Verified by: tests of the server and of the UI.
 
 ### E4: Experiment, the offset

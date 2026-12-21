@@ -1,13 +1,13 @@
 // The settings of the machine as a form: numbers are typed as text, and what is typed is checked
 // before it is sent. The server checks again.
-import type { Abilities, Kind, MachineSettings, MachineSummary } from "./protocol";
+import type { Abilities, Kind, MachineSettings, MachineSummary, Shape, Tool } from "./protocol";
 
 /** A machine as it comes, the same as the server has without a configuration file. */
 export const DEFAULT_SETTINGS: MachineSettings = {
   name: "Laser", kind: "grbl-laser",
   port: null, baud: 115200, swap_xy: false, invert_x: false, invert_y: false,
   scale_x: 1, scale_y: 1, power_max: 1000, jog_feed: 3000, homing: false, speed: 100, knife_offset: 0, overcut: 0, panel: 0, feed_axis_y: false,
-  tool_time: 80, probe_plate: 20,
+  tool_time: 80, probe_plate: 20, tools: [],
 };
 
 /** What a state says of the machines when the server has no configuration file: one laser. */
@@ -32,7 +32,7 @@ export function kindName(kind: Kind): string {
 /** The speeds of a serial line that GRBL machines use. */
 export const BAUDS = [9600, 19200, 38400, 57600, 115200, 230400, 250000];
 
-export type NumberField = "scale_x" | "scale_y" | "power_max" | "jog_feed" | "speed" | "knife_offset" | "overcut" | "panel" | "tool_time" | "probe_plate";
+export type NumberField = "scale_x" | "scale_y" | "power_max" | "jog_feed" | "speed" | "knife_offset" | "overcut" | "panel" | "tool_time" | "probe_plate" | "tools";
 
 export interface SettingsForm {
   name: string;
@@ -54,6 +54,55 @@ export interface SettingsForm {
   feed_axis_y: boolean;
   tool_time: string;
   probe_plate: string;
+  tools: ToolForm[];
+}
+
+/** A cutter of a mill as a row of the form. */
+export interface ToolForm {
+  number: string;
+  name: string;
+  shape: Shape;
+  diameter: string;
+  angle: string;
+  feed: string;
+  plunge: string;
+  rpm: string;
+  pass_depth: string;
+}
+
+export type ToolField = Exclude<keyof ToolForm, "name" | "shape">;
+
+const TOOL_NUMBERS: ToolField[] = ["number", "diameter", "angle", "feed", "plunge", "rpm", "pass_depth"];
+
+function toolForm(tool: Tool): ToolForm {
+  const form = { ...tool } as unknown as ToolForm;
+  for (const field of TOOL_NUMBERS) form[field] = String(tool[field]);
+  return form;
+}
+
+/** A new row: the next free number, and the values of the last tool or of a common flat cutter. */
+export function newTool(tools: ToolForm[]): ToolForm {
+  const next = Math.max(0, ...tools.map((tool) => number(tool.number)).filter(Number.isFinite)) + 1;
+  const like = tools.at(-1) ?? toolForm({
+    number: 0, name: "", shape: "flat", diameter: 3.175, angle: 0, feed: 600, plunge: 200, rpm: 10000, pass_depth: 1,
+  });
+  return { ...like, number: String(next), name: "" };
+}
+
+/** The fields of a row that cannot be: the same checks as the server makes. */
+export function invalidToolFields(tool: ToolForm, tools: ToolForm[], rpmMax: number): ToolField[] {
+  const value = (field: ToolField) => number(tool[field]);
+  const within = (field: ToolField, most: number) => value(field) > 0 && value(field) <= most;
+  const bad: ToolField[] = [];
+  const twice = tools.filter((other) => number(other.number) === value("number")).length > 1;
+  if (!(Number.isInteger(value("number")) && value("number") >= 1) || twice) bad.push("number");
+  if (!within("diameter", 50)) bad.push("diameter");
+  if (tool.shape === "v" && !(value("angle") > 0 && value("angle") < 180)) bad.push("angle");
+  if (!within("feed", 100000)) bad.push("feed");
+  if (!within("plunge", 100000)) bad.push("plunge");
+  if (!(Number.isInteger(value("rpm")) && within("rpm", rpmMax))) bad.push("rpm");
+  if (!within("pass_depth", 50)) bad.push("pass_depth");
+  return bad;
 }
 
 /** The axis of the drawing along which a plotter feeds its material: its own x, unless the settings say y, seen through the swap of the axes. */
@@ -62,11 +111,12 @@ export function feedAxis(settings: Pick<MachineSettings, "swap_xy" | "feed_axis_
 }
 
 export function toForm(settings: MachineSettings): SettingsForm {
-  const { port, scale_x, scale_y, power_max, jog_feed, speed, knife_offset, overcut, panel, tool_time, probe_plate, ...rest } = settings;
+  const { port, scale_x, scale_y, power_max, jog_feed, speed, knife_offset, overcut, panel, tool_time, probe_plate, tools, ...rest } = settings;
   return {
     ...rest, port: port ?? "", scale_x: String(scale_x), scale_y: String(scale_y), power_max: String(power_max),
     jog_feed: String(jog_feed), speed: String(speed), knife_offset: String(knife_offset), overcut: String(overcut),
     panel: String(panel), tool_time: String(tool_time), probe_plate: String(probe_plate),
+    tools: tools.map(toolForm),
   };
 }
 
@@ -96,17 +146,25 @@ export function invalidFields(form: SettingsForm): (NumberField | "name")[] {
   if (!(number(form.panel) >= 0 && Number.isFinite(number(form.panel)))) bad.push("panel");
   if (!(number(form.tool_time) >= 0 && number(form.tool_time) <= 2000)) bad.push("tool_time");
   if (!(number(form.probe_plate) >= 0 && number(form.probe_plate) <= 100)) bad.push("probe_plate");
+  if (form.tools.some((tool) => invalidToolFields(tool, form.tools, number(form.power_max)).length > 0)) bad.push("tools");
   return bad;
 }
 
 /** The settings of a form, or null when a field is invalid. */
 export function fromForm(form: SettingsForm): MachineSettings | null {
   if (invalidFields(form).length > 0) return null;
-  const { name, port, scale_x, scale_y, power_max, jog_feed, speed, knife_offset, overcut, panel, tool_time, probe_plate, ...rest } = form;
+  const { name, port, scale_x, scale_y, power_max, jog_feed, speed, knife_offset, overcut, panel, tool_time, probe_plate, tools, ...rest } = form;
   return {
     ...rest, name: name.trim(), port: port === "" ? null : port,
     scale_x: number(scale_x), scale_y: number(scale_y), power_max: number(power_max), jog_feed: number(jog_feed),
     speed: number(speed), knife_offset: number(knife_offset), overcut: number(overcut), panel: number(panel),
     tool_time: number(tool_time), probe_plate: number(probe_plate),
+    tools: tools.map((tool) => {
+      const read = { ...tool, name: tool.name.trim() } as unknown as Tool;
+      for (const field of TOOL_NUMBERS) read[field] = number(tool[field]);
+      // Only a V bit has an angle, and an empty one is no number for JSON.
+      if (!Number.isFinite(read.angle)) read.angle = 0;
+      return read;
+    }),
   };
 }

@@ -1,12 +1,23 @@
 <script lang="ts">
   import { addMachine, buttons, ports, refreshPorts, removeMachine, saveSettings, snapshot } from "../lib/app";
   import { t } from "../lib/i18n";
-  import { BAUDS, KINDS, fromForm, invalidFields, kindName, toForm, type SettingsForm } from "../lib/settings";
+  import {
+    BAUDS, KINDS, fromForm, invalidFields, invalidToolFields, kindName, newTool, number, toForm, type SettingsForm, type ToolField,
+  } from "../lib/settings";
 
   let dialog: HTMLDialogElement;
   let form = $state<SettingsForm>(toForm($snapshot.settings));
   const invalid = $derived(invalidFields(form));
   const plotter = $derived(form.kind === "hpgl-plotter");
+  const badTools = $derived(form.tools.map((tool) => invalidToolFields(tool, form.tools, number(form.power_max))));
+  const TOOL_COLUMNS: { field: ToolField; name: string }[] = [
+    { field: "diameter", name: "Diameter mm" },
+    { field: "angle", name: "Angle °" },
+    { field: "feed", name: "Feed mm/min" },
+    { field: "plunge", name: "Plunge mm/min" },
+    { field: "rpm", name: "Spindle (S)" },
+    { field: "pass_depth", name: "Pass mm" },
+  ];
   // Another machine is shown as soon as the server works with it: after one was added or removed.
   $effect(() => {
     const settings = $snapshot.settings;
@@ -117,6 +128,44 @@
         <input data-test="settings-probe-plate" class:bad={invalid.includes("probe_plate")} bind:value={form.probe_plate} inputmode="decimal" />
       </label>
     {/if}
+    {#if form.kind === "grbl-mill"}
+      <h3>{$t("Tools")}</h3>
+      <p class="muted">{$t("The cutters of the mill. A layer chooses one by its number. A V bit engraves; its angle is the whole angle of its point.")}</p>
+      <table class="tools" data-test="settings-tools">
+        <thead>
+          <tr>
+            <th>{$t("No.")}</th><th>{$t("Name")}</th><th>{$t("Shape")}</th>
+            {#each TOOL_COLUMNS as column (column.field)}<th>{$t(column.name)}</th>{/each}
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each form.tools as tool, index (index)}
+            <tr data-test="tool-{index}">
+              <td><input data-test="tool-number" class:bad={badTools[index]?.includes("number")} bind:value={tool.number} inputmode="numeric" /></td>
+              <td><input data-test="tool-name" bind:value={tool.name} /></td>
+              <td>
+                <select data-test="tool-shape" bind:value={tool.shape}>
+                  <option value="flat">{$t("Flat")}</option>
+                  <option value="ball">{$t("Ball")}</option>
+                  <option value="v">{$t("V")}</option>
+                </select>
+              </td>
+              {#each TOOL_COLUMNS as column (column.field)}
+                <td>
+                  <input
+                    data-test="tool-{column.field}" class:bad={badTools[index]?.includes(column.field)}
+                    disabled={column.field === "angle" && tool.shape !== "v"} bind:value={tool[column.field]} inputmode="decimal"
+                  />
+                </td>
+              {/each}
+              <td><button data-test="tool-remove" title={$t("Remove the tool")} onclick={() => form.tools.splice(index, 1)}>✕</button></td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+      <p><button data-test="tool-add" onclick={() => form.tools.push(newTool(form.tools))}>{$t("Add a tool")}</button></p>
+    {/if}
     <label class="check" title={$t("Only for a machine with limit switches that work: without them homing runs it into its frame")}>
       <input type="checkbox" data-test="settings-homing" bind:checked={form.homing} /> {$t("The machine has limit switches and may home")}
     </label>
@@ -147,7 +196,7 @@
 
 <style>
   dialog {
-    width: min(34rem, 90vw);
+    width: min(48rem, 92vw);
     max-height: 90vh;
     border: 1px solid #999;
     border-radius: 6px;
@@ -189,6 +238,20 @@
   }
   .warn {
     color: #b45309;
+  }
+  table.tools {
+    border-collapse: collapse;
+    font-size: 0.85rem;
+  }
+  table.tools th {
+    font-weight: normal;
+    color: #666;
+    text-align: left;
+  }
+  table.tools input,
+  table.tools select {
+    width: 4.2rem;
+    max-width: none;
   }
   .machines {
     display: flex;
