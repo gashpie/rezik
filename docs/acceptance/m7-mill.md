@@ -8,9 +8,9 @@ Rezik 0.3.0 is released.
 
 | | |
 | --- | --- |
-| Date | 2026-12-21 (sections 2 and 4 to 7) |
+| Date | 2026-12-21 (sections 2 and 4 to 11) |
 | Packages (the run of `release.yml`) | AppImage of runs 50794349084, 50844557043, 50850066814 and 50854702877, each after a fix found here |
-| Material, tools and spoilboard used | ___ |
+| Material, tools and spoilboard used | Plywood; tool 1 a flat cutter of 1 mm, tool 2 a V cutter of 20°, both at S1000 |
 
 ## 1. Rules of safety
 
@@ -165,7 +165,7 @@ time of a few minutes. No warning.
 
 | Record | |
 | --- | --- |
-| The preview, the time, warnings | ___ |
+| The preview, the time, warnings | Right, no warning. 20 minutes: tool 1 is a flat cutter of 1 mm at 80 mm/min, not 3.175 mm |
 
 **Do** Set the origin at the corner of the material, the zero of Z with tool 2, **Outline**.
 **Expect** The tool rises to 5 mm and runs a rectangle around the part (3.4 to 66.6 mm by 3.4 to
@@ -173,7 +173,7 @@ time of a few minutes. No warning.
 
 | Record | |
 | --- | --- |
-| The outline: height, spindle, where | ___ |
+| The outline: height, spindle, where | At the safe height, spindle off, around the part. (Origin at the bottom left since `7358a0d`) |
 
 **Do** **Start**.
 **Expect** The spindle starts, waits about 3 s, and the zigzag is engraved. Then the tool rises, the
@@ -181,7 +181,7 @@ spindle stops, and the panel says to put in tool 1 (part 2 of 2). **Continue** i
 
 | Record | |
 | --- | --- |
-| The engraving and the stop for the change | ___ |
+| The engraving and the stop for the change | Yes. Task: the panel did not say which tool the job starts with |
 
 **Do** Change to tool 1, set the zero of Z again (paper or probe), **Continue**.
 **Expect** The pocket, the two holes and the outline in passes of 1 mm; the outline leaves two tabs.
@@ -189,12 +189,12 @@ The job ends with the tool up and the spindle off.
 
 | Record | |
 | --- | --- |
-| The job to its end | ___ |
-| The part: outside 60 × 40 mm (calipers) | ___ |
-| The pocket: 20 × 10 mm, 1.5 mm deep | ___ |
-| The holes: 44 mm apart, through | ___ |
-| The tabs: two, holding | ___ |
-| The engraving: as deep as the paper zero left it | ___ |
+| The job to its end | Yes, with two tabs. Task: each part starts the spindle (`M3`) before it lifts the tool to the safe height |
+| The part: outside 60 × 40 mm (calipers) | 59.69 × 39.82 |
+| The pocket: 20 × 10 mm, 1.5 mm deep | 19.52 × 9.52, **1.82 deep**. The toolpath in the trace is exact (the centre of the tool from 20.5 to 39.5 and 17.5 to 26.5). Z travels right (30 mm jogged, 30.1 measured); Kiri:Moto with UGS cuts too deep on this mill as well. Cause not known yet |
+| The holes: 44 mm apart, through | 43.67, not measurable exactly |
+| The tabs: two, holding | Yes |
+| The engraving: as deep as the paper zero left it | Yes |
 
 ## 10. Stop
 
@@ -204,14 +204,14 @@ mill may need **Unlock**; set the origin and the zero of Z again.
 
 | Record | |
 | --- | --- |
-| How fast it stopped, the spindle | ___ |
+| How fast it stopped, the spindle | At once, the spindle too |
 
 **Do** Start again and press **Stop** while the job waits for the change of the tool.
 **Expect** The job is stopped; nothing moves.
 
 | Record | |
 | --- | --- |
-| Stop during the change | ___ |
+| Stop during the change | Stopped, nothing moved |
 
 ## 11. A pulled cable
 
@@ -223,8 +223,8 @@ in, connect, Unlock.
 
 | Record | |
 | --- | --- |
-| What the panel said | Alarm 5 after 25 mm, as expected (trace: `ALARM:5`, then `[PRB:...:0]` and `ok`) |
-| What the mill did, how long | ___ |
+| What the panel said | The line to the machine broke |
+| What the mill did, how long | Stopped; the spindle stopped on its own after a moment |
 
 ## 12. Signed
 
