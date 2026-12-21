@@ -93,8 +93,6 @@ pub fn dispatch_bytes(command: &str, args: Value) -> Result<Vec<u8>, String> {
         "calibration.toolpath" => crate::calibration::toolpath(args),
         // The test of the feed of a plotter.
         "calibration.feed_test" => crate::calibration::feed_test(args),
-        // The test of the play of the axes of a plotter.
-        "calibration.play_test" => crate::calibration::play_test(),
         other => Err(format!("unknown command {other}")),
     }
 }

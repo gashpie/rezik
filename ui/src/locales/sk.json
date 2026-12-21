@@ -245,16 +245,5 @@
   "The calibration is saved. Cut the pattern once more to check it: now it should lie as on the screen (the first picture) and measure": "Kalibrácia je uložená. Vyrežte vzor ešte raz na kontrolu: teraz má ležať ako na obrazovke (prvý obrázok) a merať",
   "Lifting or lowering the tool takes time too, and the plotter stops and starts around it. Count it here, or a pause and a stop come late on a job of many short lines.": "Zdvihnutie alebo spustenie nástroja tiež trvá a ploter pri ňom zastaví a znova sa rozbehne. Započítajte ho sem, inak pauza a zastavenie prídu pri úlohe s mnohými krátkymi čiarami neskoro.",
   "Time to lift or lower the tool ms": "Čas na zdvihnutie alebo spustenie nástroja ms",
-  "An axis with play stays a little behind when it turns back, and two corners of a square cut with the knife come out round. The test of the play in the calibration guide finds it.": "Os s vôľou pri otočení smeru chvíľu zaostáva a dva rohy štvorca vyrezaného nožom vyjdú zaoblené. Test vôle v sprievodcovi kalibráciou ju nájde.",
-  "Play left and right mm": "Vôľa doľava a doprava mm",
-  "Play up and down mm": "Vôľa hore a dole mm",
-  "The play of the axes": "Vôľa osí",
-  "With a pen: the plotter draws a row of 11 pairs of upright lines and a column of 11 pairs of lying lines, about 70 × 90 mm. In each pair one line is reached from one side and the other from the other side, each pair with 0.05 mm more taken up.": "S perom: ploter nakreslí rad 11 párov zvislých čiar a stĺpec 11 párov ležiacich čiar, asi 70 × 90 mm. V každom páre je jedna čiara dosiahnutá z jednej strany a druhá z druhej, každý ďalší pár s vôľou väčšou o 0,05 mm.",
-  "Test the play": "Test vôle",
-  "Testing the play": "Test vôle beží",
-  "Look at the pairs with a magnifier. Count from the longest line, which is pair 1: in which pair do the two lines meet as one straight line? Pair 1 is no play, each pair after it 0.05 mm more.": "Pozrite sa na páry lupou. Počítajte od najdlhšej čiary, to je pár 1: v ktorom páre sa obe čiary stretnú v jednej rovnej čiare? Pár 1 znamená žiadnu vôľu, každý ďalší o 0,05 mm viac.",
-  "The row of upright lines (play left and right)": "Rad zvislých čiar (vôľa doľava a doprava)",
-  "The column of lying lines (play up and down)": "Stĺpec ležiacich čiar (vôľa hore a dole)",
-  "Save the play": "Uložiť vôľu",
-  "The play is saved and is taken up in the next job. Before the test the play in the settings is not used, so the test may be run again at any time.": "Vôľa je uložená a vyrovná sa v ďalšej úlohe. Test vôľu z nastavení nepoužíva, takže ho môžete kedykoľvek zopakovať."
+  "With a pen: the plotter draws a row of 11 pairs of upright lines and a column of 11 pairs of lying lines, about 70 × 90 mm. In each pair one line is reached from one side and the other from the other side, each pair with 0.05 mm more taken up.": "S perom: ploter nakreslí rad 11 párov zvislých čiar a stĺpec 11 párov ležiacich čiar, asi 70 × 90 mm. V každom páre je jedna čiara dosiahnutá z jednej strany a druhá z druhej, každý ďalší pár s vôľou väčšou o 0,05 mm."
 }

@@ -14,7 +14,6 @@ SK-870T).
 - A layer has settings for the plotter beside those for the laser, so one project goes to both
 - The way of a drag knife is compensated for the offset of its blade, with an overcut at the end of a
   closed shape
-- The play of the axes of a plotter is taken up, and a test with a pen finds it with no measuring
 - A weeding frame around a job of the knife, with dividing lines between the shapes
 - Long jobs from a roll are cut in panels, and a test shows how well the plotter feeds its material
 - The calibration guide works on the plotter

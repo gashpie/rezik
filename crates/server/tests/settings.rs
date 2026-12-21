@@ -40,8 +40,6 @@ fn changed() -> MachineSettings {
         panel: 0.0,
         feed_axis_y: false,
         tool_time: 80.0,
-        play_x: 0.0,
-        play_y: 0.0,
     }
 }
 
@@ -463,14 +461,10 @@ async fn the_blade_of_a_plotter_is_kept_and_a_blade_that_cannot_be_is_refused() 
         .await;
     let mut settings = client.state_until(|s| s.selected == 1).await.settings;
     assert_eq!((settings.knife_offset, settings.overcut), (0.0, 0.0));
-    assert_eq!(
-        (settings.tool_time, settings.play_x, settings.play_y),
-        (80.0, 0.0, 0.0)
-    );
+    assert_eq!(settings.tool_time, 80.0);
 
     settings.knife_offset = 0.25;
     settings.tool_time = 60.0;
-    settings.play_y = 0.15;
     settings.overcut = 0.5;
     settings.panel = 500.0;
     settings.feed_axis_y = true;
@@ -484,26 +478,16 @@ async fn the_blade_of_a_plotter_is_kept_and_a_blade_that_cannot_be_is_refused() 
     assert_eq!(read.machines[1].panel, 500.0);
     assert!(read.machines[1].feed_axis_y);
     assert_eq!(read.machines[1].tool_time, 60.0);
-    assert_eq!(read.machines[1].play_y, 0.15);
     let mut bad = settings.clone();
     bad.panel = -1.0;
     set(&mut client, bad).await;
     assert!(client.error().await.contains("panel"));
 
-    for (field, value) in [
-        ("play_x", -0.1),
-        ("play_y", 3.0),
-        ("tool_time", -1.0),
-        ("tool_time", 5000.0),
-    ] {
+    for value in [-1.0, 5000.0] {
         let mut bad = settings.clone();
-        match field {
-            "play_x" => bad.play_x = value,
-            "play_y" => bad.play_y = value,
-            _ => bad.tool_time = value,
-        }
+        bad.tool_time = value;
         set(&mut client, bad).await;
-        assert!(client.error().await.contains(field), "{field}");
+        assert!(client.error().await.contains("tool_time"), "{value}");
     }
 
     for (offset, overcut) in [(-0.1, 0.0), (25.0, 0.0), (0.25, f64::NAN), (0.25, 9.0)] {

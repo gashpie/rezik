@@ -62,7 +62,10 @@ What the check of 2026-12-21 showed with Rezik:
   plotter does when it overflows, is still not known.
 - The paper was fed 500 mm three times there and back with no slip that could be seen.
 - Two opposite corners of a square cut with the knife stayed round at every offset of the blade from
-  0.25 to 0.35 mm, which points to play in one axis.
+  0.25 to 0.35 mm while Rezik ran seconds ahead. With the time of the tool counted the same job came
+  out with four sharp corners. The plotter likely smooths the moves that wait in its memory.
+- A test of pairs of lines drawn with a pen from both sides showed no play in either axis, none
+  above about 0.025 mm.
 
 Not known either: whether it would answer a question of HPGL (`OI;`, `OE;`). Rezik does not depend
 on it.

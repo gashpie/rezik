@@ -206,8 +206,8 @@ Set the right speed again afterwards.
 
 ## 14. The fixes after parts 7 and 9
 
-Two findings were fixed before the release: the pace now counts the time to lift or lower the tool,
-and the play of the axes can be taken up. Use the new packages.
+The pace now counts the time to lift or lower the tool. A test of the play of the axes was also
+added, and taken out again after this part showed no play. Use the new packages.
 
 **Do** In Settings of the plotter, **Time to lift or lower the tool** shows 80. With a pen, draw
 `samples/letters.svg` filled with lines 0.5 mm apart, at the right speed of the head (100). Press
@@ -216,20 +216,15 @@ and the play of the axes can be taken up. Use the new packages.
 is done or nearly. If it still draws for seconds, raise the time (try 100 to 150); if it stands still
 between the lines, lower it.
 
-**Do** Calibrate, **Test the play**, with a pen on paper. Look at the pairs with a magnifier and type
-the straight pair of the row and of the column. Save.
-**Expect** Settings shows the play that the pairs give ((pair − 1) × 0.05 mm).
-
 **Do** With the knife on foil, offset 0.25 mm, cut a square of 10 mm again.
-**Expect** All four corners sharp. If the same two stay round, run the test of the play once more:
-the straight pair should now be the first one.
+**Expect** All four corners sharp.
 
 | Record | |
 | --- | --- |
-| After Pause, and after Finished: how long the plotter still draws | ___ |
-| The time of the tool that is right | ___ |
-| The straight pairs: of the row, of the column; the play in Settings | ___ |
-| The square of the knife: its four corners | ___ |
+| After Pause, and after Finished: how long the plotter still draws | After Pause about 1 s (before the fix 4 s); after Finished about 1 s; no stops between the lines |
+| The time of the tool that is right | 80 ms, as it comes |
+| The test of the play (pairs of lines with a pen, since taken out) | Pair 1 in both, the long lines: no play that the pen shows on either axis. The step grows from pair 2 on and is plain at pair 11 (0.5 mm), so the test shows play: the axes have none above about 0.025 mm. Play 0 saved. The text of the guide was not clear at first (what to count) |
+| The square of the knife: its four corners | All four sharp, at offset 0.25 mm and play 0. The toolpath is the same as in part 7, so only the pace changed: with the time of the tool Rezik no longer runs seconds ahead, and the plotter no longer holds many commands. Likely the plotter smooths the moves that wait in its memory, which rounded the small arcs that turn the blade; not proven |
 
 ## 15. The release
 
@@ -240,5 +235,5 @@ the straight pair should now be the first one.
 
 ## 16. Finish
 
-- Findings to fix before the release, and the ones for the next milestone: fixed before the release, by the maintainer's choice: the pace counted no time for the tool, so Pause and Stop came 4 to 5 s late (part 9), and the play of an axis left two corners of a square round (part 7); both are checked again in part 14. For the next milestone: ___
+- Findings to fix before the release, and the ones for the next milestone: fixed before the release, by the maintainer's choice: the pace counted no time for the tool, so Pause and Stop came 4 to 5 s late (part 9), and with that the plotter cut two corners of a square round (part 7). Play of an axis was suspected for the corners; a test of it showed none, and it was taken out at the maintainer's choice. Both checked again in part 14. For the next milestone: ___
 - Signed (date, name): ___

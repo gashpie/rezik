@@ -123,6 +123,7 @@ plotter**, and so are the speed and the force of the knife.
    lower number only makes the job slower. **Time to lift or lower the tool** is counted into the
    pace too (80 ms to start with): if the plotter goes on drawing for seconds after a pause or the
    end of a job of many short lines, raise it; if it stands still between short lines, lower it.
+   With too little time the plotter holds many commands, and it then cuts corners round.
 4. Connect, load a piece of material, and run **Calibrate**: it works as for the laser, with the
    origin set on the panel. A plotter starts every job in its corner, so only the way the letter F
    lies counts.
@@ -151,13 +152,6 @@ knife that is led along the drawing cuts corners round. In **Settings**:
 - **Overcut**: a closed shape is cut this far past its start, so that it comes out of the foil.
   0.5 mm is a usual value.
 
-If two opposite corners of the square stay round whatever the offset, an axis of the plotter has
-play: when it turns back, it stands still for a moment. **Test the play** in the calibration guide,
-with a pen, draws a row of pairs of upright lines and a column of pairs of lying lines. The lines of a
-pair are reached from opposite sides, each pair with 0.05 mm more taken up than the one before, and
-the first line of each row is the longest. Look at them with a magnifier, type the number of the pair
-that is one straight line in each, counted from the longest line, and save: the play is taken up in
-every job from then on.
 
 ### A weeding frame
 
