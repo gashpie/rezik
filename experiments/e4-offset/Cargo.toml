@@ -1,0 +1,12 @@
+# Experiment E4: is cavalier_contours good enough for the paths of a mill?
+# Its own workspace, so that nothing here gets into the core without a decision.
+[package]
+name = "e4-offset"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+cavalier_contours = "0.9.0"

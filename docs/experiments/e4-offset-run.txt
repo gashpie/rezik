@@ -1,0 +1,7 @@
+tool radius 1.5875 mm, step 1.270 mm
+A star, outside: 1 path(s), 21 segments, worst error 4.00e-15 mm
+A star, inside: 1 path(s), worst error 3.55e-15 mm
+A rounded rectangle, inside: 1 path(s), 4 arcs kept as arcs, worst error 2.22e-15 mm
+B pocket: the closest a ring comes to a wall is 3.11e-15 mm less than the radius
+B pocket: 22 rings, 98 segments, in 0.12 ms; 168304 points checked, the furthest is 1.028 mm from a ring (at most the radius 1.587 leaves nothing)
+C 1,000 stars with a hole: outlines 4.8 ms (1000 paths), pockets 50.4 ms (11000 rings)
