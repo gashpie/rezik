@@ -65,7 +65,7 @@ Tick a package when its check passes.
 
 ### P2: The Z axis
 
-- [ ] Jogging in Z, the zero of Z, the probe (`G38.2`, the answer `[PRB:...]`, an error when nothing is
+- [x] Jogging in Z, the zero of Z, the probe (`G38.2`, the answer `[PRB:...]`, an error when nothing is
       touched); the fake GRBL device with a probe.
 - Verified by: tests of the driver on the fake device, a test of the server, the smoke test.
 

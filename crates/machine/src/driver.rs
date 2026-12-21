@@ -32,13 +32,26 @@ pub enum Command {
     /// Make the place of the head the zero of the work coordinates G54 (`G10 L20 P1 X0 Y0`). Only
     /// when the machine is idle and nothing runs.
     SetOrigin,
-    /// Move the head (`$J=`): by `x` and `y` mm if `relative`, or to that place of the work
+    /// Move the head (`$J=`): by `x`, `y` and `z` mm if `relative`, or to that place of the work
     /// coordinates. In mm/min. Only when the machine is idle or jogs already, and nothing runs.
+    /// `Z` is sent only when `z` is not 0, so an absolute jog keeps the height of the tool.
     Jog {
         x: f64,
         y: f64,
+        z: f64,
         feed: f64,
         relative: bool,
+    },
+    /// The tip of the tool is this many mm above the work zero of Z (`G10 L20 P1 Z..`): 0 when it
+    /// touches the material, as found by hand. Only when the machine is idle and nothing runs.
+    SetZ(f64),
+    /// Lower the tool until it touches the plate of the probe (`G38.2`), at most `travel` mm at
+    /// `feed` mm/min, then make the place of the touch `plate` mm above the work zero of Z. Only
+    /// when the machine is idle and nothing runs. Nothing touched ends in an alarm of the machine.
+    Probe {
+        travel: f64,
+        feed: f64,
+        plate: f64,
     },
     /// Stop the jogs (0x85), as when the button is let go. It does nothing to a job.
     JogCancel,
@@ -82,6 +95,8 @@ pub enum Event {
     Unlocked,
     /// The work zero is where the head stands.
     OriginSet,
+    /// The work zero of Z is set, by hand or by the probe.
+    ZSet,
     /// The homing cycle has ended and the machine knows where it is.
     Homed,
     /// The machine went into an alarm, with its number (`ALARM:9`).

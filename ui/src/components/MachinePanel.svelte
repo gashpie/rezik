@@ -1,7 +1,7 @@
 <script lang="ts">
   import {
-    askHome, buttons, cancelHome, confirmHome, confirmingHome, connectPort, disconnectPort, goToOrigin, jogStep, ports,
-    refreshPorts, selectMachine, selectedPort, setOrigin, snapshot, startJog, stopJog, unlock,
+    askHome, buttons, cancelHome, confirmHome, confirmingHome, connectPort, disconnectPort, goToOrigin, jogStep, jogZ, ports,
+    probeZ, refreshPorts, selectMachine, selectedPort, setOrigin, setZeroZ, snapshot, startJog, stopJog, unlock,
   } from "../lib/app";
   import { alarmText } from "../lib/alarms";
   import { faultText } from "../lib/faults";
@@ -111,6 +111,12 @@
           >{arrow.sign}</button>
         {/each}
       </div>
+      {#if able.z}
+        <div class="z">
+          <button data-test="jog-z-up" title={$t("Move the tool up by a step")} disabled={!$buttons.canZ} onclick={() => jogZ(1)}>Z ▲</button>
+          <button data-test="jog-z-down" title={$t("Move the tool down by a step")} disabled={!$buttons.canZ} onclick={() => jogZ(-1)}>Z ▼</button>
+        </div>
+      {/if}
       <label>{$t("Step")}
         <select data-test="jog-step" bind:value={$jogStep}>
           {#each JOG_STEPS as step (step)}
@@ -119,6 +125,19 @@
         </select>
       </label>
     </div>
+  {/if}
+  {#if connection.type === "Connected" && able.z}
+    <p data-test="zero-z" data-state={$snapshot.z_set ? "set" : "none"} class:warn={!$snapshot.z_set}>
+      {$snapshot.z_set ? $t("The zero of Z is set.") : $t("Lower the tool onto the material and set the zero of Z, or measure it with the probe.")}
+      <button
+        data-test="set-zero-z" onclick={setZeroZ} disabled={!$buttons.canZ}
+        title={$t("The tip of the tool just touches the material: a sheet of paper under it can only just be moved")}
+      >{$t("Set Z zero")}</button>
+      <button
+        data-test="probe-z" onclick={probeZ} disabled={!$buttons.canZ}
+        title={$t("Put the plate under the tool and the clip on the tool first")}
+      >{$t("Probe Z")}</button>
+    </p>
   {/if}
   {#if $snapshot.alarm !== null}
     <p class="warn" data-test="alarm" data-code={$snapshot.alarm}>
@@ -171,6 +190,11 @@
     height: 1.7rem;
     padding: 0;
     touch-action: none;
+  }
+  .z {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
   .danger {
     background: #d62728;

@@ -30,8 +30,12 @@ pub enum Action {
     Stop,
     Unlock,
     SetOrigin,
+    SetZeroZ,
+    ProbeZ,
     /// By this many mm of the drawing.
     Jog(f64, f64),
+    /// Up by this many mm.
+    JogZ(f64),
     JogCancel,
     Outline,
     GoToOrigin,
@@ -119,6 +123,10 @@ struct Hub {
 
 /// No jog is longer than this, in mm: a machine with no limit switches does not stop at its end.
 const LONGEST_JOG: f64 = 1000.0;
+/// How far down a probe goes at most before it gives up, and how fast, in mm and mm/min. Slow,
+/// so that the touch stops the tool before it bends the plate or breaks.
+const PROBE_TRAVEL: f64 = 25.0;
+const PROBE_FEED: f64 = 60.0;
 
 /// Events of a driver, with the number of the driver.
 type Tagged = (u64, Event);
@@ -260,6 +268,43 @@ impl Hub {
                 self.able(|a| a.origin, "its origin is set")?;
                 self.send(Command::SetOrigin).map(|()| None)
             }
+            Action::SetZeroZ | Action::ProbeZ => {
+                if self.running() {
+                    return Err("a job is running".to_string());
+                }
+                self.with_z()?;
+                let command = if matches!(action, Action::SetZeroZ) {
+                    Command::SetZ(0.0)
+                } else {
+                    // ponytail: a fixed way and speed of the probe; settings if a plate needs others.
+                    Command::Probe {
+                        travel: PROBE_TRAVEL,
+                        feed: PROBE_FEED,
+                        plate: self.machine().probe_plate,
+                    }
+                };
+                self.send(command).map(|()| None)
+            }
+            Action::JogZ(dz) => {
+                if self.running() {
+                    return Err("a job is running".to_string());
+                }
+                if !dz.is_finite() || dz == 0.0 || dz.abs() > LONGEST_JOG {
+                    return Err(format!(
+                        "a jog must be more than 0 and at most {LONGEST_JOG} mm"
+                    ));
+                }
+                self.with_z()?;
+                let feed = self.machine().jog_feed;
+                self.send(Command::Jog {
+                    x: 0.0,
+                    y: 0.0,
+                    z: dz,
+                    feed,
+                    relative: true,
+                })
+                .map(|()| None)
+            }
             Action::Jog(dx, dy) => {
                 if self.running() {
                     return Err("a job is running".to_string());
@@ -370,6 +415,14 @@ impl Hub {
         }
     }
 
+    fn with_z(&self) -> Result<(), String> {
+        if self.snapshot.abilities.z {
+            Ok(())
+        } else {
+            Err(format!("{} has no Z axis", self.machine().name))
+        }
+    }
+
     /// The origin was set in this connection. GRBL keeps its work zero when it is switched off,
     /// so without this a job could run from the zero of another day. A machine whose origin is
     /// set on its panel is not asked.
@@ -389,6 +442,7 @@ impl Hub {
         self.send(Command::Jog {
             x,
             y,
+            z: 0.0,
             feed,
             relative,
         })
@@ -421,6 +475,7 @@ impl Hub {
     fn forget_machine(&mut self) {
         self.snapshot.status = None;
         self.snapshot.origin_set = false;
+        self.snapshot.z_set = false;
         self.snapshot.alarm = None;
         self.position = None;
         self.offset = None;
@@ -528,12 +583,16 @@ impl Hub {
             }
             Event::Alarm(code) => self.snapshot.alarm = Some(code),
             // The zero of the machine has moved, and the origin with it.
-            Event::Homed => self.snapshot.origin_set = false,
+            Event::Homed => {
+                self.snapshot.origin_set = false;
+                self.snapshot.z_set = false;
+            }
             Event::Offset(offset) => {
                 self.offset = Some(offset);
                 self.show_status();
             }
             Event::OriginSet => self.snapshot.origin_set = true,
+            Event::ZSet => self.snapshot.z_set = true,
             Event::JobStarted { lines } => {
                 self.snapshot.job = Job::Running {
                     acked: 0,
@@ -686,6 +745,7 @@ fn parse_fake(text: &str) -> Result<Fake, String> {
             "line_ms" => faults.line_time = Duration::from_millis(number(value)?),
             "drop" => faults.drop_after_lines = Some(number(value)? as usize),
             "home_fails" => faults.home_fails = number(value)? != 0,
+            "probe_misses" => faults.probe_misses = number(value)? != 0,
             // `mute=0`: nothing answers from the start, like the wrong port.
             "mute" => faults.mute_after_lines = Some(number(value)? as usize),
             // `alarm_on=6:2`: the sixth line is answered with ALARM:2.

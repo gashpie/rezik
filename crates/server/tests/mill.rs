@@ -38,7 +38,8 @@ async fn a_mill_is_added_with_the_values_of_a_mill_and_homing_off() {
         Abilities {
             jog: true,
             origin: true,
-            unlock: true
+            unlock: true,
+            z: true
         }
     );
 }
@@ -59,4 +60,87 @@ async fn the_fake_mill_connects_as_a_mill_and_not_as_a_laser() {
         })
         .await;
     assert!(client.error().await.contains("kind"));
+}
+
+/// The work zero of Z that the machine says, once it is not 0.
+async fn zero_z(client: &mut Client) -> f64 {
+    let state = client
+        .state_until(|s| {
+            s.status.as_ref().is_some_and(|status| {
+                status
+                    .position
+                    .zip(status.work_position)
+                    .is_some_and(|(at, work)| at.2 - work.2 != 0.0)
+            })
+        })
+        .await;
+    let status = state.status.unwrap();
+    status.position.unwrap().2 - status.work_position.unwrap().2
+}
+
+#[tokio::test]
+async fn the_tool_is_moved_in_z_and_its_zero_is_set_by_hand() {
+    let mut client = mill().await;
+    client.connect_machine("fake:mill").await;
+    client
+        .state_until(|s| s.status.as_ref().is_some_and(|s| s.state == "Idle"))
+        .await;
+
+    client.send(ClientMessage::JogZ { dz: -4.0 }).await;
+    client
+        .state_until(|s| {
+            s.status
+                .as_ref()
+                .is_some_and(|s| s.position == Some((0.0, 0.0, -4.0)))
+        })
+        .await;
+    client.send(ClientMessage::SetZeroZ).await;
+    let state = client.state_until(|s| s.z_set).await;
+    assert!(!state.origin_set);
+    assert_eq!(zero_z(&mut client).await, -4.0);
+}
+
+#[tokio::test]
+async fn the_probe_sets_the_zero_of_z_by_the_thickness_of_its_plate() {
+    let mut client = mill().await;
+    client.connect_machine("fake:mill").await;
+    client
+        .state_until(|s| s.status.as_ref().is_some_and(|s| s.work_position.is_some()))
+        .await;
+
+    client.send(ClientMessage::ProbeZ).await;
+    client.state_until(|s| s.z_set).await;
+    // The plate of the fake mill lies 10 mm down, and it is 20 mm thick by default.
+    assert_eq!(
+        zero_z(&mut client).await,
+        -machine::fake::PLATE_BELOW - 20.0
+    );
+}
+
+#[tokio::test]
+async fn a_probe_that_touches_nothing_leaves_the_zero_of_z_unset() {
+    let mut client = mill().await;
+    client.connect_machine("fake:mill?probe_misses=1").await;
+    client
+        .state_until(|s| s.status.as_ref().is_some_and(|s| s.work_position.is_some()))
+        .await;
+
+    client.send(ClientMessage::ProbeZ).await;
+    assert!(client.error().await.contains("touched nothing"));
+    let state = client.state_until(|s| s.alarm == Some(5)).await;
+    assert!(!state.z_set);
+}
+
+#[tokio::test]
+async fn a_laser_has_no_z() {
+    let mut client = Client::connect(start(true).await).await;
+    client.connect_machine("fake:laser").await;
+    for message in [
+        ClientMessage::JogZ { dz: 1.0 },
+        ClientMessage::SetZeroZ,
+        ClientMessage::ProbeZ,
+    ] {
+        client.send(message).await;
+        assert!(client.error().await.contains("no Z axis"));
+    }
 }

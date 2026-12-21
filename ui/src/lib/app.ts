@@ -19,7 +19,7 @@ import { DEFAULT_MACHINE, feedAxis } from "./settings";
 import { faultText } from "./faults";
 import type { Server } from "./server";
 
-const DISCONNECTED: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, alarm: null, homing_allowed: false, ...DEFAULT_MACHINE };
+const DISCONNECTED: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, homing_allowed: false, ...DEFAULT_MACHINE };
 const NO_CONTROLS: Controls = {
   canConnect: false,
   canDisconnect: false,
@@ -36,6 +36,7 @@ const NO_CONTROLS: Controls = {
   canHome: false,
   canJog: false,
   canGoToOrigin: false,
+  canZ: false,
 };
 
 /** The document as the core last showed it, or null before the first answer. */
@@ -402,7 +403,7 @@ export function confirmStart(): void {
 }
 
 function command(
-  type: "Pause" | "Resume" | "Stop" | "Unlock" | "SetOrigin" | "GoToOrigin" | "Outline",
+  type: "Pause" | "Resume" | "Stop" | "Unlock" | "SetOrigin" | "GoToOrigin" | "Outline" | "SetZeroZ" | "ProbeZ",
   allowed: keyof Controls,
 ): void {
   if (server !== null && get(buttons)[allowed]) server.send({ type });
@@ -479,6 +480,14 @@ export function confirmHome(): void {
 
 /** The place of the head becomes the origin of the drawing. */
 export const setOrigin = () => command("SetOrigin", "canSetOrigin");
+/** The tip of the tool, found by hand on the material, becomes the zero of Z. */
+export const setZeroZ = () => command("SetZeroZ", "canZ");
+/** The tool goes down onto the plate of the probe, and the zero of Z is set from there. */
+export const probeZ = () => command("ProbeZ", "canZ");
+/** The tool moves up (1) or down (-1) by the step of the arrows. One step for a press: a tool that went on down would break. */
+export function jogZ(sign: 1 | -1): void {
+  if (server !== null && get(buttons).canZ) server.send({ type: "JogZ", dz: sign * get(jogStep) });
+}
 
 /** The English texts of the dialogs that the core opens. */
 const DIALOG_TEXTS = [

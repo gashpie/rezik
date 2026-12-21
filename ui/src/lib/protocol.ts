@@ -3,7 +3,7 @@
 
 export const PROTOCOL_VERSION = 5;
 
-export type ClientMessage = { "type": "ListPorts" } | { "type": "Connect", port: string, } | { "type": "Disconnect" } | { "type": "Start" } | { "type": "Pause" } | { "type": "Resume" } | { "type": "Stop" } | { "type": "Unlock" } | { "type": "SetOrigin" } | { "type": "Jog", dx: number, dy: number, } | { "type": "JogCancel" } | { "type": "Outline" } | { "type": "GoToOrigin" } | { "type": "Home" } | { "type": "SetSettings", settings: MachineSettings, } | { "type": "SelectMachine", index: number, } | { "type": "AddMachine", kind: Kind, } | { "type": "RemoveMachine", index: number, };
+export type ClientMessage = { "type": "ListPorts" } | { "type": "Connect", port: string, } | { "type": "Disconnect" } | { "type": "Start" } | { "type": "Pause" } | { "type": "Resume" } | { "type": "Stop" } | { "type": "Unlock" } | { "type": "SetOrigin" } | { "type": "SetZeroZ" } | { "type": "ProbeZ" } | { "type": "Jog", dx: number, dy: number, } | { "type": "JogZ", dz: number, } | { "type": "JogCancel" } | { "type": "Outline" } | { "type": "GoToOrigin" } | { "type": "Home" } | { "type": "SetSettings", settings: MachineSettings, } | { "type": "SelectMachine", index: number, } | { "type": "AddMachine", kind: Kind, } | { "type": "RemoveMachine", index: number, };
 
 export type Kind = "grbl-laser" | "hpgl-plotter" | "grbl-mill";
 
@@ -64,7 +64,11 @@ feed_axis_y: boolean,
 /**
  * For a plotter: how long it takes to lift or lower its tool, in ms.
  */
-tool_time: number, };
+tool_time: number, 
+/**
+ * For a mill: the thickness of the plate of the probe, in mm.
+ */
+probe_plate: number, };
 
 export type MachineSummary = { name: string, kind: Kind, };
 
@@ -81,7 +85,11 @@ origin: boolean,
 /**
  * The machine has alarms that are cleared from the application.
  */
-unlock: boolean, };
+unlock: boolean, 
+/**
+ * The tool moves in Z, and its zero is set by hand or with the probe.
+ */
+z: boolean, };
 
 export type ServerMessage = { "type": "Hello", protocol: number, server: string, } | { "type": "Ports", ports: Array<string>, } | { "type": "State", snapshot: Snapshot, } | { "type": "Uploaded", lines: number, } | { "type": "Error", message: string, fault: Fault, };
 
@@ -111,6 +119,10 @@ export type Snapshot = { connection: Connection, status: MachineStatus | null, j
  * The origin was set in this connection to the machine, so a job may start.
  */
 origin_set: boolean, 
+/**
+ * The zero of Z was set in this connection to the machine, by hand or with the probe.
+ */
+z_set: boolean, 
 /**
  * The number of the alarm that the machine went into (`ALARM:9`), until it leaves the alarm.
  */

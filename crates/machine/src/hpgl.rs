@@ -285,7 +285,8 @@ impl<P: Port> Runner<P> {
                 }
             }
             Command::Unlock => self.reject("be unlocked"),
-            Command::SetOrigin => self.reject("set the origin"),
+            Command::SetOrigin | Command::SetZ(_) => self.reject("set the origin"),
+            Command::Probe { .. } => self.reject("probe"),
             Command::Jog { .. } | Command::JogCancel => self.reject("move the head"),
             Command::Home => self.reject("home"),
             Command::Disconnect => return Ok(false),

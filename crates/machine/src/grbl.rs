@@ -64,6 +64,7 @@ pub fn connect<P: Port>(port: P, config: Config) -> (Driver, Receiver<Event>) {
             version: None,
             job: None,
             homing: false,
+            probe: None,
             closed: false,
         };
         runner.run();
@@ -104,6 +105,8 @@ struct Runner<P: Port> {
     job: Option<Job>,
     /// A homing cycle runs. GRBL says nothing during it, not even to `?`.
     homing: bool,
+    /// A probe runs: the thickness of its plate, and whether the machine said it touched.
+    probe: Option<(f64, Option<bool>)>,
     /// Nobody receives the events any more.
     closed: bool,
 }
@@ -323,6 +326,9 @@ impl<P: Port> Runner<P> {
         if let Some(code) = reply.strip_prefix("ALARM:").and_then(|n| n.parse().ok()) {
             self.emit(Event::Alarm(code));
             self.homing = false;
+            if self.probe.take().is_some() {
+                self.reject(format!("the probe touched nothing (alarm {code})"));
+            }
             if self.job.take().is_some() {
                 self.halt()?;
                 self.emit(Event::Failed {
@@ -338,6 +344,26 @@ impl<P: Port> Runner<P> {
                 self.emit(Event::Homed);
                 return Ok(());
             }
+        }
+        // The place of the touch comes before the `ok` of the probe: `[PRB:0.000,0.000,-3.200:1]`.
+        if let Some((_, touched)) = self.probe.as_mut()
+            && reply.starts_with("[PRB:")
+        {
+            *touched = Some(reply.ends_with(":1]"));
+            return Ok(());
+        }
+        if (is_ok(reply) || reply.starts_with("error"))
+            && let Some((plate, touched)) = self.probe.take()
+        {
+            if !is_ok(reply) {
+                self.reject(format!("the machine refused to probe: {reply}"));
+            } else if touched == Some(true) {
+                let line = format!("G10 L20 P1 Z{plate:.3}\n");
+                self.set_zero(line.as_bytes(), Event::ZSet, "the zero of Z")?;
+            } else {
+                self.reject("the probe touched nothing".to_string());
+            }
+            return Ok(());
         }
         // Outside of a job only a jog and homing are answered here, and an `ok` says nothing new.
         if self.job.is_none() && reply.starts_with("error") {
@@ -407,10 +433,22 @@ impl<P: Port> Runner<P> {
                 }
             }
             Command::Unlock => self.unlock()?,
-            Command::SetOrigin => self.set_origin()?,
+            Command::SetOrigin => {
+                self.set_zero(b"G10 L20 P1 X0 Y0\n", Event::OriginSet, "the origin")?
+            }
+            Command::SetZ(z) => {
+                let line = format!("G10 L20 P1 Z{z:.3}\n");
+                self.set_zero(line.as_bytes(), Event::ZSet, "the zero of Z")?
+            }
+            Command::Probe {
+                travel,
+                feed,
+                plate,
+            } => self.probe(travel, feed, plate)?,
             Command::Jog {
                 x,
                 y,
+                z,
                 feed,
                 relative,
             } => {
@@ -423,7 +461,13 @@ impl<P: Port> Runner<P> {
                     self.reject(format!("the machine is not idle ({state:?})"));
                 } else {
                     let mode = if relative { "G91" } else { "G90" };
-                    self.write(format!("$J={mode} G21 X{x:.3} Y{y:.3} F{feed:.0}\n").as_bytes())?;
+                    let z = if z == 0.0 {
+                        String::new()
+                    } else {
+                        format!(" Z{z:.3}")
+                    };
+                    let line = format!("$J={mode} G21 X{x:.3} Y{y:.3}{z} F{feed:.0}\n");
+                    self.write(line.as_bytes())?;
                 }
             }
             Command::JogCancel => self.write(&[0x85])?,
@@ -482,8 +526,9 @@ impl<P: Port> Runner<P> {
     /// Stop in steps: feed hold, wait (at most a second) until the machine stands, then a soft reset,
     /// which also switches the laser off, wait for its banner, and look at the machine again.
     fn halt(&mut self) -> Run<()> {
-        // A reset ends a homing cycle too.
+        // A reset ends a homing cycle and a probe too.
         self.homing = false;
+        self.probe = None;
         self.write(b"!")?;
         let hold_by = Instant::now() + Duration::from_secs(1);
         loop {
@@ -527,7 +572,8 @@ impl<P: Port> Runner<P> {
     }
 
     /// Makes the place of the head the work zero and waits for the answer of the machine.
-    fn set_origin(&mut self) -> Run<()> {
+    /// Sends a `G10 L20` and waits for its answer. `what` is said when it is refused.
+    fn set_zero(&mut self, line: &[u8], done: Event, what: &str) -> Run<()> {
         let state = self.status.as_ref().map(|status| status.state.clone());
         if self.job.is_some() {
             self.reject("a job is running".to_string());
@@ -537,7 +583,7 @@ impl<P: Port> Runner<P> {
             self.reject(format!("the machine is not idle ({state:?})"));
             return Ok(());
         }
-        self.write(b"G10 L20 P1 X0 Y0\n")?;
+        self.write(line)?;
         let mut answer = None;
         self.read_until(Duration::from_secs(2), |line| {
             // A report may be glued to the reply, see `line`.
@@ -548,9 +594,33 @@ impl<P: Port> Runner<P> {
             answer.is_some()
         })?;
         match answer.as_deref() {
-            Some(reply) if is_ok(reply) => self.emit(Event::OriginSet),
-            Some(reply) => self.reject(format!("the machine refused to set the origin: {reply}")),
-            None => self.reject("no answer to setting the origin".to_string()),
+            Some(reply) if is_ok(reply) => self.emit(done),
+            Some(reply) => self.reject(format!("the machine refused to set {what}: {reply}")),
+            None => self.reject(format!("no answer to setting {what}")),
+        }
+        Ok(())
+    }
+
+    /// Starts a probe down in Z. The target is absolute in the work coordinates (jobs leave the
+    /// machine in `G90`), so the height has to be known from a report. The answer is waited for
+    /// in `line`, because the probe takes as long as the tool goes down and a Stop must still work.
+    fn probe(&mut self, travel: f64, feed: f64, plate: f64) -> Run<()> {
+        let status = self.status.as_ref();
+        let state = status.map(|status| status.state.clone());
+        let height = status
+            .and_then(|status| status.position)
+            .zip(self.offset)
+            .map(|(position, offset)| position.2 - offset.2);
+        if self.job.is_some() {
+            self.reject("a job is running".to_string());
+        } else if state != Some(State::Idle) {
+            self.reject(format!("the machine is not idle ({state:?})"));
+        } else if let Some(height) = height {
+            let target = height - travel;
+            self.write(format!("G90 G38.2 Z{target:.3} F{feed:.0}\n").as_bytes())?;
+            self.probe = Some((plate, None));
+        } else {
+            self.reject("the height of the tool is not known yet".to_string());
         }
         Ok(())
     }

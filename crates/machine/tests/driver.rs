@@ -454,6 +454,7 @@ fn jog(x: f64, y: f64) -> Command {
     Command::Jog {
         x,
         y,
+        z: 0.0,
         feed: 3000.0,
         relative: true,
     }
@@ -477,6 +478,7 @@ fn a_jog_moves_the_head_and_the_origin_is_set_where_it_stands() {
     assert!(session.driver.send(Command::Jog {
         x: 0.0,
         y: 0.0,
+        z: 0.0,
         feed: 3000.0,
         relative: false
     }));
@@ -735,4 +737,83 @@ fn an_alarm_during_a_job_fails_the_job_and_says_which_alarm_it_is() {
         session.stats.snapshot().lines < 150,
         "the job went on after the alarm"
     );
+}
+
+#[test]
+fn the_tool_is_jogged_in_z_and_its_zero_is_set_by_hand() {
+    let mut session = Session::new(Profile::mill(), Faults::default());
+    session.connected();
+
+    assert!(session.driver.send(Command::Jog {
+        x: 0.0,
+        y: 0.0,
+        z: -7.5,
+        feed: 600.0,
+        relative: true,
+    }));
+    session.until(|e| matches!(e, Event::Status(s) if s.position == Some((0.0, 0.0, -7.5)) && s.state == State::Idle));
+
+    assert!(session.driver.send(Command::SetZ(0.0)));
+    session.until(|e| is(e, &Event::ZSet));
+    session.until(|e| *e == Event::Offset((0.0, 0.0, -7.5)));
+
+    // Going to the origin keeps the height: an absolute jog sends no Z.
+    assert!(session.driver.send(jog(5.0, 5.0)));
+    session.until(|e| matches!(e, Event::Status(s) if s.position == Some((5.0, 5.0, -7.5))));
+    assert!(session.driver.send(Command::Jog {
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+        feed: 3000.0,
+        relative: false,
+    }));
+    session.until(|e| matches!(e, Event::Status(s) if s.position == Some((0.0, 0.0, -7.5)) && s.state == State::Idle));
+}
+
+#[test]
+fn the_probe_makes_the_touch_the_thickness_of_the_plate_above_the_zero() {
+    let mut session = Session::new(Profile::mill(), Faults::default());
+    session.connected();
+    // The height is known only from a report with the offset.
+    session.until(|e| matches!(e, Event::Offset(_)));
+
+    assert!(session.driver.send(Command::Probe {
+        travel: 25.0,
+        feed: 60.0,
+        plate: 15.0,
+    }));
+    session.until(|e| is(e, &Event::ZSet));
+    // The plate is 10 mm under the tool, and the tool stands on it: 15 mm above the zero, which
+    // is 25 mm under where the tool started.
+    let touch = -machine::fake::PLATE_BELOW;
+    session.until(|e| *e == Event::Offset((0.0, 0.0, touch - 15.0)));
+    assert!(
+        !session
+            .seen
+            .iter()
+            .any(|e| matches!(e, Event::Rejected { .. })),
+        "{:#?}",
+        session.seen
+    );
+}
+
+#[test]
+fn a_probe_that_touches_nothing_ends_in_the_alarm_and_says_so() {
+    let faults = Faults {
+        probe_misses: true,
+        ..Faults::default()
+    };
+    let mut session = Session::new(Profile::mill(), faults);
+    session.connected();
+    session.until(|e| matches!(e, Event::Offset(_)));
+
+    assert!(session.driver.send(Command::Probe {
+        travel: 25.0,
+        feed: 60.0,
+        plate: 15.0,
+    }));
+    session.until(|e| *e == Event::Alarm(5));
+    session
+        .until(|e| matches!(e, Event::Rejected { reason } if reason.contains("touched nothing")));
+    assert!(!session.seen.iter().any(|e| is(e, &Event::ZSet)));
 }

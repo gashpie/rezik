@@ -272,6 +272,7 @@ fn what_only_the_panel_can_do_is_refused_with_a_reason() {
         Command::Jog {
             x: 1.0,
             y: 0.0,
+            z: 0.0,
             feed: 600.0,
             relative: true,
         },

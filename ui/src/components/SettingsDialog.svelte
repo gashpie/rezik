@@ -112,6 +112,11 @@
     <label>{$t("Speed of jogging mm/min")}
       <input data-test="settings-jog-feed" class:bad={invalid.includes("jog_feed")} bind:value={form.jog_feed} inputmode="decimal" />
     </label>
+    {#if form.kind === "grbl-mill"}
+      <label title={$t("Measure it: too much leaves the tool above the material, too little drives it in")}>{$t("Thickness of the probe plate mm")}
+        <input data-test="settings-probe-plate" class:bad={invalid.includes("probe_plate")} bind:value={form.probe_plate} inputmode="decimal" />
+      </label>
+    {/if}
     <label class="check" title={$t("Only for a machine with limit switches that work: without them homing runs it into its frame")}>
       <input type="checkbox" data-test="settings-homing" bind:checked={form.homing} /> {$t("The machine has limit switches and may home")}
     </label>

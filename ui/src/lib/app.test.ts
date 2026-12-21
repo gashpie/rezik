@@ -7,12 +7,13 @@ import type { Change } from "./document";
 import type { ClientMessage, Fault, Snapshot } from "./protocol";
 import type { Server } from "./server";
 
-const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, alarm: null, homing_allowed: false, ...DEFAULT_MACHINE };
+const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, homing_allowed: false, ...DEFAULT_MACHINE };
 const ready: Snapshot = {
   connection: { type: "Connected", port: "fake:laser", version: "1.5C" },
   status: { state: "Idle", position: null, work_position: null },
   job: { type: "None" },
   origin_set: true,
+  z_set: false,
   alarm: null,
   homing_allowed: false,
   ...DEFAULT_MACHINE,
@@ -567,7 +568,7 @@ describe("a job for the plotter", () => {
     ...ready,
     origin_set: false,
     settings: { ...DEFAULT_SETTINGS, name: "Plotter", kind: "hpgl-plotter" as const, knife_offset: 0.25, overcut: 0.5 },
-    abilities: { jog: false, origin: false, unlock: false },
+    abilities: { jog: false, origin: false, unlock: false, z: false },
   };
 
   it("is made of the layers that are on for the plotter, with the blade of the settings", async () => {
@@ -594,7 +595,7 @@ describe("the weeding frame", () => {
     ...ready,
     origin_set: false,
     settings: { ...DEFAULT_SETTINGS, name: "Plotter", kind: "hpgl-plotter" as const, knife_offset: 0.25, overcut: 0.5 },
-    abilities: { jog: false, origin: false, unlock: false },
+    abilities: { jog: false, origin: false, unlock: false, z: false },
   };
 
   it("goes into the job of a plotter when it is on, and a change of it makes the job stale", async () => {

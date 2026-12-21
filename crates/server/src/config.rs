@@ -66,6 +66,9 @@ pub struct MachineConfig {
     /// For a plotter: how long it takes to lift or lower its tool, in ms. The job is sent at a
     /// pace that counts it, so that a pause or a stop does not come late.
     pub tool_time: f64,
+    /// For a mill: the thickness of the plate of the probe, in mm. Too much leaves the tool above
+    /// the material, too little drives it in, so it is measured and not guessed.
+    pub probe_plate: f64,
 }
 
 impl Default for MachineConfig {
@@ -84,6 +87,7 @@ impl Default for MachineConfig {
             panel: 0.0,
             feed_axis_y: false,
             tool_time: 80.0,
+            probe_plate: 20.0,
         }
     }
 }
@@ -186,6 +190,12 @@ impl MachineConfig {
             return Err(ConfigError(format!(
                 "tool_time must be from 0 to 2000 ms, it is {}",
                 self.tool_time
+            )));
+        }
+        if !(0.0..=100.0).contains(&self.probe_plate) {
+            return Err(ConfigError(format!(
+                "probe_plate must be from 0 to 100 mm, it is {}",
+                self.probe_plate
             )));
         }
         if !(self.panel.is_finite() && self.panel >= 0.0) {

@@ -7,7 +7,7 @@ const connected: Connection = { type: "Connected", port: "fake:laser", version: 
 
 function snapshot(connection: Connection, state: string | null, job: Job = { type: "None" }, origin_set = true): Snapshot {
   const status = state === null ? null : { state, position: null, work_position: null };
-  return { connection, status, job, origin_set, alarm: null, homing_allowed: false, ...DEFAULT_MACHINE };
+  return { connection, status, job, origin_set, z_set: false, alarm: null, homing_allowed: false, ...DEFAULT_MACHINE };
 }
 
 const running = (paused = false): Job => ({ type: "Running", acked: 1, total: 10, paused });
@@ -161,7 +161,7 @@ describe("a plotter, whose origin is set and whose head is moved on its panel", 
   const plotter = (state: string | null, job: Job = { type: "Loaded", lines: 5 }): Snapshot => ({
     ...snapshot({ type: "Connected", port: "fake:plotter", version: null }, state, job, false),
     settings: { ...DEFAULT_MACHINE.settings, name: "Plotter", kind: "hpgl-plotter" },
-    abilities: { jog: false, origin: false, unlock: false },
+    abilities: { jog: false, origin: false, unlock: false, z: false },
   });
 
   it("starts without an origin of the application and is never asked for one", () => {

@@ -22,6 +22,8 @@ export interface Controls {
   /** Move the head with the arrows. */
   canJog: boolean;
   canGoToOrigin: boolean;
+  /** Move the tool up and down, set the zero of Z by hand or with the probe. */
+  canZ: boolean;
   /** Change the settings of the machine: not while a job runs. */
   canSetSettings: boolean;
   /** Work with another machine, add one or remove one: only while none is connected. */
@@ -60,6 +62,7 @@ export function controls(snapshot: Snapshot, prepared: boolean, cutPossible: boo
     canSetOrigin: able.origin && connected && state === "Idle" && !running,
     canHome: able.unlock && connected && !running && snapshot.homing_allowed && (state === "Idle" || state === "Alarm"),
     canJog: able.jog && connected && !running && (state === "Idle" || state === "Jog"),
+    canZ: able.z && connected && !running && state === "Idle",
     canGoToOrigin: able.jog && connected && state === "Idle" && !running && snapshot.origin_set,
     canSetSettings: !running,
     canChangeMachines: !connected && !running,

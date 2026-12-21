@@ -3,8 +3,9 @@
 //! The device runs in its own thread and is reached through [`FakePort`], which
 //! behaves like a serial port (`Read + Write`). It answers like the real laser
 //! and mill, keeps count of its receive buffer like GRBL does, and can fail on
-//! purpose. G-code is not parsed, except for what the position of the head needs: the words `X`
-//! and `Y` of moves and of jogs (`$J=`), `G90` and `G91`, and the work zero (`G10 L20`).
+//! purpose. G-code is not parsed, except for what the position of the head needs: the words `X`,
+//! `Y` and `Z` of moves and of jogs (`$J=`), `G90` and `G91`, the work zero (`G10 L20`), and a
+//! probe (`G38.2`), whose plate is [`PLATE_BELOW`] under the tool.
 
 pub mod plotter;
 
@@ -55,6 +56,9 @@ impl Profile {
     }
 }
 
+/// How far under the tool the plate of the probe lies when a probe starts.
+pub const PLATE_BELOW: f64 = 10.0;
+
 /// Ways to make the device misbehave. `Default` is a healthy device.
 #[derive(Debug, Clone, Default)]
 pub struct Faults {
@@ -85,6 +89,9 @@ pub struct Faults {
     /// Answer line number `n` (counted from 1) with `ALARM:code` and lock the machine, as a limit
     /// switch that is hit does.
     pub alarm_on_line: Option<(usize, u8)>,
+    /// The probe touches nothing, as when its clip is not on the tool: `G38.2` ends with
+    /// `ALARM:5` and the machine is locked.
+    pub probe_misses: bool,
 }
 
 /// What the device has seen so far.
@@ -199,9 +206,9 @@ impl FakeGrbl {
             held_since: None,
             // After no line at all: silent from the start, like the wrong port.
             muted,
-            position: (0.0, 0.0),
+            position: [0.0; 3],
             relative: false,
-            offset: (0.0, 0.0),
+            offset: [0.0; 3],
         };
         thread::spawn(move || device.run(device_rx));
         let port = FakePort {
@@ -260,10 +267,10 @@ struct Device {
     /// Silent for good, see `Faults::mute_after_lines`.
     muted: bool,
     /// Where the head is, from the moves that have been carried out, and whether they are relative.
-    position: (f64, f64),
+    position: [f64; 3],
     relative: bool,
     /// Where the work zero is, in the coordinates of the machine.
-    offset: (f64, f64),
+    offset: [f64; 3],
 }
 
 impl Device {
@@ -389,9 +396,9 @@ impl Device {
         } else {
             "Run"
         };
-        let (x, y) = self.position;
-        let (ox, oy) = self.offset;
-        format!("<{state}|MPos:{x:.3},{y:.3},0.000|FS:0,0|WCO:{ox:.3},{oy:.3},0.000>\r\n")
+        let [x, y, z] = self.position;
+        let [ox, oy, oz] = self.offset;
+        format!("<{state}|MPos:{x:.3},{y:.3},{z:.3}|FS:0,0|WCO:{ox:.3},{oy:.3},{oz:.3}>\r\n")
     }
 
     /// A byte that goes into the receive buffer.
@@ -438,6 +445,7 @@ impl Device {
                 format!("ALARM:{}\r\n", alarm.unwrap_or(0))
             }
             (_, "$H") if self.faults.home_fails => "ALARM:9\r\n".to_string(),
+            (_, t) if t.contains("G38.2") && !self.locked => self.probe(),
             (_, "$I") => Self::with_ok(self.profile.info),
             (_, "$$") => Self::with_ok(self.profile.settings),
             (_, "$X") => {
@@ -464,11 +472,29 @@ impl Device {
             len: self.line_len,
             ready,
             reply: reply.into_bytes(),
-            // What was refused moves nothing.
-            text: if refused { String::new() } else { text },
+            // What was refused moves nothing, and a probe has moved already.
+            text: if refused || text.contains("G38.2") {
+                String::new()
+            } else {
+                text
+            },
         });
         self.line.clear();
         self.line_len = 0;
+    }
+
+    /// A probe down to the plate: the tool stands on it, and the place of the touch is said in
+    /// the coordinates of the machine. With no plate the tool goes all the way and the machine
+    /// is locked. The `Z` of the line is not followed, only `F` is ignored as everywhere.
+    fn probe(&mut self) -> String {
+        if self.faults.probe_misses {
+            self.locked = true;
+            self.alarmed = true;
+            return "ALARM:5\r\n".to_string();
+        }
+        self.position[2] -= PLATE_BELOW;
+        let [x, y, z] = self.position;
+        format!("[PRB:{x:.3},{y:.3},{z:.3}:1]\r\nok\r\n")
     }
 
     fn with_ok(lines: &str) -> String {
@@ -497,7 +523,7 @@ impl Device {
             self.locked = self.faults.home_fails;
             self.alarmed = self.faults.home_fails;
             if !self.faults.home_fails {
-                self.position = (0.0, 0.0);
+                self.position = [0.0; 3];
             }
             return;
         }
@@ -519,11 +545,13 @@ impl Device {
             let Some(value) = word.get(1..).and_then(|v| v.parse::<f64>().ok()) else {
                 continue;
             };
-            let (position, offset) = match word.as_bytes()[0] {
-                b'X' => (&mut self.position.0, &mut self.offset.0),
-                b'Y' => (&mut self.position.1, &mut self.offset.1),
+            let axis = match word.as_bytes()[0] {
+                b'X' => 0,
+                b'Y' => 1,
+                b'Z' => 2,
                 _ => continue,
             };
+            let (position, offset) = (&mut self.position[axis], &mut self.offset[axis]);
             if set_zero {
                 *offset = *position - value;
             } else if relative {

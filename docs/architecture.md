@@ -167,6 +167,13 @@ Names are working names.
   of the laser. Its `power_max` is the highest speed of the spindle (`$30`), and homing is off when it
   is added, because `$H` drives the axes of the maintainer's mill into their stops
   (`docs/machines/mill.md`).
+- **The zero of Z** is set by hand (`G10 L20 P1 Z0` where the tip touches the material) or with
+  the probe: `G90 G38.2` to an absolute target 25 mm under the tool at 60 mm/min, and on `[PRB:...:1]`
+  and its `ok` the touch becomes the thickness of the plate above the zero. The driver waits for the
+  answer in its loop and not in a blocking read, so that Stop still works while the tool goes down.
+  A probe that touches nothing ends in `ALARM:5`. A jog in Z sends `Z` only when it is not 0, so the
+  way to the origin keeps the height of the tool. The state says whether the zero of Z was set in
+  this connection (`z_set`), as for the origin.
 - **Every driver has one interface** (`machine::driver`): the commands it is given, the events it
   tells and its handle. The words are those of GRBL; a machine that knows less never tells some events
   and answers a command that it cannot do with `Rejected`.

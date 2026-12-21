@@ -26,6 +26,7 @@ describe("the form of the settings", () => {
       ["power_max", "0"], ["power_max", "1.5"], ["power_max", "x"], ["jog_feed", "0"], ["jog_feed", "-5"], ["jog_feed", "Infinity"],
       ["speed", "0"], ["speed", ""], ["name", "  "], ["knife_offset", "-0.1"], ["knife_offset", "9"], ["overcut", "x"], ["panel", "-1"], ["panel", ""],
       ["tool_time", "-1"], ["tool_time", "3000"], ["tool_time", ""],
+      ["probe_plate", "-1"], ["probe_plate", "101"], ["probe_plate", ""],
     ] as const) {
       const form = { ...good, [field]: text };
       expect(invalidFields(form), `${field} = "${text}"`).toEqual([field]);

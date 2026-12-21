@@ -388,6 +388,20 @@ async function mill(): Promise<void> {
   await until("the state of the mill", () => find("machine-state")?.getAttribute("data-state") === "Idle");
   for (const present of ["jog", "set-origin"]) await until(`"${present}" offered for the mill`, () => find(present));
   if (find("home") !== null) throw new Error("smoke test: a mill is offered homing");
+
+  // The tool goes down a step, and that height becomes the zero of Z; then the probe sets it again.
+  await until("no zero of Z", () => find("zero-z")?.getAttribute("data-state") === "none");
+  const height = () => find("machine-state")?.textContent ?? "";
+  const before = height();
+  (await until("the button that lowers the tool", button("jog-z-down"))).click();
+  await until("the tool lower", () => height() !== before && find("machine-state")?.getAttribute("data-state") === "Idle");
+  (await until("Set Z zero", button("set-zero-z"))).click();
+  await until("the zero of Z", () => find("zero-z")?.getAttribute("data-state") === "set");
+  // The plate of the fake mill lies under the tool, so the tool goes down onto it.
+  const above = height();
+  (await until("Probe Z", button("probe-z"))).click();
+  await until("the tool on the plate", () => height() !== above && find("machine-state")?.getAttribute("data-state") === "Idle");
+  if (find("alarm") !== null) throw new Error("smoke test: the probe ended in an alarm");
 }
 
 /**

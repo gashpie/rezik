@@ -40,6 +40,7 @@ fn changed() -> MachineSettings {
         panel: 0.0,
         feed_axis_y: false,
         tool_time: 80.0,
+        probe_plate: 20.0,
     }
 }
 

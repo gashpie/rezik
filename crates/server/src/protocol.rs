@@ -30,11 +30,20 @@ pub enum ClientMessage {
     Unlock,
     /// Makes the place of the head the origin of the drawing (the work zero of the machine).
     SetOrigin,
+    /// Makes the height of the tip of the tool the zero of Z, as found by hand on the material.
+    SetZeroZ,
+    /// Lowers the tool onto the plate of the probe and sets the zero of Z from where it touched,
+    /// by the thickness of the plate.
+    ProbeZ,
     /// Moves the head by this many mm of the drawing: x to the right, y down. The server turns it
     /// by the profile of the machine. Several are carried out one after another.
     Jog {
         dx: f64,
         dy: f64,
+    },
+    /// Moves the tool up (more than 0) or down by this many mm.
+    JogZ {
+        dz: f64,
     },
     /// Stops the jogs at once, as when the button is let go.
     JogCancel,
@@ -101,6 +110,8 @@ pub struct MachineSettings {
     pub feed_axis_y: bool,
     /// For a plotter: how long it takes to lift or lower its tool, in ms.
     pub tool_time: f64,
+    /// For a mill: the thickness of the plate of the probe, in mm.
+    pub probe_plate: f64,
 }
 
 impl From<&MachineConfig> for MachineSettings {
@@ -124,6 +135,7 @@ impl From<&MachineConfig> for MachineSettings {
             panel: machine.panel,
             feed_axis_y: machine.feed_axis_y,
             tool_time: machine.tool_time,
+            probe_plate: machine.probe_plate,
         }
     }
 }
@@ -151,6 +163,7 @@ impl From<MachineSettings> for MachineConfig {
             panel: settings.panel,
             feed_axis_y: settings.feed_axis_y,
             tool_time: settings.tool_time,
+            probe_plate: settings.probe_plate,
         }
     }
 }
@@ -267,6 +280,8 @@ pub struct Abilities {
     pub origin: bool,
     /// The machine has alarms that are cleared from the application.
     pub unlock: bool,
+    /// The tool moves in Z, and its zero is set by hand or with the probe.
+    pub z: bool,
 }
 
 impl Abilities {
@@ -276,6 +291,7 @@ impl Abilities {
             jog: grbl,
             origin: grbl,
             unlock: grbl,
+            z: kind == Kind::GrblMill,
         }
     }
 }
@@ -287,6 +303,8 @@ pub struct Snapshot {
     pub job: Job,
     /// The origin was set in this connection to the machine, so a job may start.
     pub origin_set: bool,
+    /// The zero of Z was set in this connection to the machine, by hand or with the probe.
+    pub z_set: bool,
     /// The number of the alarm that the machine went into (`ALARM:9`), until it leaves the alarm.
     pub alarm: Option<u8>,
     /// The configuration says that this machine may home (`homing = true`). The same as
@@ -326,6 +344,7 @@ impl Default for Snapshot {
             status: None,
             job: Job::None,
             origin_set: false,
+            z_set: false,
             alarm: None,
             homing_allowed: false,
             settings: MachineSettings::from(&machine),
