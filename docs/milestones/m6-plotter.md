@@ -118,7 +118,7 @@ Tick a package when its check passes.
 
 - [x] `docs/acceptance/m6-plotter.md`: the calibration, a cut of foil with the knife, a drawing with the
       pen, a frame, a long job, stop, a pulled cable; and a short check of the laser.
-- [ ] The tag and the release.
+- [x] The tag and the release: Rezik 0.2.0, 2026-12-21.
 - Verified by: the list, filled in.
 
 ## Suggested order

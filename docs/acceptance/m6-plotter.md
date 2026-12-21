@@ -229,9 +229,9 @@ between the lines, lower it.
 ## 15. The release
 
 - [x] "not released yet" in `CHANGELOG.md` replaced by the date
-- [ ] The tag `v0.2.0` pushed; the workflow makes the draft release
-- [ ] The packages of the draft compared with `SHA256SUMS.txt`
-- [ ] The draft published
+- [x] The tag `v0.2.0` pushed; the workflow makes the draft release (run 50777371909)
+- [x] The packages of the draft compared with `SHA256SUMS.txt`: all five match
+- [x] The draft published, 2026-12-21
 
 ## 16. Finish
 
