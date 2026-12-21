@@ -193,8 +193,8 @@ Set the right speed again afterwards.
 
 | Record | |
 | --- | --- |
-| What the plotter does at twice the speed | ___ |
-| At the right speed: does a job of several minutes run clean to its end? | ___ |
+| What the plotter does at twice the speed | It copes: `letters.svg` filled, at 200 typed and 100 on the panel, drawn with no garbage (fill lines 0.5 mm apart). The plotter drew for about 17 s more after Rezik said Finished, so its memory holds at least that much of such a job |
+| At the right speed: does a job of several minutes run clean to its end? | Yes, clean to its end |
 
 ## 13. The guide, read as a stranger
 
