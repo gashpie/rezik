@@ -129,6 +129,36 @@ fn the_wait_after_a_command_is_the_length_of_its_move_at_the_speed() {
 }
 
 #[test]
+fn the_wait_has_the_time_of_the_tool_when_it_goes_up_or_down() {
+    // Twenty short lines of a fill: the tool goes down and up forty times.
+    let mut lines = vec!["IN;".to_string()];
+    for i in 0..20 {
+        lines.push(format!("PU0,{};", i * 4));
+        lines.push(format!("PD4,{};", i * 4));
+    }
+    lines.push("PU4,76;".to_string());
+    let time = |tool_time| {
+        let (port, _) = FakePlotter::spawn(PlotterProfile::default());
+        let config = Config {
+            speed: 100.0,
+            tool_time,
+            ..Config::default()
+        };
+        let (driver, events) = connect(port, config);
+        let started = Instant::now();
+        driver.send(Command::Start(lines.clone()));
+        until(&events, |e| matches!(e, Event::Finished));
+        started.elapsed()
+    };
+
+    // The moves alone take under 0.1 s.
+    assert!(time(Duration::ZERO) < Duration::from_millis(150));
+    let with = time(Duration::from_millis(10));
+    assert!(with >= Duration::from_millis(400), "{with:?}");
+    assert!(with < Duration::from_millis(700), "{with:?}");
+}
+
+#[test]
 fn the_start_of_a_real_job_is_hpgl_that_the_plotter_takes() {
     let text = include_str!("data/sk870t-start.hpgl");
     let job: Vec<String> = text.lines().map(str::to_string).collect();

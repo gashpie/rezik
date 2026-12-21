@@ -195,3 +195,10 @@ P1, P2, P3, P4, P5, P6, P7, P8, P9. Only P9 waits for the maintainer.
 - After P8, asked by the maintainer before the check: the long side of the test pattern of the
   calibration is typed (50 to 2000 mm, 100 to start with), for the laser too. On 100 mm a ruler that
   reads to 0.5 mm gives the scale to half a percent, which is too rough.
+- After the check of 2026-12-21 (parts 2 to 13), by the maintainer's choice, before the release: the
+  driver counts the time to lift or lower the tool (`tool_time`, 80 ms, from a measured 85 ms a
+  change of the pen), because Pause and Stop came 4 to 5 s late on a fill; and the play of the axes
+  is taken up (`cam::play`), with a test of pairs of lines that finds it, because two opposite
+  corners of a square cut with the knife stayed round at every offset. The protocol 4 got the
+  settings `tool_time`, `play_x` and `play_y`, and `ui/src/lib/protocol.ts` changed with them. No
+  snapshot of a toolpath, of G-code or of HPGL changed: with no play the job is as before.

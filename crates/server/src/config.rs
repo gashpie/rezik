@@ -60,6 +60,13 @@ pub struct MachineConfig {
     pub panel: f64,
     /// For a plotter: the material is fed along the y axis of the machine and not along x.
     pub feed_axis_y: bool,
+    /// For a plotter: how long it takes to lift or lower its tool, in ms. The job is sent at a
+    /// pace that counts it, so that a pause or a stop does not come late.
+    pub tool_time: f64,
+    /// For a plotter: the play of its axes, in mm along x and y of the drawing. When the head
+    /// turns back along an axis, it moves this much further, so that the play is taken up.
+    pub play_x: f64,
+    pub play_y: f64,
 }
 
 impl Default for MachineConfig {
@@ -77,6 +84,9 @@ impl Default for MachineConfig {
             overcut: 0.0,
             panel: 0.0,
             feed_axis_y: false,
+            tool_time: 80.0,
+            play_x: 0.0,
+            play_y: 0.0,
         }
     }
 }
@@ -162,6 +172,20 @@ impl MachineConfig {
                     "{name} must be from 0 to 5 mm, it is {value}"
                 )));
             }
+        }
+        // The play of an axis that works is a fraction of a millimetre.
+        for (name, value) in [("play_x", self.play_x), ("play_y", self.play_y)] {
+            if !(0.0..=2.0).contains(&value) {
+                return Err(ConfigError(format!(
+                    "{name} must be from 0 to 2 mm, it is {value}"
+                )));
+            }
+        }
+        if !(0.0..=2000.0).contains(&self.tool_time) {
+            return Err(ConfigError(format!(
+                "tool_time must be from 0 to 2000 ms, it is {}",
+                self.tool_time
+            )));
         }
         if !(self.panel.is_finite() && self.panel >= 0.0) {
             return Err(ConfigError(format!(

@@ -202,16 +202,43 @@ Set the right speed again afterwards.
 
 | Record | |
 | --- | --- |
-| What is wrong, missing or hard to follow | ___ |
+| What is wrong, missing or hard to follow | Nothing: clear, nothing missing |
 
-## 14. The release
+## 14. The fixes after parts 7 and 9
+
+Two findings were fixed before the release: the pace now counts the time to lift or lower the tool,
+and the play of the axes can be taken up. Use the new packages.
+
+**Do** In Settings of the plotter, **Time to lift or lower the tool** shows 80. With a pen, draw
+`samples/letters.svg` filled with lines 0.5 mm apart, at the right speed of the head (100). Press
+**Pause** in the middle, and later watch the end of the job.
+**Expect** After Pause the plotter stops within about a second. When Rezik says Finished, the plotter
+is done or nearly. If it still draws for seconds, raise the time (try 100 to 150); if it stands still
+between the lines, lower it.
+
+**Do** Calibrate, **Test the play**, with a pen on paper. Look at the pairs with a magnifier and type
+the straight pair of the row and of the column. Save.
+**Expect** Settings shows the play that the pairs give ((pair − 1) × 0.05 mm).
+
+**Do** With the knife on foil, offset 0.25 mm, cut a square of 10 mm again.
+**Expect** All four corners sharp. If the same two stay round, run the test of the play once more:
+the straight pair should now be the first one.
+
+| Record | |
+| --- | --- |
+| After Pause, and after Finished: how long the plotter still draws | ___ |
+| The time of the tool that is right | ___ |
+| The straight pairs: of the row, of the column; the play in Settings | ___ |
+| The square of the knife: its four corners | ___ |
+
+## 15. The release
 
 - [ ] "not released yet" in `CHANGELOG.md` replaced by the date
 - [ ] The tag `v0.2.0` pushed; the workflow makes the draft release
 - [ ] The packages of the draft compared with `SHA256SUMS.txt`
 - [ ] The draft published
 
-## 15. Finish
+## 16. Finish
 
-- Findings to fix before the release, and the ones for the next milestone: ___
+- Findings to fix before the release, and the ones for the next milestone: fixed before the release, by the maintainer's choice: the pace counted no time for the tool, so Pause and Stop came 4 to 5 s late (part 9), and the play of an axis left two corners of a square round (part 7); both are checked again in part 14. For the next milestone: ___
 - Signed (date, name): ___

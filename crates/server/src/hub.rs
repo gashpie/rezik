@@ -457,6 +457,7 @@ impl Hub {
         let kind = self.machine().kind;
         let hpgl_config = hpgl::Config {
             speed: self.machine().speed,
+            tool_time: std::time::Duration::from_secs_f64(self.machine().tool_time / 1000.0),
             ..hpgl::Config::default()
         };
         let (driver, receiver) = if let Some(fake) = port.strip_prefix("fake:") {

@@ -2,7 +2,8 @@
 //!
 //! The plotter has no flow control and says nothing, so the driver cannot know what it does. It
 //! sends one command, waits as long as the move of that command takes at the speed of the
-//! machine, and sends the next one. So the memory of the plotter never holds more than what the
+//! machine (and as long as the tool takes to go up or down, when the command changes that), and
+//! sends the next one. So the memory of the plotter never holds more than what the
 //! head has not reached yet. The speed is the one that the user set on the panel of the plotter:
 //! with a higher number here the memory overflows and the cut is ruined.
 //!
@@ -25,6 +26,10 @@ pub struct Config {
     pub poll: Duration,
     /// The speed of the head, in mm/s, as it is set on the panel of the plotter.
     pub speed: f64,
+    /// How long the plotter takes to lift or lower its tool, with the stop and the start of the
+    /// head around it. Without it the driver gets ahead of a job of many short lines, and a pause
+    /// or a stop comes late.
+    pub tool_time: Duration,
 }
 
 impl Default for Config {
@@ -32,6 +37,7 @@ impl Default for Config {
         Config {
             poll: Duration::from_millis(20),
             speed: 100.0,
+            tool_time: Duration::from_millis(80),
         }
     }
 }
@@ -70,6 +76,7 @@ pub fn connect<P: Port>(port: P, config: Config) -> (Driver, Receiver<Event>) {
             commands: command_rx,
             job: None,
             at: (0, 0),
+            down: false,
         }
         .run();
     });
@@ -93,6 +100,8 @@ struct Runner<P: Port> {
     job: Option<Job>,
     /// Where the last command that was sent moves the head to. A job starts at the origin.
     at: (i64, i64),
+    /// Whether the last command that was sent put the tool down. A job starts with it up.
+    down: bool,
 }
 
 fn idle() -> Status {
@@ -208,6 +217,11 @@ impl<P: Port> Runner<P> {
         if let Some(to) = target(&line) {
             job.free_at += move_time(self.at, to, self.config.speed);
             self.at = to;
+            let down = line.starts_with("PD");
+            if down != self.down {
+                job.free_at += self.config.tool_time;
+                self.down = down;
+            }
         }
         let (sent, total) = (job.sent, job.lines.len());
         if sent == total || job.last_progress.elapsed() >= PROGRESS_EVERY {
@@ -234,6 +248,7 @@ impl<P: Port> Runner<P> {
                 }));
                 // The panel puts the head at the origin before a job.
                 self.at = (0, 0);
+                self.down = false;
                 self.job = Some(Job {
                     lines,
                     sent: 0,

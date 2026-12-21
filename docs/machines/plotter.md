@@ -36,8 +36,10 @@ The start of a real job (2026-10-29), as it went over the line, is the test samp
 - The log fits **40 units to a millimetre** (the unit of HPGL, 0.025 mm): moves of about 600 units took
   about 145 ms at the speed below.
 - The axes are **swapped**: x of the drawing is sent as y of the plotter. Nothing is mirrored.
-- The scale that makes the cut the right size is **0.978593** on both axes (found by the maintainer
-  with Plotcut). In Rezik the calibration guide finds it again; this number is what to expect.
+- The scale that makes the cut the right size was **0.978593** on both axes in Plotcut. The
+  calibration guide of Rezik found **0.9827** with a pattern of 400 mm, which then measured 400 ×
+  200 mm (2026-12-21), so Plotcut's number was 0.4 % off. With the orientation of Rezik (y of the
+  drawing down) the plotter needs the axes swapped and both inverted.
 
 ## The pace
 
@@ -49,8 +51,21 @@ only then. With **4 inches per second** (101.6 mm/s), which is the speed set on 
 From the log: the first move of a job, 12,855 units (321 mm) with the knife up, was followed by a wait
 of 3.15 s; six cuts of 577 to 631 units were 139 to 152 ms apart. Both are 102 to 104 mm/s.
 
-Not known: how large the memory of the plotter is, what it does when the memory overflows, and
-whether it would answer a question of HPGL (`OI;`, `OE;`). Rezik does not depend on any of them.
+What the check of 2026-12-21 showed with Rezik:
+
+- The pace of the length alone is too fast for many short lines: lifting and lowering the tool, and
+  the stop and the start around it, take time too. A fill of `letters.svg` (273 moves, 569 mm, 167
+  changes of the pen) at a typed speed of 200 against 100 on the panel was sent in 2.8 s and drawn
+  for about 17 s more. Its moves take 5.7 s at the speed, so about 14 s, some **85 ms a change of the
+  pen**, is the tool. Rezik counts 80 ms (`tool_time`).
+- The memory held that whole job, about 3.3 kB, with no garbage. How large it is, and what the
+  plotter does when it overflows, is still not known.
+- The paper was fed 500 mm three times there and back with no slip that could be seen.
+- Two opposite corners of a square cut with the knife stayed round at every offset of the blade from
+  0.25 to 0.35 mm, which points to play in one axis.
+
+Not known either: whether it would answer a question of HPGL (`OI;`, `OE;`). Rezik does not depend
+on it.
 
 ## What the maintainer does on the panel
 

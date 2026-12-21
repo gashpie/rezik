@@ -4,6 +4,7 @@
 pub mod frame;
 pub mod knife;
 mod order;
+pub mod play;
 pub mod raster;
 
 use geom::Path;
@@ -186,6 +187,8 @@ pub struct Plotter {
     pub knife: knife::Knife,
     pub frame: Option<frame::Frame>,
     pub panels: Option<Panels>,
+    /// The play of the axes, taken up in the whole job (see [`play::take_up`]).
+    pub play: play::Play,
 }
 
 /// An axis of the drawing.
@@ -325,6 +328,8 @@ fn curves(document: &doc::Document, layer: doc::LayerId) -> Vec<Path> {
 /// With a frame, the knife cuts a rectangle around everything that it cut, and the dividing lines
 /// (see [`frame::cuts`]), after all the layers: the foil holds together until the shapes are done.
 ///
+/// At the end the play of the axes is taken up in every move.
+///
 /// With panels, the curves of a layer are done panel by panel along the feed of the material (see
 /// [`Panels`]), and in the usual order within a panel.
 pub fn plan_plot(document: &doc::Document, plotter: &Plotter) -> Result<Toolpath, PlanError> {
@@ -419,7 +424,7 @@ pub fn plan_plot(document: &doc::Document, plotter: &Plotter) -> Result<Toolpath
             slice(&mut ops, &points, closed);
         }
     }
-    Ok(Toolpath { ops })
+    Ok(play::take_up(&Toolpath { ops }, &plotter.play))
 }
 
 /// The moves that fill the closed shapes of one object: a rapid to every line and a cut along it.

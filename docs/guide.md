@@ -120,7 +120,9 @@ plotter**, and so are the speed and the force of the knife.
 3. **Speed of the head**: type the speed that is set on the panel of the plotter, in mm/s (1 inch
    per second is 25.4 mm/s). The plotter has no way to say that it is busy, so the job is sent at
    this pace. **If the number here is higher than the speed on the panel, the cut is ruined.** A
-   lower number only makes the job slower.
+   lower number only makes the job slower. **Time to lift or lower the tool** is counted into the
+   pace too (80 ms to start with): if the plotter goes on drawing for seconds after a pause or the
+   end of a job of many short lines, raise it; if it stands still between short lines, lower it.
 4. Connect, load a piece of material, and run **Calibrate**: it works as for the laser, with the
    origin set on the panel. A plotter starts every job in its corner, so only the way the letter F
    lies counts.
@@ -135,7 +137,7 @@ own. With a plotter chosen, the panel **Layers** shows the tool in place of the 
 
 Set the origin on the panel of the plotter, press **Prepare job**, **Outline** (the head runs around
 the job with the tool up) and **Start**. **Stop and Pause only end the sending**: the plotter still
-carries out the moves that it has already got, a few at most. For an emergency use the switch of the
+carries out the moves that it has already got, a few at most when the time of the tool is right. For an emergency use the switch of the
 plotter.
 
 ### The blade
@@ -148,6 +150,14 @@ knife that is led along the drawing cuts corners round. In **Settings**:
   with no compensation.
 - **Overcut**: a closed shape is cut this far past its start, so that it comes out of the foil.
   0.5 mm is a usual value.
+
+If two opposite corners of the square stay round whatever the offset, an axis of the plotter has
+play: when it turns back, it stands still for a moment. **Test the play** in the calibration guide,
+with a pen, draws a row of pairs of upright lines and a column of pairs of lying lines. The lines of a
+pair are reached from opposite sides, each pair with 0.05 mm more taken up than the one before, and
+the first line of each row is the longest. Look at them with a magnifier, type the number of the pair
+that is one straight line in each, counted from the longest line, and save: the play is taken up in
+every job from then on.
 
 ### A weeding frame
 

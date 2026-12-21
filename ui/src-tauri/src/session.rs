@@ -185,6 +185,16 @@ struct PlotterArgs {
     /// The panels of a long job, if it is done in panels.
     #[serde(default)]
     panels: Option<PanelsArgs>,
+    /// The play of the axes along x and y of the drawing, in mm.
+    #[serde(default)]
+    play: Option<PlayArgs>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PlayArgs {
+    x: f64,
+    y: f64,
 }
 
 #[derive(Deserialize)]
@@ -478,6 +488,13 @@ impl Session {
                 {
                     return Err("the length of a panel must be more than 0".to_string());
                 }
+                if plotter
+                    .play
+                    .as_ref()
+                    .is_some_and(|p| !positive(p.x) || !positive(p.y))
+                {
+                    return Err("the play of an axis must be 0 or more".to_string());
+                }
                 let plotter = cam::Plotter {
                     knife: cam::knife::Knife {
                         offset: plotter.knife_offset,
@@ -491,6 +508,10 @@ impl Session {
                         length: p.length,
                         along: p.along.into(),
                     }),
+                    play: plotter
+                        .play
+                        .map(|p| cam::play::Play { x: p.x, y: p.y })
+                        .unwrap_or_default(),
                 };
                 cam::plan_plot(self.document(), &plotter)
             }
@@ -1323,6 +1344,7 @@ mod tests {
             knife,
             frame,
             panels,
+            play: Default::default(),
         };
         assert_eq!(
             toolpath::from_bytes(&session.plan(&blade).unwrap()).unwrap(),
@@ -1365,6 +1387,23 @@ mod tests {
         let bad = json!({ "plotter": { "knife_offset": 0.25, "overcut": 0.5, "panels": { "length": 0.0, "along": "x" } } });
         assert!(session.plan(&bad).is_err());
         let bad = json!({ "plotter": { "knife_offset": 0.25, "overcut": 0.5, "frame": { "margin": -1.0, "divide": false } } });
+        assert!(session.plan(&bad).is_err());
+        // The play of the axes goes to the core as it is given, and a play below 0 is refused.
+        let played = json!({ "plotter": { "knife_offset": 0.25, "overcut": 0.5, "play": { "x": 0.0, "y": 0.15 } } });
+        let with_play = cam::Plotter {
+            play: cam::play::Play { x: 0.0, y: 0.15 },
+            ..plotter(None, None)
+        };
+        let played = toolpath::from_bytes(&session.plan(&played).unwrap()).unwrap();
+        assert_eq!(
+            played,
+            cam::plan_plot(session.document(), &with_play).unwrap()
+        );
+        assert_ne!(
+            played,
+            cam::plan_plot(session.document(), &plotter(None, None)).unwrap()
+        );
+        let bad = json!({ "plotter": { "knife_offset": 0.25, "overcut": 0.5, "play": { "x": -0.1, "y": 0.0 } } });
         assert!(session.plan(&bad).is_err());
     }
 

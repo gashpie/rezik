@@ -445,4 +445,15 @@ async function plotter(revision: () => number): Promise<void> {
   (await until("the button of the feed test", button("feed-test"))).click();
   await until("the end of the feed test", () => find("feed-done"), 30_000);
   find<HTMLButtonElement>("calibration-finish")!.click();
+
+  // The test of the play draws its pairs, and the pairs that were straight give the play.
+  (await until("the Calibrate button", button("open-calibration"))).click();
+  (await until("the button of the play test", button("play-test"))).click();
+  const pairY = await until("the pairs of the play test", () => find<HTMLInputElement>("play-pair-y"), 30_000);
+  pairY.value = "4";
+  pairY.dispatchEvent(new Event("input", { bubbles: true }));
+  (await until("the button that saves the play", button("play-apply"))).click();
+  await until("the play saved", () => find("play-done"));
+  find<HTMLButtonElement>("calibration-finish")!.click();
+  await settingShown("the play saved in the settings", "play-y", (field) => field.value === "0.15");
 }

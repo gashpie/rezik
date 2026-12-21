@@ -88,6 +88,17 @@
     <label>{$t("Overcut mm")}
       <input data-test="settings-overcut" class:bad={invalid.includes("overcut")} bind:value={form.overcut} inputmode="decimal" />
     </label>
+    <p class="muted">{$t("Lifting or lowering the tool takes time too, and the plotter stops and starts around it. Count it here, or a pause and a stop come late on a job of many short lines.")}</p>
+    <label>{$t("Time to lift or lower the tool ms")}
+      <input data-test="settings-tool-time" class:bad={invalid.includes("tool_time")} bind:value={form.tool_time} inputmode="decimal" />
+    </label>
+    <p class="muted">{$t("An axis with play stays a little behind when it turns back, and two corners of a square cut with the knife come out round. The test of the play in the calibration guide finds it.")}</p>
+    <label>{$t("Play left and right mm")}
+      <input data-test="settings-play-x" class:bad={invalid.includes("play_x")} bind:value={form.play_x} inputmode="decimal" />
+    </label>
+    <label>{$t("Play up and down mm")}
+      <input data-test="settings-play-y" class:bad={invalid.includes("play_y")} bind:value={form.play_y} inputmode="decimal" />
+    </label>
     <p class="muted">{$t("A long job from a roll can be done in panels: everything in the first stretch of the material, then the next. So the material is not fed far back and forth, which makes it slip. 0 does the job as a whole.")}</p>
     <label>{$t("Length of a panel mm")}
       <input data-test="settings-panel" class:bad={invalid.includes("panel")} bind:value={form.panel} inputmode="decimal" />

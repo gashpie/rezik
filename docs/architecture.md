@@ -169,7 +169,9 @@ Names are working names.
 - **The driver of the plotter** (`machine::hpgl`) only writes. The plotter (`docs/machines/plotter.md`)
   has no flow control and never answers, so the driver sends one command and waits the time that its
   move takes at the speed of the machine, which is a setting (`speed`, mm/s) that must match the panel
-  of the plotter. There is no state and no position: the origin is set and the head is moved on the
+  of the plotter, and the time to lift or lower the tool (`tool_time`, ms) when the command changes
+  that. Without that time the driver got 4 to 5 s ahead of a fill of short lines on the real
+  plotter, and a pause came that late; its memory took it. There is no state and no position: the origin is set and the head is moved on the
   panel. Stop and pause end the sending (a stop also sends the tool up); what the plotter already has
   is still carried out. A lost machine is known only from a write or a read that the system refuses.
 - **HPGL** (`post::hpgl`) is made from the same toolpath and the same profile as G-code: `IN;`, then
@@ -185,7 +187,12 @@ Names are working names.
   blade there in an arc around the corner; the direction of the blade is carried from cut to cut.
   A job of the knife may get a weeding frame (`cam::frame`), cut last, and a long job from a roll is
   done panel by panel along the feed (`cam::Panels`), which changes the order of the cuts and divides
-  no path.
+  no path. Last, **the play of the axes** (`cam::play`, the settings `play_x` and `play_y`, in mm of
+  the drawing) is taken up: while an axis last moved towards smaller numbers, every point is moved
+  by the play that way too. It is done in the drawing and not in the profile because a turn back is
+  a turn back on either side of a swap or an inversion. The test of the play draws pairs of lines
+  reached from both sides with more taken up in each pair, and the user names the straight pair, so
+  nothing has to be measured.
 - **The settings of the machine belong to the server** (milestone 5, version 3 of the protocol): the
   port and its speed, the directions of the axes, the scale, the full power, the speed of jogging and
   whether it may home. The state holds them, a client changes them with `SetSettings`, and the server

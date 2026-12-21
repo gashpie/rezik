@@ -60,7 +60,16 @@ panel: number,
 /**
  * For a plotter: the material is fed along the y axis of the machine and not along x.
  */
-feed_axis_y: boolean, };
+feed_axis_y: boolean, 
+/**
+ * For a plotter: how long it takes to lift or lower its tool, in ms.
+ */
+tool_time: number, 
+/**
+ * For a plotter: the play of its axes along x and y of the drawing, in mm. A client that
+ * makes the job of a plotter takes it up.
+ */
+play_x: number, play_y: number, };
 
 export type MachineSummary = { name: string, kind: Kind, };
 

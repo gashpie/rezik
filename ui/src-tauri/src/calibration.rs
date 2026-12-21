@@ -125,6 +125,11 @@ pub fn feed_test(args: Value) -> Result<Vec<u8>, String> {
     toolpath::to_bytes(&toolpath).map_err(|e| e.to_string())
 }
 
+/// The test of the play of the axes of a plotter as the bytes of a toolpath: see `cam::play::test`.
+pub fn play_test() -> Result<Vec<u8>, String> {
+    toolpath::to_bytes(&cam::play::test()).map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -168,6 +173,12 @@ mod tests {
         // step 26, which is S102 of S1000.
         assert!(lines.iter().any(|line| line.contains("S102")), "{lines:?}");
         assert!(lines.iter().any(|line| line.contains("F600")), "{lines:?}");
+    }
+
+    #[test]
+    fn the_test_of_the_play_is_the_job_of_the_core() {
+        let bytes = play_test().unwrap();
+        assert_eq!(toolpath::from_bytes(&bytes).unwrap(), cam::play::test());
     }
 
     #[test]

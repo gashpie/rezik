@@ -23,6 +23,7 @@ fn plan(
         knife: *knife,
         frame: frame.copied(),
         panels: None,
+        play: Default::default(),
     };
     cam::plan_plot(document, &plotter)
 }
@@ -412,6 +413,7 @@ fn a_long_job_is_cut_panel_by_panel_along_the_feed_and_no_path_is_lost() {
         knife: NO_KNIFE,
         frame: None,
         panels,
+        play: Default::default(),
     };
     let panel_of = |x: f64| (x / 300.0).floor() as i64;
 
@@ -466,6 +468,7 @@ fn a_hole_goes_with_the_shape_around_it_and_the_feed_may_be_along_y() {
             length: 100.0,
             along,
         }),
+        play: Default::default(),
     };
 
     let ops = cam::plan_plot(&document, &plotter(Axis::X)).unwrap().ops;

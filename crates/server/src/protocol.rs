@@ -99,6 +99,12 @@ pub struct MachineSettings {
     pub panel: f64,
     /// For a plotter: the material is fed along the y axis of the machine and not along x.
     pub feed_axis_y: bool,
+    /// For a plotter: how long it takes to lift or lower its tool, in ms.
+    pub tool_time: f64,
+    /// For a plotter: the play of its axes along x and y of the drawing, in mm. A client that
+    /// makes the job of a plotter takes it up.
+    pub play_x: f64,
+    pub play_y: f64,
 }
 
 impl From<&MachineConfig> for MachineSettings {
@@ -121,6 +127,9 @@ impl From<&MachineConfig> for MachineSettings {
             overcut: machine.overcut,
             panel: machine.panel,
             feed_axis_y: machine.feed_axis_y,
+            tool_time: machine.tool_time,
+            play_x: machine.play_x,
+            play_y: machine.play_y,
         }
     }
 }
@@ -147,6 +156,9 @@ impl From<MachineSettings> for MachineConfig {
             overcut: settings.overcut,
             panel: settings.panel,
             feed_axis_y: settings.feed_axis_y,
+            tool_time: settings.tool_time,
+            play_x: settings.play_x,
+            play_y: settings.play_y,
         }
     }
 }

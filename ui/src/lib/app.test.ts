@@ -130,6 +130,8 @@ class FakeCore {
         return new Uint8Array([7, 7, 7]).buffer;
       case "calibration.toolpath":
         return new Uint8Array([5, 5]).buffer;
+      case "calibration.play_test":
+        return new Uint8Array([6, 6]).buffer;
       case "calibration.solve":
         return { swap_xy: false, invert_x: false, invert_y: true, scale_x: 1.01, scale_y: 1, power_max: 1000 };
       default:
@@ -566,7 +568,7 @@ describe("a job for the plotter", () => {
   const plotter = {
     ...ready,
     origin_set: false,
-    settings: { ...DEFAULT_SETTINGS, name: "Plotter", kind: "hpgl-plotter" as const, knife_offset: 0.25, overcut: 0.5 },
+    settings: { ...DEFAULT_SETTINGS, name: "Plotter", kind: "hpgl-plotter" as const, knife_offset: 0.25, overcut: 0.5, play_y: 0.15 },
     abilities: { jog: false, origin: false, unlock: false },
   };
 
@@ -582,7 +584,7 @@ describe("a job for the plotter", () => {
     expect(get(app.cutPossible)).toBe(true);
     await app.prepareJob();
 
-    expect(last("cam.plan")).toEqual({ command: "cam.plan", args: { plotter: { knife_offset: 0.25, overcut: 0.5 } }, binary: true });
+    expect(last("cam.plan")).toEqual({ command: "cam.plan", args: { plotter: { knife_offset: 0.25, overcut: 0.5, play: { x: 0, y: 0.15 } } }, binary: true });
     expect(get(app.prepared)).toBe(true);
     // No origin is set in the application, and the job can start.
     expect(get(app.buttons).canStart).toBe(true);
@@ -593,7 +595,7 @@ describe("the weeding frame", () => {
   const plotter = {
     ...ready,
     origin_set: false,
-    settings: { ...DEFAULT_SETTINGS, name: "Plotter", kind: "hpgl-plotter" as const, knife_offset: 0.25, overcut: 0.5 },
+    settings: { ...DEFAULT_SETTINGS, name: "Plotter", kind: "hpgl-plotter" as const, knife_offset: 0.25, overcut: 0.5, play_y: 0.15 },
     abilities: { jog: false, origin: false, unlock: false },
   };
 
@@ -608,7 +610,7 @@ describe("the weeding frame", () => {
     app.setWeeding({ on: true, margin: 8, divide: true });
     expect(get(app.prepared)).toBe(false);
     await app.prepareJob();
-    expect(last("cam.plan")?.args).toEqual({ plotter: { knife_offset: 0.25, overcut: 0.5, frame: { margin: 8, divide: true } } });
+    expect(last("cam.plan")?.args).toEqual({ plotter: { knife_offset: 0.25, overcut: 0.5, play: { x: 0, y: 0.15 }, frame: { margin: 8, divide: true } } });
     expect(get(app.prepared)).toBe(true);
 
     // A margin that is no number is refused before the core is asked.
@@ -625,7 +627,7 @@ describe("the weeding frame", () => {
     await drawingWithOutlineOn();
     await app.updateLayer(1, { plot: { enabled: true, tool: "knife", passes: 1, fill: null } });
     await app.prepareJob();
-    expect(last("cam.plan")?.args).toEqual({ plotter: { knife_offset: 0.25, overcut: 0.5, panels: { length: 400, along: "y" } } });
+    expect(last("cam.plan")?.args).toEqual({ plotter: { knife_offset: 0.25, overcut: 0.5, play: { x: 0, y: 0.15 }, panels: { length: 400, along: "y" } } });
   });
 
   it("is nothing for the laser", async () => {
@@ -727,6 +729,22 @@ describe("the calibration guide", () => {
     core.fail = "the short side is not a length";
     expect(await app.applyCalibration(upsideDown, 100, 0, 100)).toBe("the short side is not a length");
     expect(server.sent).toEqual([]);
+  });
+});
+
+describe("the test of the play of a plotter", () => {
+  it("draws its pairs and saves the play from the pairs that were straight", async () => {
+    server.emit(ready);
+    server.sent = [];
+
+    expect(await app.runPlayTest()).toBeNull();
+    expect(core.calls.at(-1)).toMatchObject({ command: "calibration.play_test", binary: true });
+    expect(server.uploads.at(-1)).toEqual(new Uint8Array([6, 6]));
+    expect(server.sent).toEqual([{ type: "Start" }]);
+
+    server.sent = [];
+    expect(app.applyPlay(1, 4)).toBeNull();
+    expect(server.sent).toEqual([{ type: "SetSettings", settings: { ...ready.settings, play_x: 0, play_y: 0.15 } }]);
   });
 });
 
