@@ -130,7 +130,11 @@ pub fn mill_toolpath(args: Value) -> Result<Vec<u8>, String> {
     }
     let mut document =
         cam::document_from(&calibrate::pattern_svg(long), &[]).map_err(|e| e.to_string())?;
-    for layer in document.layers.iter_mut().filter(|l| l.name == PATTERN_LAYER) {
+    for layer in document
+        .layers
+        .iter_mut()
+        .filter(|l| l.name == PATTERN_LAYER)
+    {
         layer.mill = doc::Mill {
             enabled: true,
             operation: doc::MillOperation::Engrave,

@@ -578,7 +578,11 @@ impl Session {
                 other.mill.enabled = other.id == layer.id;
             }
             let cut = cam::mill::plan_mill(&alone, &mill).map_err(|e| e.to_string())?;
-            if !cut.ops.iter().any(|op| matches!(op, toolpath::Op::Feed { .. })) {
+            if !cut
+                .ops
+                .iter()
+                .any(|op| matches!(op, toolpath::Op::Feed { .. }))
+            {
                 idle.push(layer.name.clone());
             }
         }
