@@ -131,6 +131,8 @@ class FakeCore {
         return this.change(command !== "project.save");
       case "cam.plan":
         return new Uint8Array([7, 7, 7]).buffer;
+      case "cam.mill_preview":
+        return { cuts: [{ depth: 2, points: [[0, 0], [10, 0]] }], seconds: 150, idle: ["holes"] };
       case "calibration.toolpath":
         return new Uint8Array([5, 5]).buffer;
       case "calibration.solve":
@@ -612,10 +614,18 @@ describe("a job of the mill", () => {
     await app.prepareJob();
 
     expect(last("cam.plan")).toEqual({ command: "cam.plan", args: { mill: { safe_z: 5, tools: [tool] } }, binary: true });
+    expect(last("cam.mill_preview")?.args).toEqual({ mill: { safe_z: 5, tools: [tool] } });
+    expect(get(app.shownMillPreview)?.seconds).toBe(150);
     expect(get(app.buttons).canStart).toBe(true);
-    // Another safe height makes the job stale.
+    // The layers that cut nothing, and with a thinner material the layer that goes through it.
+    expect(get(app.millWarningsShown)).toEqual([{ text: expect.stringContaining("Cut nothing"), layers: ["holes"] }]);
+    app.setMillJob({ thickness: 1 });
+    expect(get(app.millWarningsShown).map((w) => w.layers)).toEqual([["outline"], ["holes"]]);
+    expect(get(app.prepared)).toBe(true);
+    // Another safe height makes the job stale, and its preview is not shown.
     app.setMillJob({ safe_z: 10 });
     expect(get(app.prepared)).toBe(false);
+    expect(get(app.shownMillPreview)).toBeNull();
   });
 });
 

@@ -76,6 +76,37 @@ export function invalidMillFields(mill: Mill, tools: Tool[]): Field[] {
   return bad;
 }
 
+/** What the core says of a job of the mill: its cuts by depth in mm, its time in s, the layers that cut nothing. */
+export interface MillPreview {
+  cuts: { depth: number; points: [number, number][] }[];
+  seconds: number;
+  idle: string[];
+}
+
+/** A warning about a job of the mill: a text for the user, and the layers that it is about. */
+export interface Warning {
+  text: string;
+  layers: string[];
+}
+
+/** What may be wrong with a job of the mill that the core makes anyway. */
+export function millWarnings(state: DocumentState, thickness: number, preview: MillPreview): Warning[] {
+  const warnings: Warning[] = [];
+  const deep = state.layers.filter((layer) => layer.mill.enabled && layer.mill.depth > thickness).map((layer) => layer.name);
+  if (deep.length > 0) warnings.push({ text: "Deeper than the material, into the board under it", layers: deep });
+  if (preview.idle.length > 0) {
+    warnings.push({ text: "Cut nothing: the tool is too wide for the shapes, or there are no curves", layers: preview.idle });
+  }
+  return warnings;
+}
+
+/** The colour of a cut at `depth` mm in a material `thickness` mm thick: light near the top, dark at the bottom, red below it. */
+export function depthColor(depth: number, thickness: number): string {
+  if (depth > thickness) return "#d62728";
+  const share = thickness > 0 ? depth / thickness : 1;
+  return `hsl(210 80% ${Math.round(75 - 55 * share)}%)`;
+}
+
 /**
  * Something would be done (a layer that is on and has objects of its kind: images for an
  * engraving, curves for a cut or a fill), and every layer that would do something is valid. A

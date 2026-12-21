@@ -416,3 +416,44 @@ fn the_sample_part_gives_the_toolpath_that_is_expected() {
     snapshots.check("a part on the mill", &file, &toolpath::to_text(&toolpath));
     snapshots.finish("UPDATE_SNAPSHOTS=1 cargo test -p cam --test mill");
 }
+
+#[test]
+fn the_preview_has_a_cut_for_each_depth_and_the_time_of_every_move() {
+    use toolpath::{Op, Point, Toolpath};
+    let at = |x: f64, z: f64| Point { x, y: 0.0, z };
+    let feed = |x: f64, z: f64, feed: f64| Op::Feed {
+        to: at(x, z),
+        power: 255,
+        feed,
+    };
+    let toolpath = Toolpath {
+        ops: vec![
+            Op::Tool(1),
+            // 3000 mm/min over 30 mm: 0.6 s; the Z of 5 mm at 800 mm/min is less.
+            Op::Rapid(at(30.0, 5.0)),
+            // A plunge of 6 mm at 60 mm/min: 6 s.
+            feed(30.0, -1.0, 60.0),
+            // 60 mm at 600 mm/min: 6 s, twice.
+            feed(90.0, -1.0, 600.0),
+            feed(30.0, -1.0, 600.0),
+            feed(30.0, -2.0, 60.0),
+            feed(90.0, -2.0, 600.0),
+        ],
+    };
+
+    let preview = cam::mill::preview(&toolpath);
+
+    assert_eq!(
+        preview.cuts,
+        // A plunge begins the cut at its depth, and the moves at that depth go on with it.
+        [
+            (
+                1.0,
+                vec![[30.0, 0.0], [30.0, 0.0], [90.0, 0.0], [30.0, 0.0]]
+            ),
+            (2.0, vec![[30.0, 0.0], [30.0, 0.0], [90.0, 0.0]]),
+        ]
+    );
+    // 3 s of the spindle, 0.6 + 6 + 12 + 1 + 6.
+    assert!((preview.seconds - 28.6).abs() < 1e-9, "{}", preview.seconds);
+}

@@ -48,6 +48,8 @@ pub fn dispatch(command: &str, args: Value, dialogs: &dyn Dialogs) -> Result<Val
         return Err(format!("unknown command {command}"));
     }
     match command {
+        // The cuts, the time and the idle layers of a job of the mill.
+        "cam.mill_preview" => SESSION.lock().unwrap().mill_preview(&args),
         "server.address" => match SERVER.get() {
             Some(address) => Ok(json!(format!("ws://{address}/ws"))),
             None => Err("the server has not started".to_string()),

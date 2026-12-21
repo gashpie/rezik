@@ -221,6 +221,29 @@ struct MillJobArgs {
     tools: Vec<MillToolArgs>,
 }
 
+/// The mill of `cam` with the tools that the UI gave.
+fn mill_of(mill: MillJobArgs) -> cam::mill::Mill {
+    cam::mill::Mill {
+        safe_z: mill.safe_z,
+        tools: mill
+            .tools
+            .into_iter()
+            .map(|tool| cam::mill::MillTool {
+                number: tool.number,
+                shape: match tool.shape {
+                    ShapeArg::Flat => cam::mill::ToolShape::Flat,
+                    ShapeArg::Ball => cam::mill::ToolShape::Ball,
+                    ShapeArg::V => cam::mill::ToolShape::V(tool.angle),
+                },
+                diameter: tool.diameter,
+                feed: tool.feed,
+                plunge: tool.plunge,
+                pass_depth: tool.pass_depth,
+            })
+            .collect(),
+    }
+}
+
 /// A tool as the settings of the machine have it; its name and its speed are not needed here.
 #[derive(Deserialize)]
 struct MillToolArgs {
@@ -538,34 +561,42 @@ impl Session {
             .ok_or_else(|| format!("there is no layer {id}"))
     }
 
+    /// What a job of the mill does, for its preview: the cuts by their depth, the time, and the
+    /// layers that are on for the mill and cut nothing (a tool too wide for their shapes, or no
+    /// curves on them). The arguments are those of `plan` with a mill.
+    pub fn mill_preview(&self, args: &Value) -> Result<Value, String> {
+        let args: PlanArgs = parse(args.clone())?;
+        let mill = mill_of(args.mill.ok_or("bad arguments: mill is missing")?);
+        let document = self.document();
+        let toolpath = cam::mill::plan_mill(document, &mill).map_err(|e| e.to_string())?;
+        let preview = cam::mill::preview(&toolpath);
+        // ponytail: a layer is planned alone for this; a shape too small among others that fit is not found.
+        let mut idle = Vec::new();
+        for layer in document.layers.iter().filter(|layer| layer.mill.enabled) {
+            let mut alone = document.clone();
+            for other in &mut alone.layers {
+                other.mill.enabled = other.id == layer.id;
+            }
+            let cut = cam::mill::plan_mill(&alone, &mill).map_err(|e| e.to_string())?;
+            if !cut.ops.iter().any(|op| matches!(op, toolpath::Op::Feed { .. })) {
+                idle.push(layer.name.clone());
+            }
+        }
+        let cuts: Vec<Value> = preview
+            .cuts
+            .iter()
+            .map(|(depth, points)| json!({ "depth": depth, "points": points }))
+            .collect();
+        Ok(json!({ "cuts": cuts, "seconds": preview.seconds, "idle": idle }))
+    }
+
     /// The bytes of the toolpath of the document, for the laser or, when the arguments name one,
-    /// for a plotter with its blade.
+    /// for a plotter with its blade or a mill with its tools.
     pub fn plan(&self, args: &Value) -> Result<Vec<u8>, String> {
         let args: PlanArgs = parse(args.clone())?;
         let toolpath = match (args.plotter, args.mill) {
             (Some(_), Some(_)) => return Err("a job is for a plotter or for a mill".to_string()),
-            (None, Some(mill)) => {
-                let mill = cam::mill::Mill {
-                    safe_z: mill.safe_z,
-                    tools: mill
-                        .tools
-                        .into_iter()
-                        .map(|tool| cam::mill::MillTool {
-                            number: tool.number,
-                            shape: match tool.shape {
-                                ShapeArg::Flat => cam::mill::ToolShape::Flat,
-                                ShapeArg::Ball => cam::mill::ToolShape::Ball,
-                                ShapeArg::V => cam::mill::ToolShape::V(tool.angle),
-                            },
-                            diameter: tool.diameter,
-                            feed: tool.feed,
-                            plunge: tool.plunge,
-                            pass_depth: tool.pass_depth,
-                        })
-                        .collect(),
-                };
-                cam::mill::plan_mill(self.document(), &mill)
-            }
+            (None, Some(mill)) => cam::mill::plan_mill(self.document(), &mill_of(mill)),
             (None, None) => cam::plan_document(self.document()),
             (Some(plotter), None) => {
                 let positive = |v: f64| v.is_finite() && v >= 0.0;
@@ -1445,6 +1476,22 @@ mod tests {
         assert_eq!(view["layers"][0]["cut"]["enabled"], false);
         let toolpath = toolpath::from_bytes(&session.plan(&job).unwrap()).unwrap();
         assert_eq!(toolpath.ops[0], toolpath::Op::Tool(2));
+        // The preview: cuts at the depth of the layer, a time, and no layer that cuts nothing.
+        let preview = session.mill_preview(&job).unwrap();
+        let deepest = preview["cuts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|cut| cut["depth"].as_f64().unwrap())
+            .fold(0.0, f64::max);
+        assert_eq!(deepest, 1.5);
+        assert!(preview["seconds"].as_f64().unwrap() > 0.0);
+        assert_eq!(preview["idle"], json!([]));
+        // A tool wider than the shapes cuts no pocket in them, and the layer is named.
+        let mut wide = job.clone();
+        wide["mill"]["tools"][0]["diameter"] = json!(1000.0);
+        let name = session.document().layers[0].name.clone();
+        assert_eq!(session.mill_preview(&wide).unwrap()["idle"], json!([name]));
         // A tool that the mill does not have is refused, and so is a job for two machines.
         let other = json!({ "mill": { "safe_z": 5.0, "tools": [] } });
         assert!(session.plan(&other).unwrap_err().contains("tool 2"));

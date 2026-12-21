@@ -1,8 +1,10 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import {
-    addShape, document, fitRequests, grid, pickAt, pickInside, selection, selectionBox, tool, transformSelection,
+    addShape, document, fitRequests, grid, millJob, pickAt, pickInside, selection, selectionBox, shownMillPreview, tool,
+    transformSelection,
   } from "../lib/app";
+  import { depthColor } from "../lib/layers";
   import { baseCache, buildScene, drawObjects, gridStep, rulerTicks } from "../lib/canvas";
   import { bitmaps, loadImages } from "../lib/images";
   import { objectsInOrder } from "../lib/document";
@@ -136,6 +138,19 @@
 
     // The selected objects with the matrix of the gesture on top of the view.
     drawObjects(ctx, scene!, live, scale, $bitmaps, base(ctx, scene!));
+
+    // The cuts of a prepared job of the mill, shallow ones first, so that the deepest are on top.
+    if ($shownMillPreview !== null) {
+      const cuts = [...$shownMillPreview.cuts].sort((a, b) => a.depth - b.depth);
+      ctx.lineWidth = 2 / scale;
+      for (const cut of cuts) {
+        ctx.strokeStyle = depthColor(cut.depth, $millJob.thickness);
+        ctx.beginPath();
+        cut.points.forEach(([x, y], k) => (k === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+        ctx.stroke();
+      }
+      ctx.lineWidth = 1 / scale;
+    }
 
     // The origin, where the head stands when the job starts.
     const arm = 8 / scale;

@@ -1,7 +1,7 @@
 <script lang="ts">
   import {
-    askStart, buttons, cancelStart, confirmStart, confirming, continueJob, cutPossible, millJob, outline, pause, prepareJob, prepared, resume,
-    setMillJob, setWeeding, snapshot, stop, weeding,
+    askStart, buttons, cancelStart, confirmStart, confirming, continueJob, cutPossible, millJob, millWarningsShown, outline, pause, prepareJob,
+    prepared, resume, setMillJob, setWeeding, shownMillPreview, snapshot, stop, weeding,
   } from "../lib/app";
   import { t } from "../lib/i18n";
 
@@ -60,12 +60,21 @@
     <button data-test="prepare" onclick={prepareJob} disabled={!$buttons.canPrepare}>{$t("Prepare job")}</button>
     {#if $prepared}
       <span data-test="prepared" class="ok">{$t("Prepared")}</span>
+      {#if $shownMillPreview !== null}
+        <span data-test="estimate" title={$t("Without the changes of the tool")}>
+          · {$t("about")} {Math.max(1, Math.round($shownMillPreview.seconds / 60))} min
+        </span>
+      {/if}
     {:else if $cutPossible}
       <span class="muted">{$t("The job is not prepared.")}</span>
     {:else}
       <span class="muted">{$t("Switch on a layer with valid values.")}</span>
     {/if}
   </p>
+
+  {#each $millWarningsShown as warning (warning.text)}
+    <p class="warning" data-test="mill-warning">⚠ {$t(warning.text)}: {warning.layers.join(", ")}</p>
+  {/each}
 
   {#if $confirming}
     <div class="confirm" data-test="confirm-box">
@@ -135,6 +144,10 @@
   }
   .ok {
     color: #1a7f37;
+  }
+  .warning {
+    color: #9a5b00;
+    font-size: 0.85rem;
   }
   .bad {
     color: #d62728;

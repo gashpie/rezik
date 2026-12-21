@@ -544,3 +544,57 @@ fn drill(moves: &mut Moves, paths: &[Path], tool: &MillTool, levels: &[f64]) {
         moves.up();
     }
 }
+
+/// The highest speeds of the mill when it moves fast, in mm/min (`$110`, `$111` and `$112` of the
+/// TTC450). Only for the estimate of the time.
+pub const RAPID_XY: f64 = 3000.0;
+pub const RAPID_Z: f64 = 800.0;
+/// How long the spindle needs to get to its speed at the start of every program, in s (as `post`
+/// waits for it).
+const SPIN_UP: f64 = 3.0;
+
+/// What the preview of a job of the mill shows: the cuts, each a line at one depth below the top
+/// of the material, and how long the job takes, in s, without the changes of the tool and without
+/// the accelerations.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Preview {
+    pub cuts: Vec<(f64, Vec<[f64; 2]>)>,
+    pub seconds: f64,
+}
+
+/// The preview of the toolpath of a mill. A cut is a plunge and the feed moves after it at the
+/// depth where it ended.
+pub fn preview(toolpath: &Toolpath) -> Preview {
+    let mut preview = Preview::default();
+    let mut at = Point {
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+    };
+    for op in &toolpath.ops {
+        match *op {
+            Op::Tool(_) => preview.seconds += SPIN_UP,
+            Op::Rapid(to) => {
+                let minutes = (distance([at.x, at.y], [to.x, to.y]) / RAPID_XY)
+                    .max((to.z - at.z).abs() / RAPID_Z);
+                preview.seconds += minutes * 60.0;
+                at = to;
+            }
+            Op::Feed { to, feed, .. } => {
+                let length =
+                    ((to.x - at.x).powi(2) + (to.y - at.y).powi(2) + (to.z - at.z).powi(2)).sqrt();
+                preview.seconds += length / feed * 60.0;
+                let depth = -to.z;
+                match preview.cuts.last_mut() {
+                    Some((last, points)) if *last == depth && at.z == to.z => {
+                        points.push([to.x, to.y])
+                    }
+                    _ => preview.cuts.push((depth, vec![[at.x, at.y], [to.x, to.y]])),
+                }
+                at = to;
+            }
+            Op::Raster(_) => {}
+        }
+    }
+    preview
+}

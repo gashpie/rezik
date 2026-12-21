@@ -434,6 +434,8 @@ async function mill(): Promise<void> {
   await until("the options of the job of the mill", () => find("safe-z"));
   (await until("the Prepare button", button("prepare"))).click();
   await until("the prepared job", () => find("prepared"));
+  await until("the estimate of the time", () => find("estimate"));
+  if (find("mill-warning") !== null) throw new Error(`smoke test: a warning about the job: ${find("mill-warning")?.textContent}`);
   // The zero of Z of the probe is set, and the origin was not set yet in this connection.
   await until("the hint about the origin", () => find("start-needs"));
   (await until("the Set origin button", button("set-origin"))).click();

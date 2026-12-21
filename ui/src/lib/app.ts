@@ -10,7 +10,7 @@ import { applyChange, isCancelled, type Cancelled, type Change, type Cut, type D
 import { toBase64 } from "./images";
 import { jogVector, type Direction } from "./jog";
 import type { Action } from "./keys";
-import { cutIsPossible } from "./layers";
+import { cutIsPossible, millWarnings, type MillPreview } from "./layers";
 import { scaleAbout, translate, union, type Box, type Matrix } from "./matrix";
 import { angleOf, reframe, turnTo, type Frame } from "./panel";
 import type { Grid } from "./snap";
@@ -114,10 +114,10 @@ export interface MillJob {
 
 export const millJob = writable<MillJob>({ safe_z: 5, thickness: 6 });
 
-/** Changes the options of a job of the mill. A job that was prepared without the change must be prepared again. */
+/** Changes the options of a job of the mill. Another safe height makes another job; the thickness only changes the warnings. */
 export function setMillJob(patch: Partial<MillJob>): void {
   millJob.update((current) => ({ ...current, ...patch }));
-  sentRevision.set(null);
+  if (patch.safe_z !== undefined) sentRevision.set(null);
 }
 
 /** The job at the server is the one of the document on the screen: any change of it, also an undo, makes a new revision. */
@@ -125,6 +125,15 @@ export const prepared = derived(
   [document, sentRevision, snapshot],
   ([$document, $sent, $snapshot]) =>
     $document !== null && $sent === $document.revision && $snapshot.job.type !== "None",
+);
+
+/** The preview of the job of the mill that was prepared last. */
+const millPreview = writable<MillPreview | null>(null);
+/** It is shown only while it is the job at the server. */
+export const shownMillPreview = derived([millPreview, prepared], ([$preview, $prepared]) => ($prepared ? $preview : null));
+/** What may be wrong with the job of the mill that is shown. */
+export const millWarningsShown = derived([shownMillPreview, document, millJob], ([$preview, $document, $job]) =>
+  $preview === null || $document === null ? [] : millWarnings($document, $job.thickness, $preview),
 );
 
 export const buttons = derived([snapshot, prepared, cutPossible, serverUp], ([$snapshot, $prepared, $cut, $up]) =>
@@ -244,6 +253,7 @@ export const saveProjectAs = () => edit("project.save_as");
 /** Makes the job of the document, the plan of the core, and sends it to the server. */
 export async function prepareJob(): Promise<void> {
   notice.set(null);
+  millPreview.set(null);
   const $document = get(document);
   if (server === null || $document === null || !get(buttons).canPrepare) return;
   const revision = $document.revision;
@@ -268,6 +278,7 @@ export async function prepareJob(): Promise<void> {
       kind === "hpgl-plotter" ? { plotter } : kind === "grbl-mill" ? { mill } : undefined,
     );
     await server.upload(bytes);
+    if (kind === "grbl-mill") millPreview.set(await call<MillPreview>("cam.mill_preview", { mill }));
     sentRevision.set(revision);
   } catch (failure) {
     sentRevision.set(null);
