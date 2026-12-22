@@ -79,11 +79,11 @@
     view = { ...fitted, x: fitted.x + RULER, y: fitted.y + RULER };
   }
 
-  // The first objects, or the first size of the window: show all of it.
+  const ready = $derived(size.width > 0);
+  // The first size of the window, also with nothing drawn yet, and the first objects: show all of it.
   $effect(() => {
-    const something = !empty;
-    const ready = size.width > 0;
-    if (something && ready) untrack(fitView);
+    void empty;
+    if (ready) untrack(fitView);
   });
 
   // An import, an open or a new project: show all of it.
