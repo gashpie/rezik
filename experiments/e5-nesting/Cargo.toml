@@ -1,0 +1,14 @@
+# Experiment E5: is sparrow good enough to nest the parts of real drawings?
+# Its own workspace, so that nothing here gets into the core without a decision.
+[package]
+name = "e5-nesting"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+sparrow = { git = "https://github.com/JeroenGar/sparrow", rev = "07f8bf53dc4d517f2b7c18a07047365e80a2c0d9" }
+jagua-rs = { version = "=2.0.0", features = ["spp"] }
+rand = "0.10"

@@ -1,0 +1,70 @@
+
+A. Parts and time (3 threads, turned by 90°, gap 2 mm)
+10 parts, 3 s                         66.2 mm long, 47.1 % used,  1.87 s (import 1.85), least gap 2.1100, from the edge 2.1101
+10 parts, 10 s                        66.2 mm long, 47.1 % used,  0.91 s (import 0.83), least gap 2.1100, from the edge 2.1101
+10 parts, 30 s                        66.2 mm long, 47.1 % used,  0.82 s (import 0.76), least gap 2.1100, from the edge 2.1101
+50 parts, 3 s                        261.1 mm long, 65.7 % used,  4.74 s (import 1.70), least gap 2.1108, from the edge 2.1109
+50 parts, 10 s                       247.4 mm long, 69.3 % used, 12.03 s (import 1.85), least gap 2.1113, from the edge 2.1095
+50 parts, 30 s                       243.6 mm long, 70.4 % used, 33.48 s (import 1.91), least gap 2.0861, from the edge 2.1104
+200 parts, 3 s                      1116.6 mm long, 63.5 % used,  5.04 s (import 1.85), least gap 2.0986, from the edge 2.1100
+200 parts, 10 s                     1078.6 mm long, 65.7 % used, 12.29 s (import 1.91), least gap 2.0846, from the edge 2.1105
+200 parts, 30 s                     1036.1 mm long, 68.4 % used, 32.52 s (import 1.91), least gap 2.0819, from the edge 2.1101
+
+B. Threads and turning (10 s)
+50 parts, 1 threads                  254.7 mm long, 67.3 % used, 12.92 s (import 1.56), least gap 2.1106, from the edge 2.1100
+50 parts, 8 threads                  252.7 mm long, 67.9 % used, 12.01 s (import 1.56), least gap 2.1061, from the edge 2.1104
+200 parts, 1 threads                1073.3 mm long, 66.1 % used, 11.75 s (import 1.56), least gap 2.0919, from the edge 2.1111
+200 parts, 8 threads                1072.4 mm long, 66.1 % used, 12.21 s (import 1.56), least gap 2.0792, from the edge 2.1101
+50 parts, not turned                 261.3 mm long, 65.6 % used, 11.76 s (import 1.56), least gap 2.1091, from the edge 2.1102
+50 parts, by 180°                    252.9 mm long, 67.8 % used, 12.01 s (import 1.56), least gap 2.1107, from the edge 2.1121
+50 parts, freely                     257.1 mm long, 66.7 % used, 12.31 s (import 1.56), least gap 2.1144, from the edge 2.0915
+
+C. Cancel
+50 parts, cancelled at 0 s           293.1 mm long, 58.5 % used,  5.54 s (import 5.50), least gap 2.1093, from the edge 2.1113
+50 parts, cancelled at 2 s           264.1 mm long, 64.9 % used,  7.55 s (import 5.50), least gap 2.0921, from the edge 2.1106
+200 parts, cancelled at 0 s         1137.1 mm long, 62.4 % used,  5.65 s (import 5.50), least gap 2.0986, from the edge 2.1199
+200 parts, cancelled at 2 s         1123.5 mm long, 63.1 % used,  7.57 s (import 5.50), least gap 2.0986, from the edge 2.1118
+1000 parts, cancelled at 0 s        5764.6 mm long, 62.1 % used,  6.24 s (import 5.50), least gap 2.0542, from the edge 2.1101
+1000 parts, cancelled at 2 s        5753.1 mm long, 62.2 % used,  9.22 s (import 5.50), least gap 2.0542, from the edge 2.1102
+
+D. Odd shapes (3 s)
+tiny, 0.1 mm                          66.2 mm long, 55.4 % used,  0.54 s (import 0.50), least gap 2.1111, from the edge 2.1100
+a sliver, 80 x 0.05 mm                66.2 mm long, 55.5 % used,  0.76 s (import 0.65), least gap 2.1462, from the edge 2.1098
+a line without area                   66.2 mm long, 55.4 % used,  0.53 s (import 0.50), least gap 2.0788, from the edge 2.1139
+5,000 points                          75.1 mm long, 61.4 % used,  3.72 s (import 0.65), least gap 2.1106, from the edge 2.1104
+100 the same                         173.2 mm long, 72.2 % used,  4.73 s (import 0.50), least gap 2.1101, from the edge 2.1100
+60 almost the same                   138.9 mm long, 64.9 % used,  3.72 s (import 0.50), least gap 2.1100, from the edge 2.1101
+crosses itself                        66.2 mm long, 55.4 % used,  0.53 s (import 0.50), least gap 2.1136, from the edge 2.1106
+points twice                          66.2 mm long, 58.4 % used,  0.73 s (import 0.50), least gap 2.0762, from the edge 2.1108
+
+D. Odd shapes, the rest
+far from the origin                   66.2 mm long, 58.4 % used,  0.66 s (import 0.41), least gap 2.0762, from the edge 2.1108
+as wide as the material              304.2 mm long, 28.5 % used,  0.53 s (import 0.51), least gap 2.1125, from the edge 2.1102
+as wide as fits with the gap         300.2 mm long, 28.7 % used,  0.53 s (import 0.51), least gap 2.0924, from the edge 2.1130
+wider than the material            refused: optimize: could not construct an initial placement for item 12
+one part                              14.2 mm long,  1.8 % used,  0.18 s (import 0.09), least gap 3.0000, from the edge 2.1101
+a real outline 0.2 mm rough           76.3 mm long, 60.6 % used,  3.76 s (import 0.51), least gap 2.3446, from the edge 2.4105
+no parts                           refused: import: instance must have positive item demand
+gap 0                                226.1 mm long, 75.9 % used,  4.10 s (import 0.40), least gap 0.1151, from the edge 0.1108
+gap 10 mm                            400.9 mm long, 42.8 % used,  4.07 s (import 0.51), least gap 10.0986, from the edge 10.1076
+
+real	1m4,756s
+user	13m35,607s
+sys	0m7,223s
+
+E. Reading one shape, one after another (s)
+                          as it is  no concavities  no simplifying   neither
+disc, 72 points                 0.102        0.098        0.309        0.308
+disc, 500 points                1.288        1.337        2.149        2.108
+gear, 64 points                 0.064        0.064        0.218        0.230
+gear, 128 points                0.151        0.147        0.444        0.451
+gear, 256 points                0.243        0.257        0.690        0.696
+rough, 100 points               0.109        0.094        0.415        0.421
+rough, 200 points               0.271        0.280        0.625        0.635
+rough, 400 points               0.638        0.642        1.641        1.624
+
+F. On 4 cores, as a common computer has
+50 parts, 10 s                       248.3 mm long, 69.1 % used, 11.27 s (import 0.64), least gap 2.1102, from the edge 2.1108
+200 parts, 10 s                     1078.7 mm long, 65.7 % used, 13.86 s (import 2.38), least gap 2.1014, from the edge 2.1100
+200 parts, cancelled at 0 s         1137.1 mm long, 62.4 % used,  2.60 s (import 2.47), least gap 2.0986, from the edge 2.1199
+1000 parts, cancelled at 0 s        5764.6 mm long, 62.1 % used, 12.85 s (import 12.08), least gap 2.0542, from the edge 2.1101
