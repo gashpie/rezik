@@ -35,7 +35,7 @@ in `e5-nesting-run.txt`.
 - **The time to read a shape grows with its points** and is the slow part: 0.1 s for a disc of 72 points,
   1.3 s for one of 500. A shape of 5,000 points was not read in 23 s, and as the shapes are read by
   threads that the whole process shares, it held up the other jobs too.
-- **Reading cannot be cancelled.** The solver itself stops within 0.1 s for 200 parts and 1 s for 1,000.
+- **Reading cannot be cancelled.** The solver itself stops within 0.1 s for 200 parts and within 2 s for 1,000.
   On 4 cores 200 different parts are read in 2.4 s and 1,000 in 12 s.
 - **Odd shapes:** tiny parts, slivers, repeated points, shapes far from the origin and a hundred of the same part all work. A
   shape without area, one that crosses itself, a part wider than the material and an empty job come back as an
