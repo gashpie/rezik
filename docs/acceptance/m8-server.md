@@ -58,9 +58,9 @@ The job goes on to its end. With the cable back the application connects by itse
 
 | Record | |
 | --- | --- |
-| After how long it said so | |
-| The job went on | |
-| It connected again | |
+| After how long it said so | Within a few seconds |
+| The job went on | Yes, to its end |
+| It connected again | Yes, by itself |
 
 ## 6. The mill from the workstation
 
