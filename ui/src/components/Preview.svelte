@@ -1,8 +1,8 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import {
-    addShape, document, fitRequests, grid, millJob, pickAt, pickInside, selection, selectionBox, shownMillPreview, tool,
-    transformSelection,
+    addShape, document, fitRequests, grid, millJob, nesting, nestingOpen, pickAt, pickInside, selection, selectionBox, shownMillPreview, tool,
+    snapshot, transformSelection,
   } from "../lib/app";
   import { depthColor } from "../lib/layers";
   import { baseCache, buildScene, drawObjects, gridStep, rulerTicks } from "../lib/canvas";
@@ -10,7 +10,9 @@
   import { objectsInOrder } from "../lib/document";
   import { t } from "../lib/i18n";
   import { IDENTITY, boundsAfter, translate, type Box, type Matrix } from "../lib/matrix";
+  import { invalidNesting, materialBox } from "../lib/nest";
   import { drawingBounds, fit, pan, zoomAt, type View } from "../lib/preview";
+  import { feedAxis } from "../lib/settings";
   import { handleAt, handlePoints, resize, rotate, type Handle } from "../lib/selection";
   import { snapMove, snapPoint, snapResize } from "../lib/snap";
 
@@ -144,6 +146,19 @@
         ctx.lineTo(x1, y);
       }
       ctx.stroke();
+    }
+
+    // The material of the nesting, and dashed what is left of it inside the free edge.
+    if ($nestingOpen && invalidNesting($nesting).length === 0) {
+      const [mx0, my0, mx1, my1] = materialBox($nesting, feedAxis($snapshot.settings));
+      const { edge } = $nesting;
+      ctx.fillStyle = "rgba(180, 130, 60, 0.10)";
+      ctx.strokeStyle = "#b4823c";
+      ctx.fillRect(mx0, my0, mx1 - mx0, my1 - my0);
+      ctx.strokeRect(mx0, my0, mx1 - mx0, my1 - my0);
+      ctx.setLineDash([4 / scale, 3 / scale]);
+      ctx.strokeRect(mx0 + edge, my0 + edge, mx1 - mx0 - 2 * edge, my1 - my0 - 2 * edge);
+      ctx.setLineDash([]);
     }
 
     // The selected objects with the matrix of the gesture on top of the view.

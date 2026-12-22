@@ -885,3 +885,64 @@ describe("the library of materials", () => {
     ]);
   });
 });
+
+describe("the nesting", () => {
+  /** A core whose nesting answers when it is told to. */
+  function solver() {
+    const asked: { args: unknown; answer: (value: unknown) => void }[] = [];
+    let cancels = 0;
+    setTransport((command, args, binary) => {
+      if (command === "nest.lay_out") return new Promise((resolve) => asked.push({ args, answer: resolve }));
+      if (command === "nest.cancel") return Promise.resolve(void cancels++);
+      return core.answer(command, args, binary);
+    });
+    return { asked, cancels: () => cancels };
+  }
+
+  it("lays out what is selected, and otherwise everything", async () => {
+    await drawingWithOutlineOn();
+    const { asked } = solver();
+    app.selection.set([]);
+    const work = app.layOut();
+    expect(asked[0].args).toMatchObject({ ids: get(app.document)!.order, along: "x", width: 300, length: null, pieces: 1 });
+    expect(get(app.nestingRun)).not.toBeNull();
+    // One at a time.
+    await app.layOut();
+    expect(asked).toHaveLength(1);
+
+    core.revision++;
+    asked[0].answer({ ...core.change(), length: 123.4 });
+    await work;
+    expect(get(app.nestingRun)).toBeNull();
+    expect(get(app.usedLength)).toBe(123.4);
+    // It is the length of that layout only.
+    await app.undo();
+    expect(get(app.usedLength)).toBeNull();
+  });
+
+  it("says why there is no layout, and selects the part that is to blame", async () => {
+    await drawingWithOutlineOn();
+    const { asked } = solver();
+    const work = app.layOut();
+    asked[0].answer({ refused: { text: "A part is wider than the material. It is selected now.", detail: null, ids: [2] } });
+    await work;
+    expect(get(app.notice)).toContain("wider");
+    expect(get(app.selection)).toEqual([2]);
+  });
+
+  it("a cancel does not wait for the solver, and the late end leaves the next one running", async () => {
+    await drawingWithOutlineOn();
+    const { asked, cancels } = solver();
+    const first = app.layOut();
+    app.cancelNesting();
+    expect(get(app.nestingRun)).toBeNull();
+    expect(cancels()).toBe(1);
+    const second = app.layOut();
+    asked[0].answer({ cancelled: true });
+    await first;
+    expect(get(app.nestingRun)).not.toBeNull();
+    expect(get(app.notice)).toBeNull();
+    asked[1].answer({ cancelled: true });
+    await second;
+  });
+});

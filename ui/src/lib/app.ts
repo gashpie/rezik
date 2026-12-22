@@ -13,6 +13,7 @@ import type { Action } from "./keys";
 import { cutIsPossible, millWarnings, type MillPreview } from "./layers";
 import { changeBy } from "./materials";
 import { scaleAbout, translate, union, type Box, type Matrix } from "./matrix";
+import { keepNesting, keptNesting, type Nesting } from "./nest";
 import { angleOf, reframe, turnTo, type Frame } from "./panel";
 import type { Grid } from "./snap";
 import type { Kind, MachineSettings, Material, Snapshot } from "./protocol";
@@ -211,6 +212,19 @@ export function reset(): void {
   notice.set(null);
 }
 
+/** Takes over a change that the core has made. */
+function show(change: Change): void {
+  document.update((state) => applyChange(state, change));
+  // What a command made is selected, and what is gone is not.
+  if (change.created.length > 0) selection.set(change.created);
+  else selection.update((ids) => ids.filter((id) => change.order.includes(id)));
+  if (!change.layers.some((layer) => layer.id === get(activeLayer))) {
+    activeLayer.set(change.layers[0]?.id ?? null);
+  }
+  // A change of the document, of any kind, makes the question about Start out of date.
+  confirming.set(null);
+}
+
 /**
  * Runs a command of the editor in the core and shows what changed. A cancelled dialog changes
  * nothing, and a failure is a message for the user. Gives the change, or null.
@@ -220,15 +234,7 @@ async function edit(command: string, args?: unknown): Promise<Change | null> {
   try {
     const answer = await call<Change | Cancelled>(command, args);
     if (isCancelled(answer)) return null;
-    document.update((state) => applyChange(state, answer));
-    // What a command made is selected, and what is gone is not.
-    if (answer.created.length > 0) selection.set(answer.created);
-    else selection.update((ids) => ids.filter((id) => answer.order.includes(id)));
-    if (!answer.layers.some((layer) => layer.id === get(activeLayer))) {
-      activeLayer.set(answer.layers[0]?.id ?? null);
-    }
-    // A change of the document, of any kind, makes the question about Start out of date.
-    confirming.set(null);
+    show(answer);
     return answer;
   } catch (failure) {
     notice.set(messageOf(failure));
@@ -290,6 +296,63 @@ export function changeMaterial(material: Material, patch: { name?: string; note?
   saveMaterial(next);
   if (next.name !== material.name) removeMaterial(material.name);
   return true;
+}
+
+/** What is set for the nesting with the kind of machine that is worked with. */
+export const nesting = writable<Nesting>(keptNesting(DEFAULT_MACHINE.settings.kind));
+let nestingFor: Kind = DEFAULT_MACHINE.settings.kind;
+snapshot.subscribe(({ settings }) => {
+  if (settings.kind === nestingFor) return;
+  nestingFor = settings.kind;
+  nesting.set(keptNesting(settings.kind));
+});
+/** The panel is open: the material is drawn on the canvas. */
+export const nestingOpen = writable(false);
+/** The nesting that runs now: when it began (in ms), and how long the solver was given. */
+export const nestingRun = writable<{ started: number; seconds: number } | null>(null);
+/** How much of the length of the material the last layout uses, in mm, until the drawing changes. */
+const lastLayout = writable<{ length: number; revision: number } | null>(null);
+export const usedLength = derived([lastLayout, document], ([$last, $document]) =>
+  $last !== null && $last.revision === $document?.revision ? $last.length : null,
+);
+
+type Laid = (Change & { length: number }) | { cancelled: true } | { refused: { text: string; detail: string | null; ids: number[] } };
+
+/** Lays the selected objects, or all of them, out on the material. The rest of the application works meanwhile. */
+export async function layOut(): Promise<void> {
+  const state = get(document);
+  if (state === null || get(nestingRun) !== null) return;
+  const chosen = get(selection);
+  const settings = get(nesting);
+  keepNesting(nestingFor, settings);
+  const run = { started: Date.now(), seconds: settings.seconds };
+  nestingRun.set(run);
+  notice.set(null);
+  try {
+    const answer = await call<Laid>("nest.lay_out", {
+      ...settings, ids: chosen.length > 0 ? chosen : state.order, along: feedAxis(get(snapshot).settings),
+    });
+    // A change is shown also after Cancel: it came too late, and the core has made it.
+    if ("revision" in answer) {
+      show(answer);
+      lastLayout.set({ length: answer.length, revision: answer.revision });
+      fitRequests.update((n) => n + 1);
+    } else if ("refused" in answer) {
+      if (answer.refused.ids.length > 0) selection.set(answer.refused.ids);
+      notice.set(answer.refused.text, answer.refused.detail);
+    }
+  } catch (failure) {
+    notice.set(messageOf(failure));
+  } finally {
+    // Another one may run by now.
+    nestingRun.update((current) => (current === run ? null : current));
+  }
+}
+
+/** Does not wait for the solver, which may take a moment to stop. */
+export function cancelNesting(): void {
+  nestingRun.set(null);
+  void call("nest.cancel").catch((failure) => notice.set(messageOf(failure)));
 }
 
 /** The core asks with a dialog where to and whether to throw away the work that is not saved. */

@@ -33,6 +33,10 @@ const button = (name: string) => () => {
 const MARKS = `<svg xmlns="http://www.w3.org/2000/svg" width="40mm" height="20mm" viewBox="0 0 40 20">
   <g id="marks"><path d="M 20 2 H 35"/></g></svg>`;
 
+/** A plate of 30 by 20 mm with a hole, on a layer of its own. */
+const PLATE = `<svg xmlns="http://www.w3.org/2000/svg" width="40mm" height="30mm" viewBox="0 0 40 30">
+  <g id="plate"><path d="M 5 5 H 35 V 25 H 5 Z"/><path d="M 10 10 H 15 V 15 H 10 Z"/></g></svg>`;
+
 /** An image of 12 by 8 pixels in shades of grey (`crates/cam/tests/images/shades-12x8.png`), as base64. */
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAAAAADoj0EtAAAAIElEQVR42mNgENdziy3pXrTz4ov/DERy/v/HzUEAFBkAjog7gDQis60AAAAASUVORK5CYII=";
 
@@ -81,6 +85,48 @@ async function settingShown(what: string, name: string, wanted: (field: HTMLInpu
     return false;
   });
   find<HTMLButtonElement>("settings-cancel")!.click();
+}
+
+/**
+ * Three pieces of a plate with a hole are laid out on the material and the job is prepared; then one step of
+ * undo puts the plate back, and another one takes it away.
+ */
+async function nestThree(revision: () => number): Promise<void> {
+  const count = () => find("selected-count")?.getAttribute("data-count");
+  importFile("plate.svg", PLATE);
+  await until("the plate with its hole", () => count() === "2" && find("layer-plate"));
+  find("layer-plate")!.querySelector<HTMLInputElement>('[data-test="enabled"]')!.click();
+  await until("the layer of the plate switched on", () => find("layer-plate")?.querySelector<HTMLInputElement>('[data-test="enabled"]')?.checked);
+  find<HTMLDetailsElement>("nest")!.open = true;
+  const set = (name: string, value: string) => {
+    const field = find<HTMLInputElement>(`nest-${name}`)!;
+    field.value = value;
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  // The free edge leaves nothing of so little material.
+  set("width", "8");
+  await until("a nesting refused for the free edge", () => find<HTMLButtonElement>("nest-start")?.disabled === true);
+  set("width", "100");
+  set("pieces", "3");
+  set("seconds", "1");
+  const before = revision();
+  (await until("the button that lays out", button("nest-start"))).click();
+  await until("the layout", () => revision() > before && find("nest-length"));
+  if (count() !== "6") throw new Error(`smoke test: the layout has ${count()} objects and not 6`);
+  // It is where the panel says: at the free edge from the origin.
+  const corner = Number(find<HTMLInputElement>("frame-x")?.value);
+  if (Math.abs(corner - 5) > 0.2) throw new Error(`smoke test: the layout begins at ${corner} and not at the free edge`);
+  (await until("the Prepare button", button("prepare"))).click();
+  await until("the job of the layout", () => find("prepared"));
+  const undone = async (what: string, done: () => unknown) => {
+    const laid = revision();
+    (await until("the Undo button", button("undo"))).click();
+    await until(what, () => revision() > laid && done());
+  };
+  await undone("the layout undone", () => count() === "2");
+  await undone("the layer off again", () => true);
+  await undone("the plate undone", () => find("layer-plate") === null);
+  find<HTMLDetailsElement>("nest")!.open = false;
 }
 
 /** One run of the calibration guide on the fake machine: the pattern is cut, and the answer is that it lies upside down. */
@@ -185,6 +231,7 @@ export async function smoke(): Promise<void> {
   await until("the move undone", () => find<HTMLInputElement>("frame-x")?.value === before).catch((failure) => {
     throw new Error(`${failure}: X is ${find<HTMLInputElement>("frame-x")?.value}, it was ${before}`);
   });
+  await nestThree(revision);
   (await until("the rectangle tool", button("tool-rectangle"))).click();
   const preview = await until("the canvas", () => find<HTMLCanvasElement>("preview"));
   const area = preview.getBoundingClientRect();

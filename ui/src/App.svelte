@@ -2,6 +2,7 @@
   import JobPanel from "./components/JobPanel.svelte";
   import LayersPanel from "./components/LayersPanel.svelte";
   import MachinePanel from "./components/MachinePanel.svelte";
+  import NestPanel from "./components/NestPanel.svelte";
   import Preview from "./components/Preview.svelte";
   import SelectionPanel from "./components/SelectionPanel.svelte";
   import Toolbar from "./components/Toolbar.svelte";
@@ -92,6 +93,7 @@
     <Preview />
     <aside>
       <SelectionPanel />
+      <NestPanel />
       <LayersPanel />
       <MachinePanel />
       <JobPanel />

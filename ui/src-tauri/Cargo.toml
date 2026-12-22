@@ -30,6 +30,17 @@ cam = { path = "../../crates/cam" }
 post = { path = "../../crates/post" }
 geom = { path = "../../crates/geom" }
 doc = { path = "../../crates/doc" }
+nest = { path = "../../crates/nest" }
 # The native dialogs to open and save a project, opened from Rust. Apache-2.0 OR MIT, approved
 # by the maintainer on 2026-11-26.
 tauri-plugin-dialog = "2.8.4"
+
+# As in the workspace of the core: the solver of the nesting is very slow without optimization.
+[profile.dev.package.sparrow]
+opt-level = 3
+debug-assertions = false
+[profile.dev.package.jagua-rs]
+opt-level = 3
+debug-assertions = false
+[profile.dev.package.nest]
+opt-level = 2

@@ -100,7 +100,7 @@ Tick a package when its check passes. The library comes first: it is smaller and
 
 ### P5: Nesting in the application
 
-- [ ] The dialog, the work in the background with progress and Cancel, the material drawn on the canvas, both languages.
+- [x] The panel, the work in the background with progress and Cancel, the material drawn on the canvas, both languages.
 - Verified by: tests of the UI; the smoke test lays out several pieces of a part with a hole, undoes it, and prepares the job.
 
 ### P6: Documentation and the release prepared

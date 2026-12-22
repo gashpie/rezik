@@ -1,6 +1,7 @@
 mod calibration;
 mod commands;
 mod graphics;
+mod nesting;
 mod session;
 
 use std::time::Duration;

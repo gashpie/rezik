@@ -488,6 +488,10 @@ fn object_view(object: &Object) -> Value {
 const CANCELLED: &str = "cancelled";
 
 impl Session {
+    pub fn editor(&mut self) -> &mut Editor {
+        &mut self.editor
+    }
+
     pub fn document(&self) -> &Document {
         self.editor.document()
     }
@@ -544,7 +548,11 @@ impl Session {
     }
 
     /// Carries out a command as one step of undo and says what changed.
-    fn apply(&mut self, command: Command, created: &[ObjectId]) -> Result<Value, String> {
+    pub(crate) fn apply(
+        &mut self,
+        command: Command,
+        created: &[ObjectId],
+    ) -> Result<Value, String> {
         let before = self.document().clone();
         // A command that changes nothing (an align of what is aligned) is no step of undo, which
         // would only make the next Undo seem to do nothing.

@@ -8,7 +8,8 @@ use std::sync::{LazyLock, Mutex};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 
 /// The editor of the one open project.
-static SESSION: LazyLock<Mutex<Session>> = LazyLock::new(|| Mutex::new(Session::default()));
+pub(crate) static SESSION: LazyLock<Mutex<Session>> =
+    LazyLock::new(|| Mutex::new(Session::default()));
 
 /// The texts of the dialogs that the core opens, in the language of the UI, which gives them with
 /// `app.texts`. A text that is not given is shown in English.
@@ -41,6 +42,11 @@ pub fn dispatch(command: &str, args: Value, dialogs: &dyn Dialogs) -> Result<Val
     match command {
         // The cuts, the time and the idle layers of a job of the mill.
         "cam.mill_preview" => SESSION.lock().unwrap().mill_preview(&args),
+        "nest.lay_out" => crate::nesting::lay_out(&SESSION, args),
+        "nest.cancel" => {
+            crate::nesting::cancel(&SESSION);
+            Ok(Value::Null)
+        }
         "app.server" => test_server(mode(), std::env::var("REZIK_SERVER").ok()),
         "app.texts" => {
             let texts: HashMap<String, String> =
@@ -214,11 +220,16 @@ pub async fn core_call(
         app.exit(code as i32);
         return Ok(Value::Null);
     }
-    if mode().is_some() {
-        dispatch(&command, args, &TestDialogs)
-    } else {
-        dispatch(&command, args, &NativeDialogs(app))
-    }
+    // In a thread of its own: a dialog waits for the user, and a nesting for its solver.
+    tauri::async_runtime::spawn_blocking(move || {
+        if mode().is_some() {
+            dispatch(&command, args, &TestDialogs)
+        } else {
+            dispatch(&command, args, &NativeDialogs(app))
+        }
+    })
+    .await
+    .map_err(|e| format!("the command failed: {e}"))?
 }
 
 /// The command the UI calls for an answer in bytes.
