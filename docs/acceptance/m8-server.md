@@ -36,9 +36,9 @@ that it is on another computer and on which.
 
 | Record | |
 | --- | --- |
-| The wrong key | Refused with an explanation, but the computer stayed in the list and nothing showed how to correct the key. Repaired: the form opens again with the address and asks for the right key |
-| The sign and the warning | |
-| The job, its size | |
+| The wrong key | Refused with an explanation, but the computer stayed in the list and nothing showed how to correct the key. Repaired: the form opens again with the address and asks for the right key (193ed4d, tried again: yes) |
+| The sign and the warning | Start asked with the warning first |
+| The job, its size | The whole job ran; the size was not reported |
 
 ## 4. Pause and Stop from the workstation
 
@@ -47,8 +47,8 @@ that it is on another computer and on which.
 
 | Record | |
 | --- | --- |
-| Pause, Resume | |
-| Stop, how fast | |
+| Pause, Resume | Paused at once without asking; Resume asked with the warning |
+| Stop, how fast | At once, without asking |
 
 ## 5. The network fails during a job
 
