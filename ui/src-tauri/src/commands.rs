@@ -11,6 +11,13 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 /// Where the server of this application listens. It is set once, when the server has started.
 static SERVER: OnceLock<SocketAddr> = OnceLock::new();
 
+/// Why the server did not start, for the notice of the UI.
+static SERVER_FAILURE: OnceLock<String> = OnceLock::new();
+
+pub fn set_server_failure(failure: String) {
+    let _ = SERVER_FAILURE.set(failure);
+}
+
 /// The editor of the one open project.
 static SESSION: LazyLock<Mutex<Session>> = LazyLock::new(|| Mutex::new(Session::default()));
 
@@ -59,7 +66,12 @@ pub fn dispatch(command: &str, args: Value, dialogs: &dyn Dialogs) -> Result<Val
         "cam.mill_preview" => SESSION.lock().unwrap().mill_preview(&args),
         "server.address" => match SERVER.get() {
             Some(address) => Ok(json!(format!("ws://{address}/ws"))),
-            None => Err("the server has not started".to_string()),
+            None => Err(format!(
+                "the server has not started: {}",
+                SERVER_FAILURE
+                    .get()
+                    .map_or("unknown reason", |f| f.as_str())
+            )),
         },
         "app.config_problem" => Ok(json!(CONFIG_PROBLEM.get())),
         "app.texts" => {

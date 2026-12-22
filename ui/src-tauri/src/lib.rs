@@ -94,7 +94,14 @@ pub fn run() {
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .setup(|app| start_server(app))
+        // A server that does not start leaves the window open, and the UI says why.
+        .setup(|app| {
+            if let Err(failure) = start_server(app) {
+                eprintln!("server: {failure}");
+                commands::set_server_failure(failure.to_string());
+            }
+            Ok(())
+        })
         // Work that is not saved is not lost by closing the window: the user is asked first.
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event
