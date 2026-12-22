@@ -2,7 +2,20 @@
 
 What changed for the people who use Rezik, newest first.
 
-## 0.3.0, 2026-12-22
+## 0.4.0, not released yet
+
+Rezik is now two programs, installed apart: the server at the machine and the application with the
+window. **Both have to be installed**, also on one computer.
+
+- `rezik-server` runs without a window, starts with the computer, and is the only one that uses the
+  serial port. It is for Linux on a PC, a Raspberry Pi and other ARM boards, and for Windows
+- A machine on another computer of the home network can be used, with a key that is entered once. The
+  application warns before each start of such a machine, and says when the network fails
+- The server stops the machine when it is itself stopped, or when the computer is switched off
+- The settings of the machines are kept by the server. The guide says how to move those of 0.3
+- Of two open applications only the one that prepared a job can start it
+
+## 0.3.1, 2026-12-22
 
 A CNC mill with GRBL beside the laser and the plotter. The mill was built against one machine (Two
 Trees TTC450 Ultra).
@@ -34,6 +47,8 @@ Trees TTC450 Ultra).
   the default settings, leaves the file alone and shows the mistake.
 - Fixed: a machine that reports a fourth axis (`MPos:x,y,z,a`) showed no position; the place from
   the origin is read from the machine (`$#`), which the mill does not repeat in its reports
+- 0.3.0 was not published: it started with the origin of the empty canvas at the top left instead of the
+  bottom left
 
 ## 0.2.0, 2026-12-21
 

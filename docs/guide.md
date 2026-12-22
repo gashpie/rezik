@@ -30,17 +30,81 @@ English ones; the application also speaks Slovak (the buttons EN and SK at the t
 - **Never home the Two Trees TTC450**: its limit switches do not work, and homing drives the axes into
   their ends. Rezik leaves homing off for a mill.
 
-## The rights on the port
+## The server and the application
 
-On Linux a serial port belongs to a group, and a user outside of that group may not open it. The
-application then says "You have no right to use this port."
+Rezik is two programs. **rezik-server** runs without a window on the computer that the machine is
+plugged into, starts with that computer, and is the only one that uses the serial port. **The
+application** is the window in which you draw and from which you run the machine. Both may be on one
+computer; then there is nothing to set up between them.
+
+### Installing the server
+
+On Debian, Ubuntu and Raspberry Pi OS (`amd64` for a PC, `arm64` for a 64-bit system on a Raspberry
+Pi 3 or newer, `armhf` for a 32-bit one on a Raspberry Pi 2 or newer):
 
 ```sh
-ls -l /dev/ttyUSB0          # the group is the fourth word: dialout, or uucp on Arch and Manjaro
-sudo usermod -aG dialout "$USER"     # or uucp
+sudo apt install ./rezik-server_*_arm64.deb
 ```
 
-Log out and in again for the group to count.
+On another Linux with systemd unpack `rezik-server-x86_64.tar.gz` (or `aarch64`, `armv7`) and run
+`sudo ./install.sh` in its folder; `sudo ./install.sh remove` takes the server away again. On Windows
+unpack `rezik-server-windows-x86_64.zip` and run in PowerShell, as administrator, in its folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
+
+A newer version is installed the same way over the older one. **Do it when no job runs:** the server
+stops the job, and on Windows the program is ended at once and the machine is not even told to stop.
+
+The server for Windows and the one for `armhf` were tried only by automated tests, never with a
+machine. Reports are welcome.
+
+### A machine on another computer
+
+1. On the computer of the machine print the key of the server: `rezik-server key` (on Windows
+   `& "$env:ProgramFiles\Rezik server\rezik-server.exe" key`).
+2. In the application, in the panel **Machine**, press **Another computer…** and enter the address of that
+   computer, for example `192.168.1.20`, and the key. It is asked for only once.
+
+**Somebody must stand at the machine.** The application warns you before each start, because from
+another room you see neither a fire nor a hand in the way. **When the network fails, the job goes on and Stop does
+not reach the machine**; the application says so within a few seconds, and only the switch of the
+machine stops it then.
+
+- To allow only Stop and Pause from other computers, write `remote_motion = false` at the top of
+  `rezik.toml` and restart the server.
+- To take the access away from everybody, delete the file `key` and restart the server. It makes a new one.
+- **Use it in your home network only.** Nothing is encrypted. Never make the port 7878 reachable from
+  the internet.
+- If a firewall runs on the computer of the machine, open the TCP port 7878 for the home network. The
+  script for Windows does it, for networks that Windows calls private.
+
+### The files of the server
+
+They are in `/var/lib/rezik`, on Windows in `C:\ProgramData\rezik`: `rezik.toml` with the settings of
+the machines, and `key`. Restart the server after you have changed them by hand:
+`sudo systemctl restart rezik-server`.
+
+Up to version 0.3 the settings were kept by the application. To move them to the server:
+
+```sh
+sudo systemctl stop rezik-server
+sudo install -o rezik -g rezik -m 644 ~/.config/org.rezik.app/rezik.toml /var/lib/rezik/
+sudo systemctl start rezik-server
+```
+
+## The rights on the port
+
+On Linux a serial port belongs to a group: `dialout`, or `uucp` on Arch and Manjaro. The packages of
+the server put its user `rezik` into that group. If the application still says "You have no right to
+use this port", look at the group of the port, the fourth word of `ls -l /dev/ttyUSB0`, and add the
+user to it:
+
+```sh
+sudo usermod -aG dialout rezik
+sudo systemctl restart rezik-server
+```
 
 ## Connecting the machine
 
@@ -66,9 +130,8 @@ The state **Idle** means that the machine is ready.
 - **The machine has limit switches and may home**: leave it off unless the switches work. A
   machine without switches runs into its frame when it homes.
 
-The settings are kept in the file `rezik.toml` in the configuration folder of the application
-(`~/.config/org.rezik.app/` on Linux). The application writes that file, so comments added by hand
-are lost when you save the settings.
+The settings are kept by the server, in [its files](#the-files-of-the-server). It writes them when you
+save the settings, and comments added by hand are then lost.
 
 ### The calibration guide
 
@@ -262,6 +325,9 @@ spindle off, and the panel **Job** says which tool to put in.
 | What you see | What to do |
 | --- | --- |
 | The window stays empty (Linux, NVIDIA card) | Rezik switches the DMA-BUF renderer of WebKitGTK off on its own for NVIDIA. If the window is still empty, start it with `WEBKIT_DISABLE_DMABUF_RENDERER=1`. |
+| "No server answers on this computer" | Install the server, or look at why it does not run: `systemctl status rezik-server`. |
+| "The server does not answer" | Check the address, that the computer is on, and its firewall (the TCP port 7878). |
+| "The connection to the server is lost" | The job goes on. Use the switch of the machine if you must stop it. The application connects again by itself; the job is then prepared again. |
 | "There is no such port" | The machine is not plugged in or not switched on. Press **Refresh**. |
 | "You have no right to use this port" | See [The rights on the port](#the-rights-on-the-port). |
 | "Another program uses this port" | Close the other sender (LaserGRBL, LightBurn, a serial monitor). |
@@ -276,6 +342,11 @@ spindle off, and the panel **Job** says which tool to put in.
 | A layer of the mill "cuts nothing" | The tool is wider than its shapes: choose a narrower one. |
 
 When you report a problem, say what the application showed, which machine and firmware you have
-(the panel shows the version after it connected), and your system. To record all that the application and
-a machine say to each other, start the application with `REZIK_TRACE` set to a file, for example
-`REZIK_TRACE=/tmp/rezik-trace.txt ./Rezik_0.3.0_amd64.AppImage`, and send that file.
+(the panel shows the version after it connected), and your system. What the server says is in
+`journalctl -u rezik-server`. To record all that the server and a machine say to each other, run
+`sudo systemctl edit rezik-server`, add these two lines, restart the server, and send the file:
+
+```ini
+[Service]
+Environment=REZIK_TRACE=/var/lib/rezik/trace.txt
+```

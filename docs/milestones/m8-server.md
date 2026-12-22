@@ -67,7 +67,11 @@ client of a server, on the same computer or in the network.
   for private networks; no library for Windows services. armv7 is only built, and the server for
   Windows is tried only in CI: the maintainer has no such machine, and the guide says so.
 - **Dependencies:** `getrandom` (MIT OR Apache-2.0, already in the tree through other crates) for the
-  key. The maintainer is asked before it is added.
+  key, and `signal-hook-registry` (MIT OR Apache-2.0), which the feature `signal` of `tokio` needs. The
+  maintainer has approved both.
+- **The server stops the machine before it ends**, when the service is stopped or the computer is
+  switched off: nobody else would switch the spindle off. An installation of a newer version is such a
+  stop too, so the guide says to do it when no job runs.
 - **Nothing is sent to a real machine by the assistant.** The fake devices and the simulator are used.
 - **The version is 0.4.0.** The tag and the publishing wait for the maintainer's word.
 
@@ -96,13 +100,13 @@ Tick a package when its check passes.
 
 ### P3: Packages of the server
 
-- [ ] `.deb` and `tar.gz` for Linux, `zip` with the script for Windows, all in `release.yml`.
+- [x] `.deb` and `tar.gz` for Linux, `zip` with the script for Windows, all in `release.yml`.
 - Verified by: CI installs the `.deb` on x86_64 and aarch64 and runs the script on Windows, and connects
   to the server that each has started.
 
 ### P4: Documentation and the release prepared
 
-- [ ] The guide (the server on a PC, a Raspberry Pi and Windows; the key; the move from 0.3.0; the home
+- [x] The guide (the server on a PC, a Raspberry Pi and Windows; the key; the move from 0.3.0; the home
       network only), README, CHANGELOG, architecture, the version 0.4.0, the maintainer's checklist.
 - Verified by: the tests of the links and of the versions.
 

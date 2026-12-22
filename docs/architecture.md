@@ -32,10 +32,9 @@ client (editor, CAM, nesting)
 ```
 
 - The machine needs only USB. Networking is the server's job, never the firmware's.
-- The desktop application embeds the same server and talks to it with the same
-  protocol a remote client uses. This holds from milestone 2 to milestone 7.
-- Milestone 8 takes the server out of the desktop application: `rezik-server` is a program
-  of its own, and the application is only its client (`docs/milestones/m8-server.md`).
+- `rezik-server` is a program of its own, the only one that opens a serial port, and the desktop
+  application is only its client, also on the same computer (milestone 8; until then the
+  application had the server inside).
 
 ## Crates
 
@@ -49,8 +48,8 @@ Names are working names.
 | `toolpath` | common toolpath format | client and server |
 | `post` | G-code and HPGL postprocessors, output transform | server |
 | `machine` | transports, GRBL and HPGL drivers, streaming, fake devices | server |
-| `server` | API, job queue, configuration, pairing | next to the machine or inside the desktop app |
-| `ui` | Svelte client | Tauri and browser |
+| `server` | API, job queue, configuration, the key | next to the machine |
+| `ui` | Svelte client | Tauri |
 
 ## Design decisions
 
@@ -147,8 +146,8 @@ Names are working names.
   limit (5 s). A late `ok` is not silence, because `?` is answered at once in every state.
   **Stop** is a feed hold, a wait until the report says `Hold:0` (`Hold:1` is still slowing
   down, and a reset then loses the position and puts GRBL into alarm), and a soft reset.
-- **The server** (`server`) listens on a loopback address only and speaks one WebSocket, `/ws`,
-  with JSON control messages and a binary frame for a toolpath. A single task, the hub, owns the
+- **The server** (`server`, milestone 8) listens on the port 7878 of every address and speaks one
+  WebSocket, `/ws`, with JSON control messages and a binary frame for a toolpath. A single task, the hub, owns the
   driver, the uploaded job and the state, and publishes the state through a `watch` channel. A
   client only asks and watches, so a job goes on when a client leaves, and a client that joins
   gets `Hello` and the whole state at once. A command that cannot be done is an `Error` for the
@@ -156,6 +155,13 @@ Names are working names.
   the version of the protocol. `ui/src/lib/protocol.ts` is made from the Rust types and guarded
   as a snapshot. Fake machines (`fake:laser`, `fake:mill`, `fake:plotter`, with test options after a
   `?`) are offered and accepted only when the configuration says `fake = true`.
+- **Who may use the server** (milestone 8): a client on a loopback address, and one from the network that
+  gives the key of the server (`/ws?key=`), over plain HTTP in the home network only. A page in a
+  browser is refused by its `Origin`. `remote_motion = false` refuses all that moves the machine from
+  another computer, but never Stop, Pause or the end of a jog. Only the connection that uploaded a job
+  may start it.
+- **The server stops the machine before it ends** (`Server::stop_machine`): on SIGTERM, on Ctrl+C and
+  when Windows shuts down. Nobody else would switch the spindle of a mill off.
 - **A machine has a kind, and several machines are set up** (milestone 6, version 4 of the protocol):
   `grbl-laser` or `hpgl-plotter`. The configuration holds a list (`[[machines]]`) and which of them is
   worked with (`selected`); a file of the release 0.1 with one `[machine]` is read as one laser. One
@@ -253,13 +259,14 @@ Names are working names.
   because a scale is a ratio. The pattern is
   a job of its own that takes the place of the job of the drawing. A scale belongs to an axis of the
   machine, so with swapped axes the long side corrects the scale of y.
-- **The desktop application embeds the server** (`ui/src-tauri`): it starts it on a free port of
-  the loopback address and tells the UI where it is (`server.address`). The configuration is
-  `REZIK_CONFIG` or `rezik.toml` in the configuration folder of the application, and a mistake
-  in it never stops the application: a key that it does not know (a file of another version) is
-  ignored, and with any other mistake it starts with the default settings, does not write the
-  file and shows the mistake. In a test mode (`REZIK_MODE`) the machine is always a fake one. `ui/src/lib/server.ts` is
-  the only place that opens a WebSocket, and a test guards it.
+- **A mistake in `rezik.toml` never stops the server**: a key that it does not know (a file of another
+  version) is ignored, and with any other mistake it starts with the default settings, does not write
+  the file and says so in its `Hello`, which the application shows in the window.
+- **The application keeps the servers it knows** (`ui/src/lib/servers.ts`, milestone 8): this computer
+  and those added by address and key, one used at a time. The server sends its state at least once a
+  second, and three seconds of silence are a lost connection; the application connects again by itself.
+  `ui/src/lib/server.ts` is the only place that opens a WebSocket, and a test guards it. In a test
+  mode (`REZIK_MODE`) the server is the one that `REZIK_SERVER` names, never the real one.
 - **The editor lives in the shell** (`ui/src-tauri/src/session.rs`, milestone 3): one open project,
   its history, its path and whether it is saved. The UI changes it only with the core commands
   `doc.*` and `project.*`, and every answer is what changed (the objects that changed or went, the
@@ -345,14 +352,14 @@ connected as printers, a homing and limits wizard.
 - Windows is built by CI and verified by the community. The first release is unsigned.
 - macOS comes after the first public release.
 - Phones and tablets are not served: the browser client was given up on 2026-12-22.
-- The server runs inside the desktop app; from milestone 8 on its own, on Linux (x86, ARM) and Windows.
+- The server runs on Linux (x86_64, aarch64, armv7; one static program with musl) and on Windows.
 
 ## Libraries the plan counts on
 
 - Geometry: cavalier_contours, i_overlay, kurbo, rstar (Clipper2 does not run in a browser, see E2)
 - Import: usvg, dxf, rustybuzz
 - Nesting: sparrow (MIT), jagua-rs (MPL-2.0)
-- Server: axum, mdns-sd. A serial port is read in a thread of its own with `serialport` (milestone 2), not with `tokio-serial`.
+- Server: axum. A serial port is read in a thread of its own with `serialport` (milestone 2), not with `tokio-serial`.
 - Protocol types for TypeScript: ts-rs
 
 sparrow is a git dependency (`https://github.com/JeroenGar/sparrow`). The crate
@@ -390,6 +397,9 @@ Milestone 4, P1 (2026-11-26): `image` 0.25.10 (MIT OR Apache-2.0) with PNG and J
 by the maintainer, brings 14 packages (`png`, `zune-jpeg`, `flate2`, `zlib-rs`, `moxcms` and
 others), all under MIT, Apache-2.0, Zlib or BSD-3-Clause. No GPL package. The core still builds for
 WebAssembly with it.
+
+Milestone 8 (2026-12-22): `getrandom` (MIT OR Apache-2.0) for the key, and the feature `signal` of `tokio`
+with `signal-hook-registry` and `errno` (MIT OR Apache-2.0), both approved by the maintainer.
 
 The licences of the client (`ui/package-lock.json` and `cargo metadata` of
 `ui/src-tauri`, 2026-11-17) were checked: no GPL package. `r-efi` is

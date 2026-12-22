@@ -3,7 +3,7 @@
 Rezik prepares jobs for a diode laser, a cutting plotter and a CNC mill and sends them to the machine:
 import a drawing or an image, arrange it, say what each layer does, and cut.
 
-**Status: 0.3.0, not released yet.** It is for diode lasers with GRBL 1.1, for plotters with HPGL over a
+**Status: 0.4.0, not released yet.** It is for diode lasers with GRBL 1.1, for plotters with HPGL over a
 serial line and for mills with GRBL 1.1, and was checked on one machine of each kind (Grbl_ESP32 1.5C,
 SeikiTech SK-870T, Two Trees TTC450 Ultra). The Windows installer is built and started by automated
 tests and was never tried on a real machine; reports are welcome.
@@ -26,11 +26,23 @@ A laser burns and blinds, a plotter moves on its own, and a mill throws chips an
   a weeding frame, and long jobs from a roll in panels
 - A mill cuts parts out with tabs, cuts holes and pockets, drills and engraves, with the zero of Z set
   by hand or with a probe, and changes its tools by hand in the middle of a job
+- Drives a machine on another computer of the home network, for example on a Raspberry Pi
 - English and Slovak
 
 ## Install
 
-Download a package from the releases of this repository.
+Download two packages from the releases of this repository: the server for the computer that the machine is
+plugged into, and the application for the one you draw on. They may be the same computer.
+
+The server, `rezik-server`:
+
+| System | Package | How |
+| --- | --- | --- |
+| Debian, Ubuntu, Raspberry Pi OS | `rezik-server_*_amd64.deb`, `_arm64.deb`, `_armhf.deb` | `sudo apt install ./rezik-server_*.deb` |
+| Any other Linux with systemd | `rezik-server-x86_64.tar.gz`, `-aarch64`, `-armv7` | unpack it and run `sudo ./install.sh` |
+| Windows 10 and 11 | `rezik-server-windows-x86_64.zip` | unpack it and run `install.ps1` as administrator |
+
+The application:
 
 | System | Package | How |
 | --- | --- | --- |
@@ -40,8 +52,8 @@ Download a package from the releases of this repository.
 | Arch, Manjaro, others | `rezik-app-x86_64.tar.gz` | unpack it and run `rezik-app`; needs `webkit2gtk-4.1` and `gtk3` |
 | Windows 10 and 11 | `Rezik_*_x64-setup.exe` | run it; Windows warns that it is not signed |
 
-On Linux the user must be allowed to use the serial port of the machine: see
-[the guide](docs/guide.md#the-rights-on-the-port).
+How to reach a machine on another computer of the home network is in
+[the guide](docs/guide.md#a-machine-on-another-computer).
 
 Then follow [the guide](docs/guide.md) from connecting the machine to the first cut.
 
@@ -52,6 +64,7 @@ Needs Rust, Node.js 24, and on Linux the development packages of GTK 3 and WebKi
 ```sh
 cargo test --workspace
 cd ui && npm ci && npm test && npm run build && cd ..
+cargo run -p server -- --dir target/rezik     # the server, in a terminal of its own
 cargo run --manifest-path ui/src-tauri/Cargo.toml
 ```
 
