@@ -9,6 +9,7 @@
   import { JOG_STEPS, type Direction } from "../lib/jog";
   import { kindName } from "../lib/settings";
   import CalibrationDialog from "./CalibrationDialog.svelte";
+  import ServerPicker from "./ServerPicker.svelte";
   import SettingsDialog from "./SettingsDialog.svelte";
 
   let settings: SettingsDialog;
@@ -32,6 +33,7 @@
 
 <section>
   <h2>{$t("Machine")}</h2>
+  <ServerPicker />
   <p>
     <select
       data-test="machine" value={$snapshot.selected} disabled={!$buttons.canChangeMachines}

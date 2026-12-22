@@ -18,6 +18,7 @@ import type { Kind, MachineSettings, Snapshot } from "./protocol";
 import { DEFAULT_MACHINE, feedAxis } from "./settings";
 import { faultText } from "./faults";
 import type { Server } from "./server";
+import { elsewhere } from "./servers";
 
 const DISCONNECTED: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, homing_allowed: false, ...DEFAULT_MACHINE };
 const NO_CONTROLS: Controls = {
@@ -78,10 +79,14 @@ export const notice = {
 };
 /** The link to the server is alive. */
 export const serverUp = writable(false);
+/** Why there is no link to a server, while there is none. */
+export const serverDown = writable<{ text: string; detail: string | null }>({ text: "Connecting to the server.", detail: null });
 /** The revision of the document whose job the server holds. */
 const sentRevision = writable<number | null>(null);
-/** The user was asked whether to start, and has not answered yet. */
-export const confirming = writable(false);
+/** What sets the machine to work, and the control that allows it. */
+const RUNS = { Start: "canStart", Resume: "canResume", Continue: "canContinue" } as const;
+/** Which of them the user was asked about and has not answered yet. */
+export const confirming = writable<keyof typeof RUNS | null>(null);
 /** The user was asked whether the machine should home. */
 export const confirmingHome = writable(false);
 
@@ -153,12 +158,15 @@ export function attach(next: Server): void {
   detach.forEach((stop) => stop());
   server = next;
   snapshot.set(next.state);
+  // The server starts a job only for the connection that uploaded it.
+  sentRevision.set(null);
   serverUp.set(true);
   detach = [
     next.onState((state) => {
       snapshot.set(state);
       // A question that was asked is of no use when the answer would not be allowed any more.
-      if (!get(buttons).canStart) confirming.set(false);
+      const asked = get(confirming);
+      if (asked !== null && !get(buttons)[RUNS[asked]]) confirming.set(null);
       if (!get(buttons).canHome) confirmingHome.set(false);
       // A held arrow lets go on its own when the machine may not jog any more.
       if (!get(buttons).canJog) endJog();
@@ -171,29 +179,35 @@ export function attach(next: Server): void {
     }),
     next.onClose(() => {
       serverUp.set(false);
-      confirming.set(false);
+      confirming.set(null);
       confirmingHome.set(false);
-      notice.set("The connection to the server was lost.");
     }),
   ];
 }
 
-/** Forgets the server and all that was open. For a new connection, and for the tests. */
-export function reset(): void {
+/** Lets go of the server, for another one. A job that runs there goes on. */
+export function leave(): void {
   detach.forEach((stop) => stop());
   detach = [];
+  server?.close();
   server = null;
+  snapshot.set(DISCONNECTED);
+  ports.set([]);
+  selectedPort.set("");
+  serverUp.set(false);
+  sentRevision.set(null);
+  confirming.set(null);
+  confirmingHome.set(false);
+}
+
+/** Forgets the server and all that was open, for the tests. */
+export function reset(): void {
+  leave();
   document.set(null);
   selection.set([]);
   tool.set("select");
   activeLayer.set(null);
-  snapshot.set(DISCONNECTED);
-  ports.set([]);
-  selectedPort.set("");
   notice.set(null);
-  serverUp.set(false);
-  sentRevision.set(null);
-  confirming.set(false);
 }
 
 /**
@@ -213,7 +227,7 @@ async function edit(command: string, args?: unknown): Promise<Change | null> {
       activeLayer.set(answer.layers[0]?.id ?? null);
     }
     // A change of the document, of any kind, makes the question about Start out of date.
-    confirming.set(false);
+    confirming.set(null);
     return answer;
   } catch (failure) {
     notice.set(messageOf(failure));
@@ -431,37 +445,40 @@ export async function applyCalibration(seen: Seen, long: number, short: number, 
   }
 }
 
-/** The first step of Start: the user is asked to confirm. */
-export function askStart(): void {
+function ask(what: keyof typeof RUNS): void {
   notice.set(null);
-  confirming.set(get(buttons).canStart);
+  confirming.set(get(buttons)[RUNS[what]] ? what : null);
 }
+
+/** The first step of Start: the user is asked to confirm. */
+export const askStart = () => ask("Start");
 
 export function cancelStart(): void {
-  confirming.set(false);
+  confirming.set(null);
 }
 
-/** The second step. Nothing is sent if the question was not asked, or Start is not allowed any more. */
+/** The second step. Nothing is sent if the question was not asked, or it is not allowed any more. */
 export function confirmStart(): void {
-  const allowed = server !== null && get(confirming) && get(buttons).canStart;
-  confirming.set(false);
-  if (allowed) server!.send({ type: "Start" });
+  const asked = get(confirming);
+  confirming.set(null);
+  if (asked !== null) command(asked, RUNS[asked]);
 }
 
 function command(
-  type: "Pause" | "Resume" | "Stop" | "Unlock" | "SetOrigin" | "GoToOrigin" | "Outline" | "SetZeroZ" | "ProbeZ" | "Continue",
+  type: "Start" | "Pause" | "Resume" | "Stop" | "Unlock" | "SetOrigin" | "GoToOrigin" | "Outline" | "SetZeroZ" | "ProbeZ" | "Continue",
   allowed: keyof Controls,
 ): void {
   if (server !== null && get(buttons)[allowed]) server.send({ type });
 }
 
 export const pause = () => command("Pause", "canPause");
-export const resume = () => command("Resume", "canResume");
+/** A machine on another computer is not seen from here, so it asks first; so does `continueJob`. */
+export const resume = () => (get(elsewhere) === null ? command("Resume", "canResume") : ask("Resume"));
 export const stop = () => command("Stop", "canStop");
 export const unlock = () => command("Unlock", "canUnlock");
 export const goToOrigin = () => command("GoToOrigin", "canGoToOrigin");
 /** The next program of a mill, after the tool was changed and its zero of Z set. */
-export const continueJob = () => command("Continue", "canContinue");
+export const continueJob = () => (get(elsewhere) === null ? command("Continue", "canContinue") : ask("Continue"));
 /** Runs the head around what the job burns, with the laser off. Possible when Start is. */
 export const outline = () => command("Outline", "canStart");
 

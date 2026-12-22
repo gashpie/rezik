@@ -155,12 +155,22 @@ async fn session(mut socket: WebSocket, shared: Shared, peer: Peer, admitted: bo
         return;
     }
     let mut heartbeat = tokio::time::interval(HEARTBEAT);
+    // The answer that is being made. A large job takes seconds, and the client must hear
+    // the server meanwhile; its next message waits.
+    let mut pending = None;
     loop {
         let answer = tokio::select! {
-            incoming = socket.recv() => match incoming {
+            incoming = socket.recv(), if pending.is_none() => match incoming {
                 None | Some(Err(_)) | Some(Ok(Message::Close(_))) => return,
-                Some(Ok(message)) => handle(message, &shared, peer).await,
+                Some(Ok(message)) => {
+                    pending = Some(Box::pin(handle(message, &shared, peer)));
+                    None
+                }
             },
+            answer = async { pending.as_mut().expect("it is there").await }, if pending.is_some() => {
+                pending = None;
+                answer
+            }
             changed = state.changed() => {
                 if changed.is_err() {
                     return;

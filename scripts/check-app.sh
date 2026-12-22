@@ -1,11 +1,7 @@
 #!/bin/sh
-# Looks at this computer and says what the first test of Rezik on the laser needs. It only reads:
-# it changes nothing and opens no serial port.
-#
-# Usage: ./check-app.sh [PORT]        (default /dev/ttyUSB1)
+# Looks at this computer and says what the application needs to run. It only reads.
 set -u
 cd "$(dirname "$0")"
-port=${1:-/dev/ttyUSB1}
 problems=0
 problem() {
 	echo "PROBLEM: $*"
@@ -29,27 +25,6 @@ fi
 
 if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
 	problem "there is no display (DISPLAY and WAYLAND_DISPLAY are empty), the window cannot open"
-fi
-
-if [ ! -e "$port" ]; then
-	problem "$port does not exist. Is the laser plugged in and switched on? Look at: ls -l /dev/serial/by-id/ /dev/ttyUSB* /dev/ttyACM*"
-else
-	ls -l "$port"
-	group=$(stat -c %G "$port")
-	if ! id -nG | tr ' ' '\n' | grep -qx "$group"; then
-		problem "you are not in the group $group that owns $port. Add yourself and log in again: sudo usermod -aG $group $USER"
-	elif [ ! -r "$port" ] || [ ! -w "$port" ]; then
-		problem "$port cannot be read and written by you"
-	else
-		echo "port       $port can be read and written"
-	fi
-fi
-
-config=${REZIK_CONFIG:-$HOME/.config/org.rezik.app/rezik.toml}
-if [ -f "$config" ]; then
-	echo "config     $config"
-else
-	problem "there is no configuration in $config. Copy the example: mkdir -p $(dirname "$config") && cp rezik.example.toml $config"
 fi
 
 if [ "$problems" -eq 0 ]; then

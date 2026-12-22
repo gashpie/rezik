@@ -7,11 +7,10 @@
   import Toolbar from "./components/Toolbar.svelte";
   import {
     about, document, importImage, importSvg, newProject, notice, noticeDetail, openProject, redo, runKey, saveProject, saveProjectAs, sendDialogTexts,
-    serverUp, undo,
+    serverDown, serverUp, undo,
   } from "./lib/app";
   import { actionOf } from "./lib/keys";
   import { locale, t } from "./lib/i18n";
-  import { connectToServer } from "./lib/startup";
 
   async function chosen(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
@@ -76,8 +75,8 @@
 
   {#if !$serverUp}
     <p class="banner" data-test="server-down">
-      {$t("Not connected to the server.")}
-      <button onclick={() => connectToServer()}>{$t("Reconnect")}</button>
+      {$t($serverDown.text)}
+      {#if $serverDown.detail !== null}<small class="detail">({$serverDown.detail})</small>{/if}
     </p>
   {/if}
   {#if $notice !== null}

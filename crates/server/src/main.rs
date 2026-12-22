@@ -75,7 +75,8 @@ async fn run(arguments: Arguments) -> Result<(), String> {
     task.await.map_err(|e| e.to_string())
 }
 
-#[tokio::main]
+// More than one thread also on a board with one core: making a large job holds one for seconds.
+#[tokio::main(worker_threads = 4)]
 async fn main() -> ExitCode {
     let arguments = match arguments(std::env::args().skip(1)) {
         Ok(arguments) => arguments,

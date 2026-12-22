@@ -1,5 +1,6 @@
 // The client of the protocol of the server (`crates/server`), and the only place in the UI that
 // opens a WebSocket. The UI never talks to a machine in any other way.
+import { faultText } from "./faults";
 import { PROTOCOL_VERSION, type ClientMessage, type Fault, type ServerMessage, type Snapshot } from "./protocol";
 
 /** The part of a `WebSocket` that is used, so that a test can put a fake in its place. */
@@ -16,6 +17,8 @@ export interface Socket {
 /** What the rest of the UI needs of a server, so that a test can use a fake one. */
 export interface Server {
   readonly state: Snapshot;
+  /** What was wrong with the configuration file of the server, which it then does not use. */
+  readonly problem: string | null;
   send(message: ClientMessage): void;
   upload(bytes: Uint8Array<ArrayBuffer>): Promise<number>;
   waitFor(wanted: (snapshot: Snapshot) => boolean, ms?: number): Promise<Snapshot>;
@@ -32,6 +35,24 @@ type Waiter = {
   fail: (error: Error) => void;
 };
 
+/** The server answered and will not work with this client. The `text` says what to do about it. */
+export class Refusal extends Error {
+  constructor(
+    readonly text: string,
+    detail: string,
+  ) {
+    super(detail);
+  }
+}
+
+export const NEWER_SERVER = "The server is newer than this application. Update Rezik on this computer.";
+export const OLDER_SERVER = "The server is older than this application. Update rezik-server on its computer.";
+
+/** A server that does not answer at all is given up after this time, in ms. */
+const CONNECT_MS = 5_000;
+/** The server says something every second; after this many silent ones it is lost. */
+const SILENT_SECONDS = 3;
+
 export class ServerClient implements Server {
   /** The last state that the server has sent. */
   state: Snapshot;
@@ -42,10 +63,20 @@ export class ServerClient implements Server {
   private errorListeners = new Set<(message: string, fault: Fault) => void>();
   private closeListeners = new Set<() => void>();
   private open = true;
+  private silent = 0;
+  // Counted, and not measured by the clock: when the window was busy, the messages that wait are
+  // read before the next count.
+  private watch = setInterval(() => {
+    if (++this.silent > SILENT_SECONDS) {
+      this.socket.close();
+      this.handleClose();
+    }
+  }, 1_000);
 
   constructor(
     private socket: Socket,
     state: Snapshot,
+    readonly problem: string | null = null,
   ) {
     this.state = state;
     socket.onmessage = (event) => this.onMessage(event.data);
@@ -130,6 +161,7 @@ export class ServerClient implements Server {
   }
 
   private onMessage(data: unknown): void {
+    this.silent = 0;
     const message = parse(data);
     if (message?.type === "State") {
       this.state = message.snapshot;
@@ -159,7 +191,10 @@ export class ServerClient implements Server {
   }
 
   private handleClose(): void {
+    // A socket whose network is gone says only much later that it has closed.
+    if (!this.open) return;
     this.open = false;
+    clearInterval(this.watch);
     for (const waiter of [...this.waiters]) waiter.fail(new Error("the connection is closed"));
     for (const waiter of [...this.portWaiters]) waiter.fail(new Error("the connection is closed"));
     this.portWaiters.clear();
@@ -189,24 +224,32 @@ export function connectServer(
   const socket = open(url);
   socket.binaryType = "arraybuffer";
   return new Promise((resolve, reject) => {
-    let greeted = false;
-    const fail = (message: string) => {
+    let greeting: { problem: string | null } | null = null;
+    const fail = (reason: string | Refusal) => {
+      clearTimeout(timer);
       socket.onmessage = socket.onclose = socket.onerror = null;
       socket.close();
-      reject(new Error(message));
+      reject(typeof reason === "string" ? new Error(reason) : reason);
     };
+    const timer = setTimeout(() => fail("the server did not answer in time"), CONNECT_MS);
     socket.onerror = () => fail("cannot connect to the server");
     socket.onclose = () => fail("the connection was closed before the server said hello");
     socket.onmessage = (event) => {
       const message = parse(event.data);
-      if (message?.type === "Hello" && !greeted) {
+      if (message?.type === "Hello" && greeting === null) {
         if (message.protocol !== PROTOCOL_VERSION) {
-          fail(`the server speaks protocol ${message.protocol}, this client ${PROTOCOL_VERSION}`);
+          fail(new Refusal(
+            message.protocol > PROTOCOL_VERSION ? NEWER_SERVER : OLDER_SERVER,
+            `the server speaks protocol ${message.protocol}, this client ${PROTOCOL_VERSION}`,
+          ));
           return;
         }
-        greeted = true;
-      } else if (message?.type === "State" && greeted) {
-        resolve(new ServerClient(socket, message.snapshot));
+        greeting = message;
+      } else if (message?.type === "Error") {
+        fail(new Refusal(faultText(message.fault) ?? message.message, message.message));
+      } else if (message?.type === "State" && greeting !== null) {
+        clearTimeout(timer);
+        resolve(new ServerClient(socket, message.snapshot, greeting.problem));
       }
     };
   });

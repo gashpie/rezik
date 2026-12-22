@@ -35,7 +35,7 @@ a diode laser and a CNC mill. Rust core, Svelte UI, Tauri 2 desktop shell.
 - In a Wayland session put `env -u WAYLAND_DISPLAY GDK_BACKEND=x11` before both `xvfb-run` commands here, or the
   window opens on the real screen instead of the virtual one
 - Smoke test (UI calls the core, needs `xvfb-run` and the built `ui/dist`):
-  `cargo build --manifest-path ui/src-tauri/Cargo.toml && REZIK_MODE=smoke xvfb-run -a ui/src-tauri/target/debug/rezik-app`
+  `cargo build -p server && cargo build --manifest-path ui/src-tauri/Cargo.toml && scripts/smoke.sh target/debug/rezik-server xvfb-run -a ui/src-tauri/target/debug/rezik-app`
 
 ## How to work
 

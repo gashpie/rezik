@@ -55,13 +55,14 @@ jobs:
       - run: cargo build --manifest-path ui/src-tauri/Cargo.toml
       # GTK waits 25 s for each answer of the session bus, which does not answer on the runner,
       # so the app gets a bus of its own.
-      - run: dbus-run-session -- env REZIK_MODE=smoke timeout 120 xvfb-run -a ui/src-tauri/target/debug/rezik-app
+      - run: cargo build -p server
+      - run: scripts/smoke.sh target/debug/rezik-server dbus-run-session -- timeout 120 xvfb-run -a ui/src-tauri/target/debug/rezik-app
       - if: failure()
         name: Diagnose the smoke test
         run: |
           env | grep -iE "dbus|xdg_runtime|display" || true
           sudo apt-get install -y gdb > /dev/null
-          dbus-run-session -- env REZIK_MODE=smoke xvfb-run -a ui/src-tauri/target/debug/rezik-app > /tmp/smoke.log 2>&1 &
+          scripts/smoke.sh target/debug/rezik-server dbus-run-session -- xvfb-run -a ui/src-tauri/target/debug/rezik-app > /tmp/smoke.log 2>&1 &
           sleep 12
           pid=$(pgrep -f "target/debug/rezik-app" | tail -1)
           echo "pid $pid"

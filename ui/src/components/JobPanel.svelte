@@ -4,6 +4,7 @@
     prepared, resume, setMillJob, setWeeding, shownMillPreview, snapshot, stop, weeding,
   } from "../lib/app";
   import { t } from "../lib/i18n";
+  import Elsewhere from "./Elsewhere.svelte";
 
   const job = $derived($snapshot.job);
   const plotter = $derived($snapshot.settings.kind === "hpgl-plotter");
@@ -79,13 +80,16 @@
     <p class="warning" data-test="mill-warning">⚠ {$t(warning.text)}: {warning.layers.join(", ")}</p>
   {/each}
 
-  {#if $confirming}
+  {#if $confirming !== null}
     <div class="confirm" data-test="confirm-box">
-      <p>{$t(plotter ? "Start cutting? The plotter will move." : mill ? "Start milling? The spindle will start and the mill will move." : "Start cutting? The laser will move and switch on.")}</p>
-      <button data-test="confirm" class="danger" onclick={confirmStart} disabled={!$buttons.canStart}>
-        {$t("Start cutting")}
+      <Elsewhere />
+      <p>{$t($confirming !== "Start" ? "Go on with the job? The machine will move." : plotter ? "Start cutting? The plotter will move." : mill ? "Start milling? The spindle will start and the mill will move." : "Start cutting? The laser will move and switch on.")}</p>
+      <button data-test="confirm" class="danger" onclick={confirmStart}>
+        {$t($confirming === "Start" ? "Start cutting" : "Continue")}
       </button>
       <button data-test="cancel" onclick={cancelStart}>{$t("Cancel")}</button>
+      <!-- A paused job can be stopped also while the question waits. -->
+      <button data-test="stop" class="stop" onclick={stop} disabled={!$buttons.canStop}>{$t("Stop")}</button>
     </div>
   {:else}
     <p>

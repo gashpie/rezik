@@ -89,7 +89,7 @@ Tick a package when its check passes.
 
 ### P2: The desktop application as a client
 
-- [ ] The embedded server taken out of `ui/src-tauri`; the list of servers; the sign of a machine
+- [x] The embedded server taken out of `ui/src-tauri`; the list of servers; the sign of a machine
       elsewhere and the warnings; the lost connection; both languages.
 - Verified by: tests of the UI; the smoke test starts `rezik-server` with fake machines as a process and
   runs against it, on Linux and on Windows.

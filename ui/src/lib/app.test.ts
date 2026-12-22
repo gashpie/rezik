@@ -6,6 +6,7 @@ import { setTransport } from "./core";
 import type { Change, Mill } from "./document";
 import type { ClientMessage, Fault, Snapshot } from "./protocol";
 import type { Server } from "./server";
+import { chosen, servers, THIS_COMPUTER } from "./servers";
 
 const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, homing_allowed: false, ...DEFAULT_MACHINE };
 const ready: Snapshot = {
@@ -21,6 +22,7 @@ const ready: Snapshot = {
 
 class FakeServer implements Server {
   state: Snapshot = idle;
+  problem = null;
   sent: ClientMessage[] = [];
   uploads: Uint8Array[] = [];
   uploadError: string | null = null;
@@ -160,6 +162,8 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  chosen.set(0);
+  servers.set([THIS_COMPUTER]);
   app.reset();
   setTransport(null);
 });
@@ -314,12 +318,12 @@ describe("Start", () => {
     await readyToStart();
 
     app.askStart();
-    expect(get(app.confirming)).toBe(true);
+    expect(get(app.confirming)).toBe("Start");
     expect(server.sent).toEqual([]);
 
     app.confirmStart();
     expect(server.sent).toEqual([{ type: "Start" }]);
-    expect(get(app.confirming)).toBe(false);
+    expect(get(app.confirming)).toBeNull();
   });
 
   it("is not sent without being asked for, and the confirmation can be cancelled", async () => {
@@ -340,7 +344,7 @@ describe("Start", () => {
 
     app.askStart();
 
-    expect(get(app.confirming)).toBe(false);
+    expect(get(app.confirming)).toBeNull();
     expect(server.sent).toEqual([]);
   });
 
@@ -348,12 +352,12 @@ describe("Start", () => {
     await readyToStart();
     app.askStart();
     await app.updateLayer(1, { cut: { ...outlineOn, power_percent: 99 } });
-    expect(get(app.confirming)).toBe(false);
+    expect(get(app.confirming)).toBeNull();
 
     await app.prepareJob();
     app.askStart();
     server.emit({ ...ready, job: { type: "Loaded", lines: 9 }, status: { state: "Door", position: null, work_position: null, probe: false } });
-    expect(get(app.confirming)).toBe(false);
+    expect(get(app.confirming)).toBeNull();
     app.confirmStart();
     expect(server.sent).toEqual([]);
   });
@@ -506,6 +510,19 @@ describe("the machine", () => {
     app.resume();
     expect(server.sent).toEqual([{ type: "Resume" }]);
   });
+
+  it("asks before a machine on another computer goes on, but never before it stops", () => {
+    servers.set([THIS_COMPUTER, { address: "mill.lan:7878", key: "k" }]);
+    chosen.set(1);
+    server.emit({ ...ready, job: { type: "Running", acked: 1, total: 9, paused: true }, status: { state: "Hold", position: null, work_position: null, probe: false } });
+
+    app.resume();
+    expect(get(app.confirming)).toBe("Resume");
+    expect(server.sent).toEqual([]);
+    app.confirmStart();
+    app.stop();
+    expect(server.sent).toEqual([{ type: "Resume" }, { type: "Stop" }]);
+  });
 });
 
 describe("the link to the server", () => {
@@ -527,7 +544,6 @@ describe("the link to the server", () => {
     server.drop();
 
     expect(get(app.serverUp)).toBe(false);
-    expect(get(app.notice)).toContain("server");
     expect(get(app.buttons).canStop).toBe(false);
   });
 });
@@ -542,6 +558,8 @@ describe("a new connection to the server", () => {
 
     expect(get(app.document)).toBe(before);
     expect(get(app.serverUp)).toBe(true);
+    // The server knows the job only of the connection that uploaded it.
+    expect(get(app.prepared)).toBe(false);
     // And the old server is not listened to any more.
     server.fail("old");
     expect(get(app.notice)).toBe(null);

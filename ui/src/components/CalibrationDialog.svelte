@@ -2,6 +2,7 @@
   import { applyCalibration, calibrationNeeds, calibrationPattern, cutCalibrationPattern, runFeedTest, snapshot, stop } from "../lib/app";
   import { pictureBox, svgMatrix, type Pattern } from "../lib/calibration";
   import { t } from "../lib/i18n";
+  import Elsewhere from "./Elsewhere.svelte";
   import { number } from "../lib/settings";
 
   type Step = "prepare" | "confirm" | "cutting" | "look" | "done" | "feeding" | "fed";
@@ -160,6 +161,7 @@
     {/if}
     {#if step === "confirm"}
       <div class="confirm">
+        <Elsewhere />
         <p>{$t(plotter ? "Start cutting? The plotter will move." : mill ? "Start milling? The spindle will start and the mill will move." : "Start cutting? The laser will move and switch on.")}</p>
         <button data-test="calibration-confirm" class="danger" onclick={cut} disabled={needs !== null || !cutValid}>{$t("Start cutting")}</button>
         <button onclick={() => (step = "prepare")}>{$t("Cancel")}</button>

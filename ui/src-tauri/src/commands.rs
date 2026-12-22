@@ -3,20 +3,9 @@
 use crate::session::{Dialogs, Session};
 use serde_json::{Value, json};
 use std::collections::HashMap;
-use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
-use std::sync::{LazyLock, Mutex, OnceLock};
+use std::sync::{LazyLock, Mutex};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
-
-/// Where the server of this application listens. It is set once, when the server has started.
-static SERVER: OnceLock<SocketAddr> = OnceLock::new();
-
-/// Why the server did not start, for the notice of the UI.
-static SERVER_FAILURE: OnceLock<String> = OnceLock::new();
-
-pub fn set_server_failure(failure: String) {
-    let _ = SERVER_FAILURE.set(failure);
-}
 
 /// The editor of the one open project.
 static SESSION: LazyLock<Mutex<Session>> = LazyLock::new(|| Mutex::new(Session::default()));
@@ -25,18 +14,6 @@ static SESSION: LazyLock<Mutex<Session>> = LazyLock::new(|| Mutex::new(Session::
 /// `app.texts`. A text that is not given is shown in English.
 static TEXTS: LazyLock<Mutex<HashMap<String, String>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
-
-/// What was wrong with the configuration file, which was then not used.
-static CONFIG_PROBLEM: OnceLock<String> = OnceLock::new();
-
-pub fn set_config_problem(problem: String) {
-    let _ = CONFIG_PROBLEM.set(problem);
-}
-
-/// Remembers where the server listens, for the command `server.address`.
-pub fn set_server_address(address: SocketAddr) {
-    let _ = SERVER.set(address);
-}
 
 /// The open project has changes that are not saved.
 pub fn is_dirty() -> bool {
@@ -64,16 +41,7 @@ pub fn dispatch(command: &str, args: Value, dialogs: &dyn Dialogs) -> Result<Val
     match command {
         // The cuts, the time and the idle layers of a job of the mill.
         "cam.mill_preview" => SESSION.lock().unwrap().mill_preview(&args),
-        "server.address" => match SERVER.get() {
-            Some(address) => Ok(json!(format!("ws://{address}/ws"))),
-            None => Err(format!(
-                "the server has not started: {}",
-                SERVER_FAILURE
-                    .get()
-                    .map_or("unknown reason", |f| f.as_str())
-            )),
-        },
-        "app.config_problem" => Ok(json!(CONFIG_PROBLEM.get())),
+        "app.server" => test_server(mode(), std::env::var("REZIK_SERVER").ok()),
         "app.texts" => {
             let texts: HashMap<String, String> =
                 serde_json::from_value(args.get("texts").cloned().unwrap_or_default())
@@ -127,6 +95,16 @@ pub fn mode() -> Option<String> {
     std::env::var("REZIK_MODE")
         .ok()
         .filter(|mode| !mode.is_empty())
+}
+
+/// The address of the server that a test works with, `REZIK_SERVER`. A test mode without one is an
+/// error: the UI would take the server of this computer, which has a real machine.
+fn test_server(mode: Option<String>, address: Option<String>) -> Result<Value, String> {
+    match (mode, address) {
+        (None, _) => Ok(Value::Null),
+        (Some(_), Some(address)) => Ok(json!(address)),
+        (Some(_), None) => Err("a test needs REZIK_SERVER, see scripts/smoke.sh".to_string()),
+    }
 }
 
 /// Where a test mode saves and opens its project, as if the user had chosen it.
@@ -257,20 +235,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_address_of_the_server_is_a_websocket_url_once_it_has_started() {
-        // One test, because the address can be set only once in a process.
-        assert!(
-            dispatch("server.address", Value::Null, &TestDialogs)
-                .unwrap_err()
-                .contains("not started")
-        );
+    fn a_test_never_takes_the_server_of_this_computer() {
+        let address = || Some("127.0.0.1:4321".to_string());
+        let smoke = || Some("smoke".to_string());
 
-        set_server_address("127.0.0.1:4321".parse().unwrap());
-
+        assert_eq!(test_server(None, address()).unwrap(), Value::Null);
         assert_eq!(
-            dispatch("server.address", Value::Null, &TestDialogs).unwrap(),
-            json!("ws://127.0.0.1:4321/ws")
+            test_server(smoke(), address()).unwrap(),
+            json!("127.0.0.1:4321")
         );
+        assert!(test_server(smoke(), None).is_err());
     }
 
     #[test]

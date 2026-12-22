@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_MACHINE } from "./settings";
 import { PROTOCOL_VERSION, type ServerMessage, type Snapshot } from "./protocol";
-import { connectServer, type Socket } from "./server";
+import { connectServer, NEWER_SERVER, OLDER_SERVER, type Socket } from "./server";
 
 /** A WebSocket that the test drives by hand. */
 class FakeSocket implements Socket {
@@ -42,6 +42,29 @@ async function connected() {
   return { socket, client: await pending };
 }
 
+afterEach(() => vi.useRealTimers());
+
+describe("silence", () => {
+  it("of more than three seconds is a lost connection, told once, and any message ends it", async () => {
+    vi.useFakeTimers();
+    const { client, socket } = await connected();
+    let closed = 0;
+    client.onClose(() => closed++);
+
+    for (let second = 0; second < 10; second++) {
+      vi.advanceTimersByTime(1_000);
+      socket.receive(state(idle));
+    }
+    expect(closed).toBe(0);
+    vi.advanceTimersByTime(4_000);
+    expect(closed).toBe(1);
+    expect(() => client.send({ type: "Stop" })).toThrow("closed");
+    socket.close();
+    vi.advanceTimersByTime(10_000);
+    expect(closed).toBe(1);
+  });
+});
+
 describe("connectServer", () => {
   it("is ready after Hello and the first state, and knows the state", async () => {
     const { client, socket } = await connected();
@@ -56,8 +79,26 @@ describe("connectServer", () => {
     socket.open();
     socket.receive(hello(PROTOCOL_VERSION + 1));
 
-    await expect(pending).rejects.toThrow("protocol");
+    await expect(pending).rejects.toMatchObject({ text: NEWER_SERVER, message: expect.stringContaining("protocol") });
     expect(socket.closed).toBe(true);
+
+    const old = new FakeSocket();
+    const second = connectServer("ws://x", () => old);
+    old.receive(hello(PROTOCOL_VERSION - 1));
+    await expect(second).rejects.toMatchObject({ text: OLDER_SERVER });
+  });
+
+  it("says that the key is wrong, and gives up on a server that is silent", async () => {
+    const socket = new FakeSocket();
+    const pending = connectServer("ws://x", () => socket);
+    socket.receive(hello());
+    socket.receive({ type: "Error", message: "wrong", fault: "WrongKey" });
+    await expect(pending).rejects.toMatchObject({ text: expect.stringContaining("rezik-server key") });
+
+    vi.useFakeTimers();
+    const silent = expect(connectServer("ws://x", () => new FakeSocket())).rejects.toThrow("in time");
+    await vi.advanceTimersByTimeAsync(5_000);
+    await silent;
   });
 
   it("fails when the connection closes before the server has said hello", async () => {

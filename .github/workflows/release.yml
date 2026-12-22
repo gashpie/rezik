@@ -26,6 +26,7 @@ jobs:
       - run: scripts/third-party-licenses.sh
       - run: npx tauri build --bundles appimage,deb,rpm --config src-tauri/tauri.release.conf.json
         working-directory: ui
+      - run: cargo build --release -p server
       - name: Collect the packages
         run: |
           mkdir out
@@ -36,7 +37,7 @@ jobs:
       - name: The AppImage runs the smoke test
         run: |
           chmod +x out/*.AppImage
-          dbus-run-session -- env REZIK_MODE=smoke APPIMAGE_EXTRACT_AND_RUN=1 timeout 180 xvfb-run -a out/*.AppImage
+          APPIMAGE_EXTRACT_AND_RUN=1 scripts/smoke.sh target/release/rezik-server dbus-run-session -- timeout 180 xvfb-run -a out/*.AppImage
       - name: The .rpm installs on Fedora
         run: |
           docker run --rm -v "$PWD/out:/out:ro" fedora:latest sh -c '
@@ -49,7 +50,7 @@ jobs:
         run: |
           sudo apt-get install -y ./out/*.deb
           ls /usr/lib/Rezik/THIRD-PARTY-LICENSES.txt /usr/lib/Rezik/LICENSE-MIT /usr/lib/Rezik/LICENSE-APACHE
-          dbus-run-session -- env REZIK_MODE=smoke timeout 180 xvfb-run -a /usr/bin/rezik-app
+          scripts/smoke.sh target/release/rezik-server dbus-run-session -- timeout 180 xvfb-run -a /usr/bin/rezik-app
       - name: The archive
         run: |
           scripts/package-app.sh
@@ -78,6 +79,7 @@ jobs:
       - run: scripts/third-party-licenses.sh
       - run: npx tauri build --bundles nsis --config src-tauri/tauri.release.conf.json
         working-directory: ui
+      - run: cargo build --release -p server
       - name: Collect the installer
         run: |
           mkdir out
@@ -92,11 +94,7 @@ jobs:
           $app = Join-Path $env:LOCALAPPDATA "Rezik\rezik-app.exe"
           if (-not (Test-Path $app)) { Get-ChildItem (Join-Path $env:LOCALAPPDATA "Rezik") -Recurse -ErrorAction SilentlyContinue | Select-Object -First 30; throw "the application was not installed to $app" }
           if (-not (Test-Path (Join-Path $env:LOCALAPPDATA "Rezik\THIRD-PARTY-LICENSES.txt"))) { throw "the licences of the libraries were not installed" }
-          $env:REZIK_MODE = "smoke"
-          $run = Start-Process -FilePath $app -PassThru -RedirectStandardOutput smoke.out -RedirectStandardError smoke.err
-          if (-not $run.WaitForExit(180000)) { $run.Kill(); Get-Content smoke.err -Tail 30; throw "the smoke test did not end in 3 minutes" }
-          Get-Content smoke.err -Tail 15
-          if ($run.ExitCode -ne 0) { throw "the smoke test ended with $($run.ExitCode)" }
+      - run: scripts/smoke.sh target/release/rezik-server.exe timeout 180 "$LOCALAPPDATA/Rezik/rezik-app.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: packages-windows
