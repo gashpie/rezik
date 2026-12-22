@@ -20,9 +20,9 @@ computer. Use scrap, or a pen in the plotter.
 
 | Record | |
 | --- | --- |
-| The system and the package | |
-| The mill, its settings and its tools are there | |
-| The mill connects and jogs | |
+| The system and the package | Manjaro, `rezik-server-x86_64.tar.gz` and the AppImage (193ed4d) |
+| The mill, its settings and its tools are there | Yes; no yellow bar |
+| The mill connects and jogs | Yes |
 
 ## 3. The laser from the workstation
 
