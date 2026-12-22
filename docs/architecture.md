@@ -33,9 +33,9 @@ client (editor, CAM, nesting)
 
 - The machine needs only USB. Networking is the server's job, never the firmware's.
 - The desktop application embeds the same server and talks to it with the same
-  protocol a remote client uses. This holds from milestone 2 on.
-- The standalone server (milestone 8) does not rewrite anything, it only opens
-  the protocol to the network.
+  protocol a remote client uses. This holds from milestone 2 to milestone 7.
+- Milestone 8 takes the server out of the desktop application: `rezik-server` is a program
+  of its own, and the application is only its client (`docs/milestones/m8-server.md`).
 
 ## Crates
 
@@ -130,7 +130,7 @@ Names are working names.
   0.025 mm for HPGL), so that the rounding error never adds up. A toolpath that leaves the
   plane is refused by the postprocessors of the laser and the plotter, which have no Z axis.
 - **Stop is three steps:** feed hold, power off, soft reset.
-- **CAM runs in WebAssembly in the browser client** (experiment E2,
+- **CAM can run in WebAssembly** (experiment E2; a browser client is no longer planned,
   `docs/experiments/e2-wasm.md`): nesting, offsets and the toolpath crate build for
   `wasm32-unknown-unknown`, jagua-rs and sparrow through `wasm-bindgen`. The server can
   compute it too. The core crates stay buildable for that target, which a CI job checks.
@@ -344,8 +344,8 @@ connected as printers, a homing and limits wizard.
 - Linux is the main platform for development and testing.
 - Windows is built by CI and verified by the community. The first release is unsigned.
 - macOS comes after the first public release.
-- Phones and tablets are covered by the browser client. There is no native mobile app.
-- The server runs inside the desktop app and standalone on Linux (x86, Raspberry Pi) and Windows.
+- Phones and tablets are not served: the browser client was given up on 2026-12-22.
+- The server runs inside the desktop app; from milestone 8 on its own, on Linux (x86, ARM) and Windows.
 
 ## Libraries the plan counts on
 
@@ -408,7 +408,7 @@ On Linux Tauri links the system GTK 3 and WebKitGTK (LGPL) dynamically.
 | 5 | First public release |
 | 6 | Plotter |
 | 7 | Mill |
-| 8 | Standalone server and browser client |
+| 8 | The server and the desktop client apart, over the home network |
 | 9 | Nesting and material library |
 
 The project was called Vojeto until 2026-11-26, when another public project of that name was found
@@ -416,4 +416,4 @@ The project was called Vojeto until 2026-11-26, when another public project of t
 
 ## Open decisions
 
-- Plain HTTP or a server certificate for the browser client. Decided at the start of milestone 8.
+None. Milestone 8 uses plain HTTP in the home network (`docs/milestones/m8-server.md`).
