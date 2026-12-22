@@ -72,7 +72,7 @@ Tick a package when its check passes. The library comes first: it is smaller and
 
 ### P1: The library in the server
 
-- [ ] The entries of a machine in `rezik.toml`, the message that changes them, protocol 7. A file of 0.4.0 opens as it is.
+- [x] The entries of a machine in `rezik.toml`, the message that changes them, protocol 7. A file of 0.4.0 opens as it is.
 - Verified by: tests of the server (saved, read after a restart, a prepared job stays, a second client sees the change);
   the snapshot `ui/src/lib/protocol.ts`.
 

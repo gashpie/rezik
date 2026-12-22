@@ -1,9 +1,9 @@
 // Generated from crates/server/src/protocol.rs by `UPDATE_SNAPSHOTS=1 cargo test -p server --test protocol`.
 // Do not edit by hand.
 
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 
-export type ClientMessage = { "type": "ListPorts" } | { "type": "Connect", port: string, } | { "type": "Disconnect" } | { "type": "Start" } | { "type": "Pause" } | { "type": "Resume" } | { "type": "Stop" } | { "type": "Unlock" } | { "type": "SetOrigin" } | { "type": "Continue" } | { "type": "SetZeroZ" } | { "type": "ProbeZ" } | { "type": "Jog", dx: number, dy: number, } | { "type": "JogZ", dz: number, } | { "type": "JogCancel" } | { "type": "Outline" } | { "type": "GoToOrigin" } | { "type": "Home" } | { "type": "SetSettings", settings: MachineSettings, } | { "type": "SelectMachine", index: number, } | { "type": "AddMachine", kind: Kind, } | { "type": "RemoveMachine", index: number, };
+export type ClientMessage = { "type": "ListPorts" } | { "type": "Connect", port: string, } | { "type": "Disconnect" } | { "type": "Start" } | { "type": "Pause" } | { "type": "Resume" } | { "type": "Stop" } | { "type": "Unlock" } | { "type": "SetOrigin" } | { "type": "Continue" } | { "type": "SetZeroZ" } | { "type": "ProbeZ" } | { "type": "Jog", dx: number, dy: number, } | { "type": "JogZ", dz: number, } | { "type": "JogCancel" } | { "type": "Outline" } | { "type": "GoToOrigin" } | { "type": "Home" } | { "type": "SetSettings", settings: MachineSettings, } | { "type": "SelectMachine", index: number, } | { "type": "AddMachine", kind: Kind, } | { "type": "RemoveMachine", index: number, } | { "type": "SaveMaterial", material: Material, } | { "type": "RemoveMaterial", name: string, };
 
 export type Kind = "grbl-laser" | "hpgl-plotter" | "grbl-mill";
 
@@ -100,6 +100,21 @@ rpm: number,
  */
 pass_depth: number, };
 
+export type Material = { 
+/**
+ * Such as "Plywood 3 mm, cut". Each name once on a machine.
+ */
+name: string, 
+/**
+ * What the program cannot set, such as the force on the panel of a plotter.
+ */
+note: string, 
+/**
+ * The settings of the layer as the application has them. The server only keeps them: a layer
+ * that they are copied into is checked like any other when its job is made.
+ */
+values: Record<string, unknown>, };
+
 export type Shape = "flat" | "ball" | "v";
 
 export type MachineSummary = { name: string, kind: Kind, };
@@ -176,7 +191,11 @@ homing_allowed: boolean,
 /**
  * The settings of the machine that is worked with.
  */
-settings: MachineSettings, abilities: Abilities, 
+settings: MachineSettings, 
+/**
+ * The library of materials of this machine.
+ */
+materials: Array<Material>, abilities: Abilities, 
 /**
  * Every machine that is set up, and which of them is worked with.
  */

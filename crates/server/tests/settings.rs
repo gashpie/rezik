@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use server::config::{Config, Kind};
+use server::config::{Config, Kind, Material};
 use server::protocol::*;
 use std::path::{Path, PathBuf};
 
@@ -499,4 +499,74 @@ async fn the_blade_of_a_plotter_is_kept_and_a_blade_that_cannot_be_is_refused() 
         set(&mut client, bad).await;
         client.error().await;
     }
+}
+
+fn material(name: &str, feed: f64) -> Material {
+    Material {
+        name: name.to_string(),
+        note: "two layers of tape".to_string(),
+        values: format!("feed = {feed:.1}\npower_percent = 80\nkind = {{ type = \"cut\" }}")
+            .parse()
+            .unwrap(),
+    }
+}
+
+#[tokio::test]
+async fn materials_are_kept_in_the_file_and_a_prepared_job_stays() {
+    let file = file("materials");
+    let address = start_with(config(&file)).await;
+    let mut client = Client::connect(address).await;
+    let mut other = Client::connect(address).await;
+    client.connect_machine("fake:laser").await;
+    client.upload(square().0).await;
+    client.uploaded().await;
+
+    for (name, feed) in [("Plywood", 300.0), ("card", 900.0), ("Plywood", 250.0)] {
+        let material = material(name, feed);
+        client.send(ClientMessage::SaveMaterial { material }).await;
+    }
+
+    // By name, whatever the case of its letters, and the second plywood took the place of the first.
+    let wanted = vec![material("card", 900.0), material("Plywood", 250.0)];
+    let state = other.state_until(|s| s.materials == wanted).await;
+    assert!(matches!(state.job, Job::Loaded { .. }), "{:?}", state.job);
+    assert_eq!(Config::load(&file).unwrap().machine().materials, wanted);
+
+    // A change of the settings leaves them.
+    set(&mut client, changed()).await;
+    let state = client.state_until(|s| s.settings == changed()).await;
+    assert_eq!(state.materials, wanted);
+
+    let name = "card".to_string();
+    client.send(ClientMessage::RemoveMaterial { name }).await;
+    client.state_until(|s| s.materials.len() == 1).await;
+    let read = Config::load(&file).unwrap();
+    let mut later = Client::connect(start_with(read).await).await;
+    assert_eq!(
+        later.state_until(|_| true).await.materials,
+        vec![material("Plywood", 250.0)]
+    );
+}
+
+#[tokio::test]
+async fn a_material_without_a_name_is_refused_and_another_machine_has_its_own() {
+    let mut client = Client::connect(start(true).await).await;
+    client
+        .send(ClientMessage::SaveMaterial {
+            material: material(" ", 1.0),
+        })
+        .await;
+    assert!(client.error().await.contains("name"));
+    client
+        .send(ClientMessage::SaveMaterial {
+            material: material("Plywood", 1.0),
+        })
+        .await;
+    client.state_until(|s| s.materials.len() == 1).await;
+
+    let kind = Kind::HpglPlotter;
+    client.send(ClientMessage::AddMachine { kind }).await;
+
+    let state = client.state_until(|s| s.selected == 1).await;
+    assert!(state.materials.is_empty());
 }

@@ -100,6 +100,38 @@ impl Tool {
     }
 }
 
+/// The values of a layer that work for a material on this machine, under a name of the user.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize, TS)]
+#[serde(default)]
+pub struct Material {
+    /// Such as "Plywood 3 mm, cut". Each name once on a machine.
+    pub name: String,
+    /// What the program cannot set, such as the force on the panel of a plotter.
+    pub note: String,
+    /// The settings of the layer as the application has them. The server only keeps them: a layer
+    /// that they are copied into is checked like any other when its job is made.
+    #[ts(type = "Record<string, unknown>")]
+    pub values: toml::Table,
+}
+
+/// The whole library goes to every client with every state, so it has a size.
+const MATERIALS: usize = 500;
+
+impl Material {
+    fn check(&self) -> Result<(), String> {
+        if self.name.trim().is_empty() || self.name.chars().count() > 100 {
+            return Err("a material must have a name of at most 100 characters".to_string());
+        }
+        if self.note.chars().count() > 500 {
+            return Err("the note of a material has at most 500 characters".to_string());
+        }
+        if self.values.to_string().len() > 2000 {
+            return Err("these are not the values of a layer".to_string());
+        }
+        Ok(())
+    }
+}
+
 /// What a machine is connected with and how its job is made.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default)]
@@ -140,6 +172,9 @@ pub struct MachineConfig {
     /// For a mill: its cutters.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub tools: Vec<Tool>,
+    /// The library of materials, by name.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub materials: Vec<Material>,
 }
 
 impl Default for MachineConfig {
@@ -160,6 +195,7 @@ impl Default for MachineConfig {
             tool_time: 80.0,
             probe_plate: 20.0,
             tools: Vec::new(),
+            materials: Vec::new(),
         }
     }
 }
@@ -242,6 +278,18 @@ impl MachineConfig {
                 ..MachineConfig::default()
             },
         }
+    }
+
+    /// Puts a material into the library, in the place of one with the same name.
+    pub fn save_material(&mut self, material: Material) -> Result<(), String> {
+        material.check()?;
+        self.materials.retain(|m| m.name != material.name);
+        if self.materials.len() >= MATERIALS {
+            return Err(format!("there may be at most {MATERIALS} materials"));
+        }
+        self.materials.push(material);
+        self.materials.sort_by_key(|m| m.name.to_lowercase());
+        Ok(())
     }
 
     /// What cannot be a machine: no name, a scale or a speed that is not a positive number, no

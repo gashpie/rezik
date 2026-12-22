@@ -1,6 +1,6 @@
 // The settings of the machine as a form: numbers are typed as text, and what is typed is checked
 // before it is sent. The server checks again.
-import type { Abilities, Kind, MachineSettings, MachineSummary, Shape, Tool } from "./protocol";
+import type { Abilities, Kind, MachineSettings, MachineSummary, Material, Shape, Tool } from "./protocol";
 
 /** A machine as it comes, the same as the server has without a configuration file. */
 export const DEFAULT_SETTINGS: MachineSettings = {
@@ -11,8 +11,9 @@ export const DEFAULT_SETTINGS: MachineSettings = {
 };
 
 /** What a state says of the machines when the server has no configuration file: one laser. */
-export const DEFAULT_MACHINE: { settings: MachineSettings; abilities: Abilities; machines: MachineSummary[]; selected: number } = {
+export const DEFAULT_MACHINE: { settings: MachineSettings; materials: Material[]; abilities: Abilities; machines: MachineSummary[]; selected: number } = {
   settings: DEFAULT_SETTINGS,
+  materials: [],
   abilities: { jog: true, origin: true, unlock: true, z: false },
   machines: [{ name: "Laser", kind: "grbl-laser" }],
   selected: 0,

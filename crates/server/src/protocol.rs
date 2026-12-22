@@ -5,11 +5,11 @@
 //! message of the server is [`ServerMessage::Hello`], with the version of the protocol, and then
 //! comes the current [`Snapshot`], so that a client that joins late knows everything.
 
-use crate::config::{Kind, MachineConfig, Shape, Tool};
+use crate::config::{Kind, MachineConfig, Material, Shape, Tool};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-pub const PROTOCOL_VERSION: u32 = 6;
+pub const PROTOCOL_VERSION: u32 = 7;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "type")]
@@ -74,6 +74,14 @@ pub enum ClientMessage {
     /// Forgets a machine. Refused while a machine is connected, and for the last one.
     RemoveMachine {
         index: u32,
+    },
+    /// Puts a material into the library of the machine that is worked with, in the place of one
+    /// with the same name. A job stays as it is, also one that runs.
+    SaveMaterial {
+        material: Material,
+    },
+    RemoveMaterial {
+        name: String,
     },
 }
 
@@ -171,6 +179,8 @@ impl From<MachineSettings> for MachineConfig {
             tool_time: settings.tool_time,
             probe_plate: settings.probe_plate,
             tools: settings.tools,
+            // They are not among the settings; the hub keeps those that the machine has.
+            materials: Vec::new(),
         }
     }
 }
@@ -336,6 +346,8 @@ pub struct Snapshot {
     pub homing_allowed: bool,
     /// The settings of the machine that is worked with.
     pub settings: MachineSettings,
+    /// The library of materials of this machine.
+    pub materials: Vec<Material>,
     pub abilities: Abilities,
     /// Every machine that is set up, and which of them is worked with.
     pub machines: Vec<MachineSummary>,
@@ -348,6 +360,7 @@ impl Snapshot {
         let machine = &machines[selected];
         self.homing_allowed = machine.homing;
         self.settings = MachineSettings::from(machine);
+        self.materials = machine.materials.clone();
         self.abilities = Abilities::of(machine.kind);
         self.machines = machines
             .iter()
@@ -372,6 +385,7 @@ impl Default for Snapshot {
             alarm: None,
             homing_allowed: false,
             settings: MachineSettings::from(&machine),
+            materials: Vec::new(),
             abilities: Abilities::of(machine.kind),
             machines: Vec::new(),
             selected: 0,
@@ -389,6 +403,7 @@ pub fn typescript() -> String {
         Kind::decl(&cfg),
         MachineSettings::decl(&cfg),
         Tool::decl(&cfg),
+        Material::decl(&cfg),
         Shape::decl(&cfg),
         MachineSummary::decl(&cfg),
         Abilities::decl(&cfg),

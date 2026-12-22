@@ -2,7 +2,7 @@
 //! every client sees. Clients ask it to do things through [`Request`]s and read the state from a
 //! `watch` channel, so that a client that joins late has the current state at once.
 
-use crate::config::{Config, Kind, MachineConfig};
+use crate::config::{Config, Kind, MachineConfig, Material};
 use crate::protocol::{
     Abilities, Connection, Fault, Job, MachineSettings, MachineStatus, Snapshot,
 };
@@ -46,6 +46,8 @@ pub enum Action {
     SelectMachine(usize),
     AddMachine(Kind),
     RemoveMachine(usize),
+    SaveMaterial(Material),
+    RemoveMaterial(String),
 }
 
 pub struct Request {
@@ -176,9 +178,8 @@ impl Hub {
         &self.machines[self.selected]
     }
 
-    /// Writes these machines to the configuration file and, when that worked, uses them. A job
-    /// that was uploaded is dropped: it was made for the machine and the settings of before.
-    fn keep(&mut self, machines: Vec<MachineConfig>, selected: usize) -> Result<(), String> {
+    /// Writes these machines to the configuration file and, when that worked, uses them.
+    fn write(&mut self, machines: Vec<MachineConfig>, selected: usize) -> Result<(), String> {
         let mut file = (*self.config).clone();
         file.machines = machines;
         file.selected = selected;
@@ -188,6 +189,13 @@ impl Hub {
         self.machines = file.machines;
         self.selected = selected;
         self.snapshot.show_machines(&self.machines, selected);
+        Ok(())
+    }
+
+    /// Like [`Self::write`], and drops a job that was uploaded: it was made for the machine and
+    /// the settings of before.
+    fn keep(&mut self, machines: Vec<MachineConfig>, selected: usize) -> Result<(), String> {
+        self.write(machines, selected)?;
         self.lines = None;
         self.later.clear();
         self.outline = None;
@@ -421,7 +429,10 @@ impl Hub {
                 if self.running() {
                     return Err("a job is running".to_string());
                 }
-                let machine = MachineConfig::from(settings);
+                let machine = MachineConfig {
+                    materials: self.machine().materials.clone(),
+                    ..MachineConfig::from(settings)
+                };
                 machine.check().map_err(|e| e.to_string())?;
                 if machine.kind != self.machine().kind {
                     return Err(
@@ -462,6 +473,16 @@ impl Hub {
                     s => s.min(machines.len() - 1),
                 };
                 self.keep(machines, selected).map(|()| None)
+            }
+            Action::SaveMaterial(material) => {
+                let mut machines = self.machines.clone();
+                machines[self.selected].save_material(material)?;
+                self.write(machines, self.selected).map(|()| None)
+            }
+            Action::RemoveMaterial(name) => {
+                let mut machines = self.machines.clone();
+                machines[self.selected].materials.retain(|m| m.name != name);
+                self.write(machines, self.selected).map(|()| None)
             }
             Action::Pause => self.send(Command::Pause).map(|()| None),
             Action::Resume => self.send(Command::Resume).map(|()| None),
