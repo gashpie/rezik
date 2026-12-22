@@ -85,7 +85,7 @@ fn a_file_of_a_newer_version_is_refused_with_a_message_that_says_so() {
     let error =
         project::load(&with(|t| t.replace("\"version\": 5,", "\"version\": 6,"))).unwrap_err();
 
-    assert_eq!(error, ProjectError::NewerVersion(5));
+    assert_eq!(error, ProjectError::NewerVersion(6));
     assert!(error.to_string().contains("newer"), "{error}");
 }
 

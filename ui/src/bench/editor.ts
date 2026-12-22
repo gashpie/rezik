@@ -20,7 +20,7 @@ function documentOfScene() {
     color,
     cut: { enabled: true, power_percent: 10, feed: 600, passes: 1 },
     plot: { enabled: false, tool: "knife", passes: 1, fill: null },
-    mill: { enabled: false, operation: "outside", tool: 1, depth: 1, tabs: { count: 0, width: 4, height: 1 } },
+    mill: { enabled: false, operation: "outside", tool: 1, cutting: null, depth: 1, tabs: { count: 0, width: 4, height: 1 } },
   }));
   const objects: ObjectView[] = scene.paths.map((flat, i) => {
     const points: [number, number][] = [];
