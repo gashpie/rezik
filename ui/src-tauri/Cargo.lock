@@ -337,7 +337,7 @@ dependencies = [
 
 [[package]]
 name = "cam"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "cavalier_contours",
  "doc",
@@ -814,7 +814,7 @@ dependencies = [
 
 [[package]]
 name = "doc"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "geom",
  "image",
@@ -1225,7 +1225,7 @@ dependencies = [
 
 [[package]]
 name = "geom"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "kurbo",
  "usvg",
@@ -2042,7 +2042,7 @@ dependencies = [
 
 [[package]]
 name = "machine"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "serialport",
 ]
@@ -2681,7 +2681,7 @@ dependencies = [
 
 [[package]]
 name = "post"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "serde",
  "toolpath",
@@ -2966,7 +2966,7 @@ dependencies = [
 
 [[package]]
 name = "rezik-app"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "cam",
  "doc",
@@ -3319,7 +3319,7 @@ dependencies = [
 
 [[package]]
 name = "server"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "axum",
  "machine",
@@ -4243,7 +4243,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "toolpath"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "postcard",
  "serde",

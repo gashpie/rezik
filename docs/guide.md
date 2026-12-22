@@ -278,4 +278,4 @@ spindle off, and the panel **Job** says which tool to put in.
 When you report a problem, say what the application showed, which machine and firmware you have
 (the panel shows the version after it connected), and your system. To record all that the application and
 a machine say to each other, start the application with `REZIK_TRACE` set to a file, for example
-`REZIK_TRACE=/tmp/rezik-trace.txt ./Rezik_0.3.0_amd64.AppImage`, and send that file.
+`REZIK_TRACE=/tmp/rezik-trace.txt ./Rezik_0.3.1_amd64.AppImage`, and send that file.

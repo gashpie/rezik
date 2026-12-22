@@ -7,7 +7,7 @@ publish.workspace = true
 
 [dependencies]
 serde = { version = "1.0.229", features = ["derive"] }
-toolpath = { version = "0.3.0", path = "../toolpath" }
+toolpath = { version = "0.3.1", path = "../toolpath" }
 
 [dev-dependencies]
 cam = { path = "../cam" }

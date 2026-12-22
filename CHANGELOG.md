@@ -2,7 +2,7 @@
 
 What changed for the people who use Rezik, newest first.
 
-## 0.3.0, 2026-12-22
+## 0.3.1, 2026-12-22
 
 A CNC mill with GRBL beside the laser and the plotter. The mill was built against one machine (Two
 Trees TTC450 Ultra).
@@ -34,6 +34,8 @@ Trees TTC450 Ultra).
   the default settings, leaves the file alone and shows the mistake.
 - Fixed: a machine that reports a fourth axis (`MPos:x,y,z,a`) showed no position; the place from
   the origin is read from the machine (`$#`), which the mill does not repeat in its reports
+- 0.3.0 was not published: it started with the origin of the empty canvas at the top left instead of the
+  bottom left
 
 ## 0.2.0, 2026-12-21
 
