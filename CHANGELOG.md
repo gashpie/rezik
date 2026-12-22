@@ -2,7 +2,7 @@
 
 What changed for the people who use Rezik, newest first.
 
-## 0.4.0, not released yet
+## 0.4.0, 2026-12-22
 
 Rezik is now two programs, installed apart: the server at the machine and the application with the
 window. **Both have to be installed**, also on one computer.
