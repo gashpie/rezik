@@ -115,7 +115,7 @@ Tick a package when its check passes.
 - [x] `docs/acceptance/m8-server.md`: the move from 0.3.0 on both computers; the key; a job from the
       workstation on the laser and on the mill; the warning; Stop from the workstation; a pulled
       network cable during a job; a restart of the computer; the server on a Raspberry Pi.
-- [ ] The tag and the release.
+- [x] The tag and the release.
 - Verified by: the list, filled in.
 
 ## Out of scope
