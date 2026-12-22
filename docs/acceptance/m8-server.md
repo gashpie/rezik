@@ -12,9 +12,9 @@ computer. Use scrap, or a pen in the plotter.
 
 | Record | |
 | --- | --- |
-| The system and the package | |
-| The machines and their settings are there | |
-| The laser connects, a small job runs | |
+| The system and the package | Manjaro, `rezik-server-x86_64.tar.gz` and the AppImage (build of 4bea472) |
+| The machines and their settings are there | Yes, the laser and the plotter; no yellow bar |
+| The laser connects, a small job runs | Yes, the whole job (100 × 50 mm rectangle) |
 
 ## 2. The same on the computer of the mill
 
@@ -36,7 +36,7 @@ that it is on another computer and on which.
 
 | Record | |
 | --- | --- |
-| The wrong key | |
+| The wrong key | Refused with an explanation, but the computer stayed in the list and nothing showed how to correct the key. Repaired: the form opens again with the address and asks for the right key |
 | The sign and the warning | |
 | The job, its size | |
 

@@ -329,6 +329,7 @@
   "Enter the address of the computer with rezik-server and the key that this command prints there:": "Zadaj adresu počítača, na ktorom beží rezik-server, a kľúč, ktorý tam vypíše tento príkaz:",
   "Address": "Adresa",
   "Key": "Kľúč",
+  "This key is wrong. Enter the right one.": "Tento kľúč je nesprávny. Zadaj správny.",
   "This is not an address of a computer.": "Toto nie je adresa počítača.",
   "Go on with the job? The machine will move.": "Pokračovať v úlohe? Stroj sa pohne."
 }
