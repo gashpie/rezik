@@ -68,11 +68,33 @@ async fn run(arguments: Arguments) -> Result<(), String> {
     if let Some(problem) = &config.problem {
         eprintln!("the default settings are used: {problem}");
     }
-    let (address, task) = server::serve(config, listen, &key)
+    let mut server = server::serve(config, listen, &key)
         .await
         .map_err(|e| format!("cannot listen on {listen}: {e}"))?;
-    println!("listening on {address}");
-    task.await.map_err(|e| e.to_string())
+    println!("listening on {}", server.address);
+    tokio::select! {
+        ended = &mut server.task => ended.map_err(|e| e.to_string()),
+        () = told_to_end() => {
+            server.stop_machine().await;
+            Ok(())
+        }
+    }
+}
+
+/// The service is stopped, the computer is switched off, or Ctrl+C was pressed.
+async fn told_to_end() {
+    #[cfg(unix)]
+    let mut end = {
+        use tokio::signal::unix::{SignalKind, signal};
+        signal(SignalKind::terminate()).expect("the program can wait for SIGTERM")
+    };
+    #[cfg(windows)]
+    let mut end = tokio::signal::windows::ctrl_shutdown()
+        .expect("the program can wait for the end of Windows");
+    tokio::select! {
+        _ = end.recv() => {}
+        _ = tokio::signal::ctrl_c() => {}
+    }
 }
 
 // More than one thread also on a board with one core: making a large job holds one for seconds.

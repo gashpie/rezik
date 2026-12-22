@@ -24,11 +24,10 @@ fn network_address() -> IpAddr {
 
 async fn start_in_network(config: &str) -> SocketAddr {
     let config = Config::from_toml(config).unwrap();
-    let (address, handle) = server::serve(config, (network_address(), 0).into(), KEY)
+    server::serve(config, (network_address(), 0).into(), KEY)
         .await
-        .unwrap();
-    std::mem::forget(handle);
-    address
+        .unwrap()
+        .address
 }
 
 async fn client_with(address: SocketAddr, query: &str) -> Client {
@@ -146,6 +145,55 @@ async fn the_state_comes_also_when_nothing_changes() {
     }
     // The first at once, one with the first tick, then one a second.
     assert!(begin.elapsed() < Duration::from_secs(5));
+}
+
+#[tokio::test]
+async fn a_server_that_ends_stops_the_job_first() {
+    let config = Config::from_toml("fake = true").unwrap();
+    let mut server = server::serve(config, ([127, 0, 0, 1], 0).into(), KEY)
+        .await
+        .unwrap();
+    // With nothing to stop it ends at once.
+    server.stop_machine().await;
+    let mut client = Client::connect(server.address).await;
+    client.connect_machine("fake:laser?line_ms=200").await;
+    client.set_origin().await;
+    client.upload(square().0).await;
+    client.uploaded().await;
+    client.send(ClientMessage::Start).await;
+    client
+        .state_until(|s| matches!(s.job, Job::Running { .. }))
+        .await;
+
+    server.stop_machine().await;
+
+    client.state_until(|s| s.job == Job::Stopped).await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn the_program_ends_when_the_system_asks_it_to() {
+    let dir = std::env::temp_dir().join(format!("rezik-term-{}", std::process::id()));
+    let mut running = Program(
+        Command::new(env!("CARGO_BIN_EXE_rezik-server"))
+            .arg("--dir")
+            .arg(&dir)
+            .args(["--listen", "127.0.0.1:0"])
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+    let mut line = String::new();
+    let output = running.0.stdout.take().unwrap();
+    std::io::BufRead::read_line(&mut std::io::BufReader::new(output), &mut line).unwrap();
+    std::thread::sleep(Duration::from_millis(200));
+    Command::new("kill")
+        .arg(running.0.id().to_string())
+        .status()
+        .unwrap();
+
+    assert!(running.0.wait().unwrap().success());
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 /// The program, ended with the test.

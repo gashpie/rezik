@@ -17,7 +17,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use config::Config;
 use hub::{Action, Handle, Request};
-use protocol::{ClientMessage, Fault, PROTOCOL_VERSION, ServerMessage};
+use protocol::{ClientMessage, Fault, Job, PROTOCOL_VERSION, ServerMessage, Snapshot};
 use std::io;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -51,14 +51,48 @@ const DEV_ORIGIN: &str = "http://localhost:1420";
 /// How long a client hears nothing at most.
 const HEARTBEAT: Duration = Duration::from_secs(1);
 
-/// Starts the server and says where it listens (the port is the real one when `listen` has
-/// port 0). Clients on other computers need the `key`. It ends when the returned task is aborted
-/// or dropped with its runtime.
-pub async fn serve(
-    config: Config,
-    listen: SocketAddr,
-    key: &str,
-) -> io::Result<(SocketAddr, JoinHandle<()>)> {
+/// A server that runs. It goes on when this is dropped, and ends with its runtime.
+pub struct Server {
+    /// Where it listens, with the real port when port 0 was asked for.
+    pub address: SocketAddr,
+    pub task: JoinHandle<()>,
+    hub: Handle,
+}
+
+/// How long a machine may take to stand still when the server ends.
+const STANDSTILL: Duration = Duration::from_secs(10);
+
+impl Server {
+    /// Stops the machine if it works, before the program ends: nobody would send it the rest of
+    /// the job, nor switch its spindle off.
+    pub async fn stop_machine(&mut self) {
+        if !busy(&self.hub.state.borrow()) {
+            return;
+        }
+        let (reply, _) = oneshot::channel();
+        let stop = Request {
+            action: Action::Stop,
+            client: 0,
+            reply,
+        };
+        if self.hub.requests.send(stop).await.is_ok() {
+            let still = self.hub.state.wait_for(|snapshot| !busy(snapshot));
+            let _ = tokio::time::timeout(STANDSTILL, still).await;
+        }
+    }
+}
+
+/// A job runs, or the machine moves on its own: it jogs, homes or probes.
+fn busy(snapshot: &Snapshot) -> bool {
+    matches!(snapshot.job, Job::Running { .. })
+        || snapshot
+            .status
+            .as_ref()
+            .is_some_and(|machine| !matches!(machine.state.as_str(), "Idle" | "Alarm"))
+}
+
+/// Starts the server. Clients on other computers need the `key`.
+pub async fn serve(config: Config, listen: SocketAddr, key: &str) -> io::Result<Server> {
     let listener = tokio::net::TcpListener::bind(listen).await?;
     let address = listener.local_addr()?;
     let config = Arc::new(config);
@@ -68,7 +102,7 @@ pub async fn serve(
         .with_state(Shared {
             config,
             key: key.into(),
-            hub,
+            hub: hub.clone(),
         })
         .into_make_service_with_connect_info::<SocketAddr>();
     let task = tokio::spawn(async move {
@@ -77,7 +111,7 @@ pub async fn serve(
             _ = hub_task => {}
         }
     });
-    Ok((address, task))
+    Ok(Server { address, task, hub })
 }
 
 async fn upgrade(

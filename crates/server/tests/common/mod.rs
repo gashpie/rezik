@@ -123,12 +123,10 @@ pub async fn start(fake: bool) -> SocketAddr {
 }
 
 pub async fn start_with(config: Config) -> SocketAddr {
-    let (address, handle) = server::serve(config, ([127, 0, 0, 1], 0).into(), KEY)
+    server::serve(config, ([127, 0, 0, 1], 0).into(), KEY)
         .await
-        .unwrap();
-    // The server ends with the test, which ends the runtime.
-    std::mem::forget(handle);
-    address
+        .unwrap()
+        .address
 }
 
 /// The sample `square` of cam as the bytes of a toolpath, as a client would send it, and the
