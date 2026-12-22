@@ -1,12 +1,16 @@
 #!/bin/sh
-# Writes THIRD-PARTY-LICENSES.txt, which goes into every package: the licences of the Rust crates
-# that the application is built of (with `cargo about`, see about.toml) and of the JavaScript
-# packages that are in its window. Needs `cargo install cargo-about --locked --features cli` and
+# Writes THIRD-PARTY-LICENSES.txt, which goes into every package of the application: the licences of
+# the Rust crates that it is built of (with `cargo about`, see about.toml) and of the JavaScript
+# packages that are in its window; and THIRD-PARTY-LICENSES-server.txt for those of rezik-server. Needs `cargo install cargo-about --locked --features cli` and
 # `npm ci` in ui/. It fails when a dependency has a licence that about.toml does not accept.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 out=THIRD-PARTY-LICENSES.txt
+server=THIRD-PARTY-LICENSES-server.txt
+
+cargo about generate --manifest-path crates/server/Cargo.toml --config about.toml --fail about.hbs > "$server.new"
+mv "$server.new" "$server"
 
 cargo about generate --manifest-path ui/src-tauri/Cargo.toml --config about.toml --fail about.hbs > "$out.new"
 

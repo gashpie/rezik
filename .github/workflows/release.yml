@@ -26,18 +26,20 @@ jobs:
       - run: scripts/third-party-licenses.sh
       - run: npx tauri build --bundles appimage,deb,rpm --config src-tauri/tauri.release.conf.json
         working-directory: ui
-      - run: cargo build --release -p server
+      - run: rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl armv7-unknown-linux-musleabihf
+      - run: scripts/package-server.sh
       - name: Collect the packages
         run: |
           mkdir out
           cp ui/src-tauri/target/release/bundle/appimage/*.AppImage ui/src-tauri/target/release/bundle/deb/*.deb ui/src-tauri/target/release/bundle/rpm/*.rpm out/
+          cp target/server/*.deb target/server/*.tar.gz out/
           ls -la out
       # GTK waits 25 s for each answer of the session bus, which does not answer on the runner,
       # so the app gets a bus of its own (as in ci.yml).
       - name: The AppImage runs the smoke test
         run: |
           chmod +x out/*.AppImage
-          APPIMAGE_EXTRACT_AND_RUN=1 scripts/smoke.sh target/release/rezik-server dbus-run-session -- timeout 180 xvfb-run -a out/*.AppImage
+          APPIMAGE_EXTRACT_AND_RUN=1 scripts/smoke.sh target/x86_64-unknown-linux-musl/release/rezik-server dbus-run-session -- timeout 180 xvfb-run -a out/*.AppImage
       - name: The .rpm installs on Fedora
         run: |
           docker run --rm -v "$PWD/out:/out:ro" fedora:latest sh -c '
@@ -48,9 +50,18 @@ jobs:
             ls /usr/lib/Rezik/THIRD-PARTY-LICENSES.txt /usr/share/applications/Rezik.desktop'
       - name: The installed .deb runs the smoke test
         run: |
-          sudo apt-get install -y ./out/*.deb
+          sudo apt-get install -y ./out/Rezik_*.deb
           ls /usr/lib/Rezik/THIRD-PARTY-LICENSES.txt /usr/lib/Rezik/LICENSE-MIT /usr/lib/Rezik/LICENSE-APACHE
-          scripts/smoke.sh target/release/rezik-server dbus-run-session -- timeout 180 xvfb-run -a /usr/bin/rezik-app
+          scripts/smoke.sh target/x86_64-unknown-linux-musl/release/rezik-server dbus-run-session -- timeout 180 xvfb-run -a /usr/bin/rezik-app
+      # armv7 is only tried in an emulator: there is no runner and no board for it.
+      - name: The server for armv7 starts
+        run: |
+          sudo apt-get install -y qemu-user-static
+          mkdir /tmp/armv7
+          tar -C /tmp/armv7 -xzf out/rezik-server-armv7.tar.gz
+          qemu-arm-static /tmp/armv7/rezik-server-armv7/rezik-server --dir /tmp/armv7/files --listen 127.0.0.1:7979 &
+          scripts/check-server.sh 127.0.0.1:7979
+          kill %1
       - name: The archive
         run: |
           scripts/package-app.sh
@@ -79,7 +90,8 @@ jobs:
       - run: scripts/third-party-licenses.sh
       - run: npx tauri build --bundles nsis --config src-tauri/tauri.release.conf.json
         working-directory: ui
-      - run: cargo build --release -p server
+      # With the C library of Windows inside, so that it needs no other installation.
+      - run: RUSTFLAGS="-C target-feature=+crt-static" cargo build --release -p server
       - name: Collect the installer
         run: |
           mkdir out
@@ -95,15 +107,80 @@ jobs:
           if (-not (Test-Path $app)) { Get-ChildItem (Join-Path $env:LOCALAPPDATA "Rezik") -Recurse -ErrorAction SilentlyContinue | Select-Object -First 30; throw "the application was not installed to $app" }
           if (-not (Test-Path (Join-Path $env:LOCALAPPDATA "Rezik\THIRD-PARTY-LICENSES.txt"))) { throw "the licences of the libraries were not installed" }
       - run: scripts/smoke.sh target/release/rezik-server.exe timeout 180 "$LOCALAPPDATA/Rezik/rezik-app.exe"
+      - name: The archive of the server
+        shell: pwsh
+        run: |
+          $folder = "rezik-server-windows-x86_64"
+          New-Item -ItemType Directory $folder | Out-Null
+          Copy-Item target\release\rezik-server.exe, packaging\server\install.ps1, LICENSE-MIT, LICENSE-APACHE, docs\guide.md $folder
+          Copy-Item THIRD-PARTY-LICENSES-server.txt $folder\THIRD-PARTY-LICENSES.txt
+          Compress-Archive $folder out\$folder.zip
+      - name: The server installs, answers and is removed
+        shell: pwsh
+        run: |
+          Expand-Archive out\rezik-server-windows-x86_64.zip unpacked
+          $install = "unpacked\rezik-server-windows-x86_64\install.ps1"
+          & $install
+          bash scripts/check-server.sh 127.0.0.1:7878
+          if ($LASTEXITCODE -ne 0) { Get-ScheduledTaskInfo "Rezik server"; throw "the server does not answer" }
+          $key = & "$env:ProgramFiles\Rezik server\rezik-server.exe" key
+          if ($key.Length -ne 16) { throw "no key: $key" }
+          # A newer version over it, then away with it.
+          & $install
+          bash scripts/check-server.sh 127.0.0.1:7878
+          if ($LASTEXITCODE -ne 0) { throw "the server does not answer after a second installation" }
+          & $install -Remove
+          if (Get-Process rezik-server -ErrorAction SilentlyContinue) { throw "the server still runs" }
       - uses: actions/upload-artifact@v4
         with:
           name: packages-windows
           path: out/*
           if-no-files-found: error
 
+  # The package of the server, installed as a user does it, on a PC and on ARM as on a Raspberry Pi.
+  server:
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, debian: amd64, name: x86_64 }
+          - { os: ubuntu-24.04-arm, debian: arm64, name: aarch64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages-linux
+          path: out
+      - name: The .deb runs as a service, asks other computers for the key, and goes away
+        run: |
+          sudo apt-get install -y ./out/rezik-server_*_${{ matrix.debian }}.deb
+          scripts/check-server.sh 127.0.0.1:7878
+          address=$(hostname -I | cut -d" " -f1)
+          if scripts/check-server.sh "$address:7878"; then echo "it asked for no key"; exit 1; fi
+          scripts/check-server.sh "$address:7878" "$(rezik-server key)"
+          sudo systemctl restart rezik-server
+          scripts/check-server.sh 127.0.0.1:7878
+          systemctl show rezik-server -p User -p ActiveState
+          sudo apt-get purge -y rezik-server
+          test ! -e /var/lib/rezik
+      - name: The archive installs the same
+        run: |
+          tar -xzf out/rezik-server-${{ matrix.name }}.tar.gz
+          sudo rezik-server-${{ matrix.name }}/install.sh
+          scripts/check-server.sh 127.0.0.1:7878
+          sudo rezik-server-${{ matrix.name }}/install.sh
+          scripts/check-server.sh 127.0.0.1:7878
+          sudo rezik-server-${{ matrix.name }}/install.sh remove
+          test ! -e /usr/local/bin/rezik-server
+      - if: failure()
+        run: journalctl -u rezik-server --no-pager | tail -30
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux, windows]
+    needs: [linux, windows, server]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

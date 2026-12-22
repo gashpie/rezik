@@ -1,0 +1,5 @@
+#!/bin/sh
+set -e
+if [ -d /run/systemd/system ]; then systemctl daemon-reload; fi
+# The settings of the machines and the key go only with `apt purge`.
+if [ "$1" = purge ]; then rm -rf /var/lib/rezik; fi

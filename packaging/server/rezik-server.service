@@ -1,0 +1,20 @@
+[Unit]
+Description=Rezik server for a laser, a plotter or a mill
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/rezik-server
+User=rezik
+# The group that owns the serial ports; install.sh changes it where it has another name.
+SupplementaryGroups=dialout
+StateDirectory=rezik
+Restart=on-failure
+RestartSec=5
+# The server first stops a job that runs.
+TimeoutStopSec=20
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

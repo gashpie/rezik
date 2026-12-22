@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+	getent passwd rezik > /dev/null || useradd --system --user-group --no-create-home --home-dir /var/lib/rezik --shell /usr/sbin/nologin rezik
+	if [ -d /run/systemd/system ]; then
+		systemctl daemon-reload
+		systemctl enable rezik-server
+		systemctl restart rezik-server
+	fi
+fi
