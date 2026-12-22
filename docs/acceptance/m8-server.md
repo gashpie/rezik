@@ -80,7 +80,7 @@ The job goes on to its end. With the cable back the application connects by itse
 
 | Record | |
 | --- | --- |
-| The movement and the spindle | |
+| The movement and the spindle | The mill stopped and the spindle went off |
 
 ## 8. A restart of the computer
 
