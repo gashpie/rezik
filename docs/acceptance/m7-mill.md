@@ -9,7 +9,7 @@ Rezik 0.3.0 is released.
 | | |
 | --- | --- |
 | Date | 2026-12-21 (sections 2 and 4 to 11) |
-| Packages (the run of `release.yml`) | AppImage of runs 50794349084, 50844557043, 50850066814 and 50854702877, each after a fix found here |
+| Packages (the run of `release.yml`) | AppImage of runs 50794349084, 50844557043, 50850066814, 50854702877, 50868123884, 50882926104 and 50987387422, each after a fix found here |
 | Material, tools and spoilboard used | Plywood; tool 1 a flat cutter of 1 mm, tool 2 a V cutter of 20°, both at S1000 |
 
 ## 1. Rules of safety
@@ -43,9 +43,9 @@ opens.
 
 | Record | |
 | --- | --- |
-| The laser cuts as before | ___ |
-| The plotter draws as before | ___ |
-| A project of 0.2.0 opens | ___ |
+| The laser cuts as before | Yes: the rectangle above the origin, the outline from the origin to the right and up, 100 × 50 mm the right way. First the AppImage did not start at all: `rezik.toml` had `play_x` and `play_y`, written by a development build, and a key that was not known stopped the application with the message only on stderr. Fixed: such a key is ignored, any other mistake starts with the default settings and is shown in the window, and a server that does not start leaves the window open and says why |
+| The plotter draws as before | Yes, 100 × 50 mm, the same commands as 0.2.0 with the same profile (checked). A calibration on the way, done by mistake, switched off Invert x; ticked again, the drawing is as before |
+| A project of 0.2.0 opens | Yes, with all its drawings and layers |
 
 ## 4. The mill is set up
 
