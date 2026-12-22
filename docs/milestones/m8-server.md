@@ -13,7 +13,7 @@ client of a server, on the same computer or in the network.
   network is noticed, the smoke test runs the desktop client against a separate server, and the
   packages of the server install and answer on Linux (x86_64, aarch64) and on Windows, and
 - the maintainer has gone through `docs/acceptance/m8-server.md` on the computers of the mill and of
-  the laser and on a Raspberry Pi, and
+  the laser (a Raspberry Pi was put off on 2026-12-22, there is none at hand), and
 - Rezik 0.4.0 is released.
 
 ## Decisions made for this milestone

@@ -57,8 +57,8 @@ powershell -ExecutionPolicy Bypass -File install.ps1
 A newer version is installed the same way over the older one. **Do it when no job runs:** the server
 stops the job, and on Windows the program is ended at once and the machine is not even told to stop.
 
-The server for Windows and the one for `armhf` were tried only by automated tests, never with a
-machine. Reports are welcome.
+The server for Windows and the ones for a Raspberry Pi and other ARM boards were tried only by
+automated tests, never with a machine. Reports are welcome.
 
 ### A machine on another computer
 

@@ -97,12 +97,12 @@ The job goes on to its end. With the cable back the application connects by itse
 
 | Record | |
 | --- | --- |
-| The model and the system | |
-| The job | |
+| The model and the system | Put off by the maintainer: there is no Raspberry Pi at hand. CI installs the `arm64` package on ARM and connects to it, and starts the `armhf` one in an emulator |
+| The job | Not tried |
 
 ## 10. Signed
 
 | | |
 | --- | --- |
-| Everything passed, or the tasks made of what did not | |
+| Everything passed, or the tasks made of what did not | Everything passed on the laser and on the mill. Task for later: a machine on a Raspberry Pi |
 | Signed | |
