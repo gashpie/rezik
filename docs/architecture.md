@@ -323,11 +323,9 @@ Names are working names.
   only then, and jogging and the outline through the driver, which asks every 200 ms, are tested
   on the fake device.
 - **No absolute coordinates are assumed.** See "Machines" below.
-- **Nesting** is taken from the maintainer's own application plotcut
-  (`nesting.rs`, on top of sparrow and jagua-rs): a strip with fixed width and
-  variable length, solved in two phases. Phase one finds the shortest length,
-  phase two fixes the length and narrows the layout toward one edge to leave the
-  largest rectangular remainder.
+- **Nesting** (milestone 9) stands on sparrow and jagua-rs: a strip of a fixed width that is as short as
+  possible. The code around them is our own, written from their documentation; plotcut, the
+  maintainer's earlier program, is GPL and nothing is taken from it.
 
 ## Machines available for testing
 
