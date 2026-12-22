@@ -1,4 +1,4 @@
-//! Laser, plotter and mill operations, nesting. For now: the operations of the laser, of the
+//! The operations of the laser, of the
 //! plotter and of the mill.
 
 pub mod frame;

@@ -1,7 +1,7 @@
 # E5: Nesting of real drawings with sparrow
 
 Status: done on 2026-12-22. sparrow is good enough for milestone 9, when our code simplifies the
-outlines first. It waits for the maintainer's yes to the dependencies.
+outlines first. The maintainer agreed to the dependencies on 2026-12-22.
 
 ## Questions
 

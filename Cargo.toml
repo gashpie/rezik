@@ -7,3 +7,8 @@ version = "0.4.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 publish = false
+
+# The solver of the nesting is a hundred times slower without optimization, also in the tests.
+[profile.dev.package."*"]
+opt-level = 2
+debug-assertions = false

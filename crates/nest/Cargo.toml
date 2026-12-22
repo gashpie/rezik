@@ -1,0 +1,17 @@
+[package]
+name = "nest"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+doc = { path = "../doc" }
+geom = { path = "../geom" }
+kurbo = "0.13.1"
+# The solver of the layout, MIT, and what it stands on, MPL-2.0 and used unchanged (experiment E5).
+# Approved by the maintainer on 2026-12-22. `sparrow` on crates.io is another program.
+sparrow = { git = "https://github.com/JeroenGar/sparrow", rev = "07f8bf53dc4d517f2b7c18a07047365e80a2c0d9" }
+jagua-rs = { version = "=2.0.0", features = ["spp"] }
+# The random numbers that the solver is started with, the version that it has.
+rand = "0.10"

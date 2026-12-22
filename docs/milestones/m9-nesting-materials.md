@@ -88,13 +88,13 @@ Tick a package when its check passes. The library comes first: it is smaller and
 
 ### E5: Experiment, nesting of real drawings
 
-- [ ] `sparrow` with 10, 50 and 200 parts, with the gap, on the time and the threads of a common computer; what it does with small,
+- [x] `sparrow` with 10, 50 and 200 parts, with the gap, on the time and the threads of a common computer; what it does with small,
       thin and almost identical shapes; whether it can be cancelled; the licences of all it brings.
 - Verified by: `docs/experiments/e5-nesting.md`, and the maintainer's consent to the dependencies.
 
 ### P4: Nesting in the core
 
-- [ ] Parts found in a document, copies, the solver, the check of a layout, one command of the document.
+- [x] Parts found in a document, copies, the solver, the check of a layout, one command of the document.
 - Verified by: tests with holes, engravings inside and open curves; over many random sets of parts no layout overlaps, leaves the
   material or breaks the gap; a set that cannot fit is refused.
 

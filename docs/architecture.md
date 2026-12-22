@@ -44,7 +44,8 @@ Names are working names.
 | --- | --- | --- |
 | `geom` | curves, offsets, booleans, spatial index | client |
 | `doc` | document model, commands with undo, project format | client |
-| `cam` | laser, plotter and mill operations, nesting | client, possibly server |
+| `cam` | laser, plotter and mill operations | client, possibly server |
+| `nest` | nesting: the parts of a drawing, their layout, its check | client |
 | `toolpath` | common toolpath format | client and server |
 | `post` | G-code and HPGL postprocessors, output transform | server |
 | `machine` | transports, GRBL and HPGL drivers, streaming, fake devices | server |
@@ -325,7 +326,10 @@ Names are working names.
 - **No absolute coordinates are assumed.** See "Machines" below.
 - **Nesting** (milestone 9) stands on sparrow and jagua-rs: a strip of a fixed width that is as short as
   possible. The code around them is our own, written from their documentation; plotcut, the
-  maintainer's earlier program, is GPL and nothing is taken from it.
+  maintainer's earlier program, is GPL and nothing is taken from it. The solver gets outlines
+  simplified to 200 points, because the time to read a shape grows with its points, and a gap that is wider
+  by the error of that. Every layout is measured with the real outlines before it is used
+  (`docs/experiments/e5-nesting.md`).
 
 ## Machines available for testing
 
