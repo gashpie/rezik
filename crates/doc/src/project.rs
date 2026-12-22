@@ -20,12 +20,13 @@
 //! Version 2 added the kind of a layer (`cut`, `engrave` or `fill`) and images. A file of version 1 is
 //! still read: its layers cut and it has no images. Version 3 added what the plotter does with a layer
 //! (`plot`); a layer of an older file is off for the plotter. Version 4 added what the mill does with a
-//! layer (`mill`); a layer of an older file is off for the mill.
+//! layer (`mill`); a layer of an older file is off for the mill. Version 5 added the cutting values of a
+//! layer of the mill (`cutting`); without them, as in an older file, those of the tool are used.
 
 use crate::base64;
 use crate::model::{
-    Cut, Document, Engrave, Fill, Image, Kind, Layer, LayerId, Mill, MillOperation, Object,
-    ObjectId, Plot, Shading, Tabs, Tool,
+    Cut, Cutting, Document, Engrave, Fill, Image, Kind, Layer, LayerId, Mill, MillOperation,
+    Object, ObjectId, Plot, Shading, Tabs, Tool,
 };
 use kurbo::{Affine, BezPath};
 use serde::{Deserialize, Serialize};
@@ -36,7 +37,7 @@ const FORMAT: &str = "rezik-project";
 /// The name the format had until the project was renamed (2026-11-26). Such files are still read.
 const OLD_FORMAT: &str = "vojeto-project";
 /// The version this program writes. A change that an older program could misread raises it.
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 5;
 /// The oldest version that is still read.
 const OLDEST: u32 = 1;
 
@@ -131,8 +132,20 @@ struct MillFile {
     enabled: bool,
     operation: MillOperationFile,
     tool: u32,
+    /// Since version 5.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    cutting: Option<CuttingFile>,
     depth: f64,
     tabs: TabsFile,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CuttingFile {
+    feed: f64,
+    plunge: f64,
+    rpm: u32,
+    pass_depth: f64,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -167,6 +180,12 @@ impl From<&Mill> for MillFile {
                 MillOperation::Engrave => MillOperationFile::Engrave,
             },
             tool: mill.tool,
+            cutting: mill.cutting.map(|cutting| CuttingFile {
+                feed: cutting.feed,
+                plunge: cutting.plunge,
+                rpm: cutting.rpm,
+                pass_depth: cutting.pass_depth,
+            }),
             depth: mill.depth,
             tabs: TabsFile {
                 count: mill.tabs.count,
@@ -190,6 +209,12 @@ impl From<MillFile> for Mill {
                 MillOperationFile::Engrave => MillOperation::Engrave,
             },
             tool: file.tool,
+            cutting: file.cutting.map(|cutting| Cutting {
+                feed: cutting.feed,
+                plunge: cutting.plunge,
+                rpm: cutting.rpm,
+                pass_depth: cutting.pass_depth,
+            }),
             depth: file.depth,
             tabs: Tabs {
                 count: file.tabs.count,

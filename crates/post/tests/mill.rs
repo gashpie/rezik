@@ -178,6 +178,7 @@ fn the_samples_of_cam_milled_outside_give_the_g_code_that_is_expected() {
         let mut document = cam::document_from(&svg, &operations).unwrap();
         for layer in &mut document.layers {
             layer.mill = doc::Mill {
+                cutting: None,
                 enabled: true,
                 operation: doc::MillOperation::Outside,
                 tool: 1,
@@ -264,6 +265,7 @@ fn the_part_of_the_checklist_is_milled_with_two_tools_within_its_bounds() {
             ..Tabs::default()
         };
         layer.mill = Mill {
+            cutting: None,
             enabled: true,
             operation,
             tool,
@@ -326,4 +328,49 @@ fn the_part_of_the_checklist_is_milled_with_two_tools_within_its_bounds() {
         "{low:?} {high:?}"
     );
     assert_eq!(low[2], -3.0);
+}
+
+#[test]
+fn a_layer_may_turn_the_spindle_at_its_own_speed() {
+    let toolpath = |speed| Toolpath {
+        ops: vec![
+            Op::Tool(1),
+            Op::Spindle(speed),
+            Op::Rapid(at(0.0, 0.0, 5.0)),
+            feed(0.0, 0.0, -1.0, 200.0),
+            Op::Rapid(at(0.0, 0.0, 5.0)),
+            Op::Spindle(None),
+            Op::Rapid(at(9.0, 0.0, 5.0)),
+            feed(9.0, 0.0, -1.0, 200.0),
+            Op::Rapid(at(9.0, 0.0, 5.0)),
+        ],
+    };
+    let profile = Profile {
+        power_max: 10_000,
+        ..Profile::default()
+    };
+
+    let programs = post::mill(&toolpath(Some(7000)), &profile, &SPINDLES).unwrap();
+
+    assert_eq!(programs.len(), 1);
+    let lines: Vec<&str> = programs[0].iter().map(String::as_str).collect();
+    let speeds: Vec<usize> = (0..lines.len())
+        .filter(|&k| lines[k].starts_with("M3"))
+        .collect();
+    assert_eq!(lines[speeds[0]], "M3 S7000");
+    assert_eq!(lines[speeds[1]], "M3 S10000");
+    // Each time the spindle gets its time, with the tool up.
+    for k in speeds {
+        assert_eq!(lines[k - 1], "G0 Z5");
+        assert_eq!(lines[k + 1], "G4 P3");
+    }
+    for wrong in [0, 10_001] {
+        assert_eq!(
+            post::mill(&toolpath(Some(wrong)), &profile, &SPINDLES),
+            Err(post::Error::SpindleSpeed {
+                rpm: wrong,
+                max: 10_000
+            })
+        );
+    }
 }

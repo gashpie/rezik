@@ -136,6 +136,7 @@ pub fn mill_toolpath(args: Value) -> Result<Vec<u8>, String> {
         .filter(|l| l.name == PATTERN_LAYER)
     {
         layer.mill = doc::Mill {
+            cutting: None,
             enabled: true,
             operation: doc::MillOperation::Engrave,
             tool: tool.number,

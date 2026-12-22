@@ -80,6 +80,9 @@ struct Moves {
     /// before the first move with it, so a layer that cuts nothing changes nothing.
     wanted: Option<u32>,
     held: Option<u32>,
+    /// The same for the speed of the spindle; `None` is the one that the tool has in the settings.
+    speed: Option<u32>,
+    turning: Option<u32>,
 }
 
 impl Moves {
@@ -89,6 +92,12 @@ impl Moves {
             self.ops
                 .push(Op::Tool(self.wanted.expect("a layer chose a tool")));
             self.held = self.wanted;
+            self.turning = None;
+        }
+        if self.speed != self.turning {
+            self.up();
+            self.ops.push(Op::Spindle(self.speed));
+            self.turning = self.speed;
         }
     }
 
@@ -171,6 +180,8 @@ pub fn plan_mill(document: &doc::Document, mill: &Mill) -> Result<Toolpath, Plan
         safe_z: mill.safe_z,
         wanted: None,
         held: None,
+        speed: None,
+        turning: None,
     };
     for layer in document.layers.iter().filter(|layer| layer.mill.enabled) {
         let settings = &layer.mill;
@@ -190,11 +201,22 @@ pub fn plan_mill(document: &doc::Document, mill: &Mill) -> Result<Toolpath, Plan
                 layer.name
             )));
         }
+        // The cutting values of the layer come before those of the tool.
+        let tool = &match settings.cutting {
+            Some(own) => MillTool {
+                feed: own.feed,
+                plunge: own.plunge,
+                pass_depth: own.pass_depth,
+                ..tool.clone()
+            },
+            None => tool.clone(),
+        };
         if !(tool.pass_depth > 0.0 && tool.diameter > 0.0 && tool.feed > 0.0 && tool.plunge > 0.0) {
             return Err(bad(format!("the tool {} cannot cut", tool.number)));
         }
         let paths = curves(document, layer.id);
         moves.wanted = Some(tool.number);
+        moves.speed = settings.cutting.map(|own| own.rpm);
         let levels = levels(settings.depth, tool.pass_depth);
         let radius = tool.radius(settings.depth);
         let tabs = (settings.tabs.count > 0).then_some(&settings.tabs);
@@ -573,7 +595,7 @@ pub fn preview(toolpath: &Toolpath) -> Preview {
     };
     for op in &toolpath.ops {
         match *op {
-            Op::Tool(_) => preview.seconds += SPIN_UP,
+            Op::Tool(_) | Op::Spindle(_) => preview.seconds += SPIN_UP,
             Op::Rapid(to) => {
                 let minutes = (distance([at.x, at.y], [to.x, to.y]) / RAPID_XY)
                     .max((to.z - at.z).abs() / RAPID_Z);

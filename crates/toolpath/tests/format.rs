@@ -9,6 +9,8 @@ fn round_trip_keeps_every_kind_of_op() {
     let original = Toolpath {
         ops: vec![
             Op::Tool(3),
+            Op::Spindle(Some(12_000)),
+            Op::Spindle(None),
             Op::Rapid(p(0.0, 0.0, 5.0)),
             Op::Feed {
                 to: p(10.5, -2.25, -1.0),

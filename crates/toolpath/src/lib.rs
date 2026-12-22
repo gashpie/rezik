@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 
 /// First byte of every serialized toolpath. Bump it when the format changes.
-const VERSION: u8 = 2;
+const VERSION: u8 = 3;
 
 /// A point in millimetres. Z is always present so 3D CAM needs no format change.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
@@ -49,6 +49,9 @@ pub enum Op {
     /// Switch to the tool with this number.
     Tool(u32),
     Raster(RasterLine),
+    /// The speed of the spindle of a mill (`S`) from here to the next tool; `None` is the one of
+    /// the tool. It comes only while the tool is above the material.
+    Spindle(Option<u32>),
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -132,6 +135,8 @@ pub fn to_text(toolpath: &Toolpath) -> String {
     for op in &toolpath.ops {
         match op {
             Op::Tool(number) => text.push_str(&format!("tool {number}\n")),
+            Op::Spindle(Some(rpm)) => text.push_str(&format!("spindle {rpm}\n")),
+            Op::Spindle(None) => text.push_str("spindle of the tool\n"),
             Op::Rapid(to) => text.push_str(&format!("rapid {}\n", point(to))),
             Op::Feed { to, power, feed } => text.push_str(&format!(
                 "feed {} power {power} feed {}\n",

@@ -38,6 +38,7 @@ fn layer(id: u64, operation: MillOperation, tool: u32, depth: f64) -> Layer {
             enabled: true,
             operation,
             tool,
+            cutting: None,
             depth,
             tabs: Tabs::default(),
         },
@@ -456,4 +457,64 @@ fn the_preview_has_a_cut_for_each_depth_and_the_time_of_every_move() {
     );
     // 3 s of the spindle, 0.6 + 6 + 12 + 1 + 6.
     assert!((preview.seconds - 28.6).abs() < 1e-9, "{}", preview.seconds);
+}
+
+#[test]
+fn a_layer_with_its_own_cutting_values_uses_them_and_the_next_one_those_of_the_tool() {
+    let mut own = layer(2, MillOperation::On, 1, 1.0);
+    own.mill.cutting = Some(doc::Cutting {
+        feed: 300.0,
+        plunge: 50.0,
+        rpm: 7000,
+        pass_depth: 0.5,
+    });
+    let document = Document {
+        layers: vec![
+            layer(1, MillOperation::On, 1, 1.0),
+            own,
+            layer(3, MillOperation::On, 1, 1.0),
+        ],
+        objects: (1..=3)
+            .map(|k| {
+                let line = vec![geom::shapes::line(10.0, 0.0)];
+                object(10 + k, k, line, 0.0, 10.0 * k as f64)
+            })
+            .collect(),
+    };
+
+    let toolpath = plan(&document);
+
+    safe_moves(&toolpath);
+    let speeds: Vec<usize> = (0..toolpath.ops.len())
+        .filter(|&k| matches!(toolpath.ops[k], Op::Spindle(_)))
+        .collect();
+    assert_eq!(speeds.len(), 2);
+    assert_eq!(toolpath.ops[speeds[0]], Op::Spindle(Some(7000)));
+    assert_eq!(toolpath.ops[speeds[1]], Op::Spindle(None));
+    // The spindle changes its speed above the material.
+    for &k in &speeds {
+        assert!(
+            matches!(toolpath.ops[k - 1], Op::Rapid(to) if to.z == SAFE),
+            "{:?}",
+            toolpath.ops[k - 1]
+        );
+    }
+    let feeds = |ops: &[Op]| {
+        let mut feeds: Vec<f64> = ops
+            .iter()
+            .filter_map(|op| match op {
+                Op::Feed { feed, .. } => Some(*feed),
+                _ => None,
+            })
+            .collect();
+        feeds.sort_by(f64::total_cmp);
+        feeds
+    };
+    assert_eq!(feeds(&toolpath.ops[..speeds[0]]), [200.0, 600.0]);
+    // Two passes of half a millimetre.
+    assert_eq!(
+        feeds(&toolpath.ops[speeds[0]..speeds[1]]),
+        [50.0, 50.0, 300.0, 300.0]
+    );
+    assert_eq!(feeds(&toolpath.ops[speeds[1]..]), [200.0, 600.0]);
 }

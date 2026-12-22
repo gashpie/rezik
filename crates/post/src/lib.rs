@@ -54,6 +54,8 @@ pub enum Error {
     BadRaster { op: usize },
     /// A tool change to a tool that the mill does not have.
     UnknownTool(u32),
+    /// A speed that the spindle of the mill does not have, and its highest one.
+    SpindleSpeed { rpm: u32, max: u32 },
     /// A move of a mill before any tool was chosen. It is the number of the operation.
     NoTool { op: usize },
 }
@@ -71,6 +73,10 @@ impl fmt::Display for Error {
                 "operation {op} is a raster line that does not fit its pixels"
             ),
             Error::UnknownTool(tool) => write!(f, "the mill has no tool {tool}"),
+            Error::SpindleSpeed { rpm, max } => write!(
+                f,
+                "a layer wants the spindle at {rpm}, and this mill has speeds from 1 to {max}"
+            ),
             Error::NoTool { op } => write!(f, "operation {op} moves before a tool was chosen"),
         }
     }
@@ -215,7 +221,7 @@ pub fn gcode(toolpath: &Toolpath, profile: &Profile) -> Result<Vec<String>, Erro
                 writer.raster(line, index)?;
                 continue;
             }
-            Op::Tool(_) => return Err(Error::Unsupported("tool change")),
+            Op::Tool(_) | Op::Spindle(_) => return Err(Error::Unsupported("tool change")),
             Op::Rapid(to) => (to, None),
             Op::Feed { to, power, feed } => (to, Some((*power, *feed))),
         };
@@ -244,7 +250,7 @@ pub fn outline(toolpath: &Toolpath, profile: &Profile) -> Result<Option<Vec<Stri
     let mut head: Option<&Point> = None;
     for op in &toolpath.ops {
         match op {
-            Op::Tool(_) => return Err(Error::Unsupported("tool change")),
+            Op::Tool(_) | Op::Spindle(_) => return Err(Error::Unsupported("tool change")),
             Op::Rapid(to) => head = Some(to),
             Op::Feed { to, power, .. } => {
                 if *power > 0 {

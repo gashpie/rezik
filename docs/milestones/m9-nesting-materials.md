@@ -78,7 +78,7 @@ Tick a package when its check passes. The library comes first: it is smaller and
 
 ### P2: Cutting values of a layer for the mill
 
-- [ ] Optional feed, plunge, spindle speed and depth of a pass in a layer, format 5.
+- [x] Optional feed, plunge, spindle speed and depth of a pass in a layer, format 5.
 - Verified by: tests of `cam` and `doc`; projects of the versions 1 to 4 open; the snapshots of toolpaths and G-code do not change.
 
 ### P3: The library in the application

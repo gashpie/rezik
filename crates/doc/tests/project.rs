@@ -69,7 +69,7 @@ fn the_file_says_what_it_is_and_its_version_first() {
     let text = project::save(&drawing());
 
     assert!(
-        text.starts_with("{\n  \"format\": \"rezik-project\",\n  \"version\": 4,"),
+        text.starts_with("{\n  \"format\": \"rezik-project\",\n  \"version\": 5,"),
         "{text}"
     );
     assert!(text.ends_with('\n'));
@@ -83,7 +83,7 @@ fn with(change: impl Fn(&str) -> String) -> String {
 #[test]
 fn a_file_of_a_newer_version_is_refused_with_a_message_that_says_so() {
     let error =
-        project::load(&with(|t| t.replace("\"version\": 4,", "\"version\": 5,"))).unwrap_err();
+        project::load(&with(|t| t.replace("\"version\": 5,", "\"version\": 6,"))).unwrap_err();
 
     assert_eq!(error, ProjectError::NewerVersion(5));
     assert!(error.to_string().contains("newer"), "{error}");
@@ -99,7 +99,7 @@ fn a_file_that_is_not_a_project_or_is_damaged_is_refused() {
             "not a project",
         ),
         (
-            with(|t| t.replace("\"version\": 4,", "\"version\": 0,")),
+            with(|t| t.replace("\"version\": 5,", "\"version\": 0,")),
             "version",
         ),
         (with(|t| t.replace("\"name\"", "\"nmae\"")), "not a project"),
@@ -157,7 +157,7 @@ fn a_project_of_version_1_still_opens_and_its_layers_cut() {
     assert_eq!(document.objects[0].image, None);
     assert_eq!(document.objects[0].paths.len(), 1);
     // Saved again, it is of the version of today.
-    assert!(project::save(&document).contains("\"version\": 4,"));
+    assert!(project::save(&document).contains("\"version\": 5,"));
 }
 
 #[test]
@@ -218,6 +218,12 @@ fn what_the_mill_does_with_a_layer_is_saved_and_read_back() {
         enabled: true,
         operation: doc::MillOperation::Pocket,
         tool: 3,
+        cutting: Some(doc::Cutting {
+            feed: 450.0,
+            plunge: 90.0,
+            rpm: 8000,
+            pass_depth: 0.4,
+        }),
         depth: 4.5,
         tabs: doc::Tabs {
             count: 4,
@@ -231,6 +237,16 @@ fn what_the_mill_does_with_a_layer_is_saved_and_read_back() {
     assert_eq!(project::load(&text).unwrap(), document);
     assert!(text.contains("\"operation\": \"pocket\""), "{text}");
     assert!(project::load(&text.replace("\"pocket\"", "\"lathe\"")).is_err());
+}
+
+#[test]
+fn a_project_of_version_4_still_opens_and_its_layers_cut_as_the_tool_does() {
+    let mut document = project::load(VERSION_1).unwrap();
+    document.layers[0].mill.enabled = true;
+    let old = project::save(&document).replace("\"version\": 5,", "\"version\": 4,");
+    assert!(old.contains("\"version\": 4,") && !old.contains("cutting"));
+
+    assert_eq!(project::load(&old).unwrap(), document);
 }
 
 #[test]

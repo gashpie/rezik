@@ -169,6 +169,18 @@ impl Default for Tabs {
     }
 }
 
+/// How a mill cuts a material with a tool.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Cutting {
+    /// Along the material and down into it, in mm/min.
+    pub feed: f64,
+    pub plunge: f64,
+    /// The speed of the spindle.
+    pub rpm: u32,
+    /// How deep it cuts in one pass, in mm.
+    pub pass_depth: f64,
+}
+
 /// What a mill does with a layer, beside [`Cut`] and [`Plot`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct Mill {
@@ -177,6 +189,8 @@ pub struct Mill {
     pub operation: MillOperation,
     /// The number of a tool of the mill.
     pub tool: u32,
+    /// How this layer is cut, when not with the values that the tool has in the settings.
+    pub cutting: Option<Cutting>,
     /// How deep the cut goes below the top of the material, in mm.
     pub depth: f64,
     /// For a cut outside, inside or on the curves of closed shapes.
@@ -190,6 +204,7 @@ impl Default for Mill {
             enabled: false,
             operation: MillOperation::Outside,
             tool: 1,
+            cutting: None,
             depth: 1.0,
             tabs: Tabs::default(),
         }

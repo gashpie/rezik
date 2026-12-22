@@ -18,7 +18,7 @@ pub struct Spindle {
 /// tool change, and the tool is changed by hand between two programs.
 ///
 /// Algorithm: every program lifts the tool to its first height, then starts the spindle at the
-/// speed of its tool (`M3 S`) and waits until it turns at speed, so that the spindle never starts
+/// speed of its tool, or of the layer when it has its own (`M3 S`), and waits until it turns at speed, so that the spindle never starts
 /// with the tool on the material (where it stood for its zero of Z); it ends with the spindle off
 /// (`M5`). X and Y go through the profile
 /// of the machine as for the laser; Z is the height above the top of the material, as it is. A
@@ -44,6 +44,16 @@ pub fn mill(
                 }
                 writer = Some(Writer::new(profile, spindle.rpm));
             }
+            Op::Spindle(speed) => {
+                if let Some(rpm) = speed.filter(|&rpm| rpm == 0 || rpm > profile.power_max) {
+                    let max = profile.power_max;
+                    return Err(Error::SpindleSpeed { rpm, max });
+                }
+                writer
+                    .as_mut()
+                    .ok_or(Error::NoTool { op: index })?
+                    .turn(*speed);
+            }
             Op::Raster(_) => return Err(Error::Unsupported("engraving of images")),
             Op::Rapid(to) => writer
                 .as_mut()
@@ -62,7 +72,10 @@ pub fn mill(
 struct Writer<'a> {
     profile: &'a Profile,
     lines: Vec<String>,
-    /// The speed of the spindle until it is started, after the first lift.
+    /// The speed of the spindle with this tool when a layer has none of its own.
+    rpm: u32,
+    /// The speed that the spindle has to get before the next move: at the start, after the first
+    /// lift, and when a layer has another one.
     start: Option<u32>,
     /// In micrometres: X and Y of the machine, Z as it is. Not known before the first move.
     at: Option<(i64, i64, i64)>,
@@ -74,10 +87,15 @@ impl<'a> Writer<'a> {
         Writer {
             profile,
             lines: START.iter().map(|line| line.to_string()).collect(),
+            rpm,
             start: Some(rpm),
             at: None,
             speed: None,
         }
+    }
+
+    fn turn(&mut self, speed: Option<u32>) {
+        self.start = Some(speed.unwrap_or(self.rpm));
     }
 
     fn spin(&mut self) {
@@ -171,7 +189,7 @@ pub fn mill_outline(toolpath: &Toolpath, profile: &Profile) -> Option<Vec<String
                 let a = area.get_or_insert([x, y, x, y]);
                 *a = [a[0].min(x), a[1].min(y), a[2].max(x), a[3].max(y)];
             }
-            Op::Tool(_) | Op::Raster(_) => {}
+            Op::Tool(_) | Op::Raster(_) | Op::Spindle(_) => {}
         }
     }
     let [x0, y0, x1, y1] = area?;

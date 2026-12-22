@@ -78,7 +78,7 @@ class FakeCore {
   dirty = false;
   cut = { enabled: false, power_percent: 10, feed: 600, passes: 1 };
   plot = { enabled: false, tool: "knife" as "knife" | "pen", passes: 1, fill: null as { gap: number; angle: number } | null };
-  mill: Mill = { enabled: false, operation: "outside", tool: 1, depth: 1, tabs: { count: 0, width: 4, height: 1 } };
+  mill: Mill = { enabled: false, operation: "outside", tool: 1, cutting: null, depth: 1, tabs: { count: 0, width: 4, height: 1 } };
   hasObject = false;
   calls: { command: string; args: unknown; binary: boolean | undefined }[] = [];
   /** What the next project command answers: a dialog that the user cancels, or a failure. */
@@ -629,7 +629,7 @@ describe("a job of the mill", () => {
     await drawingWithOutlineOn();
     expect(get(app.cutPossible)).toBe(false);
 
-    await app.updateLayer(1, { mill: { enabled: true, operation: "outside", tool: 1, depth: 2, tabs: { count: 0, width: 4, height: 1 } } });
+    await app.updateLayer(1, { mill: { enabled: true, operation: "outside", tool: 1, cutting: null, depth: 2, tabs: { count: 0, width: 4, height: 1 } } });
     expect(get(app.cutPossible)).toBe(true);
     await app.prepareJob();
 

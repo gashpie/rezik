@@ -38,7 +38,7 @@ function state(layers: LayerView[], objects: { layer: number; image?: boolean }[
 
 const plot = (patch: Partial<Plot> = {}): Plot => ({ enabled: true, tool: "knife", passes: 1, fill: null, ...patch });
 const mill = (patch: Partial<Mill> = {}): Mill => ({
-  enabled: true, operation: "outside", tool: 1, depth: 2, tabs: { count: 0, width: 4, height: 1 }, ...patch,
+  enabled: true, operation: "outside", tool: 1, cutting: null, depth: 2, tabs: { count: 0, width: 4, height: 1 }, ...patch,
 });
 const layer = (id: number, c: Cut, p: Plot = plot({ enabled: false }), m: Mill = mill({ enabled: false })): LayerView => ({
   id, name: `l${id}`, color: "#000000", cut: c, plot: p, mill: m,

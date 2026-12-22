@@ -78,7 +78,7 @@ fn head(ops: &[Op]) -> [f64; 2] {
         .find_map(|op| match op {
             Op::Rapid(to) | Op::Feed { to, .. } => Some([to.x, to.y]),
             Op::Raster(line) => Some([line.end.x, line.end.y]),
-            Op::Tool(_) => None,
+            Op::Tool(_) | Op::Spindle(_) => None,
         })
         .unwrap_or([0.0, 0.0])
 }

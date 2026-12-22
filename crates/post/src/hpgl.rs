@@ -18,7 +18,7 @@ fn moves(toolpath: &Toolpath, profile: &Profile) -> Result<Vec<Move>, Error> {
     for (index, op) in toolpath.ops.iter().enumerate() {
         let (to, down) = match op {
             Op::Raster(_) => return Err(Error::Unsupported("an engraving")),
-            Op::Tool(_) => return Err(Error::Unsupported("tool change")),
+            Op::Tool(_) | Op::Spindle(_) => return Err(Error::Unsupported("tool change")),
             Op::Rapid(to) => (to, false),
             Op::Feed { to, power, .. } => (to, *power > 0),
         };

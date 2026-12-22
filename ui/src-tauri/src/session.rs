@@ -3,8 +3,8 @@
 //! `project.*`, and gets back what changed, so that it never holds the document itself.
 
 use doc::{
-    Affine, Align, Axis, Command, Cut, Document, Editor, Engrave, Fill, Kind, Layer, LayerId, Mill,
-    MillOperation, Object, ObjectId, Plot, Shading, Tabs, Tool, project,
+    Affine, Align, Axis, Command, Cut, Cutting, Document, Editor, Engrave, Fill, Kind, Layer,
+    LayerId, Mill, MillOperation, Object, ObjectId, Plot, Shading, Tabs, Tool, project,
 };
 
 use serde::Deserialize;
@@ -173,8 +173,18 @@ struct MillArgs {
     enabled: bool,
     operation: MillOperationArg,
     tool: u32,
+    cutting: Option<CuttingArgs>,
     depth: f64,
     tabs: TabsArgs,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CuttingArgs {
+    feed: f64,
+    plunge: f64,
+    rpm: u32,
+    pass_depth: f64,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -435,6 +445,9 @@ fn layer_view(layer: &Layer) -> Value {
                 .find(|(_, operation, _)| *operation == layer.mill.operation)
                 .map(|(_, _, name)| *name),
             "tool": layer.mill.tool,
+            "cutting": layer.mill.cutting.map(|own| json!({
+                "feed": own.feed, "plunge": own.plunge, "rpm": own.rpm, "pass_depth": own.pass_depth,
+            })),
             "depth": layer.mill.depth,
             "tabs": {
                 "count": layer.mill.tabs.count,
@@ -780,6 +793,12 @@ impl Session {
                             .map(|(_, operation, _)| *operation)
                             .expect("every operation is in the list"),
                         tool: mill.tool,
+                        cutting: mill.cutting.map(|own| Cutting {
+                            feed: own.feed,
+                            plunge: own.plunge,
+                            rpm: own.rpm,
+                            pass_depth: own.pass_depth,
+                        }),
                         depth: mill.depth,
                         tabs: Tabs {
                             count: mill.tabs.count,
@@ -1509,6 +1528,7 @@ mod tests {
         assert!(nothing.ops.is_empty());
 
         let mill = json!({ "enabled": true, "operation": "pocket", "tool": 2, "depth": 1.5,
+                           "cutting": { "feed": 300.0, "plunge": 90.0, "rpm": 8000, "pass_depth": 0.5 },
                            "tabs": { "count": 0, "width": 4.0, "height": 1.0 } });
         let view = run(
             &mut session,
@@ -1522,6 +1542,7 @@ mod tests {
         assert_eq!(view["layers"][0]["cut"]["enabled"], false);
         let toolpath = toolpath::from_bytes(&session.plan(&job).unwrap()).unwrap();
         assert_eq!(toolpath.ops[0], toolpath::Op::Tool(2));
+        assert_eq!(toolpath.ops[1], toolpath::Op::Spindle(Some(8000)));
         // The preview: cuts at the depth of the layer, a time, and no layer that cuts nothing.
         let preview = session.mill_preview(&job).unwrap();
         let deepest = preview["cuts"]
