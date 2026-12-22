@@ -2,8 +2,10 @@
   import {
     activeLayer, addLayer, document, moveLayer, moveSelectionToLayer, removeLayer, selection, snapshot, updateLayer,
   } from "../lib/app";
-  import type { Cut, Kind, LayerView, Mill, Plot, Shading } from "../lib/document";
+  import type { Cut, Cutting, Kind, LayerView, Mill, Plot, Shading } from "../lib/document";
   import { t } from "../lib/i18n";
+  import { cuttingOf } from "../lib/materials";
+  import MaterialPicker from "./MaterialPicker.svelte";
   import { PEN_FILL, WITH_TABS, defaultKind, invalidFields, invalidMillFields, invalidPlotFields, kindOf } from "../lib/layers";
 
   const layers = $derived($document?.layers ?? []);
@@ -20,6 +22,10 @@
   function setTabs(layer: LayerView, patch: Partial<Mill["tabs"]>) {
     setMill(layer, { tabs: { ...layer.mill.tabs, ...patch } });
   }
+
+  const CUTTING: [keyof Cutting, string][] = [
+    ["feed", "Feed mm/min"], ["plunge", "Plunge mm/min"], ["rpm", "Spindle (S)"], ["pass_depth", "Pass mm"],
+  ];
 
   /** Whether the layer is on for the machine that is worked with, and how to switch it. */
   const enabledOf = (layer: LayerView) => (mill ? layer.mill.enabled : plotter ? layer.plot.enabled : layer.cut.enabled);
@@ -226,6 +232,26 @@
             <td></td>
             <td colspan="6">
               {#if mill}
+                <div>
+                  <label class="check" title={$t("Other values for this layer than the tool has in the settings, as another material needs")}>
+                    <input
+                      type="checkbox" data-test="own-cutting" checked={layer.mill.cutting !== null}
+                      disabled={layer.mill.cutting === null && cuttingOf(layer.mill.tool, tools) === null}
+                      onchange={(e) => setMill(layer, { cutting: e.currentTarget.checked ? cuttingOf(layer.mill.tool, tools) : null })}
+                    /> {$t("Own cutting values")}
+                  </label>
+                  {#if layer.mill.cutting !== null}
+                    {@const cutting = layer.mill.cutting}
+                    {#each CUTTING as [field, label] (field)}
+                      <label>{$t(label)}
+                        <input
+                          type="number" min="0" step="any" data-test="cutting-{field}" class:bad={bad.includes(field)}
+                          value={cutting[field]} onchange={(e) => setMill(layer, { cutting: { ...cutting, [field]: number(e) } })}
+                        />
+                      </label>
+                    {/each}
+                  {/if}
+                </div>
                 {#if WITH_TABS.includes(layer.mill.operation)}
                   {@const tabs = layer.mill.tabs}
                   <label title={$t("Bridges that hold the part in the material until they are cut by hand")}>{$t("Tabs")}
@@ -318,6 +344,7 @@
                 </label>
               {/if}
               {/if}
+              <MaterialPicker {layer} />
             </td>
           </tr>
         {/each}

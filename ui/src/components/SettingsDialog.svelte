@@ -5,6 +5,8 @@
     BAUDS, KINDS, fromForm, invalidFields, invalidToolFields, kindName, newTool, number, toForm, type SettingsForm, type ToolField,
   } from "../lib/settings";
 
+  import MaterialList from "./MaterialList.svelte";
+
   let dialog: HTMLDialogElement;
   let form = $state<SettingsForm>(toForm($snapshot.settings));
   const invalid = $derived(invalidFields(form));
@@ -170,6 +172,8 @@
       <input type="checkbox" data-test="settings-homing" bind:checked={form.homing} /> {$t("The machine has limit switches and may home")}
     </label>
   {/if}
+
+  <MaterialList />
 
   <h3>{$t("Machines")}</h3>
   <p class="muted">{$t("Each machine has its own settings. A machine is added or removed while none is connected.")}</p>

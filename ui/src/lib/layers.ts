@@ -1,10 +1,10 @@
 // Whether the settings of the layers make a job that can be cut.
-import type { Cut, DocumentState, Kind, Mill, Plot } from "./document";
+import type { Cut, Cutting, DocumentState, Kind, Mill, Plot } from "./document";
 import type { Kind as MachineKind, Tool } from "./protocol";
 
 export type Field =
   | "power_percent" | "feed" | "passes" | "gap" | "angle" | "lines_per_mm" | "overscan"
-  | "tool" | "depth" | "tabs_count" | "tabs_width" | "tabs_height";
+  | "plunge" | "rpm" | "pass_depth" | "tool" | "depth" | "tabs_count" | "tabs_width" | "tabs_height";
 
 /** The kind of a layer with the settings that a new one starts with. */
 export function defaultKind(type: Kind["type"]): Kind {
@@ -55,18 +55,26 @@ export function invalidPlotFields(plot: Plot): Field[] {
   return bad;
 }
 
+/** The cutting values of a mill that are not above zero, or a speed of the spindle that is no whole number. */
+export function invalidCuttingFields(cutting: Cutting): Field[] {
+  const bad: Field[] = (["feed", "plunge", "pass_depth"] as const).filter((field) => !(Number.isFinite(cutting[field]) && cutting[field] > 0));
+  if (!(Number.isInteger(cutting.rpm) && cutting.rpm > 0)) bad.push("rpm");
+  return bad;
+}
+
 /** The operations of a mill that go along a closed outline and can leave tabs. */
 export const WITH_TABS: Mill["operation"][] = ["outside", "inside", "on"];
 
 /**
  * The fields of the mill that are not usable: a tool that the machine does not have, a depth that
- * is not above zero, tabs that are not a whole number of 0 or more, or that are not above zero in
+ * is not above zero, cutting values of its own that are not usable, tabs that are not a whole number of 0 or more, or that are not above zero in
  * width and height when there are any.
  */
 export function invalidMillFields(mill: Mill, tools: Tool[]): Field[] {
   const bad: Field[] = [];
   if (!tools.some((tool) => tool.number === mill.tool)) bad.push("tool");
   if (!(Number.isFinite(mill.depth) && mill.depth > 0)) bad.push("depth");
+  if (mill.cutting !== null) bad.push(...invalidCuttingFields(mill.cutting));
   if (WITH_TABS.includes(mill.operation)) {
     const { count, width, height } = mill.tabs;
     if (!(Number.isInteger(count) && count >= 0)) bad.push("tabs_count");

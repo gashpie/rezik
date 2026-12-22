@@ -848,3 +848,40 @@ describe("the port of the settings", () => {
     expect(get(app.selectedPort)).toBe("/dev/ttyUSB0");
   });
 });
+
+describe("the library of materials", () => {
+  const plywood = { name: "Plywood", note: "", values: { power_percent: 80, feed: 300, passes: 2 } };
+
+  it("fills a layer as one step of undo, and shows the note", async () => {
+    await drawingWithOutlineOn();
+    const layer = () => get(app.document)!.layers[0];
+    const before = core.calls.length;
+
+    await app.applyMaterial(layer(), { ...plywood, note: "with tape" });
+
+    expect(core.calls.slice(before).map((c) => c.command)).toEqual(["doc.update_layer"]);
+    expect(layer().cut).toMatchObject({ enabled: true, power_percent: 80, feed: 300, passes: 2 });
+    expect(get(app.noticeDetail)).toBe("with tape");
+  });
+
+  it("says so when the values cannot be used, and leaves the layer", async () => {
+    await drawingWithOutlineOn();
+    const before = core.calls.length;
+    await app.applyMaterial(get(app.document)!.layers[0], { ...plywood, values: { feed: -1 } });
+    expect(core.calls).toHaveLength(before);
+    expect(get(app.notice)).toContain("cannot be used");
+  });
+
+  it("a new name is kept before the old one goes, and a name that is taken is refused", () => {
+    server.emit({ ...idle, materials: [plywood, { ...plywood, name: "Card" }] });
+
+    expect(app.changeMaterial(plywood, { name: "Card" })).toBe(false);
+    expect(app.changeMaterial(plywood, { name: "" })).toBe(false);
+    expect(server.sent).toEqual([]);
+    expect(app.changeMaterial(plywood, { name: "Birch" })).toBe(true);
+    expect(server.sent).toEqual([
+      { type: "SaveMaterial", material: { ...plywood, name: "Birch" } },
+      { type: "RemoveMaterial", name: "Plywood" },
+    ]);
+  });
+});

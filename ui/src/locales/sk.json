@@ -331,5 +331,21 @@
   "Key": "Kľúč",
   "This key is wrong. Enter the right one.": "Tento kľúč je nesprávny. Zadaj správny.",
   "This is not an address of a computer.": "Toto nie je adresa počítača.",
-  "Go on with the job? The machine will move.": "Pokračovať v úlohe? Stroj sa pohne."
+  "Go on with the job? The machine will move.": "Pokračovať v úlohe? Stroj sa pohne.",
+  "Copies the values of the material into this layer": "Skopíruje hodnoty materiálu do tejto vrstvy",
+  "Use a material": "Použiť materiál",
+  "Save as a material": "Uložiť ako materiál",
+  "Plywood 3 mm, cut": "Preglejka 3 mm, rez",
+  "Note": "Poznámka",
+  "Replace": "Nahradiť",
+  "There is a material of this name already.": "Materiál s týmto menom už existuje.",
+  "Materials": "Materiály",
+  "Made from a layer that works, with Save as a material. A change here is kept at once and does not change the layers that have used the material.": "Vznikajú z vrstvy, ktorá sa osvedčila, cez Uložiť ako materiál. Zmena sa tu uloží hneď a vrstvy, ktoré materiál už použili, nezmení.",
+  "Really remove": "Naozaj odstrániť",
+  "Remove": "Odstrániť",
+  "The values of this material cannot be used for a layer.": "Hodnoty tohto materiálu sa pre vrstvu nedajú použiť.",
+  "The material has a note:": "Materiál má poznámku:",
+  "Other values for this layer than the tool has in the settings, as another material needs": "Iné hodnoty pre túto vrstvu, než má nástroj v nastaveniach, ako to potrebuje iný materiál",
+  "Own cutting values": "Vlastné hodnoty rezu",
+  "The name was not changed: it is empty, or another material has it.": "Meno sa nezmenilo: je prázdne alebo ho má iný materiál."
 }

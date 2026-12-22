@@ -6,15 +6,16 @@ import { derived, get, writable } from "svelte/store";
 import { callBytes, call } from "./core";
 import { profileOf, type Pattern, type Profile, type Seen } from "./calibration";
 import { controls, type Controls } from "./controls";
-import { applyChange, isCancelled, type Cancelled, type Change, type Cut, type DocumentState, type Mill, type Plot } from "./document";
+import { applyChange, isCancelled, type Cancelled, type Change, type Cut, type DocumentState, type LayerView, type Mill, type Plot } from "./document";
 import { toBase64 } from "./images";
 import { jogVector, type Direction } from "./jog";
 import type { Action } from "./keys";
 import { cutIsPossible, millWarnings, type MillPreview } from "./layers";
+import { changeBy } from "./materials";
 import { scaleAbout, translate, union, type Box, type Matrix } from "./matrix";
 import { angleOf, reframe, turnTo, type Frame } from "./panel";
 import type { Grid } from "./snap";
-import type { Kind, MachineSettings, Snapshot } from "./protocol";
+import type { Kind, MachineSettings, Material, Snapshot } from "./protocol";
 import { DEFAULT_MACHINE, feedAxis } from "./settings";
 import { faultText } from "./faults";
 import type { Server } from "./server";
@@ -256,6 +257,39 @@ export const redo = () => edit("doc.redo");
 /** The name, the colour and the cut of a layer; what is left out stays. */
 export function updateLayer(id: number, patch: { name?: string; color?: string; cut?: Cut; plot?: Plot; mill?: Mill }) {
   return edit("doc.update_layer", { id, ...patch });
+}
+
+/** Copies the values of a material into a layer, and shows its note, which says what is set by hand. */
+export async function applyMaterial(layer: LayerView, material: Material): Promise<void> {
+  const change = changeBy(material.values, layer, get(snapshot).settings.kind);
+  if (change === null) {
+    notice.set("The values of this material cannot be used for a layer.", material.name);
+    return;
+  }
+  await updateLayer(layer.id, change);
+  if (material.note !== "") notice.set("The material has a note:", material.note);
+}
+
+/** Keeps a material at the server, in the place of one with the same name. */
+export function saveMaterial(material: Material): void {
+  if (server === null || !get(serverUp)) return;
+  notice.set(null);
+  server.send({ type: "SaveMaterial", material });
+}
+
+export function removeMaterial(name: string): void {
+  if (server === null || !get(serverUp)) return;
+  server.send({ type: "RemoveMaterial", name });
+}
+
+/** Another name or note for a material. False when the name is empty or belongs to another one. */
+export function changeMaterial(material: Material, patch: { name?: string; note?: string }): boolean {
+  const next = { ...material, ...patch };
+  if (next.name === "" || (next.name !== material.name && get(snapshot).materials.some((m) => m.name === next.name))) return false;
+  // The new one first: a failure between the two leaves both and not none.
+  saveMaterial(next);
+  if (next.name !== material.name) removeMaterial(material.name);
+  return true;
 }
 
 /** The core asks with a dialog where to and whether to throw away the work that is not saved. */

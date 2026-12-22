@@ -137,6 +137,17 @@ export async function smoke(): Promise<void> {
   row.querySelector<HTMLInputElement>('[data-test="enabled"]')!.click();
   await until("the layer switched on", () => find<HTMLButtonElement>("prepare")?.disabled === false);
 
+  // The values of the layer are kept as a material at the server, for the layer that comes later.
+  const type = (field: HTMLInputElement, value: string, event: string) => {
+    field.value = value;
+    field.dispatchEvent(new Event(event, { bubbles: true }));
+  };
+  type(row.querySelector<HTMLInputElement>('[data-test="power"]')!, "35", "change");
+  (await until("the button that saves a material", button("material-save"))).click();
+  type((await until("the name of the material", () => find<HTMLInputElement>("material-name")))!, "Smoke board", "input");
+  (await until("the button that keeps the material", button("material-keep"))).click();
+  await until("the material in the list", () => find("material")?.textContent?.includes("Smoke board"));
+
   // The project is saved (a test mode saves without a dialog, to a file of its own), a new one is
   // started, and the saved one is opened again with the layer still switched on.
   (await until("the Save button", button("save"))).click();
@@ -151,7 +162,11 @@ export async function smoke(): Promise<void> {
   // The editor: a second drawing, everything selected by its key, moved by a value of the panel
   // and the move undone, and a rectangle drawn with the mouse.
   importFile("marks.svg", MARKS);
-  await until("the second drawing", () => find("layer-marks"));
+  const marks = await until("the second drawing", () => find("layer-marks"));
+  const material = find("kind-marks")!.querySelector<HTMLSelectElement>('[data-test="material"]')!;
+  material.value = "0";
+  material.dispatchEvent(new Event("change", { bubbles: true }));
+  await until("the values of the material in the layer", () => marks.querySelector<HTMLInputElement>('[data-test="power"]')?.value === "35");
   window.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true }));
   // The import selected its own object, so the panel is there already: wait until it shows both.
   await until("both objects selected", () => find("selected-count")?.getAttribute("data-count") === "2");
@@ -442,6 +457,9 @@ async function mill(): Promise<void> {
   };
   await millLayer("outline", "outside", "1");
   await millLayer("marks", "engrave", "2");
+  // One layer has its own cutting values, which start as those of its tool.
+  find("kind-marks")!.querySelector<HTMLInputElement>('[data-test="own-cutting"]')!.click();
+  await until("the cutting values of the layer", () => Number(find<HTMLInputElement>("cutting-rpm")?.value) > 0);
   await until("the options of the job of the mill", () => find("safe-z"));
   (await until("the Prepare button", button("prepare"))).click();
   await until("the prepared job", () => find("prepared"));

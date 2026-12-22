@@ -83,7 +83,7 @@ Tick a package when its check passes. The library comes first: it is smaller and
 
 ### P3: The library in the application
 
-- [ ] Choose a material on a layer, save one from a layer, rename and remove in the settings; both languages.
+- [x] Choose a material on a layer, save one from a layer, rename and remove in the settings; both languages.
 - Verified by: tests of the UI; the smoke test saves a material, uses it on another layer and prepares the job.
 
 ### E5: Experiment, nesting of real drawings
