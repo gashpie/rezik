@@ -89,7 +89,7 @@ The job goes on to its end. With the cable back the application connects by itse
 
 | Record | |
 | --- | --- |
-| It connected | |
+| It connected | Yes, by itself (the computer of the mill) |
 
 ## 9. The server on a Raspberry Pi
 
