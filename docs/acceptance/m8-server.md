@@ -70,7 +70,7 @@ The job goes on to its end. With the cable back the application connects by itse
 
 | Record | |
 | --- | --- |
-| The job, the change of the tool | |
+| The job, the change of the tool | Start and Continue asked with the warning; the job went on after the change to its end |
 
 ## 7. The server is stopped during a job
 
