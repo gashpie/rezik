@@ -3,7 +3,7 @@
 Rezik prepares jobs for a diode laser, a cutting plotter and a CNC mill and sends them to the machine:
 import a drawing or an image, arrange it, say what each layer does, and cut.
 
-**Status: 0.5.0.** It is for diode lasers with GRBL 1.1, for plotters with HPGL over a
+**Status: 0.5.0, not released yet.** It is for diode lasers with GRBL 1.1, for plotters with HPGL over a
 serial line and for mills with GRBL 1.1, and was checked on one machine of each kind (Grbl_ESP32 1.5C,
 SeikiTech SK-870T, Two Trees TTC450 Ultra). The Windows installer is built and started by automated
 tests and was never tried on a real machine; reports are welcome.
