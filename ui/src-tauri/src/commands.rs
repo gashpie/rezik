@@ -19,6 +19,13 @@ static SESSION: LazyLock<Mutex<Session>> = LazyLock::new(|| Mutex::new(Session::
 static TEXTS: LazyLock<Mutex<HashMap<String, String>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
+/// What was wrong with the configuration file, which was then not used.
+static CONFIG_PROBLEM: OnceLock<String> = OnceLock::new();
+
+pub fn set_config_problem(problem: String) {
+    let _ = CONFIG_PROBLEM.set(problem);
+}
+
 /// Remembers where the server listens, for the command `server.address`.
 pub fn set_server_address(address: SocketAddr) {
     let _ = SERVER.set(address);
@@ -54,6 +61,7 @@ pub fn dispatch(command: &str, args: Value, dialogs: &dyn Dialogs) -> Result<Val
             Some(address) => Ok(json!(format!("ws://{address}/ws"))),
             None => Err("the server has not started".to_string()),
         },
+        "app.config_problem" => Ok(json!(CONFIG_PROBLEM.get())),
         "app.texts" => {
             let texts: HashMap<String, String> =
                 serde_json::from_value(args.get("texts").cloned().unwrap_or_default())

@@ -29,6 +29,9 @@ Trees TTC450 Ultra).
 - The panel of a mill shows whether the probe touches, so that the probe can be tried without a
   move
 - With `REZIK_TRACE` set to a file, all that goes to and from a machine is written to it
+- Fixed: a mistake in `rezik.toml` stopped the application. A key that it does not know, such as
+  one written by another version, is now ignored; with any other mistake the application starts with
+  the default settings, leaves the file alone and shows the mistake.
 - Fixed: a machine that reports a fourth axis (`MPos:x,y,z,a`) showed no position; the place from
   the origin is read from the machine (`$#`), which the mill does not repeat in its reports
 

@@ -255,9 +255,10 @@ Names are working names.
   machine, so with swapped axes the long side corrects the scale of y.
 - **The desktop application embeds the server** (`ui/src-tauri`): it starts it on a free port of
   the loopback address and tells the UI where it is (`server.address`). The configuration is
-  `REZIK_CONFIG` or `rezik.toml` in the configuration folder of the application, and a file
-  with a mistake stops the application, because a calibration that is ignored cuts the wrong
-  size. In a test mode (`REZIK_MODE`) the machine is always a fake one. `ui/src/lib/server.ts` is
+  `REZIK_CONFIG` or `rezik.toml` in the configuration folder of the application, and a mistake
+  in it never stops the application: a key that it does not know (a file of another version) is
+  ignored, and with any other mistake it starts with the default settings, does not write the
+  file and shows the mistake. In a test mode (`REZIK_MODE`) the machine is always a fake one. `ui/src/lib/server.ts` is
   the only place that opens a WebSocket, and a test guards it.
 - **The editor lives in the shell** (`ui/src-tauri/src/session.rs`, milestone 3): one open project,
   its history, its path and whether it is saved. The UI changes it only with the core commands

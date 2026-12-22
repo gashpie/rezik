@@ -47,6 +47,7 @@
   "Failed": "Zlyhalo",
   "Not connected to the server.": "Nie je spojenie so serverom.",
   "Reconnect": "Pripojiť znova",
+  "The settings file has a mistake, so the default settings are used and the file is not changed. Fix it and start Rezik again.": "V súbore nastavení je chyba, preto sa použijú predvolené nastavenia a súbor sa nemení. Oprav ho a spusti Rezik znova.",
   "Close": "Zavrieť",
   "The connection to the server was lost.": "Spojenie so serverom sa stratilo.",
   "Error": "Chyba",

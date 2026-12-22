@@ -13,5 +13,19 @@ export async function connectToServer(
     await refreshPorts();
   } catch (failure) {
     notice.set(failure instanceof Error ? failure.message : String(failure));
+    return;
+  }
+  await showConfigProblem();
+}
+
+/** Tells the user that the settings file had a mistake, if it had one. */
+export async function showConfigProblem(): Promise<void> {
+  const problem = await call<string | null>("app.config_problem").catch(() => null);
+  if (problem !== null) {
+    notice.set(CONFIG_PROBLEM, problem);
   }
 }
+
+/** The settings file had a mistake, so it was not used. */
+export const CONFIG_PROBLEM =
+  "The settings file has a mistake, so the default settings are used and the file is not changed. Fix it and start Rezik again.";

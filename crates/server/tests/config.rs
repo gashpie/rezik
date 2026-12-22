@@ -50,9 +50,12 @@ fn the_server_does_not_listen_on_the_network() {
 }
 
 #[test]
-fn a_misspelled_key_is_an_error_and_not_silently_ignored() {
-    assert!(Config::from_toml("fak = true").is_err());
-    assert!(Config::from_toml("[machine]\nprot = \"x\"").is_err());
+fn a_key_that_is_not_known_is_ignored() {
+    // A file written by another version must not stop the application.
+    assert!(Config::from_toml("fak = true").is_ok());
+    assert!(Config::from_toml("[machine]\nprot = \"x\"").is_ok());
+    let config = Config::from_toml("[[machines]]\nname = \"Laser\"\nplay_x = 0.0").unwrap();
+    assert_eq!(config.machine().name, "Laser");
 }
 
 #[test]
@@ -63,12 +66,6 @@ fn a_file_that_is_not_there_is_an_error() {
         error.to_string().contains("/nonexistent/rezik.toml"),
         "{error}"
     );
-}
-
-#[test]
-fn a_misspelled_key_of_the_profile_is_an_error_too() {
-    // A calibration that is silently not applied would cut the wrong size.
-    assert!(Config::from_toml("[machine.profile]\nscal_x = 1.01").is_err());
 }
 
 fn example() -> String {

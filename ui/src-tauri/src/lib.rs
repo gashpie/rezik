@@ -20,8 +20,7 @@ fn timeout(mode: &str) -> Duration {
 
 /// The configuration of the server from the text of the file, if there is one. In a test mode
 /// the machine is a fake one, whatever the file says, so that a test never opens a serial port.
-/// A file with a mistake is an error: a calibration that is ignored without a word would cut the
-/// wrong size.
+/// A key that is not known is ignored; any other mistake is an error.
 fn build_config(file: Option<&str>, test_mode: bool) -> Result<Config, String> {
     let mut config = match file {
         Some(text) => Config::from_toml(text).map_err(|e| e.to_string())?,
@@ -46,21 +45,36 @@ fn config_path(app: &tauri::App) -> Option<PathBuf> {
 }
 
 /// Reads the file if it exists (a missing default file is no mistake, a missing `REZIK_CONFIG`
-/// is) and starts the server on a free port of the loopback address.
+/// is) and starts the server on a free port of the loopback address. A file with a mistake does
+/// not stop the application: it starts with the default settings, does not write the file, and
+/// the UI shows the mistake.
 fn start_server(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let explicit = std::env::var_os("REZIK_CONFIG").is_some();
+    let test_mode = commands::mode().is_some();
     let path = config_path(app);
     let text = match &path {
         Some(path) if explicit || path.exists() => {
-            Some(std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?)
+            Some(std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display())))
         }
         _ => None,
     };
-    let mut config = build_config(text.as_deref(), commands::mode().is_some())?;
-    // Settings changed in the application go back into the file. A test run never writes one.
-    if commands::mode().is_none() {
-        config.file = path;
-    }
+    let loaded = text
+        .transpose()
+        .and_then(|text| build_config(text.as_deref(), test_mode));
+    let config = match loaded {
+        // Settings changed in the application go back into the file. A test run never writes one.
+        Ok(mut config) => {
+            if !test_mode {
+                config.file = path;
+            }
+            config
+        }
+        Err(mistake) => {
+            eprintln!("configuration: {mistake}");
+            commands::set_config_problem(mistake);
+            build_config(None, test_mode)?
+        }
+    };
     let (address, _task) = tauri::async_runtime::block_on(server::serve(config))?;
     eprintln!("server: listening on {address}");
     commands::set_server_address(address);
@@ -133,8 +147,9 @@ mod tests {
     }
 
     #[test]
-    fn a_file_with_a_mistake_stops_the_application() {
-        assert!(build_config(Some("[machine.profile]\nscal_x = 1.01"), false).is_err());
+    fn an_unknown_key_is_ignored_and_a_wrong_value_is_a_mistake() {
+        assert!(build_config(Some("[[machines]]\nplay_x = 0.0"), false).is_ok());
+        assert!(build_config(Some("fake = \"yes\""), false).is_err());
         assert!(build_config(Some("listen = \"0.0.0.0:80\""), false).is_err());
     }
 }

@@ -17,7 +17,7 @@ use toolpath::{Op, Point, RasterLine, Toolpath};
 /// `(a, b)` is `(y, x)` if `swap_xy`, else `(x, y)`; the output `x` is `±a * scale_x`
 /// and the output `y` is `±b * scale_y`. A field that is missing in a file is the identity.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct Profile {
     pub swap_xy: bool,
     pub invert_x: bool,

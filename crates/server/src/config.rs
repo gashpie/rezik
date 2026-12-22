@@ -48,7 +48,6 @@ pub enum Shape {
 /// A cutter of a mill, as the user has it in the holder. The tools belong to the machine; the
 /// layers of a project name one by its number.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize, TS)]
-#[serde(deny_unknown_fields)]
 pub struct Tool {
     /// The number by which a layer names it, from 1. Each number once.
     pub number: u32,
@@ -104,7 +103,7 @@ impl Tool {
 
 /// What a machine is connected with and how its job is made.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct MachineConfig {
     /// What the user calls it.
     pub name: String,
@@ -167,7 +166,7 @@ impl Default for MachineConfig {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct Config {
     /// Only a loopback address is accepted: pairing and a login come in milestone 8. Port 0 is
     /// a free port, chosen when the server starts.
@@ -202,7 +201,7 @@ impl Default for Config {
     }
 }
 
-const HEAD: &str = "# Configuration of Rezik. The application writes this file when the settings of the machine\n# are changed in it, and comments that were added by hand are then lost. It may still be edited by\n# hand while the application does not run; a mistake in it (a misspelled key too) stops the application.\n\n";
+const HEAD: &str = "# Configuration of Rezik. The application writes this file when the settings of the machine\n# are changed in it, and comments that were added by hand are then lost. It may still be edited by\n# hand while the application does not run; a key that it does not know is ignored, and\n# with any other mistake it starts with the default settings and leaves the file alone.\n\n";
 
 impl MachineConfig {
     /// A new machine of a kind, with the values that such a machine usually has.
