@@ -170,6 +170,43 @@ waits for.
 
 Inner shapes are cut before the ones around them, so that a part is cut while the sheet still holds it.
 
+## Materials
+
+When a layer cuts well, press **Save as a material…** under it and give it a name, such as "Plywood
+3 mm, cut". The note is for what Rezik cannot set, such as the force of the knife. Another layer gets
+the values with **Use a material…**; what it had is one **Undo** away.
+
+- The library belongs to the machine and is kept by its server, so it is the same from every
+  computer. It starts empty: values from another machine would be a guess.
+- The laser keeps the power, the speed, the passes and what the layer does; the plotter its tool,
+  passes and fill; the mill the tool and how it cuts. The depth of a cut of the mill stays with the layer.
+- A layer only copies the values. A later change of the material does not change it.
+- Materials are renamed and removed in the **settings of the machine**.
+
+## Laying parts out
+
+**Lay out on the material** in the panel at the side puts the parts close to each other, from the origin to
+the right and up.
+
+1. Select the parts, or nothing for the whole drawing. What is not selected stays where it is, also when
+   the layout comes to lie over it.
+2. Type the size of the material. It is drawn on the canvas. A size left empty is a roll: the
+   layout is made as short as it can be.
+3. Set the **free edge**, the **gap between parts** and the **pieces of each part**. For a mill the gap
+   has to be at least the width of the tool that cuts the parts out, or it would cut into the
+   neighbour.
+4. Say how the parts **may turn**: by 180° keeps the grain of plywood, not at all keeps the
+   direction of a pattern.
+5. Press **Lay out**. It looks for a better layout for the time that you give it, 10 s at first; more time
+   helps with many parts. You can work meanwhile, but a change of the drawing throws the layout away.
+
+A part is a closed shape with everything that lies in it or crosses it, on any layer: its holes and
+its engraving move with it. A text without an outline around it would be laid out letter by letter:
+tick **Keep everything together as one part**. No part is laid into the hole of another one.
+
+When the parts do not fit on the sheet, nothing is moved, and Rezik says how long the sheet would have
+to be. Then **Prepare job** again: the drawing has changed.
+
 ## Engraving and filling
 
 - **An image** (PNG or JPEG) comes on a layer of its own that engraves. "Dots (dithering)" gives
@@ -297,6 +334,8 @@ With a mill chosen, the panel **Layers** shows, for every layer:
   every shape, lifting the tool to clear the chips; **Engrave** follows the lines, for text and
   marks.
 - **Tool** of the settings, and the **depth**. A deep cut is made in passes of the depth of the tool.
+- **Own cutting values** when this material needs other feeds, another speed of the spindle or
+  another depth of a pass than the tool has in the settings.
 - **Tabs** for a part that is cut out: bridges that hold it in the material until the end, so that
   it does not fly away. Cut them by hand afterwards.
 

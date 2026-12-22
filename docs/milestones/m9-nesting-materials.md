@@ -105,7 +105,7 @@ Tick a package when its check passes. The library comes first: it is smaller and
 
 ### P6: Documentation and the release prepared
 
-- [ ] The guide, README, CHANGELOG, architecture, the version 0.5.0, the maintainer's checklist.
+- [x] The guide, README, CHANGELOG, architecture, the version 0.5.0, the maintainer's checklist.
 - Verified by: the tests of the links and of the versions.
 
 ### P7: The maintainer's check and the release

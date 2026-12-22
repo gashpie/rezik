@@ -2,6 +2,20 @@
 
 What changed for the people who use Rezik, newest first.
 
+## 0.5.0, not released yet
+
+**Update the server and the application together**: one of 0.4.0 does not work with one of 0.5.0.
+
+- Parts are laid out on a sheet or a roll so that little of it is wasted: how many pieces of each, the
+  gap, the free edge, and how the parts may turn. Holes and engravings move with their part. It is
+  one step of undo, and it says when a sheet is too short
+- A library of materials for each machine: the values of a layer are saved under a name and used on
+  another layer. It is kept by the server, so it is the same from every computer
+- A layer of the mill may have its own feeds, speed of the spindle and depth of a pass, so that one
+  tool cuts plywood and aluminium differently
+- Projects are saved in a new version of the format; older ones still open, and 0.4.0 does not open
+  the new ones
+
 ## 0.4.0, 2026-12-22
 
 Rezik is now two programs, installed apart: the server at the machine and the application with the
