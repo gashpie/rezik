@@ -50,6 +50,8 @@ pub enum Action {
 
 pub struct Request {
     pub action: Action,
+    /// Which connection asks.
+    pub client: u64,
     /// What was done: for an upload, the number of lines of the job.
     /// A failure is its message and its kind.
     pub reply: oneshot::Sender<Result<Option<u32>, (String, Fault)>>,
@@ -91,6 +93,7 @@ pub fn spawn(config: Arc<Config>) -> (Handle, impl Future<Output = ()>) {
         later: Vec::new(),
         queue: Vec::new(),
         outline: None,
+        uploaded_by: 0,
         outlining: false,
         position: None,
         offset: None,
@@ -120,6 +123,9 @@ struct Hub {
     queue: Vec<(u32, Vec<String>)>,
     /// The G-code that runs around what the job burns, if it burns anything.
     outline: Option<Vec<String>>,
+    /// The connection that uploaded the job. Only it may start the job: another client would
+    /// start something that it has never seen.
+    uploaded_by: u64,
     /// What runs is the outline, after which the job is ready again.
     outlining: bool,
     /// What the machine said last: its state and position, and where the work zero is.
@@ -147,7 +153,7 @@ impl Hub {
                 request = requests.recv() => {
                     let Some(request) = request else { return };
                     self.fault = Fault::Other;
-                    let result = self.act(request.action, &events_tx);
+                    let result = self.act(request.action, request.client, &events_tx);
                     let fault = self.fault;
                     let _ = request.reply.send(result.map_err(|message| (message, fault)));
                 }
@@ -214,6 +220,7 @@ impl Hub {
     fn act(
         &mut self,
         action: Action,
+        client: u64,
         events: &mpsc::Sender<Tagged>,
     ) -> Result<Option<u32>, String> {
         match action {
@@ -280,6 +287,7 @@ impl Hub {
                 self.queue.clear();
                 self.lines = Some(lines);
                 self.outline = outline;
+                self.uploaded_by = client;
                 Ok(Some(count))
             }
             Action::Start | Action::Outline => {
@@ -292,6 +300,11 @@ impl Hub {
                     );
                 }
                 let lines = self.lines.clone().ok_or("no job is uploaded")?;
+                if self.uploaded_by != client {
+                    return Err(
+                        "this job was not prepared here: prepare your job again".to_string()
+                    );
+                }
                 let outlining = matches!(action, Action::Outline);
                 let lines = if outlining {
                     self.outline.clone().ok_or("the job cuts nothing")?

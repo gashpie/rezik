@@ -2,7 +2,6 @@
 
 use serde::{Deserialize, Serialize};
 use std::fmt;
-use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use ts_rs::TS;
 
@@ -168,12 +167,12 @@ impl Default for MachineConfig {
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default)]
 pub struct Config {
-    /// Only a loopback address is accepted: pairing and a login come in milestone 8. Port 0 is
-    /// a free port, chosen when the server starts.
-    pub listen: SocketAddr,
     /// Offers the ports `fake:laser`, `fake:mill` and `fake:plotter`, which are machines made of
     /// software.
     pub fake: bool,
+    /// Whether a client on another computer may move the machine: start a job, jog, home. It is
+    /// changed only in the file, because a client that could switch it on would make it useless.
+    pub remote_motion: bool,
     /// The machines that the user has set up. There is always at least one.
     pub machines: Vec<MachineConfig>,
     /// Which of them is worked with: its place in `machines`.
@@ -186,22 +185,26 @@ pub struct Config {
     /// of the file. Without it a change lasts until the server ends.
     #[serde(skip)]
     pub file: Option<PathBuf>,
+    /// What was wrong with the file, which was then not used. Every client is told.
+    #[serde(skip)]
+    pub problem: Option<String>,
 }
 
 impl Default for Config {
     fn default() -> Self {
         Config {
-            listen: SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
             fake: false,
+            remote_motion: true,
             machines: vec![MachineConfig::default()],
             selected: 0,
             machine: None,
             file: None,
+            problem: None,
         }
     }
 }
 
-const HEAD: &str = "# Configuration of Rezik. The application writes this file when the settings of the machine\n# are changed in it, and comments that were added by hand are then lost. It may still be edited by\n# hand while the application does not run; a key that it does not know is ignored, and\n# with any other mistake it starts with the default settings and leaves the file alone.\n\n";
+const HEAD: &str = "# Configuration of Rezik. The application writes this file when the settings of the machine\n# are changed in it, and comments that were added by hand are then lost. It may still be edited by\n# hand while the server does not run; a key that it does not know is ignored, and\n# with any other mistake it starts with the default settings and leaves the file alone.\n\n";
 
 impl MachineConfig {
     /// A new machine of a kind, with the values that such a machine usually has.
@@ -341,12 +344,6 @@ impl Config {
                 config.machines.len()
             )));
         }
-        if !config.listen.ip().is_loopback() {
-            return Err(ConfigError(format!(
-                "listen = {}: only a loopback address is allowed, the network comes in milestone 8",
-                config.listen
-            )));
-        }
         Ok(config)
     }
 
@@ -375,5 +372,26 @@ impl Config {
         let text = std::fs::read_to_string(path)
             .map_err(|e| ConfigError(format!("{}: {e}", path.display())))?;
         Config::from_toml(&text).map_err(|e| ConfigError(format!("{}: {e}", path.display())))
+    }
+
+    /// The configuration of `path`, whatever is there: a file that does not exist yet gives the
+    /// defaults and is written at the first change. A file with a mistake gives the defaults too,
+    /// with the `problem`, and is left alone, so that the calibration in it is not lost.
+    pub fn open(path: &Path) -> Config {
+        let loaded = if path.exists() {
+            Config::load(path)
+        } else {
+            Ok(Config::default())
+        };
+        match loaded {
+            Ok(config) => Config {
+                file: Some(path.to_path_buf()),
+                ..config
+            },
+            Err(mistake) => Config {
+                problem: Some(mistake.to_string()),
+                ..Config::default()
+            },
+        }
     }
 }

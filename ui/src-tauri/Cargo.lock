@@ -3322,6 +3322,7 @@ name = "server"
 version = "0.3.0"
 dependencies = [
  "axum",
+ "getrandom 0.4.3",
  "machine",
  "post",
  "serde",

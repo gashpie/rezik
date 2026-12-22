@@ -1,17 +1,19 @@
 //! API, job queue, configuration, pairing.
 //!
-//! The server listens on a loopback address and speaks the protocol of [`protocol`] over one
-//! WebSocket, `/ws`. One task, the hub, owns the machine, and a client only asks it to do things
-//! and watches its state, so a job goes on when a client leaves.
+//! The server speaks the protocol of [`protocol`] over one WebSocket, `/ws`. One task, the hub,
+//! owns the machine, and a client only asks it to do things and watches its state, so a job goes
+//! on when a client leaves. A client on another computer has to know the key of the server.
 
 pub mod config;
 mod hub;
+pub mod key;
 pub mod protocol;
 
 use axum::Router;
-use axum::extract::State;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::response::Response;
+use axum::extract::{ConnectInfo, RawQuery, State};
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use config::Config;
 use hub::{Action, Handle, Request};
@@ -19,25 +21,56 @@ use protocol::{ClientMessage, Fault, PROTOCOL_VERSION, ServerMessage};
 use std::io;
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 use tokio::sync::{broadcast::error::RecvError, oneshot};
 use tokio::task::JoinHandle;
 
 #[derive(Clone)]
 struct Shared {
     config: Arc<Config>,
+    key: Arc<str>,
     hub: Handle,
 }
 
-/// Starts the server and says where it listens (the port is the real one when the configuration
-/// asked for port 0). It ends when the returned task is aborted or dropped with its runtime.
-pub async fn serve(config: Config) -> io::Result<(SocketAddr, JoinHandle<()>)> {
-    let listener = tokio::net::TcpListener::bind(config.listen).await?;
+/// Who is at the other end of a connection.
+#[derive(Clone, Copy)]
+struct Peer {
+    /// The number of the connection.
+    id: u64,
+    /// It is on another computer.
+    remote: bool,
+}
+
+/// Where the desktop application says it is from, on Linux and on Windows. A page of a browser
+/// has another origin and is refused: it could otherwise move a machine of this computer.
+const ORIGINS: [&str; 2] = ["tauri://localhost", "http://tauri.localhost"];
+/// The dev server of Vite, for the work on the UI.
+const DEV_ORIGIN: &str = "http://localhost:1420";
+
+/// How long a client hears nothing at most.
+const HEARTBEAT: Duration = Duration::from_secs(1);
+
+/// Starts the server and says where it listens (the port is the real one when `listen` has
+/// port 0). Clients on other computers need the `key`. It ends when the returned task is aborted
+/// or dropped with its runtime.
+pub async fn serve(
+    config: Config,
+    listen: SocketAddr,
+    key: &str,
+) -> io::Result<(SocketAddr, JoinHandle<()>)> {
+    let listener = tokio::net::TcpListener::bind(listen).await?;
     let address = listener.local_addr()?;
     let config = Arc::new(config);
     let (hub, hub_task) = hub::spawn(config.clone());
     let app = Router::new()
         .route("/ws", get(upgrade))
-        .with_state(Shared { config, hub });
+        .with_state(Shared {
+            config,
+            key: key.into(),
+            hub,
+        })
+        .into_make_service_with_connect_info::<SocketAddr>();
     let task = tokio::spawn(async move {
         tokio::select! {
             _ = axum::serve(listener, app) => {}
@@ -47,8 +80,28 @@ pub async fn serve(config: Config) -> io::Result<(SocketAddr, JoinHandle<()>)> {
     Ok((address, task))
 }
 
-async fn upgrade(socket: WebSocketUpgrade, State(shared): State<Shared>) -> Response {
-    socket.on_upgrade(move |socket| session(socket, shared))
+async fn upgrade(
+    socket: WebSocketUpgrade,
+    ConnectInfo(address): ConnectInfo<SocketAddr>,
+    RawQuery(query): RawQuery,
+    headers: HeaderMap,
+    State(shared): State<Shared>,
+) -> Response {
+    // Only a browser sends an origin, and it cannot be made to lie.
+    if let Some(origin) = headers.get(header::ORIGIN)
+        && !ORIGINS.iter().any(|known| origin == known)
+        && !(cfg!(debug_assertions) && origin == DEV_ORIGIN)
+    {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    static CONNECTIONS: AtomicU64 = AtomicU64::new(1);
+    let peer = Peer {
+        id: CONNECTIONS.fetch_add(1, Ordering::Relaxed),
+        remote: !address.ip().to_canonical().is_loopback(),
+    };
+    let given = query.as_deref().and_then(|q| q.strip_prefix("key="));
+    let admitted = !peer.remote || given == Some(&*shared.key);
+    socket.on_upgrade(move |socket| session(socket, shared, peer, admitted))
 }
 
 async fn send(socket: &mut WebSocket, message: &ServerMessage) -> bool {
@@ -78,11 +131,21 @@ async fn ports(config: &Config) -> Vec<String> {
 
 /// One client. It sends `Hello` and the current state, then answers its messages and passes the
 /// changes of the state on.
-async fn session(mut socket: WebSocket, shared: Shared) {
+async fn session(mut socket: WebSocket, shared: Shared, peer: Peer, admitted: bool) {
     let hello = ServerMessage::Hello {
         protocol: PROTOCOL_VERSION,
         server: format!("rezik {}", env!("CARGO_PKG_VERSION")),
+        problem: shared.config.problem.clone().filter(|_| admitted),
     };
+    if !admitted {
+        // The version goes first, so that a client of another version is told that.
+        let refusal = ServerMessage::Error {
+            message: "the key of the server is wrong or missing".to_string(),
+            fault: Fault::WrongKey,
+        };
+        let _ = send(&mut socket, &hello).await && send(&mut socket, &refusal).await;
+        return;
+    }
     let mut state = shared.hub.state.clone();
     let mut errors = shared.hub.errors.subscribe();
     let snapshot = state.borrow_and_update().clone();
@@ -91,17 +154,22 @@ async fn session(mut socket: WebSocket, shared: Shared) {
     {
         return;
     }
+    let mut heartbeat = tokio::time::interval(HEARTBEAT);
     loop {
         let answer = tokio::select! {
             incoming = socket.recv() => match incoming {
                 None | Some(Err(_)) | Some(Ok(Message::Close(_))) => return,
-                Some(Ok(message)) => handle(message, &shared).await,
+                Some(Ok(message)) => handle(message, &shared, peer).await,
             },
             changed = state.changed() => {
                 if changed.is_err() {
                     return;
                 }
                 let snapshot = state.borrow_and_update().clone();
+                Some(ServerMessage::State { snapshot })
+            }
+            _ = heartbeat.tick() => {
+                let snapshot = state.borrow().clone();
                 Some(ServerMessage::State { snapshot })
             }
             failure = errors.recv() => match failure {
@@ -119,7 +187,7 @@ async fn session(mut socket: WebSocket, shared: Shared) {
 }
 
 /// What a message of the client asks for, and the answer if there is one to send back at once.
-async fn handle(message: Message, shared: &Shared) -> Option<ServerMessage> {
+async fn handle(message: Message, shared: &Shared, peer: Peer) -> Option<ServerMessage> {
     let action = match message {
         Message::Binary(bytes) => Action::Upload(bytes.to_vec()),
         Message::Text(text) => match serde_json::from_str::<ClientMessage>(&text) {
@@ -153,11 +221,20 @@ async fn handle(message: Message, shared: &Shared) -> Option<ServerMessage> {
         },
         _ => return None,
     };
+    if peer.remote && !shared.config.remote_motion && moves(&action) {
+        return Some(error(
+            "this server does not let another computer move the machine (remote_motion = false in its rezik.toml)",
+        ));
+    }
     let (reply, answer) = oneshot::channel();
     if shared
         .hub
         .requests
-        .send(Request { action, reply })
+        .send(Request {
+            action,
+            client: peer.id,
+            reply,
+        })
         .await
         .is_err()
     {
@@ -168,5 +245,33 @@ async fn handle(message: Message, shared: &Shared) -> Option<ServerMessage> {
         Ok(Ok(None)) => None,
         Ok(Err((message, fault))) => Some(ServerMessage::Error { message, fault }),
         Err(_) => Some(error("the server is shutting down")),
+    }
+}
+
+/// Whether the machine may move by it. What stops a machine is never among these.
+fn moves(action: &Action) -> bool {
+    match action {
+        Action::Start
+        | Action::Resume
+        | Action::Continue
+        | Action::Outline
+        | Action::GoToOrigin
+        | Action::Home
+        | Action::ProbeZ
+        | Action::Jog(..)
+        | Action::JogZ(_) => true,
+        Action::Connect(_)
+        | Action::Disconnect
+        | Action::Upload(_)
+        | Action::Pause
+        | Action::Stop
+        | Action::Unlock
+        | Action::SetOrigin
+        | Action::SetZeroZ
+        | Action::JogCancel
+        | Action::SetSettings(_)
+        | Action::SelectMachine(_)
+        | Action::AddMachine(_)
+        | Action::RemoveMachine(_) => false,
     }
 }

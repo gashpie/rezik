@@ -11,6 +11,9 @@ use tokio::net::TcpStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async};
 
+/// The key of every server of the tests.
+pub const KEY: &str = "0123456789abcdef";
+
 const WAIT: Duration = Duration::from_secs(15);
 
 pub struct Client {
@@ -120,7 +123,9 @@ pub async fn start(fake: bool) -> SocketAddr {
 }
 
 pub async fn start_with(config: Config) -> SocketAddr {
-    let (address, handle) = server::serve(config).await.unwrap();
+    let (address, handle) = server::serve(config, ([127, 0, 0, 1], 0).into(), KEY)
+        .await
+        .unwrap();
     // The server ends with the test, which ends the runtime.
     std::mem::forget(handle);
     address

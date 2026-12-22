@@ -1,5 +1,6 @@
 use server::config::Config;
 
+// `listen` is of a file of 0.3.0 and is ignored.
 const EXAMPLE: &str = r#"
 listen = "127.0.0.1:7878"
 fake = true
@@ -18,7 +19,6 @@ scale_x = 1.002
 fn the_example_file_is_read() {
     let config = Config::from_toml(EXAMPLE).unwrap();
 
-    assert_eq!(config.listen.to_string(), "127.0.0.1:7878");
     assert!(config.fake);
     assert_eq!(config.machine().port.as_deref(), Some("/dev/ttyUSB1"));
     assert_eq!(config.machine().baud, 57600);
@@ -32,21 +32,10 @@ fn the_example_file_is_read() {
 fn an_empty_file_gives_the_careful_defaults() {
     let config = Config::from_toml("").unwrap();
 
-    assert!(config.listen.ip().is_loopback());
-    assert_eq!(config.listen.port(), 0, "a free port");
+    assert!(config.remote_motion);
     assert!(!config.fake, "a fake machine only when asked for");
     assert_eq!(config.machine().port, None);
     assert_eq!(config.machine().baud, 115_200);
-}
-
-#[test]
-fn the_server_does_not_listen_on_the_network() {
-    for address in ["0.0.0.0:7878", "192.168.1.5:7878", "[::]:7878"] {
-        let error = Config::from_toml(&format!("listen = \"{address}\"")).unwrap_err();
-
-        assert!(error.to_string().contains("loopback"), "{address}: {error}");
-    }
-    assert!(Config::from_toml("listen = \"[::1]:7878\"").is_ok());
 }
 
 #[test]
@@ -105,4 +94,22 @@ fn every_option_in_the_example_file_is_valid_when_the_comment_is_taken_away() {
             || config.machine().profile.scale_y != 1.0,
         "no option was uncommented"
     );
+}
+
+#[test]
+fn a_file_with_a_mistake_gives_the_defaults_and_is_never_written() {
+    let file = std::env::temp_dir().join(format!("rezik-mistake-{}.toml", std::process::id()));
+    std::fs::write(&file, "fake = \"yes\"").unwrap();
+
+    let config = Config::open(&file);
+    config.save().unwrap();
+    let after = std::fs::read_to_string(&file).unwrap();
+    std::fs::remove_file(&file).unwrap();
+
+    assert!(config.problem.is_some_and(|p| p.contains("fake")));
+    assert_eq!(config.machines.len(), 1);
+    assert_eq!(after, "fake = \"yes\"");
+    // A file that is not there yet is no mistake, and it is written at the first change.
+    let first = Config::open(&file);
+    assert_eq!((first.problem, first.file), (None, Some(file)));
 }

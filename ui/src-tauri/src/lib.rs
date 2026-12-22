@@ -75,7 +75,8 @@ fn start_server(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             build_config(None, test_mode)?
         }
     };
-    let (address, _task) = tauri::async_runtime::block_on(server::serve(config))?;
+    let (address, _task) =
+        tauri::async_runtime::block_on(server::serve(config, ([127, 0, 0, 1], 0).into(), ""))?;
     eprintln!("server: listening on {address}");
     commands::set_server_address(address);
     Ok(())
@@ -138,7 +139,6 @@ mod tests {
     fn without_a_file_the_server_has_the_careful_defaults() {
         let config = build_config(None, false).unwrap();
 
-        assert!(config.listen.ip().is_loopback());
         assert!(!config.fake);
     }
 
@@ -157,6 +157,5 @@ mod tests {
     fn an_unknown_key_is_ignored_and_a_wrong_value_is_a_mistake() {
         assert!(build_config(Some("[[machines]]\nplay_x = 0.0"), false).is_ok());
         assert!(build_config(Some("fake = \"yes\""), false).is_err());
-        assert!(build_config(Some("listen = \"0.0.0.0:80\""), false).is_err());
     }
 }

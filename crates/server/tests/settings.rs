@@ -304,7 +304,7 @@ fn the_written_file_keeps_everything_and_says_that_it_is_written_by_the_applicat
     let read = Config::from_toml(&text).unwrap();
 
     assert!(text.contains("comments that were added by hand are then lost"));
-    assert_eq!(read.listen, config.listen);
+    assert!(!text.contains("listen"));
     assert_eq!(read.fake, config.fake);
     assert_eq!(read.machine(), config.machine());
     // A machine with no port is written without one, and reads back so.

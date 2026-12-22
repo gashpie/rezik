@@ -5,6 +5,10 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[[bin]]
+name = "rezik-server"
+path = "src/main.rs"
+
 [dependencies]
 machine = { path = "../machine" }
 post = { path = "../post" }
@@ -19,6 +23,9 @@ axum = { version = "0.8.9", default-features = false, features = ["http1", "toki
 ts-rs = "12.0.1"
 # The configuration file, MIT OR Apache-2.0.
 toml = "1.2.1"
+
+# Random bits of the system for the key, MIT OR Apache-2.0.
+getrandom = "0.4.3"
 
 [dev-dependencies]
 cam = { path = "../cam" }

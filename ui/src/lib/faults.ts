@@ -8,6 +8,7 @@ const TEXTS: Record<Exclude<Fault, "Other">, string> = {
   PortBusy: "Another program uses this port. Close that program and connect again.",
   NoAnswer: "Nothing answers on this port like a GRBL machine. Check the port and the speed of the line in the settings, and that the machine is switched on.",
   LineBroken: "The line to the machine broke: the cable was pulled out or the machine was switched off.",
+  WrongKey: "The server on that computer needs its key. Run there: rezik-server key",
 };
 
 /** The text for a kind of failure, or null for one that only its message describes. */

@@ -1,7 +1,7 @@
 // Generated from crates/server/src/protocol.rs by `UPDATE_SNAPSHOTS=1 cargo test -p server --test protocol`.
 // Do not edit by hand.
 
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 
 export type ClientMessage = { "type": "ListPorts" } | { "type": "Connect", port: string, } | { "type": "Disconnect" } | { "type": "Start" } | { "type": "Pause" } | { "type": "Resume" } | { "type": "Stop" } | { "type": "Unlock" } | { "type": "SetOrigin" } | { "type": "Continue" } | { "type": "SetZeroZ" } | { "type": "ProbeZ" } | { "type": "Jog", dx: number, dy: number, } | { "type": "JogZ", dz: number, } | { "type": "JogCancel" } | { "type": "Outline" } | { "type": "GoToOrigin" } | { "type": "Home" } | { "type": "SetSettings", settings: MachineSettings, } | { "type": "SelectMachine", index: number, } | { "type": "AddMachine", kind: Kind, } | { "type": "RemoveMachine", index: number, };
 
@@ -123,9 +123,14 @@ unlock: boolean,
  */
 z: boolean, };
 
-export type ServerMessage = { "type": "Hello", protocol: number, server: string, } | { "type": "Ports", ports: Array<string>, } | { "type": "State", snapshot: Snapshot, } | { "type": "Uploaded", lines: number, } | { "type": "Error", message: string, fault: Fault, };
+export type ServerMessage = { "type": "Hello", protocol: number, server: string, 
+/**
+ * The configuration file has this mistake, so the server works with the defaults and
+ * does not write the file.
+ */
+problem: string | null, } | { "type": "Ports", ports: Array<string>, } | { "type": "State", snapshot: Snapshot, } | { "type": "Uploaded", lines: number, } | { "type": "Error", message: string, fault: Fault, };
 
-export type Fault = "Other" | "PortNotFound" | "PortDenied" | "PortBusy" | "NoAnswer" | "LineBroken";
+export type Fault = "Other" | "PortNotFound" | "PortDenied" | "PortBusy" | "NoAnswer" | "LineBroken" | "WrongKey";
 
 export type Connection = { "type": "Disconnected" } | { "type": "Connected", port: string, version: string | null, } | { "type": "Lost", reason: string, 
 /**

@@ -54,8 +54,9 @@ client of a server, on the same computer or in the network.
   of silence the application says that the connection is lost and that Stop does not reach the
   machine, and connects again by itself. The job goes on meanwhile, as it does today when a client
   leaves.
-- **Start names its job.** With two applications open, one could start what the other has just uploaded.
-  Each upload gets a number in its answer, Start sends it, and another number is refused.
+- **Only the client that prepared a job starts it.** With two applications open, one could start what the
+  other has just uploaded. The server knows which connection uploaded the job and refuses Start and
+  Outline from another one. After a lost connection the job is prepared again.
 - **The servers in the application:** "This computer" and those added by address and key. It works with
   one at a time. When a server cannot be reached, the window says so and why.
 - **The protocol becomes version 6**, and both programs must speak the same one. When they do not, the
@@ -76,11 +77,13 @@ Tick a package when its check passes.
 
 ### P1: The server as a program
 
-- [ ] First of all, a short trial that the window of Tauri may open a WebSocket to another address of the
+- [x] First of all, a short trial that the window of Tauri may open a WebSocket to another address of the
       network, on Linux and on Windows. Today it only connects to loopback, and the milestone stands
       on this. If it may not, the way is chosen again before anything else is built.
-- [ ] `rezik-server`, the key, the check of `Origin`, `remote_motion`, the state once a second, the number
-      of a job, the mistake of the configuration in `Hello`, protocol 6.
+      **It may** (2026-12-22): the whole smoke test ran over an address that is not loopback, on Linux with
+      WebKitGTK and on Windows with WebView2 (run 51015289881).
+- [x] `rezik-server`, the key, the check of `Origin`, `remote_motion`, the state once a second, a job
+      started only by its client, the mistake of the configuration in `Hello`, protocol 6.
 - Verified by: the conclusion of the trial written here; tests of the server, with a client that is not
   on loopback; the snapshot `ui/src/lib/protocol.ts`.
 

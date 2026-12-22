@@ -9,7 +9,7 @@ use crate::config::{Kind, MachineConfig, Shape, Tool};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-pub const PROTOCOL_VERSION: u32 = 5;
+pub const PROTOCOL_VERSION: u32 = 6;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "type")]
@@ -183,11 +183,15 @@ pub enum ServerMessage {
     Hello {
         protocol: u32,
         server: String,
+        /// The configuration file has this mistake, so the server works with the defaults and
+        /// does not write the file.
+        problem: Option<String>,
     },
     Ports {
         ports: Vec<String>,
     },
-    /// The whole state, sent after `Hello` and at every change.
+    /// The whole state, sent after `Hello`, at every change, and once a second when nothing
+    /// changes: a client that hears nothing for longer has lost the server.
     State {
         snapshot: Snapshot,
     },
@@ -221,6 +225,9 @@ pub enum Fault {
     NoAnswer,
     /// The line to the machine failed: the cable was pulled out or the machine was switched off.
     LineBroken,
+    /// The client is on another computer and did not give the key of the server. It comes after
+    /// `Hello` in place of the state, and the connection ends.
+    WrongKey,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
