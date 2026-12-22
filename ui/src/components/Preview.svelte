@@ -94,6 +94,9 @@
 
   $effect(() => {
     if (box === undefined) return;
+    // The size of now: the observer speaks only with the first picture, which may come late, and the
+    // view must not jump under a drawing that has already begun.
+    size = { width: box.clientWidth, height: box.clientHeight };
     const observer = new ResizeObserver(([entry]) => {
       size = { width: entry.contentRect.width, height: entry.contentRect.height };
     });
