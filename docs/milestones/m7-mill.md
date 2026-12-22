@@ -117,7 +117,7 @@ Tick a package when its check passes.
 
 ### P9: The maintainer's check and the release
 
-- [ ] `docs/acceptance/m7-mill.md`: the zero of Z by paper and with the probe, engraving, a pocket, an
+- [x] `docs/acceptance/m7-mill.md`: the zero of Z by paper and with the probe, engraving, a pocket, an
       outline with tabs, holes, a change of the tool, stop, a pulled cable; and a short check of the
       laser and the plotter.
 - [ ] The tag and the release.

@@ -8,7 +8,7 @@ Rezik 0.3.0 is released.
 
 | | |
 | --- | --- |
-| Date | 2026-12-21 (sections 2 and 4 to 11) |
+| Date | 2026-12-21 (sections 2 and 4 to 11), 2026-12-22 (section 3) |
 | Packages (the run of `release.yml`) | AppImage of runs 50794349084, 50844557043, 50850066814, 50854702877, 50868123884, 50882926104 and 50987387422, each after a fix found here |
 | Material, tools and spoilboard used | Plywood; tool 1 a flat cutter of 1 mm, tool 2 a V cutter of 20°, both at S1000 |
 
@@ -230,5 +230,5 @@ in, connect, Unlock.
 
 | | |
 | --- | --- |
-| Everything passed, or the tasks made of what did not | ___ |
-| Signed | ___ |
+| Everything passed, or the tasks made of what did not | Everything passed but the probe. Tasks for later: (1) the probe, when the controller of the mill sees its input again (its own panel does not see it either, the probe itself measures right); (2) a pocket cut deeper than asked (1.82 mm), also with Kiri:Moto and UGS, while the toolpath is exact and the Z axis measures right; (3) say why jogging is not offered when another program left the machine in Hold |
+| Signed | 2026-12-22, gashpie |

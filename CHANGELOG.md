@@ -2,7 +2,7 @@
 
 What changed for the people who use Rezik, newest first.
 
-## 0.3.0, not released yet
+## 0.3.0, 2026-12-22
 
 A CNC mill with GRBL beside the laser and the plotter. The mill was built against one machine (Two
 Trees TTC450 Ultra).
