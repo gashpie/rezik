@@ -207,9 +207,8 @@ tick **Keep everything together as one part**. No part is laid into the hole of 
 When the parts do not fit on the sheet, nothing is moved, and Rezik says how long the sheet would have
 to be. Then **Prepare job** again: the drawing has changed.
 
-On a plotter with a roll, the direction of the feed on the canvas comes from its settings, and the free edge
-is not kept at the corner where it starts: a plotter moves every job into its corner. Set the origin on the
-panel that much inside the foil.
+For a plotter the material is drawn from the corner where its head starts, which may be the right one, and in
+the direction of the feed. Both come from its calibration and its settings.
 
 ## Engraving and filling
 

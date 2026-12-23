@@ -685,7 +685,7 @@ describe("the weeding frame", () => {
     await drawingWithOutlineOn();
     await app.updateLayer(1, { plot: { enabled: true, tool: "knife", passes: 1, fill: null } });
     await app.prepareJob();
-    expect(last("cam.plan")?.args).toEqual({ plotter: { knife_offset: 0.25, overcut: 0.5, panels: { length: 400, along: "y" } } });
+    expect(last("cam.plan")?.args).toEqual({ plotter: { knife_offset: 0.25, overcut: 0.5, panels: { length: 400, along: "y", from_end: false } } });
   });
 
   it("is nothing for the laser", async () => {

@@ -30,8 +30,12 @@ it("the gap for a mill is at least its widest tool that cuts around parts", () =
   expect(leastGap(null, "grbl-mill", tools)).toBe(0);
 });
 
-it("the material lies to the right of the origin and above it", () => {
-  expect(materialBox(nesting({ width: 200, length: 500 }), "x")).toEqual([0, -200, 500, 0]);
-  expect(materialBox(nesting({ width: 200, length: 500 }), "y")).toEqual([0, -500, 200, 0]);
-  expect(materialBox(nesting(), "x")[2]).toBeGreaterThan(10_000);
+it("the material lies with its corner where the head starts", () => {
+  const sheet = nesting({ width: 200, length: 500 });
+  const left = { right: false, bottom: true };
+  expect(materialBox(sheet, "x", left, [0, 0])).toEqual([0, -200, 500, 0]);
+  expect(materialBox(sheet, "y", left, [0, 0])).toEqual([0, -500, 200, 0]);
+  expect(materialBox(sheet, "y", { right: true, bottom: true }, [80, 0])).toEqual([-120, -500, 80, 0]);
+  expect(materialBox(sheet, "y", { right: true, bottom: false }, [0, 0])).toEqual([-200, 0, 0, 500]);
+  expect(materialBox(nesting(), "x", left, [0, 0])[2]).toBeGreaterThan(10_000);
 });

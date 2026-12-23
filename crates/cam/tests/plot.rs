@@ -422,6 +422,7 @@ fn a_long_job_is_cut_panel_by_panel_along_the_feed_and_no_path_is_lost() {
         &plotter(Some(Panels {
             length: 300.0,
             along: Axis::X,
+            from_end: false,
         })),
     )
     .unwrap()
@@ -466,6 +467,7 @@ fn a_hole_goes_with_the_shape_around_it_and_the_feed_may_be_along_y() {
         panels: Some(Panels {
             length: 100.0,
             along,
+            from_end: false,
         }),
     };
 
@@ -508,4 +510,34 @@ fn the_feed_test_marks_the_start_runs_the_length_and_marks_the_start_again() {
             ([12.0, 0.0], [22.0, 0.0]),
         ]
     );
+}
+
+#[test]
+fn the_panels_go_from_the_side_where_the_head_starts() {
+    use cam::{Axis, Panels, Plotter};
+    // Up the canvas, where y is negative, from a head that stands at the bottom.
+    let squares = (0..6)
+        .map(|k| square(k + 1, 1, 0.0, k as f64 * -200.0 - 50.0))
+        .collect();
+    let document = document(vec![layer(1, plot(Tool::Knife))], squares);
+    let first = |from_end| {
+        let plotter = Plotter {
+            knife: NO_KNIFE,
+            frame: None,
+            panels: Some(Panels {
+                length: 300.0,
+                along: Axis::Y,
+                from_end,
+            }),
+        };
+        let ops = cam::plan_plot(&document, &plotter).unwrap().ops;
+        ops.iter()
+            .find_map(|op| match op {
+                Op::Feed { to, .. } => Some(to.y),
+                _ => None,
+            })
+            .unwrap()
+    };
+    assert!(first(true) > -300.0, "{}", first(true));
+    assert!(first(false) < -700.0, "{}", first(false));
 }

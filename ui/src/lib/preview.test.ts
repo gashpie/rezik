@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ObjectView } from "./document";
-import { drawingBounds, fit, pan, zoomAt } from "./preview";
+import { drawingBounds, fit, pan, zoomAt, headStart } from "./preview";
 
 const identity: ObjectView["transform"] = [1, 0, 0, 1, 0, 0];
 const squareObject: ObjectView = {
@@ -73,3 +73,11 @@ describe("zoomAt and pan", () => {
 
 
 
+
+it("a plotter starts at the edge of a job that reaches past its corner, the others at the origin", () => {
+  const right = { right: true, bottom: true };
+  // An import lies to the right of the origin, a layout for this corner to the left of it.
+  expect(headStart({ minX: 0, minY: -50, maxX: 80, maxY: 0 }, right, true)).toEqual([80, 0]);
+  expect(headStart({ minX: -200, minY: -50, maxX: 0, maxY: 0 }, right, true)).toEqual([0, 0]);
+  expect(headStart({ minX: 0, minY: -50, maxX: 80, maxY: 0 }, { right: false, bottom: true }, false)).toEqual([0, 0]);
+});

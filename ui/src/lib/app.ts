@@ -17,7 +17,7 @@ import { keepNesting, keptNesting, type Nesting } from "./nest";
 import { angleOf, reframe, turnTo, type Frame } from "./panel";
 import type { Grid } from "./snap";
 import type { Kind, MachineSettings, Material, Snapshot } from "./protocol";
-import { DEFAULT_MACHINE, feedAxis } from "./settings";
+import { DEFAULT_MACHINE, feedAxis, startCorner } from "./settings";
 import { faultText } from "./faults";
 import type { Server } from "./server";
 import { elsewhere } from "./servers";
@@ -310,10 +310,10 @@ snapshot.subscribe(({ settings }) => {
 export const nestingOpen = writable(false);
 /** The nesting that runs now: when it began (in ms), and how long the solver was given. */
 export const nestingRun = writable<{ started: number; seconds: number } | null>(null);
-/** How much of the length of the material the last layout uses, in mm, until the drawing changes. */
-const lastLayout = writable<{ length: number; revision: number } | null>(null);
-export const usedLength = derived([lastLayout, document], ([$last, $document]) =>
-  $last !== null && $last.revision === $document?.revision ? $last.length : null,
+/** How much of the length of the material the last layout uses, in mm, until the drawing or the direction of the feed changes. */
+const lastLayout = writable<{ length: number; revision: number; along: "x" | "y" } | null>(null);
+export const usedLength = derived([lastLayout, document, snapshot], ([$last, $document, $snapshot]) =>
+  $last !== null && $last.revision === $document?.revision && $last.along === feedAxis($snapshot.settings) ? $last.length : null,
 );
 
 type Laid = (Change & { length: number }) | { cancelled: true } | { refused: { text: string; detail: string | null; ids: number[] } };
@@ -324,18 +324,20 @@ export async function layOut(): Promise<void> {
   if (state === null || get(nestingRun) !== null) return;
   const chosen = get(selection);
   const settings = get(nesting);
+  const machine = get(snapshot).settings;
+  const along = feedAxis(machine);
   keepNesting(nestingFor, settings);
   const run = { started: Date.now(), seconds: settings.seconds };
   nestingRun.set(run);
   notice.set(null);
   try {
     const answer = await call<Laid>("nest.lay_out", {
-      ...settings, ids: chosen.length > 0 ? chosen : state.order, along: feedAxis(get(snapshot).settings),
+      ...settings, ids: chosen.length > 0 ? chosen : state.order, along, corner: startCorner(machine),
     });
     // A change is shown also after Cancel: it came too late, and the core has made it.
     if ("revision" in answer) {
       show(answer);
-      lastLayout.set({ length: answer.length, revision: answer.revision });
+      lastLayout.set({ length: answer.length, revision: answer.revision, along });
       fitRequests.update((n) => n + 1);
     } else if ("refused" in answer) {
       if (answer.refused.ids.length > 0) selection.set(answer.refused.ids);
@@ -378,7 +380,7 @@ export async function prepareJob(): Promise<void> {
       knife_offset, overcut,
       ...(on ? { frame: { margin, divide } } : {}),
       // A long job from a roll is done panel by panel along the feed.
-      ...(panel > 0 ? { panels: { length: panel, along: feedAxis(settings) } } : {}),
+      ...(panel > 0 ? { panels: { length: panel, along: feedAxis(settings), from_end: startCorner(settings)[feedAxis(settings) === "x" ? "right" : "bottom"] } } : {}),
     };
     // A mill gets its tools and the safe height. The thickness is only for the warnings.
     const { safe_z } = get(millJob);

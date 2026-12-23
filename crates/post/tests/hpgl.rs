@@ -262,3 +262,23 @@ fn every_sample_gives_the_hpgl_that_is_expected() {
     }
     snapshots.finish("UPDATE_SNAPSHOTS=1 cargo test -p post --test hpgl");
 }
+
+/// The window puts the material of such a plotter to the left of the origin and above it (`startCorner`).
+#[test]
+fn a_job_on_the_material_of_the_starting_corner_keeps_its_distance_from_it() {
+    let profile = Profile {
+        swap_xy: true,
+        invert_x: true,
+        invert_y: true,
+        ..Profile::default()
+    };
+    let job = Toolpath {
+        ops: vec![Op::Rapid(point(-5.0, -7.0)), cut(-105.0, -7.0)],
+    };
+
+    // 7 mm along the feed and 5 mm across it, then 100 mm further across.
+    assert_eq!(
+        hpgl(&job, &profile).unwrap(),
+        ["IN;", "PU280,200;", "PD280,4200;", "PU280,4200;"]
+    );
+}

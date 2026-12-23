@@ -13,6 +13,8 @@ What changed for the people who use Rezik, newest first.
   another layer. It is kept by the server, so it is the same from every computer
 - A layer of the mill may have its own feeds, speed of the spindle and depth of a pass, so that one
   tool cuts plywood and aluminium differently
+- For a plotter the cross is where its head starts, which may be at the right, and a long job in
+  panels begins at the head and not at the far end
 - The calibration of a plotter no longer shows a dot where the head started, which was in the wrong
   place, and the setting for the direction of the feed says how to find out whether it is needed
 - Projects are saved in a new version of the format; older ones still open, and 0.4.0 does not open

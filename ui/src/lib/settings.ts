@@ -111,6 +111,23 @@ export function feedAxis(settings: Pick<MachineSettings, "swap_xy" | "feed_axis_
   return settings.swap_xy !== settings.feed_axis_y ? "y" : "x";
 }
 
+/** A corner of the canvas. */
+export interface Corner {
+  right: boolean;
+  bottom: boolean;
+}
+
+/**
+ * The corner of a job in which the head starts. A plotter counts from a corner of its own and moves every job into it:
+ * an axis of the drawing that comes out inverted begins at its other end. The other machines have the origin at the
+ * bottom left.
+ */
+export function startCorner(settings: Pick<MachineSettings, "kind" | "swap_xy" | "invert_x" | "invert_y">): Corner {
+  const { kind, swap_xy, invert_x, invert_y } = settings;
+  if (kind !== "hpgl-plotter") return { right: false, bottom: true };
+  return swap_xy ? { right: invert_y, bottom: invert_x } : { right: invert_x, bottom: invert_y };
+}
+
 export function toForm(settings: MachineSettings): SettingsForm {
   const { port, scale_x, scale_y, power_max, jog_feed, speed, knife_offset, overcut, panel, tool_time, probe_plate, tools, ...rest } = settings;
   return {

@@ -2,6 +2,7 @@
 import type { DocumentState } from "./document";
 import type { Box } from "./matrix";
 import type { Kind, Tool } from "./protocol";
+import type { Corner } from "./settings";
 
 export type Turn = "not" | "half" | "quarter" | "freely";
 
@@ -54,10 +55,12 @@ export function leastGap(state: DocumentState | null, machine: Kind, tools: Tool
   return Math.max(0, ...around.map(({ mill }) => tools.find((tool) => tool.number === mill.tool)?.diameter ?? 0));
 }
 
-/** The material on the canvas, to the right of the origin and above it (y grows down). A roll goes on without an end. */
-export function materialBox(nesting: Nesting, along: "x" | "y"): Box {
+/** The material on the canvas, with its `corner` at the point where the head starts (y grows down). A roll goes on without an end. */
+export function materialBox(nesting: Nesting, along: "x" | "y", corner: Corner, [x, y]: [number, number]): Box {
   const length = nesting.length ?? 1e5;
-  return along === "x" ? [0, -nesting.width, length, 0] : [0, -length, nesting.width, 0];
+  const [w, h] = along === "x" ? [length, nesting.width] : [nesting.width, length];
+  const [x0, y0] = [corner.right ? x - w : x, corner.bottom ? y - h : y];
+  return [x0, y0, x0 + w, y0 + h];
 }
 
 const key = (machine: Kind) => `nesting-${machine}`;

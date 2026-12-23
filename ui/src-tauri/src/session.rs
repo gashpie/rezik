@@ -293,6 +293,8 @@ struct PlotterArgs {
 struct PanelsArgs {
     length: f64,
     along: FeedAxisArg,
+    /// The head starts at the end with the larger numbers.
+    from_end: bool,
 }
 
 /// An axis of the drawing.
@@ -659,6 +661,7 @@ impl Session {
                     panels: plotter.panels.map(|p| cam::Panels {
                         length: p.length,
                         along: p.along.into(),
+                        from_end: p.from_end,
                     }),
                 };
                 cam::plan_plot(self.document(), &plotter)
@@ -1635,16 +1638,17 @@ mod tests {
                     .len()
         );
         // Panels go to the core as they are given, and a length that cannot be is refused.
-        let panelled = json!({ "plotter": { "knife_offset": 0.25, "overcut": 0.5, "panels": { "length": 300.0, "along": "y" } } });
+        let panelled = json!({ "plotter": { "knife_offset": 0.25, "overcut": 0.5, "panels": { "length": 300.0, "along": "y", "from_end": true } } });
         let panels = cam::Panels {
             length: 300.0,
             along: cam::Axis::Y,
+            from_end: true,
         };
         assert_eq!(
             toolpath::from_bytes(&session.plan(&panelled).unwrap()).unwrap(),
             cam::plan_plot(session.document(), &plotter(None, Some(panels))).unwrap()
         );
-        let bad = json!({ "plotter": { "knife_offset": 0.25, "overcut": 0.5, "panels": { "length": 0.0, "along": "x" } } });
+        let bad = json!({ "plotter": { "knife_offset": 0.25, "overcut": 0.5, "panels": { "length": 0.0, "along": "x", "from_end": false } } });
         assert!(session.plan(&bad).is_err());
         let bad = json!({ "plotter": { "knife_offset": 0.25, "overcut": 0.5, "frame": { "margin": -1.0, "divide": false } } });
         assert!(session.plan(&bad).is_err());

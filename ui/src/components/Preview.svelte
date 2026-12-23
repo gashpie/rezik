@@ -2,7 +2,7 @@
   import { untrack } from "svelte";
   import {
     addShape, document, fitRequests, grid, millJob, nesting, nestingOpen, pickAt, pickInside, selection, selectionBox, shownMillPreview, tool,
-    snapshot, transformSelection,
+    snapshot, transformSelection, weeding,
   } from "../lib/app";
   import { depthColor } from "../lib/layers";
   import { baseCache, buildScene, drawObjects, gridStep, rulerTicks } from "../lib/canvas";
@@ -11,8 +11,8 @@
   import { t } from "../lib/i18n";
   import { IDENTITY, boundsAfter, translate, type Box, type Matrix } from "../lib/matrix";
   import { invalidNesting, materialBox } from "../lib/nest";
-  import { drawingBounds, fit, pan, zoomAt, type View } from "../lib/preview";
-  import { feedAxis } from "../lib/settings";
+  import { drawingBounds, fit, headStart, pan, zoomAt, type View } from "../lib/preview";
+  import { feedAxis, startCorner } from "../lib/settings";
   import { handleAt, handlePoints, resize, rotate, type Handle } from "../lib/selection";
   import { snapMove, snapPoint, snapResize } from "../lib/snap";
 
@@ -45,6 +45,19 @@
 
   const objects = $derived($document === null ? [] : objectsInOrder($document));
   const empty = $derived(objects.length === 0);
+  const corner = $derived(startCorner($snapshot.settings));
+  /** Where the head starts: for a plotter it follows what is cut, with the weeding frame around it. */
+  const start = $derived.by(() => {
+    const layers = new Map($document?.layers.map(({ id, plot }) => [id, plot]));
+    const job = drawingBounds(objects.flatMap((o) => {
+      const plot = layers.get(o.layer);
+      if (!plot?.enabled || o.bounds === null) return [];
+      const m = $weeding.on && plot.tool === "knife" ? $weeding.margin : 0;
+      const [x0, y0, x1, y1] = o.bounds;
+      return [{ ...o, bounds: [x0 - m, y0 - m, x1 + m, y1 + m] as Box }];
+    }));
+    return headStart(job, corner, $snapshot.settings.kind === "hpgl-plotter");
+  });
   /** The paths, made again only when the document or the selection changes, not while dragging. */
   const scene = $derived($document === null ? null : buildScene($document, $selection, () => new Path2D()));
 
@@ -73,8 +86,12 @@
   function fitView() {
     if (size.width === 0) return;
     if (empty) {
-      // The origin at the bottom left, and the room above it and to its right, where a drawing goes.
-      view = { scale: 1, x: RULER + EMPTY_MARGIN, y: size.height - EMPTY_MARGIN };
+      // The origin in the corner where the head starts, and the room beside it for the drawing.
+      view = {
+        scale: 1,
+        x: corner.right ? size.width - EMPTY_MARGIN : RULER + EMPTY_MARGIN,
+        y: corner.bottom ? size.height - EMPTY_MARGIN : RULER + EMPTY_MARGIN,
+      };
       return;
     }
     const fitted = fit(drawingBounds(objects), { width: size.width - RULER, height: size.height - RULER });
@@ -82,9 +99,11 @@
   }
 
   const ready = $derived(size.width > 0);
-  // The first size of the window, also with nothing drawn yet, and the first objects: show all of it.
+  // The first size of the window, also with nothing drawn yet, the first objects, another machine for an empty
+  // canvas: show all of it.
+  const emptyCorner = $derived(empty ? `${corner.right} ${corner.bottom}` : "");
   $effect(() => {
-    void empty;
+    void emptyCorner;
     if (ready) untrack(fitView);
   });
 
@@ -150,7 +169,7 @@
 
     // The material of the nesting, and dashed what is left of it inside the free edge.
     if ($nestingOpen && invalidNesting($nesting).length === 0) {
-      const [mx0, my0, mx1, my1] = materialBox($nesting, feedAxis($snapshot.settings));
+      const [mx0, my0, mx1, my1] = materialBox($nesting, feedAxis($snapshot.settings), corner, start);
       const { edge } = $nesting;
       ctx.fillStyle = "rgba(180, 130, 60, 0.10)";
       ctx.strokeStyle = "#b4823c";
@@ -177,14 +196,14 @@
       ctx.lineWidth = 1 / scale;
     }
 
-    // The origin, where the head stands when the job starts.
+    // Where the head stands when the job starts.
     const arm = 8 / scale;
     ctx.strokeStyle = "#000000";
     ctx.beginPath();
-    ctx.moveTo(-arm, 0);
-    ctx.lineTo(arm, 0);
-    ctx.moveTo(0, -arm);
-    ctx.lineTo(0, arm);
+    ctx.moveTo(start[0] - arm, start[1]);
+    ctx.lineTo(start[0] + arm, start[1]);
+    ctx.moveTo(start[0], start[1] - arm);
+    ctx.lineTo(start[0], start[1] + arm);
     ctx.stroke();
 
     ctx.strokeStyle = "#ff00ff";

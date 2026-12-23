@@ -209,6 +209,8 @@ pub struct Panels {
     pub length: f64,
     /// The axis of the drawing along which the material is fed.
     pub along: Axis,
+    /// The head starts at the end of the axis with the larger numbers, so the panels go from there.
+    pub from_end: bool,
 }
 
 /// The paths in panels, from the first panel on; without panels they are one group.
@@ -254,9 +256,11 @@ fn panels<'a>(paths: &[&'a Path], panels: Option<&Panels>) -> Vec<Vec<&'a Path>>
             .filter(|other| holds(other, own))
             .max_by(|a, b| area(a).total_cmp(&area(b)))
             .unwrap_or(own);
-        let begins = match panels.along {
-            Axis::X => outermost[0],
-            Axis::Y => outermost[1],
+        let begins = match (panels.along, panels.from_end) {
+            (Axis::X, false) => outermost[0],
+            (Axis::Y, false) => outermost[1],
+            (Axis::X, true) => -outermost[2],
+            (Axis::Y, true) => -outermost[3],
         };
         let panel = (begins / panels.length).floor() as i64;
         grouped.entry(panel).or_default().push(path);

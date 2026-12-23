@@ -2,6 +2,7 @@
 // millimetres, with y pointing down like in the SVG. What is drawn is in `canvas.ts`.
 
 import type { ObjectView } from "./document";
+import type { Corner } from "./settings";
 
 export interface Bounds {
   minX: number;
@@ -46,6 +47,14 @@ export function drawingBounds(objects: ObjectView[]): Bounds {
     bounds.maxY = Math.max(bounds.maxY, y1);
   }
   return bounds;
+}
+
+/**
+ * Where the head stands when the job starts. It is the origin, but a plotter cannot go to the other side of its corner:
+ * it moves a job that reaches there into the corner, so the start is at the edge of the job.
+ */
+export function headStart(job: Bounds, corner: Corner, plotter: boolean): [number, number] {
+  return plotter ? [corner.right ? job.maxX : job.minX, corner.bottom ? job.maxY : job.minY] : [0, 0];
 }
 
 /** The view in which `bounds` fills the window, with a margin in px, in the middle. */

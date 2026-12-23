@@ -302,7 +302,10 @@ Names are working names.
   `above_origin`), and the test pattern of the calibration has its bottom-left corner at the
   origin. The profiles of the machines do not change: the table still shows what the screen shows.
   The functions of the core that read SVG (`cam::document_from`, the regression samples) keep y as
-  SVG has it, so their snapshots did not change. A plotter moves the job into its corner anyway.
+  SVG has it, so their snapshots did not change. A plotter counts from a corner of
+  its own and moves the job into it (`post::hpgl`, `shift`); which corner of the drawing that is comes from
+  its profile (`startCorner` in `settings.ts`). The cross, the material and a layout are put there, and the
+  panels of a long job begin there.
 - **An image in the UI.** The answers of the core carry only the size of an image; its pixels are
   asked for once (`doc.image`, as bytes) and kept as a small canvas that is drawn with the matrix
   of the object, under every curve. The frame of an image is drawn like a curve of its layer.

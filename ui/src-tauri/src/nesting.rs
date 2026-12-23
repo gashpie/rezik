@@ -30,12 +30,21 @@ enum AxisArg {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Corner {
+    right: bool,
+    bottom: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Args {
     ids: Vec<u64>,
     /// The size across the direction in which the layout grows, and along it; without the second it is a roll.
     width: f64,
     length: Option<f64>,
     along: AxisArg,
+    /// The corner of the material that lies at the origin, where the head starts.
+    corner: Corner,
     edge: f64,
     gap: f64,
     pieces: usize,
@@ -76,7 +85,7 @@ fn reason(error: Error) -> Value {
     }
 }
 
-/// Lays the objects out at the origin, to the right of it and above it, as one step of undo. The answer is the
+/// Lays the objects out on the material whose corner lies at the origin, as one step of undo. The answer is the
 /// change with the `length` of the material that is used, or why there is none.
 pub fn lay_out(session: &Mutex<Session>, args: Value) -> Result<Value, String> {
     let args: Args = serde_json::from_value(args).map_err(|e| format!("bad arguments: {e}"))?;
@@ -113,13 +122,15 @@ pub fn lay_out(session: &Mutex<Session>, args: Value) -> Result<Value, String> {
         Ok(layout) => layout,
         Err(error) => return Ok(reason(error)),
     };
-    // y of a drawing grows down, and the material lies above the origin.
-    let height = match settings.along {
-        Axis::Horizontal => settings.width,
-        Axis::Vertical => layout.length,
+    // y of a drawing grows down, so a material with its bottom at the origin lies at negative y.
+    let (width, height) = match settings.along {
+        Axis::Horizontal => (layout.length, settings.width),
+        Axis::Vertical => (settings.width, layout.length),
     };
+    let x = if args.corner.right { -width } else { 0.0 };
+    let y = if args.corner.bottom { -height } else { 0.0 };
     for (_, matrix) in &mut layout.places {
-        *matrix = Affine::translate((0.0, -height)) * *matrix;
+        *matrix = Affine::translate((x, y)) * *matrix;
     }
 
     let mut session = session.lock().unwrap();
@@ -194,7 +205,7 @@ mod tests {
 
     fn args(session: &Mutex<Session>, patch: Value) -> Value {
         let mut args = json!({
-            "ids": ids(session), "width": 100.0, "length": null, "along": "x", "edge": 5.0, "gap": 2.0,
+            "ids": ids(session), "width": 100.0, "length": null, "along": "x", "corner": { "right": false, "bottom": true }, "edge": 5.0, "gap": 2.0,
             "pieces": 3, "turn": "quarter", "together": false, "seconds": 0.5,
         });
         for (key, value) in patch.as_object().unwrap() {
@@ -204,13 +215,25 @@ mod tests {
     }
 
     #[test]
-    fn the_layout_lies_above_the_origin_and_is_one_step_of_undo() {
+    fn the_layout_lies_at_its_corner_of_the_material_and_is_one_step_of_undo() {
         let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
-        for along in ["x", "y"] {
+        for (along, right, bottom) in [
+            ("x", false, true),
+            ("y", false, true),
+            ("y", true, true),
+            ("x", true, false),
+        ] {
             let session = plate();
             let before = session.lock().unwrap().document().clone();
 
-            let change = lay_out(&session, args(&session, json!({ "along": along }))).unwrap();
+            let change = lay_out(
+                &session,
+                args(
+                    &session,
+                    json!({ "along": along, "corner": { "right": right, "bottom": bottom } }),
+                ),
+            )
+            .unwrap();
 
             let length = change["length"].as_f64().unwrap();
             assert!((30.0..80.0).contains(&length), "{length}");
@@ -224,8 +247,12 @@ mod tests {
             };
             for object in &session.document().objects {
                 let b = doc::object_bounds(object).unwrap();
-                let free = b.x0 > 4.9 && b.x1 < x - 4.9 && b.y1 < -4.9 && b.y0 > 4.9 - y;
-                assert!(free, "{along}: {b:?}");
+                let (x0, y0) = (if right { -x } else { 0.0 }, if bottom { -y } else { 0.0 });
+                let free = b.x0 > x0 + 4.9
+                    && b.x1 < x0 + x - 4.9
+                    && b.y0 > y0 + 4.9
+                    && b.y1 < y0 + y - 4.9;
+                assert!(free, "{along} {right} {bottom}: {b:?}");
             }
             run(&mut session, "doc.undo", Value::Null);
             assert_eq!(session.document(), &before);

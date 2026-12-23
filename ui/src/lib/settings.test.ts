@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, feedAxis, fromForm, invalidFields, invalidToolFields, newTool, toForm } from "./settings";
+import { DEFAULT_SETTINGS, feedAxis, startCorner, fromForm, invalidFields, invalidToolFields, newTool, toForm } from "./settings";
 
 describe("the form of the settings", () => {
   it("gives back the settings it was made of", () => {
@@ -75,4 +75,13 @@ describe("the tools of a mill in the form", () => {
     expect(invalidToolFields({ ...form.tools[0], angle: "" }, form.tools, 10000)).toEqual([]);
     expect(fromForm({ ...form, tools: [{ ...form.tools[0], angle: "" }] })?.tools[0].angle).toBe(0);
   });
+});
+
+it("a plotter starts in the corner that its inverted axes give, the others at the bottom left", () => {
+  const plotter = { kind: "hpgl-plotter" as const, swap_xy: true, invert_x: true, invert_y: true };
+  expect(startCorner(plotter)).toEqual({ right: true, bottom: true });
+  // With the axes swapped, y of the machine is x of the drawing.
+  expect(startCorner({ ...plotter, invert_x: false })).toEqual({ right: true, bottom: false });
+  expect(startCorner({ ...plotter, swap_xy: false, invert_x: false })).toEqual({ right: false, bottom: true });
+  expect(startCorner({ ...plotter, kind: "grbl-laser" })).toEqual({ right: false, bottom: true });
 });
