@@ -9,6 +9,7 @@ import { controls, type Controls } from "./controls";
 import { applyChange, isCancelled, type Cancelled, type Change, type Cut, type DocumentState, type LayerView, type Mill, type Plot } from "./document";
 import { toBase64 } from "./images";
 import { jogVector, type Direction } from "./jog";
+import { t } from "./i18n";
 import type { Action } from "./keys";
 import { cutIsPossible, millWarnings, type MillPreview } from "./layers";
 import { changeBy } from "./materials";
@@ -201,6 +202,16 @@ export function leave(): void {
   confirming.set(null);
   confirmingHome.set(false);
 }
+
+// When something else gets selected, its layer is chosen. A change of the document keeps the selection, and the choice with it.
+let selectedBefore = "";
+selection.subscribe((ids) => {
+  if (ids.join() === selectedBefore) return;
+  selectedBefore = ids.join();
+  const on = new Set(ids.map((id) => get(document)?.objects.get(id)?.layer));
+  const [layer] = on;
+  if (on.size === 1 && layer !== undefined) activeLayer.set(layer);
+});
 
 /** Forgets the server and all that was open, for the tests. */
 export function reset(): void {
@@ -775,7 +786,7 @@ export async function distributeSelection(axis: "horizontal" | "vertical"): Prom
 
 /** A shape on the active layer, which is made first if the project has none. The new shape is selected. */
 export async function addShape(shape: Exclude<Tool, "select">, x: number, y: number, width: number, height: number): Promise<void> {
-  if (get(activeLayer) === null && (await edit("doc.add_layer", { name: "Layer 1" })) === null) return;
+  if (get(activeLayer) === null && (await edit("doc.add_layer", { name: `${get(t)("Layer")} 1` })) === null) return;
   await edit("doc.add_shape", { shape, layer: get(activeLayer), x, y, width, height });
   tool.set("select");
 }

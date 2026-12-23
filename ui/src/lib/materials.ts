@@ -49,3 +49,14 @@ export function changeBy(values: Values, layer: LayerView, machine: MachineKind)
   const cut: Cut = { enabled: layer.cut.enabled, power_percent: v.power_percent, feed: v.feed, passes: v.passes, kind };
   return invalidFields(cut).length === 0 ? { cut } : null;
 }
+
+const same = (a: unknown, b: unknown): boolean =>
+  typeof a === "object" && typeof b === "object" && a !== null && b !== null
+    ? Object.keys({ ...a, ...b }).every((key) => same((a as Values)[key], (b as Values)[key]))
+    : a === b;
+
+/** The place of the material whose values the layer has, or -1. */
+export function materialOf(layer: LayerView, machine: MachineKind, tools: Tool[], materials: Material[]): number {
+  const values = valuesOf(layer, machine, tools);
+  return values === null ? -1 : materials.findIndex((material) => same(material.values, values));
+}

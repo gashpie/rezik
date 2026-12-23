@@ -1,9 +1,10 @@
 <!-- Lays the parts out on a sheet or a roll. The solver works in the background, and the window stays usable. -->
 <script lang="ts">
   import { cancelNesting, document, layOut, nesting, nestingOpen, nestingRun, selection, snapshot, usedLength } from "../lib/app";
-  import { t } from "../lib/i18n";
+  import { locale, t } from "../lib/i18n";
   import { invalidNesting, leastGap, type Nesting, type NestingField, type Turn } from "../lib/nest";
   import { feedAxis } from "../lib/settings";
+  import Field from "./Field.svelte";
 
   const least = $derived(leastGap($document, $snapshot.settings.kind, $snapshot.settings.tools));
   const bad = $derived(invalidNesting($nesting, least));
@@ -28,7 +29,7 @@
 </script>
 
 {#snippet field(name: NestingField, label: string, placeholder = "")}
-  <label>{label}
+  <Field {label}>
     <input
       type="number" min="0" step={name === "pieces" ? 1 : "any"} data-test="nest-{name}" class:bad={bad.includes(name)} {placeholder}
       value={$nesting[name]}
@@ -38,81 +39,94 @@
         set({ [name]: name === "length" && Number.isNaN(value) && !e.currentTarget.validity.badInput ? null : value });
       }}
     />
-  </label>
+  </Field>
 {/snippet}
 
-{#if $nestingOpen}
-<section data-test="nest">
-    <h2>{$t("Lay out on the material")}</h2>
-    <div class="fields">
-      {#if along === "x"}
-        {@render field("length", $t("Material along x mm"), $t("roll"))}
-        {@render field("width", $t("Material along y mm"))}
-      {:else}
-        {@render field("width", $t("Material along x mm"))}
-        {@render field("length", $t("Material along y mm"), $t("roll"))}
-      {/if}
-      {@render field("edge", $t("Free edge mm"))}
-      {@render field("gap", $t("Gap between parts mm"))}
-      {@render field("pieces", $t("Pieces of each part"))}
-      {@render field("seconds", $t("Time to look for it s"))}
-      <label>{$t("Parts may turn")}
-        <select data-test="nest-turn" value={$nesting.turn} onchange={(e) => set({ turn: e.currentTarget.value as Turn })}>
-          {#each TURNS as [turn, label] (turn)}<option value={turn}>{$t(label)}</option>{/each}
-        </select>
-      </label>
-    </div>
-    <label title={$t("For a text or a picture without an outline: otherwise every shape that lies in no other one is a part of its own")}>
-      <input type="checkbox" data-test="nest-together" checked={$nesting.together} onchange={(e) => set({ together: e.currentTarget.checked })} />
-      {$t("Keep everything together as one part")}
-    </label>
-    {#if bad.includes("gap") && least > 0}
-      <p class="warn" data-test="nest-gap">{$t("The gap has to be at least the width of the widest tool that cuts around parts:")} {least} mm</p>
-    {/if}
-    <p class="muted">
-      {$selection.length > 0 ? $t("The selected objects are laid out from the origin, the others stay where they are.") : $t("The whole drawing is laid out from the origin.")}
-    </p>
-    {#if $nestingRun === null}
-      <button data-test="nest-start" disabled={bad.length > 0 || nothing} onclick={() => layOut()}>{$t("Lay out")}</button>
-      {#if $usedLength !== null}<span data-test="nest-length">{$t("Length used")}: {$usedLength.toFixed(1)} mm</span>{/if}
+<section class="nest" data-test="nest">
+  <h2>{$t("Lay out on the material")}</h2>
+  <div class="pairs">
+    {#if along === "x"}
+      {@render field("length", $t("Material along x mm"), $t("roll"))}
+      {@render field("width", $t("Material along y mm"))}
     {:else}
-      <progress max={$nestingRun.seconds} value={Math.min(elapsed, $nestingRun.seconds)}></progress>
-      <span>{elapsed < $nestingRun.seconds ? `${Math.floor(elapsed)} / ${$nestingRun.seconds} s` : $t("Finishing")}</span>
-      <button data-test="nest-cancel" onclick={cancelNesting}>{$t("Cancel")}</button>
+      {@render field("width", $t("Material along x mm"))}
+      {@render field("length", $t("Material along y mm"), $t("roll"))}
     {/if}
+    {@render field("edge", $t("Free edge mm"))}
+    {@render field("gap", $t("Gap between parts mm"))}
+    {@render field("pieces", $t("Pieces of each part"))}
+    {@render field("seconds", $t("Time to look for it s"))}
+  </div>
+  {#if least > 0}
+    <p class={bad.includes("gap") ? "problem" : "muted"} data-test="nest-gap">{$t("The gap has to be at least the width of the widest tool that cuts around parts:")} {least.toLocaleString($locale)} mm</p>
+  {/if}
+  <Field label={$t("Parts may turn")}>
+    <select data-test="nest-turn" value={$nesting.turn} onchange={(e) => set({ turn: e.currentTarget.value as Turn })}>
+      {#each TURNS as [turn, label] (turn)}<option value={turn}>{$t(label)}</option>{/each}
+    </select>
+  </Field>
+  <label class="check" title={$t("For a text or a picture without an outline: otherwise every shape that lies in no other one is a part of its own")}>
+    <input type="checkbox" data-test="nest-together" checked={$nesting.together} onchange={(e) => set({ together: e.currentTarget.checked })} />
+    {$t("Keep everything together as one part")}
+  </label>
+  <p class="muted">
+    {$selection.length > 0 ? $t("The selected objects are laid out from the origin, the others stay where they are.") : $t("The whole drawing is laid out from the origin.")}
+  </p>
 </section>
-{/if}
+<div class="foot">
+  {#if $nestingRun === null}
+    {#if $usedLength !== null}
+      <p class="used" data-test="nest-length">{$t("Length used")} <strong>{$usedLength.toLocaleString($locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} mm</strong></p>
+    {/if}
+    <button onclick={() => nestingOpen.set(false)}>{$t("Close")}</button>
+    <button class="primary" data-test="nest-start" disabled={bad.length > 0 || nothing} onclick={() => layOut()}>{$t("Lay out")}</button>
+  {:else}
+    <p class="used">
+      <progress max={$nestingRun.seconds} value={Math.min(elapsed, $nestingRun.seconds)}></progress>
+      {elapsed < $nestingRun.seconds ? `${Math.floor(elapsed)} / ${$nestingRun.seconds} s` : $t("Finishing")}
+    </p>
+    <button data-test="nest-cancel" onclick={cancelNesting}>{$t("Cancel")}</button>
+  {/if}
+</div>
 
 <style>
-  section {
-    margin-bottom: 0.75rem;
+  .nest {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 10px;
   }
-  .fields {
+  .pairs {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0.3rem 1rem;
-    margin: 0.4rem 0;
+    gap: 10px;
   }
-  .fields label {
+  .foot {
+    position: sticky;
+    bottom: 0;
     display: flex;
-    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--line);
+    background: var(--panel);
+  }
+  .foot button {
+    flex: 1;
+    min-height: 44px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .used {
+    display: flex;
     align-items: center;
-    gap: 0.5rem;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    margin: 0;
   }
-  .fields input,
-  .fields select {
-    width: 5.5rem;
-  }
-  input.bad {
-    outline: 2px solid var(--stop);
-  }
-  .muted {
-    color: var(--muted);
-    margin: 0.3rem 0;
-    font-size: 0.9rem;
-  }
-  .warn {
-    color: var(--stop);
-    margin: 0.3rem 0;
+  progress {
+    flex: 1;
+    accent-color: var(--accent);
   }
 </style>

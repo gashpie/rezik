@@ -11,7 +11,7 @@
   import SettingsDialog from "./components/SettingsDialog.svelte";
   import StatusBar from "./components/StatusBar.svelte";
   import Toolbar from "./components/Toolbar.svelte";
-  import { about, runKey, sendDialogTexts } from "./lib/app";
+  import { about, nestingOpen, runKey, sendDialogTexts } from "./lib/app";
   import { actionOf } from "./lib/keys";
   import { locale, t } from "./lib/i18n";
 
@@ -46,8 +46,7 @@
   <Header onabout={showAbout} onsettings={() => settings.open()} oncalibrate={() => calibration.open()} />
   <div class="body">
     <aside class="left">
-      <NestPanel />
-      <LayersPanel />
+      {#if $nestingOpen}<NestPanel />{:else}<LayersPanel />{/if}
     </aside>
     <Toolbar />
     <div class="middle">

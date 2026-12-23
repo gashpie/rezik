@@ -383,5 +383,13 @@
   "The panel of the plotter shows the position.": "Polohu ukazuje panel plotra.",
   "Tools for drawing": "Nástroje na kreslenie",
   "Align": "Zarovnať",
-  "Size of the grid in mm": "Rozostup mriežky v mm"
+  "Size of the grid in mm": "Rozostup mriežky v mm",
+  "Is not cut": "Nereže sa",
+  "Own values": "Vlastné hodnoty",
+  "What it does": "Čo robí",
+  "Shading": "Tieňovanie",
+  "Name of the layer": "Meno vrstvy",
+  "Shows its settings; new shapes go on it": "Ukáže jej nastavenia; nové tvary idú na ňu",
+  "Import a drawing or draw a shape. Every layer has its own settings for the machine.": "Importuj výkres alebo nakresli tvar. Každá vrstva má vlastné nastavenia pre stroj.",
+  "Material": "Materiál"
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyChange, type Cut, type LayerView, type Mill, type ObjectView, type Plot } from "./document";
-import { cutIsPossible, defaultKind, invalidFields, invalidMillFields, invalidPlotFields } from "./layers";
+import sk from "../locales/sk.json";
+import { cutIsPossible, defaultKind, invalidFields, invalidMillFields, invalidPlotFields, KINDS, OPERATIONS, PLOT_TOOLS, summaryOf } from "./layers";
 import type { Tool } from "./protocol";
 
 const cut = (patch: Partial<Cut> = {}): Cut => ({ enabled: true, power_percent: 10, feed: 600, passes: 1, ...patch });
@@ -137,5 +138,26 @@ describe("the layers of a plotter", () => {
     // An image is nothing that a plotter can do, and a bad layer stops the job.
     expect(cutIsPossible(state([layer(1, off, plot())], [{ layer: 1, image: true }]), "hpgl-plotter")).toBe(false);
     expect(cutIsPossible(state([layer(1, off, plot()), layer(2, off, plot({ passes: 0 }))], [{ layer: 1 }, { layer: 2 }]), "hpgl-plotter")).toBe(false);
+  });
+});
+
+describe("the line about a layer", () => {
+  const layer: LayerView = {
+    id: 1, name: "a", color: "#000000",
+    cut: { enabled: true, power_percent: 35, feed: 3000, passes: 1, kind: { type: "fill", gap: 0.1, angle: 0 } },
+    plot: { enabled: true, tool: "knife", passes: 2, fill: null },
+    mill: { enabled: true, operation: "outside", tool: 1, cutting: null, depth: 3.2, tabs: { count: 0, width: 1, height: 1 } },
+  };
+  const slovak = (text: string) => (sk as Record<string, string>)[text];
+
+  it("says what each kind of machine does", () => {
+    expect(summaryOf(layer, "grbl-laser", slovak, "sk")).toBe("Vyplniť tvary, 35 %, 3000 mm/min");
+    expect(summaryOf(layer, "hpgl-plotter", slovak, "sk")).toBe("Nôž, prechody: 2");
+    expect(summaryOf(layer, "grbl-mill", slovak, "sk")).toBe("Vyrezať (zvonka), 3,2 mm");
+    expect(summaryOf({ ...layer, plot: { ...layer.plot, enabled: false } }, "hpgl-plotter", slovak, "sk")).toBe("Nereže sa");
+  });
+
+  it("has a translation of every choice", () => {
+    for (const [, label] of [...KINDS, ...PLOT_TOOLS, ...OPERATIONS]) expect(sk).toHaveProperty([label]);
   });
 });

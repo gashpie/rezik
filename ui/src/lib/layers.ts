@@ -1,10 +1,30 @@
 // Whether the settings of the layers make a job that can be cut.
-import type { Cut, Cutting, DocumentState, Kind, Mill, Plot } from "./document";
+import type { Cut, Cutting, DocumentState, Kind, LayerView, Mill, Plot } from "./document";
 import type { Kind as MachineKind, Tool } from "./protocol";
 
 export type Field =
   | "power_percent" | "feed" | "passes" | "gap" | "angle" | "lines_per_mm" | "overscan"
   | "plunge" | "rpm" | "pass_depth" | "tool" | "depth" | "tabs_count" | "tabs_width" | "tabs_height";
+
+export const KINDS: [Kind["type"], string][] = [["cut", "Cut along the curves"], ["fill", "Fill the shapes"], ["engrave", "Engrave the images"]];
+export const PLOT_TOOLS: [Plot["tool"], string][] = [["knife", "Knife"], ["pen", "Pen"]];
+export const OPERATIONS: [Mill["operation"], string][] = [
+  ["outside", "Cut out (outside)"], ["inside", "Cut a hole (inside)"], ["on", "Along the line"], ["pocket", "Pocket"], ["drill", "Drill"], ["engrave", "Engrave"],
+];
+
+/** Whether the layer is on for this kind of machine. */
+export const enabledFor = (layer: LayerView, machine: MachineKind) =>
+  (machine === "grbl-mill" ? layer.mill : machine === "hpgl-plotter" ? layer.plot : layer.cut).enabled;
+
+/** One line about what the machine does with a layer. */
+export function summaryOf(layer: LayerView, machine: MachineKind, t: (text: string) => string, locale: string): string {
+  if (!enabledFor(layer, machine)) return t("Is not cut");
+  const label = <K>(labels: [K, string][], key: K) => t(labels.find(([k]) => k === key)?.[1] ?? "");
+  const number = (value: number) => value.toLocaleString(locale, { useGrouping: false });
+  if (machine === "grbl-mill") return `${label(OPERATIONS, layer.mill.operation)}, ${number(layer.mill.depth)} mm`;
+  if (machine === "hpgl-plotter") return `${label(PLOT_TOOLS, layer.plot.tool)}, ${t("Passes").toLowerCase()}: ${number(layer.plot.passes)}`;
+  return `${label(KINDS, kindOf(layer.cut).type)}, ${number(layer.cut.power_percent)} %, ${number(layer.cut.feed)} mm/min`;
+}
 
 /** The kind of a layer with the settings that a new one starts with. */
 export function defaultKind(type: Kind["type"]): Kind {

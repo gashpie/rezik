@@ -1,17 +1,20 @@
-<!-- Fills a layer with the values of a material, and keeps those of the layer as one. -->
+<!-- The material that a layer is set for, above the values of the layer, and below them how to keep these as a material. -->
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { saveMaterial, serverUp, snapshot, applyMaterial } from "../lib/app";
   import type { LayerView } from "../lib/document";
   import { t } from "../lib/i18n";
-  import { valuesOf } from "../lib/materials";
+  import { materialOf, valuesOf } from "../lib/materials";
+  import Field from "./Field.svelte";
 
-  let { layer }: { layer: LayerView } = $props();
+  const { layer, children }: { layer: LayerView; children: Snippet } = $props();
   let saving = $state(false);
   let name = $state("");
   let note = $state("");
 
   const materials = $derived($snapshot.materials);
   const values = $derived(valuesOf(layer, $snapshot.settings.kind, $snapshot.settings.tools));
+  const used = $derived(materialOf(layer, $snapshot.settings.kind, $snapshot.settings.tools, materials));
   const known = $derived(materials.find((material) => material.name === name.trim()));
 
   function save(event: SubmitEvent) {
@@ -21,43 +24,44 @@
     saving = false;
     name = note = "";
   }
-
-  function use(select: HTMLSelectElement) {
-    const material = materials[Number(select.value)];
-    // It is a choice of what to copy and not a state of the layer, so the list goes back to its title.
-    select.value = "";
-    if (material !== undefined) void applyMaterial(layer, material);
-  }
 </script>
 
-<span class="picker">
-  {#if materials.length > 0}
-    <select data-test="material" title={$t("Copies the values of the material into this layer")} onchange={(e) => use(e.currentTarget)}>
-      <option value="">{$t("Use a material")}…</option>
+{#if materials.length > 0}
+  <Field label={$t("Material")} title={$t("Copies the values of the material into this layer")}>
+    <select data-test="material" value={used === -1 ? "" : String(used)} onchange={(e) => applyMaterial(layer, materials[Number(e.currentTarget.value)])}>
+      <option value="" disabled>{$t("Own values")}</option>
       {#each materials as material, index (material.name)}
-        <option value={index} title={material.note}>{material.name}</option>
+        <option value={String(index)} title={material.note}>{material.name}</option>
       {/each}
     </select>
-  {/if}
-  <button data-test="material-save" disabled={!$serverUp || values === null} onclick={() => (saving = !saving)}>{$t("Save as a material")}…</button>
-</span>
+  </Field>
+  {#if used !== -1 && materials[used].note !== ""}<p class="muted">{materials[used].note}</p>{/if}
+{/if}
+
+{@render children()}
+
 {#if saving}
   <form onsubmit={save}>
-    <input data-test="material-name" bind:value={name} placeholder={$t("Plywood 3 mm, cut")} maxlength="100" pattern=".*\S.*" required />
-    <input data-test="material-note" bind:value={note} placeholder={$t("Note")} maxlength="500" />
-    <button data-test="material-keep" disabled={!$serverUp || values === null}>{known === undefined ? $t("Save") : $t("Replace")}</button>
-    {#if known !== undefined}<span class="warn">{$t("There is a material of this name already.")}</span>{/if}
+    <!-- svelte-ignore a11y_autofocus -->
+    <input autofocus data-test="material-name" bind:value={name} placeholder={$t("Plywood 3 mm, cut")} aria-label={$t("Name")} maxlength="100" pattern=".*\S.*" required />
+    <input data-test="material-note" bind:value={note} placeholder={$t("Note")} aria-label={$t("Note")} maxlength="500" />
+    {#if known !== undefined}<p class="problem">{$t("There is a material of this name already.")}</p>{/if}
+    <div class="row">
+      <button type="button" onclick={() => (saving = false)}>{$t("Cancel")}</button>
+      <button class="primary" data-test="material-keep" disabled={!$serverUp || values === null}>{known === undefined ? $t("Save") : $t("Replace")}</button>
+    </div>
   </form>
+{:else}
+  <button data-test="material-save" disabled={!$serverUp || values === null} onclick={() => (saving = true)}>{$t("Save as a material")}</button>
 {/if}
 
 <style>
-  .picker {
-    margin-left: 0.4rem;
-  }
   form {
-    margin: 0.3rem 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
   }
-  .warn {
-    color: var(--stop);
+  .row button {
+    flex: 1;
   }
 </style>

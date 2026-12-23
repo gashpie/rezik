@@ -29,6 +29,12 @@ const button = (name: string) => () => {
   return element !== null && !element.disabled ? element : null;
 };
 
+/** Chooses a layer in the list, and gives its settings. */
+async function settingsOf(layer: string): Promise<HTMLElement> {
+  (await until(`the layer ${layer}`, () => find(`layer-${layer}`))).querySelector<HTMLButtonElement>('[data-test="choose"]')!.click();
+  return until(`the settings of the layer ${layer}`, () => find<HTMLElement>(`kind-${layer}`));
+}
+
 /** Where the bar at the bottom says that the head is, once it counts from the origin. */
 function headFromOrigin(): [number, number] | null {
   if (find("position")?.getAttribute("data-from") !== "origin") return null;
@@ -125,6 +131,7 @@ async function nestThree(revision: () => number): Promise<void> {
   if (Math.abs(corner - 5) > 0.2) throw new Error(`smoke test: the layout begins at ${corner} and not at the free edge`);
   (await until("the Prepare button", button("prepare"))).click();
   await until("the job of the layout", () => find("prepared"));
+  find<HTMLButtonElement>("nest-open")!.click();
   const undone = async (what: string, done: () => unknown) => {
     const laid = revision();
     (await until("the Undo button", button("undo"))).click();
@@ -133,7 +140,6 @@ async function nestThree(revision: () => number): Promise<void> {
   await undone("the layout undone", () => count() === "2");
   await undone("the layer off again", () => true);
   await undone("the plate undone", () => find("layer-plate") === null);
-  find<HTMLButtonElement>("nest-open")!.click();
 }
 
 /** One run of the calibration guide on the fake machine: the pattern is cut, and the answer is that it lies upside down. */
@@ -195,7 +201,7 @@ export async function smoke(): Promise<void> {
     field.value = value;
     field.dispatchEvent(new Event(event, { bubbles: true }));
   };
-  type(row.querySelector<HTMLInputElement>('[data-test="power"]')!, "35", "change");
+  type((await settingsOf("outline")).querySelector<HTMLInputElement>('[data-test="power"]')!, "35", "change");
   (await until("the button that saves a material", button("material-save"))).click();
   type((await until("the name of the material", () => find<HTMLInputElement>("material-name")))!, "Smoke board", "input");
   (await until("the button that keeps the material", button("material-keep"))).click();
@@ -215,8 +221,8 @@ export async function smoke(): Promise<void> {
   // The editor: a second drawing, everything selected by its key, moved by a value of the panel
   // and the move undone, and a rectangle drawn with the mouse.
   importFile("marks.svg", MARKS);
-  const marks = await until("the second drawing", () => find("layer-marks"));
-  const material = find("kind-marks")!.querySelector<HTMLSelectElement>('[data-test="material"]')!;
+  const marks = await settingsOf("marks");
+  const material = marks.querySelector<HTMLSelectElement>('[data-test="material"]')!;
   material.value = "0";
   material.dispatchEvent(new Event("change", { bubbles: true }));
   await until("the values of the material in the layer", () => marks.querySelector<HTMLInputElement>('[data-test="power"]')?.value === "35");
@@ -329,6 +335,7 @@ export async function smoke(): Promise<void> {
   importFile("shades.png", Uint8Array.from(atob(PNG), (c) => c.charCodeAt(0)), "image/png");
   const image = await until("the layer of the image", () => find("layer-image"));
   const kindOf = (layer: string) => find(`kind-${layer}`)?.querySelector<HTMLSelectElement>('[data-test="kind"]');
+  await settingsOf("image");
   if (kindOf("image")?.value !== "engrave") throw new Error(`smoke test: the layer of the image is "${kindOf("image")?.value}", not an engraving`);
   const off = revision();
   image.querySelector<HTMLInputElement>('[data-test="enabled"]')!.click();
@@ -365,6 +372,7 @@ export async function smoke(): Promise<void> {
   await until("the image drawn in shades of grey", () => shades() > 500);
 
   // The square is filled with lines 1 mm apart and not cut.
+  await settingsOf("outline");
   await changed("the layer that fills", kindOf("outline")!, "fill");
   const gap = await until("the gap of the fill", () => find("kind-outline")?.querySelector<HTMLInputElement>('[data-test="gap"]'));
   await changed("the gap of the core", gap, "1");
@@ -497,10 +505,11 @@ async function mill(): Promise<void> {
   // A job of two tools: the square cut out with the first, the line engraved with the second.
   const revision = () => Number(find("title")?.getAttribute("data-revision"));
   const millLayer = async (name: string, operation: string, tool: string) => {
-    const row = await until(`the layer ${name}`, () => find(`layer-${name}`));
-    if (row.querySelector('[data-test="power"]') !== null) throw new Error("smoke test: a mill is asked for the power of a laser");
+    const row = find(`layer-${name}`)!;
+    const settings = await settingsOf(name);
+    if (settings.querySelector('[data-test="power"]') !== null) throw new Error("smoke test: a mill is asked for the power of a laser");
     for (const [field, value] of [["operation", operation], ["mill-tool", tool]]) {
-      const select = row.querySelector<HTMLSelectElement>(`[data-test="${field}"]`)!;
+      const select = settings.querySelector<HTMLSelectElement>(`[data-test="${field}"]`)!;
       const before = revision();
       select.value = value;
       select.dispatchEvent(new Event("change", { bubbles: true }));
@@ -515,7 +524,7 @@ async function mill(): Promise<void> {
   await millLayer("outline", "outside", "1");
   await millLayer("marks", "engrave", "2");
   // One layer has its own cutting values, which start as those of its tool.
-  find("kind-marks")!.querySelector<HTMLInputElement>('[data-test="own-cutting"]')!.click();
+  (await settingsOf("marks")).querySelector<HTMLInputElement>('[data-test="own-cutting"]')!.click();
   await until("the cutting values of the layer", () => Number(find<HTMLInputElement>("cutting-rpm")?.value) > 0);
   await until("the options of the job of the mill", () => find("safe-z"));
   (await until("the Prepare button", button("prepare"))).click();
@@ -598,8 +607,9 @@ async function plotter(revision: () => number): Promise<void> {
   if (enabled.checked) throw new Error("smoke test: a layer of the laser is on for the plotter");
   if (find<HTMLButtonElement>("prepare")?.disabled !== true) throw new Error("smoke test: a job for the plotter with no layer switched on");
   // The plotter has a tool in place of power and speed.
-  if (outline.querySelector('[data-test="power"]') !== null) throw new Error("smoke test: a plotter is asked for the power of a laser");
-  if (outline.querySelector<HTMLSelectElement>('[data-test="tool"]')?.value !== "knife") throw new Error("smoke test: the layer has no knife");
+  const knife = await settingsOf("outline");
+  if (knife.querySelector('[data-test="power"]') !== null) throw new Error("smoke test: a plotter is asked for the power of a laser");
+  if (knife.querySelector<HTMLSelectElement>('[data-test="tool"]')?.value !== "knife") throw new Error("smoke test: the layer has no knife");
   const off = revision();
   enabled.click();
   await until("the layer switched on for the plotter", () => revision() > off);

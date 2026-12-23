@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import type { LayerView, Mill } from "./document";
 import { invalidMillFields } from "./layers";
-import { changeBy, valuesOf } from "./materials";
+import { changeBy, materialOf, valuesOf } from "./materials";
 import type { Tool } from "./protocol";
 
 const tools: Tool[] = [{ number: 2, name: "Flat", shape: "flat", diameter: 3, angle: 0, feed: 600, plunge: 200, rpm: 10000, pass_depth: 1 }];
@@ -57,4 +57,11 @@ it("own cutting values of a layer are checked", () => {
   const mill: Mill = { ...layer().mill, cutting: { feed: 0, plunge: 90, rpm: 1.5, pass_depth: NaN } };
   expect(invalidMillFields(mill, tools)).toEqual(["feed", "pass_depth", "rpm"]);
   expect(invalidMillFields({ ...mill, cutting: own }, tools)).toEqual([]);
+});
+
+it("knows the material that a layer is set for, whatever the order of its values", () => {
+  const { kind, ...rest } = valuesOf(layer(), "grbl-laser", [])!;
+  const materials = [{ name: "a", note: "", values: { ...rest, passes: 9, kind } }, { name: "b", note: "", values: { kind: { angle: 45, gap: 0.2, type: "fill" }, ...rest } }];
+  expect(materialOf(layer(), "grbl-laser", [], materials)).toBe(1);
+  expect(materialOf(blank, "grbl-laser", [], materials)).toBe(-1);
 });

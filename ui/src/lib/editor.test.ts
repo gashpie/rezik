@@ -244,6 +244,20 @@ describe("layers", () => {
   });
 });
 
+describe("the chosen layer", () => {
+  it("follows what gets selected, and a change of the document does not take it back", async () => {
+    await app.addLayer("engrave");
+    app.select([]);
+    app.activeLayer.set(100);
+    app.select([10]);
+    expect(get(app.activeLayer)).toBe(1);
+
+    app.activeLayer.set(100);
+    await app.updateLayer(100, { name: "other" });
+    expect(get(app.activeLayer)).toBe(100);
+  });
+});
+
 describe("keys", () => {
   it("do what the editor does", async () => {
     app.select([10]);

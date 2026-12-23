@@ -79,7 +79,7 @@ screen, with the three fake machines, and compares them with the design.
 
 ### P4: Layers, materials and laying out
 
-- [ ] The list of layers with a line of what each does, the settings of the chosen one for each kind of machine, the materials, laying out
+- [x] The list of layers with a line of what each does, the settings of the chosen one for each kind of machine, the materials, laying out
       in the place of the layers.
 - Verified by: UI tests for the laser, the plotter and the mill; the smoke test with a material and a layout.
 
