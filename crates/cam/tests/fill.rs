@@ -5,6 +5,7 @@ use toolpath::{Op, Point};
 
 fn layer(kind: Kind, passes: u32) -> Layer {
     let cut = Cut {
+        tabs: Default::default(),
         own: false,
         enabled: true,
         power_percent: 100.0,
@@ -208,6 +209,7 @@ fn the_sample_text_gives_the_toolpath_that_is_expected() {
         editor.apply(command).unwrap();
         let mut text = editor.document().layers[0].clone();
         text.cut = Cut {
+            tabs: Default::default(),
             own: false,
             enabled: true,
             power_percent: 30.0,

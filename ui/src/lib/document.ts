@@ -19,6 +19,8 @@ export interface Cut {
   passes: number;
   /** A cut when it is not given. */
   kind?: Kind;
+  /** Places where the laser is dark on closed shapes of a layer that cuts; the width in mm. */
+  tabs?: { count: number; width: number };
   /** The values were set by hand: a choice of a material leaves them. */
   own?: boolean;
 }
@@ -121,6 +123,8 @@ export interface Change {
   can_redo: boolean;
   layers: LayerView[];
   stock: Record<Part, Stock>;
+  /** Where the layers of the laser place tabs on their own. Those of the mill come with its preview. */
+  laser_tabs?: { object: number; at: [number, number] }[];
   /** The ids of all the objects, in their order. */
   order: number[];
   changed: ObjectView[];
@@ -142,6 +146,7 @@ export interface DocumentState {
   canRedo: boolean;
   layers: LayerView[];
   stock: Record<Part, Stock>;
+  laserTabs: { object: number; at: [number, number] }[];
   objects: Map<number, ObjectView>;
   order: number[];
 }
@@ -163,6 +168,7 @@ export function applyChange(state: DocumentState | null, change: Change): Docume
     canRedo: change.can_redo,
     layers: change.layers,
     stock: change.stock,
+    laserTabs: change.laser_tabs ?? [],
     objects,
     order: change.order,
   };

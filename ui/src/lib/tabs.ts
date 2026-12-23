@@ -1,8 +1,9 @@
-// The tabs of the mill on the drawing: where they are, and the place on an outline for a new one.
+// The tabs of the mill and of the laser on the drawing: where they are, and the place on an outline for a new one.
 
-import { objectsInOrder, type DocumentState, type ObjectView } from "./document";
-import { WITH_TABS } from "./layers";
+import { objectsInOrder, type DocumentState, type LayerView, type ObjectView } from "./document";
+import { kindOf, WITH_TABS } from "./layers";
 import { apply } from "./matrix";
+import type { Kind as MachineKind } from "./protocol";
 
 type Point = [number, number];
 
@@ -14,15 +15,21 @@ export interface Tab {
 
 const distance = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-/** The objects that can have tabs: those with a closed shape on a layer that the mill cuts along an outline. */
-export function canHaveTabs(state: DocumentState): ObjectView[] {
-  const layers = new Set(state.layers.filter(({ mill }) => mill?.enabled && WITH_TABS.includes(mill.operation)).map(({ id }) => id));
+/** The machine cuts the layer along its outlines. A plotter leaves no tabs. */
+function cutsOut({ cut, mill }: LayerView, machine: MachineKind): boolean {
+  if (machine === "grbl-mill") return mill.enabled && WITH_TABS.includes(mill.operation);
+  return machine === "grbl-laser" && cut.enabled && kindOf(cut).type === "cut";
+}
+
+/** The objects that can have tabs: those with a closed shape on a layer that the machine cuts along its outlines. */
+export function canHaveTabs(state: DocumentState, machine: MachineKind): ObjectView[] {
+  const layers = new Set(state.layers.filter((layer) => cutsOut(layer, machine)).map(({ id }) => id));
   return objectsInOrder(state).filter((object) => layers.has(object.layer) && object.paths.some((path) => path.closed));
 }
 
 /** All the tabs: of an object those placed by hand, or else the ones that the core placed on its own. */
-export function allTabs(state: DocumentState, automatic: Tab[]): Tab[] {
-  return canHaveTabs(state).flatMap((object) =>
+export function allTabs(state: DocumentState, machine: MachineKind, automatic: Tab[]): Tab[] {
+  return canHaveTabs(state, machine).flatMap((object) =>
     object.tabs?.map((at) => ({ object: object.id, at: apply(object.transform, at) })) ?? automatic.filter((tab) => tab.object === object.id),
   );
 }

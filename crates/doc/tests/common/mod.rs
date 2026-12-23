@@ -169,6 +169,7 @@ pub fn command(random: &mut Random, editor: &mut Editor) -> Command {
             if random.chance(70) {
                 let id = some_layer(random, &document);
                 let cut = Cut {
+                    tabs: Default::default(),
                     own: random.chance(50),
                     enabled: random.chance(50),
                     power_percent: random.number(),

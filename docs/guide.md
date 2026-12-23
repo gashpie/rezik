@@ -253,6 +253,14 @@ For a plotter the material is drawn from the corner where its head starts, which
 the direction of the feed. Both come from its calibration and its settings. The rulers and the fields **X**
 and **Y** count from that corner onto the material: 0 and 0 is the part in the corner.
 
+## Tabs of a laser
+
+A part that is cut through can fall or tip up into the way of the head. A layer that cuts can leave **tabs**: places
+on its closed shapes where the laser is off in every pass, so that the material stays whole there. The beam
+takes a little from both sides, so try the width on an offcut; 0.5 mm is a start. They are placed and edited on the drawing
+as those of the mill (see **Tabs** there). Tabs that you placed by hand belong to the shape, so the laser and the mill
+both keep them; the number and the width are set for each.
+
 ## Engraving and filling
 
 - **An image** (PNG or JPEG) comes on a layer of its own that engraves. "Dots (dithering)" gives

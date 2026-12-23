@@ -161,9 +161,9 @@ export const outlined = derived([prepared, jobKey, outlinedKey, snapshot], ([$pr
 const millPreview = writable<{ key: string; preview: MillPreview } | null>(null);
 /** It is shown only while it is of what is on the screen. */
 export const shownMillPreview = derived([millPreview, jobKey], ([$made, $key]) => ($made?.key === $key ? $made.preview : null));
-/** The tabs of the mill on the drawing; the automatic ones are known only with the preview. */
-export const tabs = derived([document, shownMillPreview, snapshot], ([$document, $preview, $snapshot]) =>
-  $document === null || $snapshot.settings.kind !== "grbl-mill" ? [] : allTabs($document, $preview?.tabs ?? []),
+/** The tabs on the drawing for the machine; the automatic ones of a mill are known only with the preview. */
+export const tabs = derived([document, shownMillPreview, snapshot], ([$document, $preview, { settings }]) =>
+  $document === null ? [] : allTabs($document, settings.kind, (settings.kind === "grbl-mill" ? $preview?.tabs : $document.laserTabs) ?? []),
 );
 /** What may be wrong with the job of the mill that is shown. */
 export const millWarningsShown = derived([shownMillPreview, document], ([$preview, $document]) =>

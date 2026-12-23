@@ -16,13 +16,23 @@ describe("the tabs on the drawing", () => {
       [layer(1, {}), layer(2, { operation: "pocket" }), layer(3, { enabled: false })],
       [square(1, 1, 0), square(2, 2, 0), square(3, 3, 0), line],
     );
-    expect(canHaveTabs(drawn).map((o) => o.id)).toEqual([1]);
+    expect(canHaveTabs(drawn, "grbl-mill").map((o) => o.id)).toEqual([1]);
+  });
+
+  it("are for closed shapes on layers that the laser cuts, and never for a plotter", () => {
+    const cut = (id: number, patch: object) => ({ ...layer(id, {}), cut: { enabled: true, ...patch } }) as LayerView;
+    const drawn = state(
+      [cut(1, {}), cut(2, { kind: { type: "fill", gap: 1, angle: 0 } }), cut(3, { enabled: false })],
+      [square(1, 1, 0), square(2, 2, 0), square(3, 3, 0)],
+    );
+    expect(canHaveTabs(drawn, "grbl-laser").map((o) => o.id)).toEqual([1]);
+    expect(canHaveTabs(drawn, "hpgl-plotter")).toEqual([]);
   });
 
   it("are those by hand, moved with their object, and the automatic ones of the others", () => {
     const drawn = state([layer(1, {})], [square(1, 1, 100, [[5, 0]]), square(2, 1, 200), square(3, 1, 300, [])]);
     const automatic = [1, 2, 3].map((object) => ({ object, at: [7, 7] as [number, number] }));
-    expect(allTabs(drawn, automatic)).toEqual([{ object: 1, at: [105, 0] }, { object: 2, at: [7, 7] }]);
+    expect(allTabs(drawn, "grbl-mill", automatic)).toEqual([{ object: 1, at: [105, 0] }, { object: 2, at: [7, 7] }]);
   });
 
   it("are found near the mouse, the nearest first", () => {

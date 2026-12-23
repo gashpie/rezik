@@ -7,6 +7,7 @@ pub mod mill;
 mod order;
 pub mod raster;
 mod rings;
+mod tabs;
 
 use geom::Path;
 use serde::Deserialize;
@@ -86,24 +87,33 @@ fn head(ops: &[Op]) -> [f64; 2] {
 
 /// Adds the cut of the paths of one layer, in the order of [`order::order`], from where the head
 /// is. A pass is a rapid move to the start of the path (laser off) and a cut through its other
-/// points, and back to the first one if the path is closed.
-fn cut(ops: &mut Vec<Op>, paths: &[&Path], power: u8, feed: f64, passes: u32) {
+/// points, and back to the first one if the path is closed. Over the bridges of a path, if it has
+/// any, the laser is dark and the head goes on at the same speed.
+fn cut(
+    ops: &mut Vec<Op>,
+    paths: &[&Path],
+    bridges: &[tabs::Bridges],
+    power: u8,
+    feed: f64,
+    passes: u32,
+) {
     for (index, reversed) in order::order(paths, head(ops)) {
         let path = paths[index];
         let mut points = path.points.clone();
         if reversed {
             points.reverse();
         }
+        if path.closed {
+            points.push(points[0]);
+        }
+        let way = tabs::pieces(&points, bridges.get(index).map_or(&[], |b| b));
         for _ in 0..passes {
             ops.push(Op::Rapid(at(points[0])));
-            let back = path.closed.then_some(&points[0]);
-            for point in points[1..].iter().chain(back) {
-                ops.push(Op::Feed {
-                    to: at(*point),
-                    power,
-                    feed,
-                });
-            }
+            ops.extend(way.iter().map(|piece| Op::Feed {
+                to: at(piece.to),
+                power: if piece.over { 0 } else { power },
+                feed,
+            }));
         }
     }
 }
@@ -128,7 +138,7 @@ pub fn plan(paths: &[Path], operations: &[Operation]) -> Result<Toolpath, PlanEr
             feed,
             passes,
         } = operation.kind;
-        cut(&mut ops, &own, power(power_percent), feed, passes);
+        cut(&mut ops, &own, &[], power(power_percent), feed, passes);
     }
     Ok(Toolpath { ops })
 }
@@ -153,9 +163,17 @@ pub fn plan_document(document: &doc::Document) -> Result<Toolpath, PlanError> {
         } = layer.cut;
         match &layer.cut.kind {
             doc::Kind::Cut => {
-                let paths = curves(document, layer.id);
-                let paths: Vec<&Path> = paths.iter().collect();
-                cut(&mut ops, &paths, power(power_percent), feed, passes);
+                let ways = laser_ways(document, layer);
+                let paths: Vec<&Path> = ways.iter().map(|way| &way.path).collect();
+                let bridges: Vec<_> = ways.iter().map(|way| way.bridges.clone()).collect();
+                cut(
+                    &mut ops,
+                    &paths,
+                    &bridges,
+                    power(power_percent),
+                    feed,
+                    passes,
+                );
             }
             doc::Kind::Engrave(settings) => {
                 for object in own {
@@ -183,6 +201,66 @@ pub fn plan_document(document: &doc::Document) -> Result<Toolpath, PlanError> {
         }
     }
     Ok(Toolpath { ops })
+}
+
+/// A curve that the laser cuts, with its tabs.
+struct LaserWay {
+    object: doc::ObjectId,
+    path: Path,
+    /// The tabs were placed by hand.
+    own: bool,
+    bridges: tabs::Bridges,
+}
+
+/// The curves of a layer that cuts, in the order of the drawing (see [`curves`]).
+fn laser_ways(document: &doc::Document, layer: &doc::Layer) -> Vec<LaserWay> {
+    let settings = layer.cut.tabs;
+    let mut ways = Vec::new();
+    for object in document.objects.iter().filter(|o| o.layer == layer.id) {
+        let paths: Vec<Path> = object
+            .paths
+            .iter()
+            .flat_map(|path| geom::flatten_transformed(path, object.transform, ""))
+            .collect();
+        let outlines: Vec<_> = paths
+            .iter()
+            .filter(|path| path.closed)
+            .map(|path| (object, path.clone()))
+            .collect();
+        let bridges = tabs::bridges(&paths, &outlines, settings.count, settings.width);
+        ways.extend(
+            paths
+                .into_iter()
+                .zip(bridges)
+                .map(|(path, (own, bridges))| LaserWay {
+                    object: object.id,
+                    path,
+                    own,
+                    bridges,
+                }),
+        );
+    }
+    ways
+}
+
+/// The tabs that the layers of the laser place on their own, as [`mill::automatic_tabs`] for the
+/// mill: the object, and the point on its outline.
+pub fn automatic_tabs(document: &doc::Document) -> Vec<(doc::ObjectId, [f64; 2])> {
+    document
+        .layers
+        .iter()
+        .filter(|layer| {
+            layer.cut.enabled && layer.cut.kind == doc::Kind::Cut && layer.cut.tabs.count > 0
+        })
+        .flat_map(|layer| laser_ways(document, layer))
+        .filter(|way| !way.own)
+        .flat_map(|way| {
+            let place = |&(from, to): &(f64, f64)| {
+                (way.object, tabs::along(&way.path.points, (from + to) / 2.0))
+            };
+            way.bridges.iter().map(place).collect::<Vec<_>>()
+        })
+        .collect()
 }
 
 /// What is particular to the plotter and to this job of it.
@@ -359,7 +437,7 @@ pub fn plan_plot(document: &doc::Document, plotter: &Plotter) -> Result<Toolpath
         match layer.plot.tool {
             doc::Tool::Pen => {
                 for panel in panels(&paths, plotter.panels.as_ref()) {
-                    cut(&mut ops, &panel, DOWN, 0.0, layer.plot.passes);
+                    cut(&mut ops, &panel, &[], DOWN, 0.0, layer.plot.passes);
                 }
                 let Some(fill) = &layer.plot.fill else {
                     continue;
@@ -538,6 +616,7 @@ pub fn document_from(svg: &str, operations: &[Operation]) -> Result<doc::Documen
             passes,
         } = operation.kind;
         layer.cut = doc::Cut {
+            tabs: Default::default(),
             own: false,
             enabled: true,
             power_percent,

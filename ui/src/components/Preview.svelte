@@ -53,7 +53,9 @@
 
   const objects = $derived($document === null ? [] : objectsInOrder($document));
   const empty = $derived(objects.length === 0);
-  const forTabs = $derived($document === null ? [] : canHaveTabs($document));
+  const forTabs = $derived($document === null ? [] : canHaveTabs($document, $snapshot.settings.kind));
+  /** All the tabs are known, also those that a mill places on its own, which come with its preview. */
+  const tabsKnown = $derived($snapshot.settings.kind !== "grbl-mill" || $shownMillPreview !== null);
   const corner = $derived(startCorner($snapshot.settings));
   /** Where the head starts: for a plotter it follows what is cut, with the weeding frame around it. */
   const start = $derived.by(() => {
@@ -277,7 +279,7 @@
         }
       }
     }
-    // The tabs of the mill, with the one that is dragged in its new place.
+    // The tabs, with the one that is dragged in its new place.
     let shown = $tabs;
     if (gesture?.kind === "tab") {
       const { tab, others } = gesture;
@@ -395,7 +397,7 @@
   async function downOnTabs(at: [number, number]) {
     // The automatic tabs of the shape become its own, so they have to be known. A job that cannot be made says why elsewhere.
     await previewMill().catch(() => {});
-    if ($shownMillPreview === null) return;
+    if (!tabsKnown) return;
     const reach = NEAR_TAB_PX / view.scale;
     const hit = tabAt($tabs, at, reach);
     const tab = hit ?? onOutline(forTabs, at, reach);
@@ -518,8 +520,8 @@
   {/if}
   {#if $tool === "tabs"}
     <p class="how" data-test="tabs-how" style:top="{RULER + 8}px">
-      {$t($shownMillPreview === null || forTabs.length === 0
-        ? "Tabs go on closed shapes that the mill cuts out. Switch such a layer on and set its values."
+      {$t(!tabsKnown || forTabs.length === 0
+        ? "Tabs go on closed shapes that are cut out. Switch such a layer on and set its values."
         : "Click an outline to add a tab. Drag a tab to move it, click it to remove it.")}
     </p>
   {/if}

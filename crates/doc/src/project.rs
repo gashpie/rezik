@@ -23,13 +23,13 @@
 //! (`plot`); a layer of an older file is off for the plotter. Version 4 added what the mill does with a
 //! layer (`mill`); a layer of an older file is off for the mill. Version 5 added the cutting values of a
 //! layer of the mill (`cutting`); without them, as in an older file, those of the tool are used. Version 6 added the materials (`stock`),
-//! which values of a layer are its `own`, and `through` and `dogbones` of the mill, `rings` of a fill, `tabs` of an object; in an older file those values are its
+//! which values of a layer are its `own`, and `through` and `dogbones` of the mill, `rings` of a fill, `tabs` of an object and of the laser; in an older file those values are its
 //! own that are not the ones of a new layer.
 
 use crate::base64;
 use crate::model::{
-    Cut, Cutting, Document, Engrave, Fill, Image, Kind, Layer, LayerId, Mill, MillOperation,
-    Object, ObjectId, Plot, Shading, Stock, Stocks, Tabs, Tool,
+    Cut, Cutting, Document, Engrave, Fill, Image, Kind, LaserTabs, Layer, LayerId, Mill,
+    MillOperation, Object, ObjectId, Plot, Shading, Stock, Stocks, Tabs, Tool,
 };
 use kurbo::{Affine, BezPath, Point};
 use serde::{Deserialize, Serialize};
@@ -356,7 +356,24 @@ struct CutFile {
     kind: KindFile,
     /// Since version 6.
     #[serde(default)]
+    tabs: LaserTabsFile,
+    /// Since version 6.
+    #[serde(default)]
     own: bool,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LaserTabsFile {
+    count: u32,
+    width: f64,
+}
+
+impl Default for LaserTabsFile {
+    fn default() -> Self {
+        let LaserTabs { count, width } = LaserTabs::default();
+        LaserTabsFile { count, width }
+    }
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -479,6 +496,10 @@ pub fn save(document: &Document) -> String {
                     feed: layer.cut.feed,
                     passes: layer.cut.passes,
                     kind: kind_file(&layer.cut.kind),
+                    tabs: LaserTabsFile {
+                        count: layer.cut.tabs.count,
+                        width: layer.cut.tabs.width,
+                    },
                     own: layer.cut.own,
                 },
                 plot: PlotFile {
@@ -618,6 +639,10 @@ pub fn load(text: &str) -> Result<Document, ProjectError> {
                 feed: layer.cut.feed,
                 passes: layer.cut.passes,
                 kind: kind_of(layer.cut.kind),
+                tabs: LaserTabs {
+                    count: layer.cut.tabs.count,
+                    width: layer.cut.tabs.width,
+                },
                 own: layer.cut.own,
             },
             mill: Mill::from(layer.mill),

@@ -6,13 +6,14 @@
 //! the safe height. The offsets are made by cavalier_contours (experiment E4) and then divided
 //! into straight pieces within [`FLATTEN_TOLERANCE_MM`].
 
+use crate::tabs::{Bridges, Piece, along, bridges, nearest_path, outlines, pieces};
 use crate::{PlanError, curves, order};
 use cavalier_contours::core::math::Vector2;
 use cavalier_contours::polyline::{
     PlineSource, PlineSourceMut, Polyline, seg_arc_radius_and_center,
 };
 use cavalier_contours::shape_algorithms::{Shape, ShapeOffsetOptions};
-use doc::{Layer, MillOperation, Object, ObjectId, Tabs};
+use doc::{Layer, MillOperation, ObjectId, Tabs};
 use geom::Path;
 use geom::svg::FLATTEN_TOLERANCE_MM;
 use toolpath::{Op, Point, Toolpath};
@@ -226,7 +227,8 @@ pub fn plan_mill(document: &doc::Document, mill: &Mill) -> Result<Toolpath, Plan
             MillOperation::Engrave => contours(&mut moves, &paths, tool, &levels, None),
             MillOperation::On | MillOperation::Outside | MillOperation::Inside => {
                 let ways = ways(layer, paths, radius);
-                let bridges = bridges(&ways, &outlines(document, layer), &settings.tabs, radius);
+                let gap = settings.tabs.width + 2.0 * radius;
+                let bridges = bridges(&ways, &outlines(document, layer), settings.tabs.count, gap);
                 let bridges: Vec<_> = bridges.into_iter().map(|(_, marks)| marks).collect();
                 let tabs = Some((&settings.tabs, &bridges[..]));
                 contours(&mut moves, &ways, tool, &levels, tabs);
@@ -273,35 +275,6 @@ fn ways(layer: &Layer, paths: Vec<Path>, radius: f64) -> Vec<Path> {
         .collect()
 }
 
-/// The closed curves of a layer, each with the object that it is of.
-fn outlines<'a>(document: &'a doc::Document, layer: &Layer) -> Vec<(&'a Object, Path)> {
-    document
-        .objects
-        .iter()
-        .filter(|object| object.layer == layer.id)
-        .flat_map(|object| {
-            object
-                .paths
-                .iter()
-                .flat_map(|path| geom::flatten_transformed(path, object.transform, ""))
-                .filter(|path| path.closed)
-                .map(move |path| (object, path))
-        })
-        .collect()
-}
-
-/// Which of the closed paths comes nearest to a point, and the point on it.
-fn nearest_path<'a>(
-    paths: impl Iterator<Item = &'a Path>,
-    to: [f64; 2],
-) -> Option<(usize, [f64; 2])> {
-    paths
-        .enumerate()
-        .filter(|(_, path)| path.closed)
-        .map(|(k, path)| (k, nearest(&path.points, to).1))
-        .min_by(|a, b| distance(a.1, to).total_cmp(&distance(b.1, to)))
-}
-
 /// The tabs that the layers place on their own: the object, and the point on its outline. Those
 /// placed by hand are in the objects.
 pub fn automatic_tabs(document: &doc::Document, mill: &Mill) -> Vec<(ObjectId, [f64; 2])> {
@@ -319,8 +292,9 @@ pub fn automatic_tabs(document: &doc::Document, mill: &Mill) -> Vec<(ObjectId, [
         };
         let radius = tool.radius(settings.depth);
         let ways = ways(layer, curves(document, layer.id), radius);
+        let gap = settings.tabs.width + 2.0 * radius;
         let outlines = outlines(document, layer);
-        let bridges = bridges(&ways, &outlines, &settings.tabs, radius);
+        let bridges = bridges(&ways, &outlines, settings.tabs.count, gap);
         for (way, (own, marks)) in ways.iter().zip(bridges) {
             if own {
                 continue;
@@ -486,155 +460,46 @@ fn contours(
             Some((tabs, bridges)) => (&bridges[index][..], -(depth - tabs.height)),
             None => (&[][..], f64::NEG_INFINITY),
         };
+        let way = pieces(&points, marks);
         for (k, &level) in levels.iter().enumerate() {
             if k == 0 || !path.closed {
                 moves.over(points[0]);
             }
-            follow(moves, &points, marks, level, top, tool);
+            follow(moves, points[0], &way, level, top, tool);
         }
         moves.up();
     }
-}
-
-/// From where to where along a way the tool is over a bridge.
-type Bridges = Vec<(f64, f64)>;
-
-/// The places along every way (by their length from its start) where the tool rises over a bridge,
-/// each wide enough that the material left is the width of the tab, and whether they were placed
-/// by hand.
-///
-/// A tab by hand is on the way that comes nearest to it. A way with such tabs, or around an object
-/// that has its own, gets no others. Every other closed way gets as many as the layer says,
-/// evenly, or none when they do not fit on it.
-fn bridges(
-    ways: &[Path],
-    outlines: &[(&Object, Path)],
-    tabs: &Tabs,
-    radius: f64,
-) -> Vec<(bool, Bridges)> {
-    let gap = tabs.width + 2.0 * radius;
-    let mut objects: Vec<&Object> = outlines.iter().map(|(object, _)| *object).collect();
-    objects.dedup_by_key(|object| object.id);
-    let mut by_hand: Vec<Vec<[f64; 2]>> = vec![Vec::new(); ways.len()];
-    for object in &objects {
-        for &tab in object.tabs.iter().flatten() {
-            let tab = object.transform * tab;
-            if let Some((k, at)) = nearest_path(ways.iter(), [tab.x, tab.y]) {
-                by_hand[k].push(at);
-            }
-        }
-    }
-    let any = objects.iter().any(|object| object.tabs.is_some());
-    ways.iter()
-        .zip(by_hand)
-        .map(|(way, by_hand)| {
-            if !way.closed {
-                return (false, Vec::new());
-            }
-            let length = along_to(&way.points, way.points.len());
-            let own = any
-                && (!by_hand.is_empty()
-                    || nearest_path(outlines.iter().map(|(_, path)| path), way.points[0])
-                        .is_some_and(|(k, _)| outlines[k].0.tabs.is_some()));
-            if own {
-                let marks = by_hand
-                    .into_iter()
-                    .flat_map(|at| {
-                        let (k, at) = nearest(&way.points, at);
-                        let middle = along_to(&way.points, k) + distance(way.points[k], at);
-                        let (from, to) = (middle - gap / 2.0, middle + gap / 2.0);
-                        // Over the start of the way it goes on at the other end.
-                        [
-                            (from, to),
-                            (from + length, to + length),
-                            (from - length, to - length),
-                        ]
-                    })
-                    .filter(|&(from, to)| to > 0.0 && from < length)
-                    .collect();
-                return (true, marks);
-            }
-            let count = tabs.count as f64;
-            // ponytail: a shape too small for its tabs gets none; the drawing shows none on it.
-            if gap * count >= length {
-                return (false, Vec::new());
-            }
-            let marks = (0..tabs.count)
-                .map(|k| {
-                    let middle = (k as f64 + 0.5) * length / count;
-                    (middle - gap / 2.0, middle + gap / 2.0)
-                })
-                .collect();
-            (false, marks)
-        })
-        .collect()
-}
-
-/// The length of a closed way from its start to its point `k`; all of it for the number of points.
-fn along_to(way: &[[f64; 2]], k: usize) -> f64 {
-    (0..k)
-        .map(|j| distance(way[j], way[(j + 1) % way.len()]))
-        .sum()
-}
-
-/// The point of a closed way at a length from its start.
-fn along(way: &[[f64; 2]], mut length: f64) -> [f64; 2] {
-    for (k, &a) in way.iter().enumerate() {
-        let b = way[(k + 1) % way.len()];
-        let piece = distance(a, b);
-        if length <= piece && piece > 0.0 {
-            let t = length / piece;
-            return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-        }
-        length -= piece;
-    }
-    way[0]
 }
 
 pub(crate) fn distance(a: [f64; 2], b: [f64; 2]) -> f64 {
     (b[0] - a[0]).hypot(b[1] - a[1])
 }
 
-/// One pass along the points at `level`, from where the tool stands above the first one. Over a
+/// One pass along the pieces of a way at `level`, from where the tool stands above its start. Over a
 /// bridge the tool is at `top` when the level is below it.
 fn follow(
     moves: &mut Moves,
-    points: &[[f64; 2]],
-    bridges: &[(f64, f64)],
+    start: [f64; 2],
+    way: &[Piece],
     level: f64,
     top: f64,
     tool: &MillTool,
 ) {
-    let height = |along: f64| {
-        let over = bridges.iter().any(|&(a, b)| along > a && along < b);
-        if over && level < top { top } else { level }
-    };
-    let mut along = 0.0;
-    let mut z = height(1e-9);
-    // Down to the first height of the pass, slowly.
-    moves.feed(point(points[0], z), tool.plunge);
-    for w in points.windows(2) {
-        let (a, b) = (w[0], w[1]);
-        let length = distance(a, b);
-        // The ends of bridges on this piece, in order.
-        let mut cuts: Vec<f64> = bridges
-            .iter()
-            .flat_map(|&(s, e)| [s, e])
-            .filter(|&s| s > along && s < along + length)
-            .collect();
-        cuts.sort_by(f64::total_cmp);
-        for s in cuts {
-            let t = (s - along) / length;
-            let at = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-            moves.feed(point(at, z), tool.feed);
-            let next = height(s + 1e-9);
-            if next != z {
-                z = next;
-                moves.feed(point(at, z), tool.plunge);
-            }
+    let mut at = start;
+    let mut z = None;
+    for piece in way {
+        let height = if piece.over && level < top {
+            top
+        } else {
+            level
+        };
+        // Down to the first height of the pass, slowly, and up and down at the ends of a bridge.
+        if z != Some(height) {
+            moves.feed(point(at, height), tool.plunge);
+            z = Some(height);
         }
-        moves.feed(point(b, z), tool.feed);
-        along += length;
+        moves.feed(point(piece.to, height), tool.feed);
+        at = piece.to;
     }
 }
 

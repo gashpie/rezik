@@ -3,9 +3,9 @@
 //! `project.*`, and gets back what changed, so that it never holds the document itself.
 
 use doc::{
-    Affine, Align, Axis, Command, Cut, Cutting, Document, Editor, Engrave, Fill, Kind, Layer,
-    LayerId, Mill, MillOperation, Object, ObjectId, Plot, Point, Shading, Stock, Stocks, Tabs,
-    Tool, project,
+    Affine, Align, Axis, Command, Cut, Cutting, Document, Editor, Engrave, Fill, Kind, LaserTabs,
+    Layer, LayerId, Mill, MillOperation, Object, ObjectId, Plot, Point, Shading, Stock, Stocks,
+    Tabs, Tool, project,
 };
 
 use serde::Deserialize;
@@ -81,8 +81,17 @@ struct CutArgs {
     passes: u32,
     /// What the layer does. It stays as it is when it is not given.
     kind: Option<KindArgs>,
+    /// They stay as they are when they are not given.
+    tabs: Option<LaserTabsArgs>,
     #[serde(default)]
     own: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LaserTabsArgs {
+    count: u32,
+    width: f64,
 }
 
 #[derive(Deserialize)]
@@ -270,10 +279,7 @@ pub fn mill_preview(document: &Document, args: &Value) -> Result<Value, String> 
             idle.push(layer.name.clone());
         }
     }
-    let tabs: Vec<Value> = cam::mill::automatic_tabs(document, &mill)
-        .iter()
-        .map(|(object, at)| json!({ "object": object.0, "at": at }))
-        .collect();
+    let tabs = tabs_view(&cam::mill::automatic_tabs(document, &mill));
     let cuts: Vec<Value> = preview
         .cuts
         .iter()
@@ -541,6 +547,7 @@ fn layer_view(layer: &Layer) -> Value {
             "feed": layer.cut.feed,
             "passes": layer.cut.passes,
             "kind": kind_view(&layer.cut.kind),
+            "tabs": { "count": layer.cut.tabs.count, "width": layer.cut.tabs.width },
             "own": layer.cut.own,
         },
         "plot": {
@@ -574,6 +581,13 @@ fn layer_view(layer: &Layer) -> Value {
             },
         },
     })
+}
+
+/// The tabs that layers place on their own.
+fn tabs_view(tabs: &[(ObjectId, [f64; 2])]) -> Vec<Value> {
+    tabs.iter()
+        .map(|(object, at)| json!({ "object": object.0, "at": at }))
+        .collect()
 }
 
 fn stock_view(stock: &Stock) -> Value {
@@ -668,6 +682,7 @@ impl Session {
                 "plot": stock_view(&document.stock.plot),
                 "mill": stock_view(&document.stock.mill),
             },
+            "laser_tabs": tabs_view(&cam::automatic_tabs(document)),
             "order": document.objects.iter().map(|o| o.id.0).collect::<Vec<_>>(),
             "changed": changed,
             "removed": removed,
@@ -726,6 +741,10 @@ impl Session {
                 feed: cut.feed,
                 passes: cut.passes,
                 kind: cut.kind.map_or(layer.cut.kind.clone(), kind_of),
+                tabs: cut.tabs.map_or(layer.cut.tabs, |tabs| LaserTabs {
+                    count: tabs.count,
+                    width: tabs.width,
+                }),
                 own: cut.own,
             };
         }
@@ -1308,9 +1327,23 @@ mod tests {
         assert_eq!(change["changed"][0]["tabs"], json!([[10.0, 10.0]]));
 
         let change = run(&mut session, &dialogs, "doc.set_tabs", set(Value::Null));
+        assert_eq!(change["laser_tabs"], json!([]));
         assert_eq!(change["changed"][0]["tabs"], Value::Null);
         let change = run(&mut session, &dialogs, "doc.undo", Value::Null);
         assert_eq!(change["changed"][0]["tabs"], json!([[10.0, 10.0]]));
+
+        // The layer of the laser places its tabs with the change itself.
+        let layer = session.document().objects[0].layer.0;
+        let cut = json!({ "enabled": true, "power_percent": 80.0, "feed": 300.0, "passes": 1, "tabs": { "count": 3, "width": 0.5 } });
+        run(&mut session, &dialogs, "doc.set_tabs", set(Value::Null));
+        let change = run(
+            &mut session,
+            &dialogs,
+            "doc.update_layer",
+            json!({ "id": layer, "cut": cut }),
+        );
+        assert_eq!(change["layers"][0]["cut"]["tabs"], cut["tabs"]);
+        assert_eq!(change["laser_tabs"].as_array().unwrap().len(), 3);
     }
 
     #[test]

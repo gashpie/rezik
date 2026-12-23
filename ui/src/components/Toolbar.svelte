@@ -4,9 +4,9 @@
   import { t } from "../lib/i18n";
   import Icon from "./Icon.svelte";
 
-  const mill = $derived($snapshot.settings.kind === "grbl-mill");
+  const withTabs = $derived($snapshot.settings.kind !== "hpgl-plotter");
   $effect(() => {
-    if (!mill && $tool === "tabs") tool.set("select");
+    if (!withTabs && $tool === "tabs") tool.set("select");
   });
 
   const drawing: [Tool, string][] = [
@@ -15,8 +15,8 @@
     ["ellipse", "Ellipse"],
     ["line", "Line"],
   ];
-  // Only a mill leaves tabs.
-  const tools = $derived(mill ? [...drawing, ["tabs", "Place the tabs"] as [Tool, string]] : drawing);
+  // A plotter leaves no tabs.
+  const tools = $derived(withTabs ? [...drawing, ["tabs", "Place the tabs"] as [Tool, string]] : drawing);
 </script>
 
 <div class="tools" role="toolbar" aria-label={$t("Tools for drawing")} aria-orientation="vertical">

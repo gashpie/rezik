@@ -40,6 +40,7 @@
   const setPlot = (patch: Partial<Plot>) => void updateLayer(layer.id, { plot: { ...plot, ...patch } });
   const setCut = (patch: Partial<Cut>) => void updateLayer(layer.id, { cut: { ...cut, ...patch } });
   const setTabs = (patch: Partial<Mill["tabs"]>) => setMill({ tabs: { ...mill.tabs, ...patch } });
+  const laserTabs = $derived(cut.tabs ?? { count: 0, width: 0.5 });
   /** How many shapes of the layer have their tabs by hand. */
   const byHand = $derived([...($document?.objects.values() ?? [])].filter((object) => object.layer === layer.id && object.tabs).length);
   const setOfKind = (patch: Record<string, number | boolean | Shading>) => setCut({ kind: { ...kind, ...patch } as Kind });
@@ -47,6 +48,18 @@
   /** Values to begin with: a layer of a mill starts with those of its tool. */
   const first = () => (machine === "grbl-mill" ? { ...cuttingOf(mill.tool, tools) } : values);
 </script>
+
+{#snippet editTabs()}
+  {#if byHand > 0}
+    <p class="muted" data-test="tabs-by-hand">{$t("Shapes with tabs placed by hand, which the number does not change:")} {byHand}</p>
+  {/if}
+  <div class="buttons">
+    <button data-test="tabs-edit" aria-pressed={$tool === "tabs"} onclick={() => tool.set($tool === "tabs" ? "select" : "tabs")}>{$t($tool === "tabs" ? "Done" : "Edit the tabs")}</button>
+    {#if byHand > 0}
+      <button data-test="tabs-again" title={$t("The tabs placed by hand are given up")} onclick={() => void placeTabsAgain(layer.id)}>{$t("Place them again")}</button>
+    {/if}
+  </div>
+{/snippet}
 
 {#snippet fieldsOfValues()}
   <div class="pairs">
@@ -118,15 +131,7 @@
         {@render number("tabs-width", "Width mm", "tabs_width", mill.tabs.width, (width) => setTabs({ width }), 0.5)}
         {@render number("tabs-height", "Height mm", "tabs_height", mill.tabs.height, (height) => setTabs({ height }), 0.1)}
       </div>
-      {#if byHand > 0}
-        <p class="muted" data-test="tabs-by-hand">{$t("Shapes with tabs placed by hand, which the number does not change:")} {byHand}</p>
-      {/if}
-      <div class="buttons">
-        <button data-test="tabs-edit" aria-pressed={$tool === "tabs"} onclick={() => tool.set($tool === "tabs" ? "select" : "tabs")}>{$t($tool === "tabs" ? "Done" : "Edit the tabs")}</button>
-        {#if byHand > 0}
-          <button data-test="tabs-again" title={$t("The tabs placed by hand are given up")} onclick={() => void placeTabsAgain(layer.id)}>{$t("Place them again")}</button>
-        {/if}
-      </div>
+      {@render editTabs()}
     {:else if mill.operation === "drill"}
       <p class="muted">{$t("A hole at the centre of every shape, with the tool lifted to clear the chips.")}</p>
     {:else if mill.operation === "pocket"}
@@ -157,7 +162,13 @@
     {/if}
   {:else}
     {@render choice("kind", "What it does", KINDS, kind.type, (type) => fillLayer({ ...layer, cut: { ...cut, kind: defaultKind(type as Kind["type"]) } }))}
-    {#if kind.type === "fill"}
+    {#if kind.type === "cut"}
+      <div class="row">
+        {@render number("tabs-count", "Tabs", "tabs_count", laserTabs.count, (count) => setCut({ tabs: { ...laserTabs, count } }), 1, 0, $t("Places where the laser is off, so that the part stays in the material until you break it out"))}
+        {@render number("tabs-width", "Width mm", "tabs_width", laserTabs.width, (width) => setCut({ tabs: { ...laserTabs, width } }), 0.1)}
+      </div>
+      {@render editTabs()}
+    {:else if kind.type === "fill"}
       <div class="row wide">
         {@render choice("pattern", "Pattern", [["lines", "Parallel lines"], ["rings", "Along the outline (offset)"]], kind.rings ? "rings" : "lines", (pattern) => setOfKind({ rings: pattern === "rings" }))}
         {#if !kind.rings}{@render number("angle", "Angle °", "angle", kind.angle, (angle) => setOfKind({ angle }), 15, undefined)}{/if}

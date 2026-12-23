@@ -301,6 +301,7 @@ fn with_image() -> Document {
         overscan: 1.5,
     };
     let cut = Cut {
+        tabs: Default::default(),
         own: false,
         enabled: true,
         power_percent: 30.0,

@@ -196,7 +196,8 @@ Names are working names.
   engraving, with a depth and tabs. The tabs of a layer are a number, placed evenly along the way of
   the tool; an object whose tabs were edited has its own (`Object::tabs`), as points on its curves
   before the matrix, so they go with it and do not depend on the tool, and each is cut where the way
-  comes nearest to it. Offsets come from cavalier_contours (experiment E4), each ring of
+  comes nearest to it. The laser has tabs too (`cam::tabs` is common to both): it goes dark over them at
+  the same speed (`S0`), and its automatic ones come with every change of the document. Offsets come from cavalier_contours (experiment E4), each ring of
   a pocket from the shape itself so that no error adds up; arcs are divided within the tolerance of
   the import. The direction is conventional milling with `M3` (the material on the right of the
   tool), because a light machine with play grabs less that way. Passes are equal, at most the depth

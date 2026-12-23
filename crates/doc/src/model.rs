@@ -74,6 +74,25 @@ pub enum Kind {
     Fill(Fill),
 }
 
+/// Places where a laser is dark on its way around a part, so that the part stays in the sheet. The
+/// material is whole there, from the top to the bottom.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LaserTabs {
+    /// As [`Tabs::count`].
+    pub count: u32,
+    /// How far the laser is dark, in mm. The beam takes a little of it from both sides.
+    pub width: f64,
+}
+
+impl Default for LaserTabs {
+    fn default() -> Self {
+        LaserTabs {
+            count: 0,
+            width: 0.5,
+        }
+    }
+}
+
 /// How a layer is cut.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Cut {
@@ -85,6 +104,8 @@ pub struct Cut {
     pub feed: f64,
     pub passes: u32,
     pub kind: Kind,
+    /// For a layer that cuts, on its closed shapes.
+    pub tabs: LaserTabs,
     /// The values were set by hand, and a choice of a material leaves them.
     pub own: bool,
 }
@@ -98,6 +119,7 @@ impl Default for Cut {
             feed: 600.0,
             passes: 1,
             kind: Kind::Cut,
+            tabs: LaserTabs::default(),
             own: false,
         }
     }

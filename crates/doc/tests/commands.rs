@@ -70,6 +70,7 @@ fn a_new_layer_is_off_with_a_low_power() {
     assert_eq!(
         Cut::default(),
         Cut {
+            tabs: Default::default(),
             own: false,
             enabled: false,
             power_percent: 10.0,
@@ -139,6 +140,7 @@ fn layers_are_inserted_updated_and_moved() {
 
     let mut renamed = layer(2, "marks");
     renamed.cut = Cut {
+        tabs: Default::default(),
         own: false,
         enabled: true,
         power_percent: 80.0,

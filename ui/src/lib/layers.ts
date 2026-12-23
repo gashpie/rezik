@@ -40,7 +40,7 @@ export function kindOf(cut: Cut): Kind {
 /**
  * The fields that are not usable: power outside 0 to 100, feed that is not positive, passes that are
  * not a whole number of at least 1; a gap or lines per mm that are not above zero, an angle that is
- * not a number, an overscan below zero.
+ * not a number, an overscan below zero; of a cut, tabs that are not a whole number or have no width.
  */
 export function invalidFields(cut: Cut): Field[] {
   const bad: Field[] = [];
@@ -50,6 +50,10 @@ export function invalidFields(cut: Cut): Field[] {
   if (!(Number.isFinite(cut.feed) && cut.feed > 0)) bad.push("feed");
   if (!(Number.isInteger(cut.passes) && cut.passes >= 1)) bad.push("passes");
   const kind = kindOf(cut);
+  if (kind.type === "cut" && cut.tabs !== undefined) {
+    if (!(Number.isInteger(cut.tabs.count) && cut.tabs.count >= 0)) bad.push("tabs_count");
+    if (!(Number.isFinite(cut.tabs.width) && cut.tabs.width > 0)) bad.push("tabs_width");
+  }
   if (kind.type === "fill") {
     if (!(Number.isFinite(kind.gap) && kind.gap > 0)) bad.push("gap");
     if (!Number.isFinite(kind.angle)) bad.push("angle");

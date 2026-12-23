@@ -19,6 +19,7 @@ fn lines(shading: Shading) -> Vec<String> {
         overscan: 1.0,
     });
     layer.cut = Cut {
+        tabs: Default::default(),
         own: false,
         enabled: true,
         power_percent: 40.0,
