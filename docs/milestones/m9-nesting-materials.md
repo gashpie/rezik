@@ -112,7 +112,7 @@ Tick a package when its check passes. The library comes first: it is smaller and
 
 - [x] `docs/acceptance/m9-nesting-materials.md`: a material saved and used on each machine, from the workstation too; stickers laid out on
       the roll and cut; parts with holes laid out on plywood and cut by the laser; two parts beside each other by the mill.
-- [ ] The tag and the release.
+- [x] The tag and the release.
 - Verified by: the list, filled in.
 
 ## Out of scope
