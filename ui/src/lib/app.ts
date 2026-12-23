@@ -24,7 +24,7 @@ import type { Server } from "./server";
 import { elsewhere } from "./servers";
 import { allTabs } from "./tabs";
 
-const DISCONNECTED: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, time: null, homing_allowed: false, ...DEFAULT_MACHINE };
+const DISCONNECTED: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, feed_percent: 100, power_percent: 100, time: null, homing_allowed: false, ...DEFAULT_MACHINE };
 const NO_CONTROLS: Controls = {
   canConnect: false,
   canDisconnect: false,
@@ -35,6 +35,8 @@ const NO_CONTROLS: Controls = {
   canPause: false,
   canResume: false,
   canStop: false,
+  canAdjustFeed: false,
+  canAdjustPower: false,
   working: false,
   canUnlock: false,
   canSetOrigin: false,
@@ -771,6 +773,13 @@ export function stop(): void {
   // Nothing may move after Stop, so an outline that still waits for its job is given up.
   preparing.set(null);
   command("Stop", "canStop");
+}
+/** More or less than is programmed by so many %, or 0 to go back to it. */
+export function adjustFeed(by: number): void {
+  if (get(buttons).canAdjustFeed) server?.send({ type: "AdjustFeed", by });
+}
+export function adjustPower(by: number): void {
+  if (get(buttons).canAdjustPower) server?.send({ type: "AdjustPower", by });
 }
 export const unlock = () => command("Unlock", "canUnlock");
 export const goToOrigin = () => command("GoToOrigin", "canGoToOrigin");

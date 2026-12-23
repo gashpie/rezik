@@ -292,6 +292,46 @@ fn driver_stops_in_the_middle_of_a_job_on_grbl_sim() {
     });
 }
 
+#[test]
+#[ignore = "needs socat and grbl-sim: run scripts/build-grbl-sim.sh and set GRBL_SIM"]
+fn the_feed_and_the_power_are_changed_in_a_job_on_grbl_sim_and_the_next_one_starts_at_100() {
+    use machine::grbl::{Command, Event};
+    use machine::status::State;
+    twice("driver adjust", || {
+        let (driver, events, _socat) = driver_on_sim("driver-adjust");
+        let mut seen = Vec::new();
+        wait_event(&events, &mut seen, |e| matches!(e, Event::Connected { .. }));
+        driver.send(Command::Start(raster_job(10, 0.5, 60, 0)));
+        wait_event(
+            &events,
+            &mut seen,
+            |e| matches!(e, Event::Status(s) if s.state == State::Run),
+        );
+
+        driver.send(Command::AdjustFeed(10));
+        let faster = Event::Adjusted {
+            feed: 110,
+            power: 100,
+        };
+        wait_event(&events, &mut seen, |e| *e == faster);
+        driver.send(Command::AdjustPower(-10));
+        let weaker = Event::Adjusted {
+            feed: 110,
+            power: 90,
+        };
+        wait_event(&events, &mut seen, |e| *e == weaker);
+        wait_event(&events, &mut seen, |e| matches!(e, Event::Finished));
+
+        driver.send(Command::Start(raster_job(5, 0.5, 6000, 0)));
+        let normal = Event::Adjusted {
+            feed: 100,
+            power: 100,
+        };
+        wait_event(&events, &mut seen, |e| *e == normal);
+        wait_event(&events, &mut seen, |e| matches!(e, Event::Finished));
+    });
+}
+
 /// An engraving on the simulator: a small image in shades of grey, 12 by 8 mm at 2 lines per
 /// millimetre, as G-code of many short moves with a new power each.
 #[test]
@@ -531,7 +571,7 @@ fn corners_take_as_long_on_grbl_sim_as_they_are_counted() {
                 .into_iter()
                 .map(String::from)
                 .collect();
-            let counted = machine::time::grbl(&lines, &limits, [0.0; 3], 115_200).total;
+            let counted = machine::time::grbl(&lines, &limits, [0.0; 3], 115_200, 100).total;
             let report = stream(&mut conn.port, &lines, Window::Counting(RX_BUFFER)).unwrap();
             report.elapsed.as_secs_f64() / counted
         };

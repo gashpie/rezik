@@ -204,6 +204,9 @@ pub struct MachineConfig {
     /// For a plotter: how long it takes to lift or lower its tool, in ms. The job is sent at a
     /// pace that counts it, so that a pause or a stop does not come late.
     pub tool_time: f64,
+    /// For a mill: the speed of its spindle follows the program, so it can be changed while a job runs. Off for one
+    /// that has it on a knob.
+    pub spindle_control: bool,
     /// For a mill: it has a probe for the zero of Z. Without one the server refuses to probe, because
     /// the tool would go down into the material.
     pub probe: bool,
@@ -235,6 +238,7 @@ impl Default for MachineConfig {
             panel: 0.0,
             feed_axis_y: false,
             tool_time: 80.0,
+            spindle_control: false,
             probe: true,
             probe_plate: 20.0,
             tools: Vec::new(),

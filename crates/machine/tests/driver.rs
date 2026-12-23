@@ -821,3 +821,52 @@ fn a_probe_that_touches_nothing_ends_in_the_alarm_and_says_so() {
         .until(|e| matches!(e, Event::Rejected { reason } if reason.contains("touched nothing")));
     assert!(!session.seen.iter().any(|e| is(e, &Event::ZSet)));
 }
+
+#[test]
+fn a_faster_feed_ends_a_job_sooner_and_a_stop_puts_it_back() {
+    let faults = || Faults {
+        real_time: true,
+        ..Faults::default()
+    };
+    // 40 mm at 600 mm/min are 4 s.
+    let lines: Vec<String> = ["G21 G90", "G1 F600 X20", "X40"].map(String::from).into();
+    let mut session = Session::new(Profile::laser(), faults());
+    session.connected();
+    let begin = Instant::now();
+    session.start(&lines);
+    session.until(|e| matches!(e, Event::JobStarted { .. }));
+    for _ in 0..10 {
+        session.driver.send(Command::AdjustFeed(10));
+    }
+    session.until(|e| {
+        *e == Event::Adjusted {
+            feed: 200,
+            power: 100,
+        }
+    });
+    session.until(|e| *e == Event::Finished);
+    let took = begin.elapsed().as_secs_f64();
+    assert!((1.9..3.2).contains(&took), "{took}");
+
+    session.start(&lines);
+    session.until(|e| {
+        *e == Event::Adjusted {
+            feed: 100,
+            power: 100,
+        }
+    });
+    session.driver.send(Command::AdjustPower(-10));
+    session.until(|e| {
+        *e == Event::Adjusted {
+            feed: 100,
+            power: 90,
+        }
+    });
+    session.driver.send(Command::Stop);
+    session.until(|e| {
+        *e == Event::Adjusted {
+            feed: 100,
+            power: 100,
+        }
+    });
+}

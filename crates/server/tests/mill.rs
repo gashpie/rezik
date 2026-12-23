@@ -39,7 +39,9 @@ async fn a_mill_is_added_with_the_values_of_a_mill_and_homing_off() {
             jog: true,
             origin: true,
             unlock: true,
-            z: true
+            z: true,
+            feed: true,
+            power: false
         }
     );
 }
@@ -148,6 +150,24 @@ async fn a_mill_without_a_probe_refuses_to_probe_and_its_zero_is_set_by_hand() {
     assert!(client.error().await.contains("no probe"));
     client.send(ClientMessage::SetZeroZ).await;
     client.state_until(|s| s.z_set).await;
+}
+
+#[tokio::test]
+async fn the_speed_of_a_spindle_is_changed_only_when_it_follows_the_program() {
+    let mut client = mill().await;
+    let state = client.state_until(|_| true).await;
+    assert_eq!((state.abilities.feed, state.abilities.power), (true, false));
+    client.connect_machine("fake:mill").await;
+    client.send(ClientMessage::AdjustPower { by: 10 }).await;
+    assert!(client.error().await.contains("on its panel"));
+    client.send(ClientMessage::Disconnect).await;
+
+    let settings = MachineSettings {
+        spindle_control: true,
+        ..state.settings
+    };
+    client.send(ClientMessage::SetSettings { settings }).await;
+    client.state_until(|s| s.abilities.power).await;
 }
 
 #[tokio::test]

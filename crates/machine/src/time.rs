@@ -90,8 +90,9 @@ struct Move {
     transfer: f64,
 }
 
-/// Counts through a program of G-code that starts at `from`, in the coordinates of the work.
-pub fn grbl(lines: &[String], limits: &Limits, from: [f64; 3], baud: u32) -> Times {
+/// Counts through a program of G-code that starts at `from`, in the coordinates of the work, with the feed at `percent`
+/// of what is programmed.
+pub fn grbl(lines: &[String], limits: &Limits, from: [f64; 3], baud: u32, percent: u8) -> Times {
     let mut times = Times {
         answered: Vec::with_capacity(lines.len()),
         end: from,
@@ -136,7 +137,7 @@ pub fn grbl(lines: &[String], limits: &Limits, from: [f64; 3], baud: u32) -> Tim
             let speed = if rapid || feed <= 0.0 {
                 fastest
             } else {
-                fastest.min(feed)
+                fastest.min(feed * f64::from(percent) / 100.0)
             };
             moves.push(Move {
                 line: index,
@@ -267,7 +268,7 @@ mod tests {
 
     fn count(program: &str) -> Times {
         let lines: Vec<String> = program.lines().map(String::from).collect();
-        let times = grbl(&lines, &LIMITS, [0.0; 3], 115_200);
+        let times = grbl(&lines, &LIMITS, [0.0; 3], 115_200, 100);
         assert_eq!(times.answered.len(), lines.len());
         assert!(times.answered.is_sorted());
         assert!(*times.answered.last().unwrap() <= times.total);
@@ -312,12 +313,12 @@ mod tests {
             blocks: 2000,
             ..LIMITS
         };
-        let slow = grbl(&lines, &LIMITS, [0.0; 3], 10_000_000).total;
-        let fast = grbl(&lines, &far, [0.0; 3], 10_000_000).total;
+        let slow = grbl(&lines, &LIMITS, [0.0; 3], 10_000_000, 100).total;
+        let fast = grbl(&lines, &far, [0.0; 3], 10_000_000, 100).total;
         close(fast, 3.0);
         assert!(slow > 3.0 * fast, "{slow} {fast}");
         // And no line is carried out before it has come.
-        assert!(grbl(&lines, &far, [0.0; 3], 9600).total > 2000.0 * 10.0 * 10.0 / 9600.0);
+        assert!(grbl(&lines, &far, [0.0; 3], 9600, 100).total > 2000.0 * 10.0 * 10.0 / 9600.0);
     }
 
     /// The runs 1 and 3 of the experiment E3 on the real laser: 226.0 s and 31.7 s (`docs/experiments/e3-streaming.md`).
@@ -330,7 +331,7 @@ mod tests {
         };
         for (segment, feed, took) in [(0.5, 3000, 226.0), (0.05, 6000, 31.7)] {
             let job = crate::stream::raster_job(20_000, segment, feed, 0);
-            let counted = grbl(&job, &laser, [0.0; 3], 115_200).total;
+            let counted = grbl(&job, &laser, [0.0; 3], 115_200, 100).total;
             assert!(
                 (counted / took - 1.0).abs() < 0.01,
                 "{counted} and not {took}"

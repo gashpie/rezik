@@ -12,7 +12,7 @@
 
 pub use crate::driver::{Command, Driver, Event, Lost, Version};
 use crate::serial::Port;
-use crate::status::{State, Status, parse_parameters, parse_status};
+use crate::status::{State, Status, parse_adjusted, parse_parameters, parse_status};
 use crate::stream::{Streamer, Window, is_ok, prepare};
 use crate::time::Limits;
 use std::io::{self, ErrorKind};
@@ -62,6 +62,7 @@ pub fn connect<P: Port>(port: P, config: Config) -> (Driver, Receiver<Event>) {
             last_status_request: Instant::now(),
             status: None,
             offset: None,
+            adjusted: (100, 100),
             version: None,
             job: None,
             homing: false,
@@ -102,6 +103,8 @@ struct Runner<P: Port> {
     status: Option<Status>,
     /// The offset of the work coordinates that the machine said last.
     offset: Option<(f64, f64, f64)>,
+    /// The feed and the power in % of what is programmed.
+    adjusted: (u8, u8),
     version: Option<Version>,
     job: Option<Job>,
     /// A homing cycle runs. GRBL says nothing during it, not even to `?`.
@@ -352,6 +355,9 @@ impl<P: Port> Runner<P> {
         if let Some(status) = parse_status(report) {
             self.on_status(status);
         }
+        if let Some(adjusted) = parse_adjusted(report) {
+            self.on_adjusted(adjusted);
+        }
         let reply = reply.trim();
         if reply.is_empty() {
             return Ok(());
@@ -413,6 +419,13 @@ impl<P: Port> Runner<P> {
         Ok(())
     }
 
+    fn on_adjusted(&mut self, (feed, power): (u8, u8)) {
+        if self.adjusted != (feed, power) {
+            self.adjusted = (feed, power);
+            self.emit(Event::Adjusted { feed, power });
+        }
+    }
+
     fn on_status(&mut self, status: Status) {
         if self.status.as_ref() != Some(&status) {
             self.emit(Event::Status(status.clone()));
@@ -443,7 +456,7 @@ impl<P: Port> Runner<P> {
 
     fn command(&mut self, command: Command) -> Run<()> {
         match command {
-            Command::Start(lines) => self.start(lines),
+            Command::Start(lines) => self.start(lines)?,
             Command::Pause => {
                 if self.job.as_ref().is_some_and(|job| !job.paused) {
                     self.write(b"!")?;
@@ -517,6 +530,8 @@ impl<P: Port> Runner<P> {
                     self.homing = true;
                 }
             }
+            Command::AdjustFeed(by) => self.adjust(by, 0x90)?,
+            Command::AdjustPower(by) => self.adjust(by, 0x99)?,
             Command::Disconnect => return Err(Exit::Disconnected),
         }
         Ok(())
@@ -526,16 +541,31 @@ impl<P: Port> Runner<P> {
         self.emit(Event::Rejected { reason });
     }
 
-    fn start(&mut self, lines: Vec<String>) {
+    /// The bytes of GRBL for 100 %, +10, -10, +1 and -1 % follow one another from `first`. What they
+    /// did comes with a report.
+    fn adjust(&mut self, by: i8, first: u8) -> Run<()> {
+        let steps = [0, 10, -10, 1, -1];
+        match (0..).zip(steps).find(|&(_, step)| step == by) {
+            _ if self.job.is_none() => self.reject("no job is running".to_string()),
+            Some((at, _)) => self.write(&[first + at])?,
+            None => self.reject(format!("a step of {by} % is not possible")),
+        }
+        Ok(())
+    }
+
+    fn start(&mut self, lines: Vec<String>) -> Run<()> {
         if self.job.is_some() {
-            return self.reject("a job is running".to_string());
+            self.reject("a job is running".to_string());
+            return Ok(());
         }
         let state = self.status.as_ref().map(|status| status.state.clone());
         if state != Some(State::Idle) {
-            return self.reject(format!("the machine is not idle ({state:?})"));
+            self.reject(format!("the machine is not idle ({state:?})"));
+            return Ok(());
         }
         if lines.is_empty() {
-            return self.reject("the job has no lines".to_string());
+            self.reject("the job has no lines".to_string());
+            return Ok(());
         }
         let rx_buffer = self
             .version
@@ -544,6 +574,9 @@ impl<P: Port> Runner<P> {
         match Streamer::new(lines, Window::Counting(rx_buffer)) {
             Err(error) => self.reject(error.to_string()),
             Ok(streamer) => {
+                // What was changed in the job before must not be in this one.
+                self.write(&[0x90, 0x99])?;
+                self.on_adjusted((100, 100));
                 let total = streamer.total();
                 self.job = Some(Job {
                     streamer,
@@ -554,6 +587,7 @@ impl<P: Port> Runner<P> {
                 self.emit(Event::JobStarted { lines: total });
             }
         }
+        Ok(())
     }
 
     /// Stop in steps: feed hold, wait (at most a second) until the machine stands, then a soft reset,
@@ -600,6 +634,8 @@ impl<P: Port> Runner<P> {
         if let Some(status) = report {
             self.on_status(status);
         }
+        // The reset has put them back.
+        self.on_adjusted((100, 100));
         self.partial.clear();
         Ok(())
     }

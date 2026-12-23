@@ -50,6 +50,15 @@ pub enum ClientMessage {
     },
     /// Stops the jogs at once, as when the button is let go.
     JogCancel,
+    /// Makes the feed of the job that runs more or less by 10 or 1 % of what is programmed, or with 0 goes back to it.
+    /// The state says what it is then, from 10 to 200 %. Every job starts at 100 %.
+    AdjustFeed {
+        by: i8,
+    },
+    /// The same for the power of a laser or the speed of a spindle.
+    AdjustPower {
+        by: i8,
+    },
     /// Runs the head around what the job burns, with the laser off. The job stays ready.
     Outline,
     /// Moves the head to the origin.
@@ -120,6 +129,8 @@ pub struct MachineSettings {
     pub feed_axis_y: bool,
     /// For a plotter: how long it takes to lift or lower its tool, in ms.
     pub tool_time: f64,
+    /// For a mill: the speed of its spindle follows the program, so it can be changed while a job runs.
+    pub spindle_control: bool,
     /// For a mill: it has a probe for the zero of Z. Without one `ProbeZ` is refused.
     pub probe: bool,
     /// For a mill: the thickness of the plate of the probe, in mm.
@@ -150,6 +161,7 @@ impl From<&MachineConfig> for MachineSettings {
             panel: machine.panel,
             feed_axis_y: machine.feed_axis_y,
             tool_time: machine.tool_time,
+            spindle_control: machine.spindle_control,
             probe: machine.probe,
             probe_plate: machine.probe_plate,
             tools: machine.tools.clone(),
@@ -181,6 +193,7 @@ impl From<MachineSettings> for MachineConfig {
             panel: settings.panel,
             feed_axis_y: settings.feed_axis_y,
             tool_time: settings.tool_time,
+            spindle_control: settings.spindle_control,
             probe: settings.probe,
             probe_plate: settings.probe_plate,
             tools: settings.tools,
@@ -333,16 +346,23 @@ pub struct Abilities {
     pub unlock: bool,
     /// The tool moves in Z, and its zero is set by hand or with the probe.
     pub z: bool,
+    /// The feed of a job can be changed while it runs.
+    pub feed: bool,
+    /// So can the power of the laser or the speed of the spindle.
+    pub power: bool,
 }
 
 impl Abilities {
-    pub fn of(kind: Kind) -> Abilities {
+    pub fn of(machine: &MachineConfig) -> Abilities {
+        let kind = machine.kind;
         let grbl = kind != Kind::HpglPlotter;
         Abilities {
             jog: grbl,
             origin: grbl,
             unlock: grbl,
             z: kind == Kind::GrblMill,
+            feed: grbl,
+            power: kind == Kind::GrblLaser || (kind == Kind::GrblMill && machine.spindle_control),
         }
     }
 }
@@ -360,6 +380,9 @@ pub struct Snapshot {
     pub z_set: bool,
     /// The number of the alarm that the machine went into (`ALARM:9`), until it leaves the alarm.
     pub alarm: Option<u8>,
+    /// The feed, and the power of the laser or the speed of the spindle, in % of what is programmed.
+    pub feed_percent: u8,
+    pub power_percent: u8,
     /// The configuration says that this machine may home (`homing = true`). The same as
     /// `settings.homing`.
     pub homing_allowed: bool,
@@ -380,7 +403,7 @@ impl Snapshot {
         self.homing_allowed = machine.homing;
         self.settings = MachineSettings::from(machine);
         self.materials = machine.materials.clone();
-        self.abilities = Abilities::of(machine.kind);
+        self.abilities = Abilities::of(machine);
         self.machines = machines
             .iter()
             .map(|m| MachineSummary {
@@ -403,10 +426,12 @@ impl Default for Snapshot {
             origin_set: false,
             z_set: false,
             alarm: None,
+            feed_percent: 100,
+            power_percent: 100,
             homing_allowed: false,
             settings: MachineSettings::from(&machine),
             materials: Vec::new(),
-            abilities: Abilities::of(machine.kind),
+            abilities: Abilities::of(&machine),
             machines: Vec::new(),
             selected: 0,
         };

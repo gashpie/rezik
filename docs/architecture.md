@@ -151,6 +151,11 @@ Names are working names.
   limit (5 s). A late `ok` is not silence, because `?` is answered at once in every state.
   **Stop** is a feed hold, a wait until the report says `Hold:0` (`Hold:1` is still slowing
   down, and a reset then loses the position and puts GRBL into alarm), and a soft reset.
+- **The feed and the power of a job that runs** are changed by the real-time bytes of GRBL (`0x90` to `0x94`, `0x99` to `0x9D`),
+  one step for a command, because GRBL keeps such a byte as a flag and two that come together count once. The state shows
+  what the machine reports (`Ov:`) and not what was asked for. The driver goes back to 100 % at the start of every program. The hub then counts the
+  time of the program anew with the feed of now (`Clock::recount`): rapids and corners do not get faster with it. The speed of a spindle is
+  offered only when the settings say that it follows the program (`spindle_control`).
 - **The server** (`server`, milestone 8) listens on the port 7878 of every address and speaks one
   WebSocket, `/ws`, with JSON control messages and a binary frame for a toolpath. A single task, the hub, owns the
   driver, the uploaded job and the state, and publishes the state through a `watch` channel. A
@@ -164,7 +169,7 @@ Names are working names.
 - **Who may use the server** (milestone 8): a client on a loopback address, and one from the network that
   gives the key of the server (`/ws?key=`), over plain HTTP in the home network only. A page in a
   browser is refused by its `Origin`. `remote_motion = false` refuses all that moves the machine from
-  another computer, but never Stop, Pause or the end of a jog. Only the connection that uploaded a job
+  another computer, but never Stop, Pause, the end of a jog or less feed and power. Only the connection that uploaded a job
   may start it.
 - **The server stops the machine before it ends** (`Server::stop_machine`): on SIGTERM, on Ctrl+C and
   when Windows shuts down. Nobody else would switch the spindle of a mill off.

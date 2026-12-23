@@ -257,6 +257,8 @@ async fn handle(message: Message, shared: &Shared, peer: Peer) -> Option<ServerM
             Ok(ClientMessage::JogZ { dz }) => Action::JogZ(dz),
             Ok(ClientMessage::Jog { dx, dy }) => Action::Jog(dx, dy),
             Ok(ClientMessage::JogCancel) => Action::JogCancel,
+            Ok(ClientMessage::AdjustFeed { by }) => Action::AdjustFeed(by),
+            Ok(ClientMessage::AdjustPower { by }) => Action::AdjustPower(by),
             Ok(ClientMessage::Outline) => Action::Outline,
             Ok(ClientMessage::GoToOrigin) => Action::GoToOrigin,
             Ok(ClientMessage::Home) => Action::Home,
@@ -307,6 +309,8 @@ fn moves(action: &Action) -> bool {
         | Action::ProbeZ
         | Action::Jog(..)
         | Action::JogZ(_) => true,
+        // Less is allowed as a pause is; back to 100 % may be more.
+        Action::AdjustFeed(by) | Action::AdjustPower(by) => *by >= 0,
         Action::Connect(_)
         | Action::Disconnect
         | Action::Upload(_)

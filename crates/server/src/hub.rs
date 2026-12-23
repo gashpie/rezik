@@ -12,7 +12,7 @@ use machine::fake::picture::Work;
 use machine::fake::plotter::{FakePlotter, PlotterProfile};
 use machine::fake::{FakeGrbl, Faults, Profile};
 use machine::status::{State, Status};
-use machine::time::{self, Limits};
+use machine::time::{self, Limits, Times};
 use machine::{grbl, hpgl};
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
@@ -42,6 +42,9 @@ pub enum Action {
     /// Up by this many mm.
     JogZ(f64),
     JogCancel,
+    /// By this many % of what is programmed, or 0 to go back to it.
+    AdjustFeed(i8),
+    AdjustPower(i8),
     Outline,
     GoToOrigin,
     Home,
@@ -104,6 +107,7 @@ pub fn spawn(config: Arc<Config>) -> (Handle, impl Future<Output = ()>) {
         offset: None,
         limits: Limits::default(),
         clock: None,
+        counted_from: [0.0; 3],
         fault: Fault::Other,
     };
     (handle, hub.run(requests_rx))
@@ -144,6 +148,8 @@ struct Hub {
     limits: Limits,
     /// The time of the uploaded job.
     clock: Option<Clock>,
+    /// Where the head was when it was counted.
+    counted_from: [f64; 3],
     /// The kind of the failure of the action that is carried out, when it has one.
     fault: Fault,
 }
@@ -436,6 +442,14 @@ impl Hub {
                 self.with_origin()?;
                 self.jog(0.0, 0.0, false)
             }
+            Action::AdjustFeed(by) => {
+                self.able(|a| a.feed, "its speed is set")?;
+                self.send(Command::AdjustFeed(by)).map(|()| None)
+            }
+            Action::AdjustPower(by) => {
+                self.able(|a| a.power, "the speed of its tool is set")?;
+                self.send(Command::AdjustPower(by)).map(|()| None)
+            }
             Action::JogCancel => self.send(Command::JogCancel).map(|()| None),
             Action::Home => {
                 if self.running() {
@@ -612,6 +626,8 @@ impl Hub {
         self.snapshot.origin_set = false;
         self.snapshot.z_set = false;
         self.snapshot.alarm = None;
+        self.snapshot.feed_percent = 100;
+        self.snapshot.power_percent = 100;
         self.position = None;
         self.offset = None;
         self.outlining = false;
@@ -647,22 +663,39 @@ impl Hub {
     }
 
     /// Counts how long the job of these lines takes, with the other programs of a mill after them.
-    fn count(&self, lines: &[String]) -> Clock {
+    fn count(&mut self, lines: &[String]) -> Clock {
         if self.machine().kind == Kind::HpglPlotter {
             return Clock::new(vec![time::plotter(lines, &self.plotter_config())]);
         }
         let head = self.snapshot.status.as_ref().and_then(|s| s.work_position);
-        let mut from = head.map_or([0.0; 3], |(x, y, z)| [x, y, z]);
+        self.counted_from = head.map_or([0.0; 3], |(x, y, z)| [x, y, z]);
+        Clock::new(self.times(lines, 100))
+    }
+
+    /// Counts the programs of a job of GRBL with the feed at so many % of what is programmed.
+    fn times(&self, lines: &[String], percent: u8) -> Vec<Times> {
+        let mut from = self.counted_from;
+        let baud = self.machine().baud;
         let programs = std::iter::once(lines).chain(self.later.iter().map(|(_, l)| l.as_slice()));
-        Clock::new(
-            programs
-                .map(|lines| {
-                    let times = time::grbl(lines, &self.limits, from, self.machine().baud);
-                    from = times.end;
-                    times
-                })
-                .collect(),
-        )
+        programs
+            .map(|lines| {
+                let times = time::grbl(lines, &self.limits, from, baud, percent);
+                from = times.end;
+                times
+            })
+            .collect()
+    }
+
+    /// Counts the job anew when the feed is not the one that it was counted with. The outline is not the job.
+    fn recount(&mut self) {
+        let percent = self.snapshot.feed_percent;
+        if !self.outlining
+            && self.clock.as_ref().is_some_and(|c| c.percent != percent)
+            && let Some(lines) = &self.lines
+        {
+            let programs = self.times(lines, percent);
+            self.tell_clock(|clock, now| clock.recount(programs, percent, now));
+        }
     }
 
     /// Tells the clock of the job what has happened now. The outline is not the job.
@@ -790,7 +823,15 @@ impl Hub {
             }
             Event::OriginSet => self.snapshot.origin_set = true,
             Event::ZSet => self.snapshot.z_set = true,
+            Event::Adjusted { feed, power } => {
+                self.snapshot.feed_percent = feed;
+                self.snapshot.power_percent = power;
+                if self.running() {
+                    self.recount();
+                }
+            }
             Event::JobStarted { lines } => {
+                self.recount();
                 self.tell_clock(Clock::start);
                 self.snapshot.job = Job::Running {
                     acked: 0,

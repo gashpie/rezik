@@ -183,3 +183,12 @@ fn the_pin_of_the_probe() {
             .probe
     );
 }
+
+#[test]
+fn the_feed_and_the_power_in_percent_are_read_when_they_are_there() {
+    use machine::status::parse_adjusted;
+    let text = "ok<Run|MPos:0.000,0.000,0.000|FS:500,0|Ov:110,100,90|A:S>";
+    assert_eq!(parse_adjusted(text), Some((110, 90)));
+    assert_eq!(parse_adjusted("<Idle|MPos:0,0,0|FS:0,0>"), None);
+    assert_eq!(parse_adjusted("<Idle|Ov:110>"), None);
+}

@@ -8,8 +8,9 @@ import type { ClientMessage, Fault, Snapshot } from "./protocol";
 import type { Server } from "./server";
 import { chosen, servers, THIS_COMPUTER } from "./servers";
 
-const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, time: null, homing_allowed: false, ...DEFAULT_MACHINE };
+const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, feed_percent: 100, power_percent: 100, time: null, homing_allowed: false, ...DEFAULT_MACHINE };
 const ready: Snapshot = {
+  feed_percent: 100, power_percent: 100,
   connection: { type: "Connected", port: "fake:laser", version: "1.5C" },
   status: { state: "Idle", position: null, work_position: null, probe: false },
   job: { type: "None" },
@@ -666,7 +667,7 @@ describe("a job for the plotter", () => {
     ...ready,
     origin_set: false,
     settings: { ...DEFAULT_SETTINGS, name: "Plotter", kind: "hpgl-plotter" as const, knife_offset: 0.25, overcut: 0.5 },
-    abilities: { jog: false, origin: false, unlock: false, z: false },
+    abilities: { jog: false, origin: false, unlock: false, z: false, feed: false, power: false },
   };
 
   it("is made of the layers that are on for the plotter, with the blade of the settings", async () => {
@@ -694,7 +695,7 @@ describe("a job of the mill", () => {
     ...ready,
     z_set: true,
     settings: { ...DEFAULT_SETTINGS, name: "Mill", kind: "grbl-mill" as const, tools: [tool] },
-    abilities: { jog: true, origin: true, unlock: true, z: true },
+    abilities: { jog: true, origin: true, unlock: true, z: true, feed: true, power: false },
   };
 
   it("is made of the layers that are on for the mill, with its tools and the safe height", async () => {
@@ -740,7 +741,7 @@ describe("the weeding frame", () => {
     ...ready,
     origin_set: false,
     settings: { ...DEFAULT_SETTINGS, name: "Plotter", kind: "hpgl-plotter" as const, knife_offset: 0.25, overcut: 0.5 },
-    abilities: { jog: false, origin: false, unlock: false, z: false },
+    abilities: { jog: false, origin: false, unlock: false, z: false, feed: false, power: false },
   };
 
   it("goes into the job of a plotter when it is on, and a change of it makes the job stale", async () => {
@@ -845,7 +846,7 @@ describe("the calibration guide", () => {
     const mill = {
       ...ready,
       settings: { ...DEFAULT_SETTINGS, kind: "grbl-mill" as const, tools: [tool] },
-      abilities: { jog: true, origin: true, unlock: true, z: true },
+      abilities: { jog: true, origin: true, unlock: true, z: true, feed: true, power: false },
     };
     app.setMillJob({ safe_z: 5 });
     server.emit(mill);

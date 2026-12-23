@@ -95,6 +95,8 @@ async fn a_server_may_forbid_other_computers_to_move_the_machine_but_not_to_stop
         ClientMessage::ProbeZ,
         ClientMessage::Jog { dx: 1.0, dy: 0.0 },
         ClientMessage::JogZ { dz: 1.0 },
+        ClientMessage::AdjustFeed { by: 10 },
+        ClientMessage::AdjustPower { by: 0 },
     ] {
         client.send(message.clone()).await;
         let error = client.error().await;
@@ -102,6 +104,7 @@ async fn a_server_may_forbid_other_computers_to_move_the_machine_but_not_to_stop
     }
     let (bytes, _) = square();
     client.upload(bytes).await;
+    client.send(ClientMessage::AdjustFeed { by: -10 }).await;
     client.send(ClientMessage::Stop).await;
     client.send(ClientMessage::ListPorts).await;
     loop {

@@ -19,6 +19,8 @@ What changed for the people who use Rezik, newest first.
   each with one row
 - A layer of the mill can go through the whole material, whatever its thickness
 - The laser can fill shapes with rings along their outline (offset fill), besides parallel lines
+- The speed of a job and the power of the laser can be changed while it runs, from 10 to 200 % of what the layers say, and the time that is left
+  follows. On a mill the speed of the spindle too, when it follows the program (in its settings)
 - The fields for the place and the size of the selection are wider
 - Stop is full red only while the machine works or moves; while it stands it is an outline, and works as before
 - The probe of a mill can be switched off in its settings, which hides all that belongs to it

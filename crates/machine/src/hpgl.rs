@@ -336,6 +336,7 @@ impl<P: Port> Runner<P> {
             Command::Probe { .. } => self.reject("probe"),
             Command::Jog { .. } | Command::JogCancel => self.reject("move the head"),
             Command::Home => self.reject("home"),
+            Command::AdjustFeed(_) | Command::AdjustPower(_) => self.reject("change its speed"),
             Command::Disconnect => return Ok(false),
         }
         Ok(true)

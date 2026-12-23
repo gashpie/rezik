@@ -10,9 +10,9 @@ import type { Abilities, Job, Kind, Snapshot } from "./protocol";
 import { DEFAULT_MACHINE } from "./settings";
 
 const ABILITIES: Record<Kind, Abilities> = {
-  "grbl-laser": { jog: true, origin: true, unlock: true, z: false },
-  "grbl-mill": { jog: true, origin: true, unlock: true, z: true },
-  "hpgl-plotter": { jog: false, origin: false, unlock: false, z: false },
+  "grbl-laser": { jog: true, origin: true, unlock: true, z: false, feed: true, power: true },
+  "grbl-mill": { jog: true, origin: true, unlock: true, z: true, feed: true, power: false },
+  "hpgl-plotter": { jog: false, origin: false, unlock: false, z: false, feed: false, power: false },
 };
 const KINDS = Object.keys(ABILITIES) as Kind[];
 const running = (paused: boolean): Job => ({ type: "Running", acked: 58, total: 100, paused });
@@ -22,7 +22,7 @@ function machine(kind: Kind, state = "Idle", patch: Partial<Snapshot> = {}): Sna
   return {
     ...DEFAULT_MACHINE, settings: { ...DEFAULT_MACHINE.settings, kind }, abilities: ABILITIES[kind],
     connection: { type: "Connected", port: "fake", version: null }, status: { state, position: [1, 2, 3], work_position: [1, 2, 3], probe: false },
-    job: { type: "Loaded", lines: 9 }, origin_set: true, z_set: true, alarm: null, time: null, homing_allowed: false, ...patch,
+    job: { type: "Loaded", lines: 9 }, origin_set: true, z_set: true, alarm: null, feed_percent: 100, power_percent: 100, time: null, homing_allowed: false, ...patch,
   };
 }
 const next = (s: Snapshot, possible = true, port = "fake") => nextStep(s, controls(s, possible), port);
@@ -101,6 +101,19 @@ describe("the window", () => {
     expect([quiet(machine("grbl-mill", "Jog")), quiet(machine("grbl-mill", "Run", { job: running(false) }))]).toEqual([false, false]);
     // The mill stands, but Stop would end the job.
     expect(quiet(machine("grbl-mill", "Idle", { job: toolChange }))).toBe(false);
+  });
+
+  it("changes the feed and the power only of a job that runs, as far as the machine can", () => {
+    const rows = (kind: Kind, patch: Partial<Snapshot> = {}) => {
+      const { has } = show(machine(kind, "Run", { job: running(false), ...patch }));
+      return [has("feed"), has("power")];
+    };
+    expect(KINDS.map((kind) => rows(kind))).toEqual([[true, true], [true, false], [false, false]]);
+    expect(rows("grbl-mill", { abilities: { ...ABILITIES["grbl-mill"], power: true } })).toEqual([true, true]);
+    expect(rows("grbl-laser", { job: { type: "Finished" } })).toEqual([false, false]);
+    const { panel } = show(machine("grbl-laser", "Run", { job: running(false), feed_percent: 200, power_percent: 90 }));
+    expect(panel).toMatch(/data-test="feed-more"[^>]*disabled/);
+    expect(panel).not.toMatch(/data-test="power-(more|less|reset)"[^>]*disabled/);
   });
 
   it("offers each machine only what it can do", () => {

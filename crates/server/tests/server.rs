@@ -271,6 +271,40 @@ async fn every_client_sees_the_same_state() {
 }
 
 #[tokio::test]
+async fn the_feed_and_the_power_are_changed_in_a_job_and_the_next_one_starts_at_100() {
+    let mut client = Client::connect(start(true).await).await;
+    client.connect_machine("fake:laser?line_ms=150").await;
+    client.set_origin().await;
+    client.send(ClientMessage::AdjustFeed { by: 10 }).await;
+    assert!(client.error().await.contains("no job is running"));
+    client.upload(square().0).await;
+    client.uploaded().await;
+    client.send(ClientMessage::Start).await;
+    client
+        .state_until(|s| matches!(s.job, Job::Running { .. }))
+        .await;
+
+    client.send(ClientMessage::AdjustFeed { by: 10 }).await;
+    client.send(ClientMessage::AdjustPower { by: -10 }).await;
+    client
+        .state_until(|s| (s.feed_percent, s.power_percent) == (110, 90))
+        .await;
+    client.send(ClientMessage::AdjustFeed { by: 7 }).await;
+    assert!(client.error().await.contains("7 %"));
+    client.send(ClientMessage::AdjustPower { by: 0 }).await;
+    client
+        .state_until(|s| (s.feed_percent, s.power_percent) == (110, 100))
+        .await;
+    client.state_until(|s| s.job == Job::Finished).await;
+
+    client.send(ClientMessage::Start).await;
+    let state = client
+        .state_until(|s| matches!(s.job, Job::Running { .. }))
+        .await;
+    assert_eq!((state.feed_percent, state.power_percent), (100, 100));
+}
+
+#[tokio::test]
 async fn pause_resume_and_stop_show_in_the_state() {
     let address = start(true).await;
     let mut client = Client::connect(address).await;

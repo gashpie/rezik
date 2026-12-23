@@ -7,7 +7,7 @@ const connected: Connection = { type: "Connected", port: "fake:laser", version: 
 
 function snapshot(connection: Connection, state: string | null, job: Job = { type: "None" }, origin_set = true): Snapshot {
   const status = state === null ? null : { state, position: null, work_position: null, probe: false };
-  return { connection, status, job, origin_set, z_set: false, alarm: null, time: null, homing_allowed: false, ...DEFAULT_MACHINE };
+  return { connection, status, job, origin_set, z_set: false, alarm: null, feed_percent: 100, power_percent: 100, time: null, homing_allowed: false, ...DEFAULT_MACHINE };
 }
 
 const running = (paused = false): Job => ({ type: "Running", acked: 1, total: 10, paused });
@@ -163,7 +163,7 @@ describe("a plotter, whose origin is set and whose head is moved on its panel", 
   const plotter = (state: string | null, job: Job = { type: "Loaded", lines: 5 }): Snapshot => ({
     ...snapshot({ type: "Connected", port: "fake:plotter", version: null }, state, job, false),
     settings: { ...DEFAULT_MACHINE.settings, name: "Plotter", kind: "hpgl-plotter" },
-    abilities: { jog: false, origin: false, unlock: false, z: false },
+    abilities: { jog: false, origin: false, unlock: false, z: false, feed: false, power: false },
   });
 
   it("starts without an origin of the application and is never asked for one", () => {
@@ -190,7 +190,7 @@ describe("a mill, which needs the zero of Z and changes its tool between two pro
     ...snapshot({ type: "Connected", port: "fake:mill", version: "1.1h" }, "Idle", job),
     z_set,
     settings: { ...DEFAULT_MACHINE.settings, name: "Mill", kind: "grbl-mill" },
-    abilities: { jog: true, origin: true, unlock: true, z: true },
+    abilities: { jog: true, origin: true, unlock: true, z: true, feed: true, power: false },
   });
   const change: Job = { type: "ToolChange", tool: 2, next: 2, parts: 2 };
 

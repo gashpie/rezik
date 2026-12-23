@@ -84,6 +84,19 @@ pub fn parse_offset(text: &str) -> Option<(f64, f64, f64)> {
     xyz(numbers)
 }
 
+/// The feed and the power in % of what is programmed, if the report has them (`Ov:110,100,90`, with the rapids in
+/// the middle). GRBL sends them now and then, and after a change.
+pub fn parse_adjusted(text: &str) -> Option<(u8, u8)> {
+    let report = &text[text.rfind('<')? + 1..];
+    let report = &report[..report.find('>')?];
+    let mut numbers = report
+        .split('|')
+        .find_map(|field| field.strip_prefix("Ov:"))?
+        .split(',')
+        .map(|n| n.parse().ok());
+    Some((numbers.next()??, numbers.nth(1)??))
+}
+
 /// The offset of the work coordinates from the answer to `$#`: `[G54:...]` and `[G92:...]` added,
 /// and `[TLO:...]` on Z. None without G54.
 pub fn parse_parameters(lines: &[String]) -> Option<(f64, f64, f64)> {

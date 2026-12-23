@@ -24,7 +24,7 @@ describe("the settings", () => {
   it("have the fields of the kind of machine", () => {
     const own: Record<Kind, string[]> = {
       "grbl-laser": ["settings-power-max", "settings-jog-feed", "settings-homing"],
-      "grbl-mill": ["settings-power-max", "settings-jog-feed", "settings-homing", "settings-probe", "settings-probe-plate", "settings-tools"],
+      "grbl-mill": ["settings-power-max", "settings-jog-feed", "settings-homing", "settings-spindle-control", "settings-probe", "settings-probe-plate", "settings-tools"],
       "hpgl-plotter": ["settings-speed", "settings-tool-time", "settings-knife-offset", "settings-overcut", "settings-panel", "settings-feed-axis-y"],
     };
     const all = new Set(Object.values(own).flat());

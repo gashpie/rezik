@@ -6,6 +6,7 @@
   import { locale, t } from "../lib/i18n";
   import { jogNeeds } from "../lib/next";
   import { duration } from "../lib/status";
+  import Adjust from "./Adjust.svelte";
   import ConnectPanel from "./ConnectPanel.svelte";
   import JobValues from "./JobValues.svelte";
   import JogPad from "./JogPad.svelte";
@@ -76,6 +77,7 @@
         <div class="head"><span>{$t("Time left")}</span><strong class="left" data-test="time-left" data-seconds={time.left}>{duration(time.left)}</strong></div>
         <div class="head muted"><span>{$t("Running for")}</span><span>{duration(time.worked)}</span></div>
       {/if}
+      <Adjust />
       {#if able.jog}<p class="muted" data-test="jog-needs">{$t(jogNeeds($snapshot, $buttons) ?? "")}</p>{/if}
     </section>
   {:else}

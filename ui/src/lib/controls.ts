@@ -11,6 +11,9 @@ export interface Controls {
   canPause: boolean;
   canResume: boolean;
   canStop: boolean;
+  /** Change the feed, and the power of the laser or the speed of the spindle, of the job that runs. */
+  canAdjustFeed: boolean;
+  canAdjustPower: boolean;
   /** A job is under way or the machine may be moving. False only when it surely stands. */
   working: boolean;
   /** Clear an alarm or the door state. */
@@ -66,6 +69,8 @@ export function controls(snapshot: Snapshot, cutPossible: boolean, missing = fal
     canPause: running && !paused,
     canResume: running && paused,
     // A plotter has nothing to stop but the sending of its job; the others may move, or have the laser on, without one.
+    canAdjustFeed: able.feed && connected && running,
+    canAdjustPower: able.power && connected && running,
     canStop: connected && (able.jog || running),
     working: connected && (running || changing || (state !== "Idle" && state !== "Alarm")),
     canUnlock: able.unlock && connected && !running && (state === "Alarm" || state === "Door"),

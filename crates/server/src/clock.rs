@@ -20,6 +20,11 @@ pub struct Clock {
     ended: Option<Instant>,
     /// The last thing that is known of the way: where in the counted time the machine was, and how long it had worked then.
     known: (f64, f64),
+    /// The feed that the programs are counted with, in % of what is programmed.
+    pub percent: u8,
+    /// Since when it is so: where in the counted time that was, how long the machine had worked, and how many times
+    /// slower than counted it had been.
+    base: (f64, f64, f64),
 }
 
 impl Clock {
@@ -32,7 +37,32 @@ impl Clock {
             started: None,
             ended: None,
             known: (0.0, 0.0),
+            percent: 100,
+            base: (0.0, 0.0, 1.0),
         }
+    }
+
+    /// The feed was changed to `percent`: takes the same programs, counted with it, and goes on from the same place in them.
+    pub fn recount(&mut self, programs: Vec<Times>, percent: u8, now: Instant) {
+        let worked = self.working(now);
+        let slower = self.slower();
+        let (at, then) = self.known;
+        let here = at + (worked - then) / slower - self.before(self.program);
+        let place = match (self.programs.get(self.program), programs.get(self.program)) {
+            (Some(old), Some(new)) => same_place(old, new, here),
+            _ => 0.0,
+        };
+        self.programs = programs;
+        self.percent = percent;
+        self.known = (self.before(self.program) + place, worked);
+        self.base = (self.known.0, worked, slower);
+    }
+
+    /// How many times slower than counted the machine is.
+    fn slower(&self) -> f64 {
+        let (at, then) = self.known;
+        let (base_at, base_then, before) = self.base;
+        (then - base_then + TRUST * before) / (at - base_at + TRUST)
     }
 
     /// A program has started: the first one, or the next one after a change of the tool.
@@ -98,8 +128,7 @@ impl Clock {
         let worked = self.working(now);
         let (at, then) = self.known;
         // What is left takes as much more or less than it was counted as what is done.
-        let slower = (then + TRUST) / (at + TRUST);
-        let left = (total - at) * slower - (worked - then);
+        let left = (total - at) * self.slower() - (worked - then);
         let since_start = |started: Instant| (self.ended.unwrap_or(now) - started).as_secs_f64();
         let waited = self.started.map_or(0.0, since_start) - worked;
         JobTime {
@@ -113,6 +142,26 @@ impl Clock {
             waited: waited.max(0.0).round() as u32,
         }
     }
+}
+
+/// Where in `new` is the place that is at the time `at` of `old`, the same program with another feed: by the answered
+/// lines around it.
+fn same_place(old: &Times, new: &Times, at: f64) -> f64 {
+    let line = old.answered.partition_point(|&time| time <= at);
+    let around = |times: &Times| {
+        let from = line.checked_sub(1).map_or(0.0, |k| times.answered[k]);
+        (
+            from,
+            times.answered.get(line).copied().unwrap_or(times.total),
+        )
+    };
+    let ((from, to), (new_from, new_to)) = (around(old), around(new));
+    let part = if to > from {
+        (at - from) / (to - from)
+    } else {
+        0.0
+    };
+    new_from + (new_to - new_from) * part.clamp(0.0, 1.0)
 }
 
 #[cfg(test)]
@@ -156,6 +205,35 @@ mod tests {
         clock.answered(10, after(200));
         clock.end(after(200));
         assert_eq!(times(&clock, after(999)), [100, 0, 200, 0]);
+    }
+
+    #[test]
+    fn after_a_change_of_the_feed_the_rest_is_counted_with_it() {
+        let start = Instant::now();
+        let after = |s: f64| start + Duration::from_secs_f64(s);
+        let twice_as_fast = || Times {
+            total: 50.0,
+            answered: (1..=10).map(|k| f64::from(k) * 5.0).collect(),
+            end: [0.0; 3],
+        };
+        let mut clock = Clock::new(vec![program()]);
+        clock.start(start);
+        clock.answered(4, after(40.0));
+        // In the middle of the fifth line.
+        clock.recount(vec![twice_as_fast()], 200, after(45.0));
+        let [_, left, worked, _] = times(&clock, after(45.0));
+        assert_eq!([left, worked], [28, 45]);
+        assert_eq!(times(&clock, after(55.0))[1], 18);
+        // What was before the change does not make the machine look slower or faster.
+        clock.answered(8, after(62.5));
+        assert!((10..=11).contains(&times(&clock, after(62.5))[1]));
+        // And back.
+        clock.recount(vec![program()], 100, after(62.5));
+        assert!((20..=21).contains(&times(&clock, after(62.5))[1]));
+        // The same job once more starts as it is counted then.
+        clock.end(after(80.0));
+        clock.start(after(100.0));
+        assert_eq!(times(&clock, after(100.0))[1], 100);
     }
 
     #[test]

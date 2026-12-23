@@ -3,7 +3,7 @@
 
 export const PROTOCOL_VERSION = 8;
 
-export type ClientMessage = { "type": "ListPorts" } | { "type": "Connect", port: string, } | { "type": "Disconnect" } | { "type": "Start" } | { "type": "Pause" } | { "type": "Resume" } | { "type": "Stop" } | { "type": "Unlock" } | { "type": "SetOrigin" } | { "type": "Continue" } | { "type": "SetZeroZ" } | { "type": "ProbeZ" } | { "type": "Jog", dx: number, dy: number, } | { "type": "JogZ", dz: number, } | { "type": "JogCancel" } | { "type": "Outline" } | { "type": "GoToOrigin" } | { "type": "Home" } | { "type": "SetSettings", settings: MachineSettings, } | { "type": "SelectMachine", index: number, } | { "type": "AddMachine", kind: Kind, } | { "type": "RemoveMachine", index: number, } | { "type": "SetMaterials", materials: Array<Material>, };
+export type ClientMessage = { "type": "ListPorts" } | { "type": "Connect", port: string, } | { "type": "Disconnect" } | { "type": "Start" } | { "type": "Pause" } | { "type": "Resume" } | { "type": "Stop" } | { "type": "Unlock" } | { "type": "SetOrigin" } | { "type": "Continue" } | { "type": "SetZeroZ" } | { "type": "ProbeZ" } | { "type": "Jog", dx: number, dy: number, } | { "type": "JogZ", dz: number, } | { "type": "JogCancel" } | { "type": "AdjustFeed", by: number, } | { "type": "AdjustPower", by: number, } | { "type": "Outline" } | { "type": "GoToOrigin" } | { "type": "Home" } | { "type": "SetSettings", settings: MachineSettings, } | { "type": "SelectMachine", index: number, } | { "type": "AddMachine", kind: Kind, } | { "type": "RemoveMachine", index: number, } | { "type": "SetMaterials", materials: Array<Material>, };
 
 export type Kind = "grbl-laser" | "hpgl-plotter" | "grbl-mill";
 
@@ -69,6 +69,10 @@ feed_axis_y: boolean,
  * For a plotter: how long it takes to lift or lower its tool, in ms.
  */
 tool_time: number, 
+/**
+ * For a mill: the speed of its spindle follows the program, so it can be changed while a job runs.
+ */
+spindle_control: boolean, 
 /**
  * For a mill: it has a probe for the zero of Z. Without one `ProbeZ` is refused.
  */
@@ -149,7 +153,15 @@ unlock: boolean,
 /**
  * The tool moves in Z, and its zero is set by hand or with the probe.
  */
-z: boolean, };
+z: boolean, 
+/**
+ * The feed of a job can be changed while it runs.
+ */
+feed: boolean, 
+/**
+ * So can the power of the laser or the speed of the spindle.
+ */
+power: boolean, };
 
 export type ServerMessage = { "type": "Hello", protocol: number, server: string, 
 /**
@@ -214,6 +226,10 @@ z_set: boolean,
  * The number of the alarm that the machine went into (`ALARM:9`), until it leaves the alarm.
  */
 alarm: number | null, 
+/**
+ * The feed, and the power of the laser or the speed of the spindle, in % of what is programmed.
+ */
+feed_percent: number, power_percent: number, 
 /**
  * The configuration says that this machine may home (`homing = true`). The same as
  * `settings.homing`.

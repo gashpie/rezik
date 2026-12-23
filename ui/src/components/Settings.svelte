@@ -220,6 +220,9 @@
           <input type="checkbox" data-test="settings-homing" bind:checked={form.homing} /> {$t("The machine has limit switches and may home")}
         </label>
         {#if form.kind === "grbl-mill"}
+          <label class="check wide" title={$t("Only when the speed follows the program and is not set by a knob on the machine")}>
+            <input type="checkbox" data-test="settings-spindle-control" bind:checked={form.spindle_control} /> {$t("The speed of the spindle can be changed during a job")}
+          </label>
           <label class="check wide" title={$t("Without this all that belongs to the probe is hidden, and the zero of Z is set by hand")}>
             <input type="checkbox" data-test="settings-probe" bind:checked={form.probe} /> {$t("The mill has a probe for the zero of Z")}
           </label>

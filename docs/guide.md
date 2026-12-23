@@ -86,7 +86,7 @@ another room you see neither a fire nor a hand in the way. **When the network fa
 not reach the machine**; the application says so within a few seconds, and only the switch of the
 machine stops it then.
 
-- To allow only Stop and Pause from other computers, write `remote_motion = false` at the top of
+- To allow only Stop, Pause and a lower speed or power from other computers, write `remote_motion = false` at the top of
   `rezik.toml` and restart the server.
 - To take the access away from everybody, delete the file `key` and restart the server. It makes a new one.
 - **Use it in your home network only.** Nothing is encrypted. Never make the port 7878 reachable from
@@ -189,6 +189,10 @@ the ruler then counts a few times less, and the scale is that much finer.
    end it says how long the job really took. The big button then pauses the job and resumes it, and **Stop** is in the
    bar at the bottom. A ring on the drawing shows where the head is; for a plotter, which does not say it, it is where the
    head should be by the speed in the settings.
+6. While the job runs, **Speed** and **Power** in the panel change all its cuts at once, by 10 % of what the layers say and from
+   10 to 200 %: more power or less speed when it does not cut through, the other way when it burns. The power never goes above the full power
+   of the laser, so for a layer with 100 % only less speed helps. The time that is left follows. The next job starts at
+   100 % again: when a change was right, write it into the layer or the material.
 
 Start is possible only after the origin was set since you connected: the machine remembers an old
 origin, which may be anywhere. The steps under **Before the start** are ticked as they are done, and the
@@ -359,10 +363,12 @@ it the tool goes.
    angle), its diameter, the feed along the material and when it goes down (plunge), the speed of
    the spindle and how deep one pass goes. A new mill has one flat cutter of 3.175 mm. Start with
    the values of the maker of the cutter and with shallow passes.
-4. **The mill has a probe for the zero of Z**: untick it if it has none or the probe does not work. All that belongs to
+4. **The speed of the spindle can be changed during a job**: tick it when the speed follows the program. On the TTC450 a knob on the
+   box sets it, so leave it off. The speed of the movement can be changed during a job on every mill.
+5. **The mill has a probe for the zero of Z**: untick it if it has none or the probe does not work. All that belongs to
    the probe is then hidden. Otherwise measure the **thickness of the probe plate** (see below).
-5. Connect. The TTC450 starts locked, and Rezik unlocks it.
-6. Run **Calibrate**: the test pattern is only engraved, a few tenths of a millimetre deep, with a
+6. Connect. The TTC450 starts locked, and Rezik unlocks it.
+7. Run **Calibrate**: the test pattern is only engraved, a few tenths of a millimetre deep, with a
    tool that you choose. Clamp a flat piece of scrap, set the origin and the zero of Z on it first.
 
 ### The zero of Z

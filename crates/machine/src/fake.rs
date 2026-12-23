@@ -226,6 +226,8 @@ impl FakeGrbl {
             muted,
             motion: Motion::default(),
             planned: Motion::default(),
+            adjusted: [100, 100],
+            reports: 0,
         };
         thread::spawn(move || device.run(device_rx));
         let port = FakePort {
@@ -332,6 +334,11 @@ impl Motion {
         Duration::from_secs_f64(dwell + way / speed * 60.0)
     }
 
+    /// Whether this line, which was just carried out, goes at the feed of the job.
+    fn feeds(&self, line: &str) -> bool {
+        self.feeding && !is_jog(line) && !line.starts_with("G4")
+    }
+
     /// The power with which the last move cut: 0 in the air, which for a mill is above its zero of Z.
     fn cutting(&self) -> f64 {
         if self.feeding && self.on && self.position[2] <= self.offset[2] {
@@ -386,6 +393,10 @@ struct Device {
     motion: Motion,
     /// After those that wait too, to know how long the next one takes.
     planned: Motion,
+    /// The feed and the power in % of what is programmed.
+    adjusted: [u8; 2],
+    /// The reports since `Ov:` was in one: it comes in every tenth, and after a change.
+    reports: usize,
 }
 
 impl Device {
@@ -447,7 +458,12 @@ impl Device {
         match byte {
             // GRBL answers nothing while it homes.
             b'?' if self.queue.iter().any(|q| q.text == "$H") => true,
-            b'?' => self.send(self.status().into_bytes()),
+            b'?' => {
+                let status = self.status();
+                self.send(status.into_bytes())
+            }
+            0x90..=0x94 => self.adjust(0, byte - 0x90),
+            0x99..=0x9D => self.adjust(1, byte - 0x99),
             b'!' => {
                 if !self.held {
                     self.held = true;
@@ -488,6 +504,8 @@ impl Device {
                 self.queue.clear();
                 self.replies.clear();
                 self.door = false;
+                self.adjusted = [100, 100];
+                self.reports = 0;
                 self.motion = Motion {
                     position: self.motion.position,
                     offset: self.motion.offset,
@@ -511,7 +529,7 @@ impl Device {
             return from;
         };
         let mut after = self.motion.clone();
-        let whole = after.apply(&line.text).as_secs_f64();
+        let whole = self.cost(&mut after, &line.text).as_secs_f64();
         if whole == 0.0 {
             return from;
         }
@@ -521,7 +539,48 @@ impl Device {
         std::array::from_fn(|k| from[k] + (after.position[k] - from[k]) * part)
     }
 
-    fn status(&self) -> String {
+    /// How long a line takes from where `motion` is, with the feed as it is adjusted now.
+    fn cost(&self, motion: &mut Motion, line: &str) -> Duration {
+        let programmed = motion.apply(line);
+        if motion.feeds(line) {
+            programmed.mul_f64(100.0 / f64::from(self.adjusted[0]))
+        } else {
+            programmed
+        }
+    }
+
+    /// Changes the feed (0) or the power (1) as GRBL does: back to 100 %, or a step from 10 to 200 %. What the lines
+    /// that wait still take changes with the feed. Always true, as for every byte that is taken.
+    fn adjust(&mut self, which: usize, step: u8) -> bool {
+        let before = self.adjusted[which];
+        let by = [0, 10, -10, 1, -1][usize::from(step)];
+        self.adjusted[which] = if by == 0 {
+            100
+        } else {
+            before.saturating_add_signed(by).clamp(10, 200)
+        };
+        self.reports = 0;
+        if which == 0 && self.faults.real_time {
+            let now = self.held_since.unwrap_or_else(Instant::now);
+            let mut motion = self.motion.clone();
+            let (mut old, mut new) = (now, now);
+            for line in &mut self.queue {
+                let takes = line.ready.saturating_duration_since(old);
+                old = old.max(line.ready);
+                motion.apply(&line.text);
+                new += if motion.feeds(&line.text) {
+                    takes.mul_f64(f64::from(before) / f64::from(self.adjusted[0]))
+                } else {
+                    takes
+                };
+                line.ready = new;
+            }
+            self.last_ready = new;
+        }
+        true
+    }
+
+    fn status(&mut self) -> String {
         let state = if self.door {
             "Door:0"
         } else if self.locked {
@@ -542,7 +601,15 @@ impl Device {
             [0.0; 3]
         };
         let a = if self.profile.axes > 3 { ",0.000" } else { "" };
-        format!("<{state}|MPos:{x:.3},{y:.3},{z:.3}{a}|FS:0,0|WCO:{ox:.3},{oy:.3},{oz:.3}{a}>\r\n")
+        let adjusted = if self.reports.is_multiple_of(10) {
+            format!("|Ov:{},100,{}", self.adjusted[0], self.adjusted[1])
+        } else {
+            String::new()
+        };
+        self.reports += 1;
+        format!(
+            "<{state}|MPos:{x:.3},{y:.3},{z:.3}{a}|FS:0,0|WCO:{ox:.3},{oy:.3},{oz:.3}{a}{adjusted}>\r\n"
+        )
     }
 
     /// A byte that goes into the receive buffer.
@@ -617,7 +684,10 @@ impl Device {
             if self.queue.is_empty() {
                 self.planned = self.motion.clone();
             }
-            self.planned.apply(&text)
+            let mut planned = self.planned.clone();
+            let cost = self.cost(&mut planned, &text);
+            self.planned = planned;
+            cost
         } else {
             self.faults.line_time
         };
@@ -688,7 +758,7 @@ impl Device {
             power: if is_jog(line) {
                 0.0
             } else {
-                self.motion.cutting()
+                self.motion.cutting() * f64::from(self.adjusted[1]) / 100.0
             },
         });
     }

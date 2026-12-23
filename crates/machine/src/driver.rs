@@ -59,6 +59,11 @@ pub enum Command {
     /// Run the homing cycle (`$H`). Only when the machine is idle or in alarm, and nothing runs.
     /// The driver sends it whenever it is told to: whether a machine may home is decided above.
     Home,
+    /// Make the feed of the job that runs more or less, by 10 or 1 % of what is programmed, or 0 to go back to it. It
+    /// works at once, also on the move that is being done. The machine keeps it from 10 to 200 %. A job starts at 100 %.
+    AdjustFeed(i8),
+    /// The same for the power of a laser or the speed of a spindle.
+    AdjustPower(i8),
     /// End the driver. The machine is left as it is.
     Disconnect,
 }
@@ -107,6 +112,11 @@ pub enum Event {
     /// Where the work zero is in the coordinates of the machine, when the machine says it and it
     /// is not what it was.
     Offset((f64, f64, f64)),
+    /// The feed and the power (or the speed of the spindle) in % of what is programmed, when they change.
+    Adjusted {
+        feed: u8,
+        power: u8,
+    },
     UnlockFailed {
         reason: String,
     },

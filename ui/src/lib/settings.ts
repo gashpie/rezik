@@ -7,14 +7,14 @@ export const DEFAULT_SETTINGS: MachineSettings = {
   name: "Laser", kind: "grbl-laser",
   port: null, auto_connect: true, baud: 115200, swap_xy: false, invert_x: false, invert_y: false,
   scale_x: 1, scale_y: 1, power_max: 1000, jog_feed: 3000, homing: false, speed: 100, knife_offset: 0, overcut: 0, panel: 0, feed_axis_y: false,
-  tool_time: 80, probe: true, probe_plate: 20, tools: [],
+  tool_time: 80, spindle_control: false, probe: true, probe_plate: 20, tools: [],
 };
 
 /** What a state says of the machines when the server has no configuration file: one laser. */
 export const DEFAULT_MACHINE: { settings: MachineSettings; materials: Material[]; abilities: Abilities; machines: MachineSummary[]; selected: number } = {
   settings: DEFAULT_SETTINGS,
   materials: [],
-  abilities: { jog: true, origin: true, unlock: true, z: false },
+  abilities: { jog: true, origin: true, unlock: true, z: false, feed: true, power: true },
   machines: [{ name: "Laser", kind: "grbl-laser" }],
   selected: 0,
 };
@@ -55,6 +55,7 @@ export interface SettingsForm {
   panel: string;
   feed_axis_y: boolean;
   tool_time: string;
+  spindle_control: boolean;
   probe: boolean;
   probe_plate: string;
   tools: ToolForm[];
