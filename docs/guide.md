@@ -239,14 +239,15 @@ the right and up.
 
 1. Select the parts, or nothing for the whole drawing. What is not selected stays where it is, also when
    the layout comes to lie over it.
-2. Type the size of the material. It is drawn on the canvas. A size left empty is a roll: the
-   layout is made as short as it can be.
+2. Type the size of the material. It is drawn on the canvas. A size left empty is a roll.
 3. Set the **free edge**, the **gap between parts** and the **pieces of each part**. For a mill the gap
    has to be at least the width of the tool that cuts the parts out, or it would cut into the
    neighbour.
 4. Say how the parts **may turn**: by 180° keeps the grain of plywood, not at all keeps the
    direction of a pattern.
-5. Press **Lay out**. It looks for a better layout for the time that you give it, 10 s at first; more time
+5. Say what to **look for**: the smallest area is a compact block that leaves the rest of a sheet for later, the shortest
+   length fills the width of a roll. A plotter starts with the second, the other machines with the first.
+6. Press **Lay out**. It looks for a better layout for the time that you give it, 10 s at first; more time
    helps with many parts. You can work meanwhile, but a change of the drawing throws the layout away.
 
 A part is a closed shape with everything that lies in it or crosses it, on any layer: its holes and

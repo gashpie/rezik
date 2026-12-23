@@ -6,6 +6,9 @@ import type { Corner } from "./settings";
 
 export type Turn = "not" | "half" | "quarter" | "freely";
 
+/** What is made small: the rectangle around the layout, or its length, for a roll that is cut off behind it. */
+export type Goal = "area" | "length";
+
 export interface Nesting {
   /** The size across the direction in which the layout grows, in mm. */
   width: number;
@@ -16,6 +19,7 @@ export interface Nesting {
   gap: number;
   pieces: number;
   turn: Turn;
+  goal: Goal;
   /** Everything stays together, as one part. */
   together: boolean;
   /** How long a better layout is looked for, in s. */
@@ -25,7 +29,7 @@ export interface Nesting {
 export type NestingField = "width" | "length" | "edge" | "gap" | "pieces" | "seconds";
 
 export const DEFAULT_NESTING: Nesting = {
-  width: 300, length: null, edge: 5, gap: 2, pieces: 1, turn: "quarter", together: false, seconds: 10,
+  width: 300, length: null, edge: 5, gap: 2, pieces: 1, turn: "quarter", goal: "area", together: false, seconds: 10,
 };
 
 /**
@@ -67,15 +71,17 @@ const key = (machine: Kind) => `nesting-${machine}`;
 
 /** The nesting that was used last with this kind of machine, on this computer. */
 export function keptNesting(machine: Kind): Nesting {
+  // A plotter cuts from a roll.
+  const usual: Nesting = { ...DEFAULT_NESTING, goal: machine === "hpgl-plotter" ? "length" : "area" };
   try {
-    const kept = { ...DEFAULT_NESTING, ...JSON.parse(globalThis.localStorage?.getItem(key(machine)) ?? "{}") } as Nesting;
+    const kept = { ...usual, ...JSON.parse(globalThis.localStorage?.getItem(key(machine)) ?? "{}") } as Nesting;
     // The text could be of another version or damaged.
     const turns: Turn[] = ["not", "half", "quarter", "freely"];
-    if (invalidNesting(kept).length === 0 && turns.includes(kept.turn) && typeof kept.together === "boolean") return kept;
+    if (invalidNesting(kept).length === 0 && turns.includes(kept.turn) && ["area", "length"].includes(kept.goal) && typeof kept.together === "boolean") return kept;
   } catch {
     // As if nothing was kept.
   }
-  return { ...DEFAULT_NESTING };
+  return usual;
 }
 
 export function keepNesting(machine: Kind, nesting: Nesting): void {

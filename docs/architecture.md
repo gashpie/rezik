@@ -379,7 +379,8 @@ Names are working names.
   on the fake device.
 - **No absolute coordinates are assumed.** See "Machines" below.
 - **Nesting** (milestone 9) stands on sparrow and jagua-rs: a strip of a fixed width that is as short as
-  possible. The code around them is our own, written from their documentation; plotcut, the
+  possible. That alone fills the whole width of the material, so for the smallest area strips of nine widths are
+  solved at the same time, and the best three layouts are pressed together once more in the other direction. The code around them is our own, written from their documentation; plotcut, the
   maintainer's earlier program, is GPL and nothing is taken from it. The solver gets outlines
   simplified to 200 points, because the time to read a shape grows with its points, and a gap that is wider
   by the error of that. Every layout is measured with the real outlines before it is used

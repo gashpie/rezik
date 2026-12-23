@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { DocumentState, LayerView, Mill } from "./document";
-import { DEFAULT_NESTING, invalidNesting, leastGap, materialBox } from "./nest";
+import { DEFAULT_NESTING, invalidNesting, keptNesting, leastGap, materialBox } from "./nest";
 import type { Tool } from "./protocol";
 
 const nesting = (patch = {}) => ({ ...DEFAULT_NESTING, ...patch });
@@ -28,6 +28,11 @@ it("the gap for a mill is at least its widest tool that cuts around parts", () =
   expect(leastGap(layers, "grbl-laser", tools)).toBe(0);
   expect(leastGap(state(layer({ tool: 9 })), "grbl-mill", tools)).toBe(0);
   expect(leastGap(null, "grbl-mill", tools)).toBe(0);
+});
+
+it("a plotter lays out as short as possible at first, and the others on the smallest area", () => {
+  expect(keptNesting("hpgl-plotter").goal).toBe("length");
+  expect(keptNesting("grbl-laser").goal).toBe("area");
 });
 
 it("the material lies with its corner where the head starts", () => {

@@ -3,7 +3,7 @@
 
 use crate::session::{Corner, Session};
 use doc::{Axis, ObjectId};
-use nest::{Error, Settings, Turn};
+use nest::{Error, Goal, Settings, Turn};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -19,6 +19,13 @@ enum TurnArg {
     Half,
     Quarter,
     Freely,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum GoalArg {
+    Area,
+    Length,
 }
 
 #[derive(Deserialize)]
@@ -42,6 +49,7 @@ struct Args {
     gap: f64,
     pieces: usize,
     turn: TurnArg,
+    goal: GoalArg,
     /// Everything stays together, as one part.
     together: bool,
     seconds: f64,
@@ -79,7 +87,7 @@ fn reason(error: Error) -> Value {
 }
 
 /// Lays the objects out on the material whose corner lies at the origin, as one step of undo. The answer is the
-/// change with the `length` of the material that is used, or why there is none.
+/// change with the `length` and the `width` of the material that is used, or why there is none.
 pub fn lay_out(session: &Mutex<Session>, args: Value) -> Result<Value, String> {
     let args: Args = serde_json::from_value(args).map_err(|e| format!("bad arguments: {e}"))?;
     let settings = Settings {
@@ -97,6 +105,10 @@ pub fn lay_out(session: &Mutex<Session>, args: Value) -> Result<Value, String> {
             TurnArg::Half => Turn::Half,
             TurnArg::Quarter => Turn::Quarter,
             TurnArg::Freely => Turn::Freely,
+        },
+        goal: match args.goal {
+            GoalArg::Area => Goal::Area,
+            GoalArg::Length => Goal::Length,
         },
         seconds: args.seconds,
     };
@@ -117,8 +129,8 @@ pub fn lay_out(session: &Mutex<Session>, args: Value) -> Result<Value, String> {
     };
     // y of a drawing grows down, so a material with its bottom at the origin lies at negative y.
     let (width, height) = match settings.along {
-        Axis::Horizontal => (layout.length, settings.width),
-        Axis::Vertical => (settings.width, layout.length),
+        Axis::Horizontal => (layout.length, layout.width),
+        Axis::Vertical => (layout.width, layout.length),
     };
     let shift = args.corner.shift(width, height);
     for (_, matrix) in &mut layout.places {
@@ -143,6 +155,7 @@ pub fn lay_out(session: &Mutex<Session>, args: Value) -> Result<Value, String> {
     laid.extend(copies);
     let mut change = session.apply(command, &laid)?;
     change["length"] = json!(layout.length);
+    change["width"] = json!(layout.width);
     Ok(change)
 }
 
@@ -198,7 +211,7 @@ mod tests {
     fn args(session: &Mutex<Session>, patch: Value) -> Value {
         let mut args = json!({
             "ids": ids(session), "width": 100.0, "length": null, "along": "x", "corner": { "right": false, "bottom": true }, "edge": 5.0, "gap": 2.0,
-            "pieces": 3, "turn": "quarter", "together": false, "seconds": 0.5,
+            "pieces": 3, "turn": "quarter", "goal": "length", "together": false, "seconds": 0.5,
         });
         for (key, value) in patch.as_object().unwrap() {
             args[key] = value.clone();
@@ -232,10 +245,12 @@ mod tests {
             assert_eq!(change["created"].as_array().unwrap().len(), 6);
             let mut session = session.lock().unwrap();
             assert_eq!(session.document().objects.len(), 6);
+            let width = change["width"].as_f64().unwrap();
+            assert!(width <= 100.1, "{width}");
             let (x, y) = if along == "x" {
-                (length, 100.0)
+                (length, width)
             } else {
-                (100.0, length)
+                (width, length)
             };
             for object in &session.document().objects {
                 let b = doc::object_bounds(object).unwrap();

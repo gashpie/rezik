@@ -30,6 +30,15 @@ pub enum Turn {
     Freely,
 }
 
+/// What makes one layout better than another.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Goal {
+    /// The smallest rectangle around it, so that the rest of a sheet can be used.
+    Area,
+    /// The shortest one, for a roll that is cut off behind it.
+    Length,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
     /// The width of a roll or of a sheet, across the direction in which the layout grows, in mm.
@@ -45,6 +54,7 @@ pub struct Settings {
     /// How many times every part is made.
     pub pieces: usize,
     pub turn: Turn,
+    pub goal: Goal,
     /// How long the solver looks for a better layout, in s.
     pub seconds: f64,
 }
@@ -62,8 +72,9 @@ pub struct Layout {
     /// The place of a part in the list of parts, and the matrix that puts a piece of it into the
     /// layout. Every part is there as many times as it has pieces.
     pub places: Vec<(usize, Affine)>,
-    /// How much of the length of the material is used, with the free edge on both sides, in mm.
+    /// How much of the length and of the width of the material is used, with the free edge on both sides, in mm.
     pub length: f64,
+    pub width: f64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -182,12 +193,21 @@ pub fn nest(parts: &[Part], settings: &Settings, cancelled: &AtomicBool) -> Resu
     {
         return Err(Error::TooWide(part.objects.clone()));
     }
-    let layout = solver::solve(parts, settings, room, cancelled)?;
-    check(parts, settings, &layout).map_err(Error::Solver)?;
-    match settings.length {
-        Some(length) if layout.length > length + SLACK => Err(Error::TooLong(layout.length)),
-        _ => Ok(layout),
+    let mut why = String::new();
+    for layout in solver::solve(parts, settings, cancelled)? {
+        match check(parts, settings, &layout) {
+            Err(wrong) => why = wrong,
+            Ok(())
+                if settings
+                    .length
+                    .is_some_and(|most| layout.length > most + SLACK) =>
+            {
+                return Err(Error::TooLong(layout.length));
+            }
+            Ok(()) => return Ok(layout),
+        }
     }
+    Err(Error::Solver(why))
 }
 
 /// Measures a layout with the real outlines: all the pieces there, inside the material, the gap kept.
@@ -199,7 +219,10 @@ fn check(parts: &[Part], settings: &Settings, layout: &Layout) -> Result<(), Str
     if pieces.iter().any(|&count| count != settings.pieces) {
         return Err("a part is missing".to_string());
     }
-    let (across, along) = (settings.width, layout.length);
+    let (across, along) = (layout.width, layout.length);
+    if across > settings.width + SLACK {
+        return Err("the layout is wider than the material".to_string());
+    }
     let size = match settings.along {
         Axis::Horizontal => (along, across),
         Axis::Vertical => (across, along),

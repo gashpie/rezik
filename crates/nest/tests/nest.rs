@@ -3,7 +3,7 @@
 use doc::{
     Affine, Axis, BezPath, Document, Editor, Image, Layer, LayerId, Object, ObjectId, Point, Rect,
 };
-use nest::{Error, Layout, Part, Settings, Turn, command, nest, parts};
+use nest::{Error, Goal, Layout, Part, Settings, Turn, command, nest, parts};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
@@ -76,6 +76,7 @@ fn settings() -> Settings {
         gap: 2.0,
         pieces: 1,
         turn: Turn::Quarter,
+        goal: Goal::Length,
         seconds: 0.3,
     }
 }
@@ -124,9 +125,10 @@ fn measure(document: &Document, settings: &Settings) -> Layout {
     );
 
     let (length, width) = match settings.along {
-        Axis::Horizontal => (layout.length, settings.width),
-        Axis::Vertical => (settings.width, layout.length),
+        Axis::Horizontal => (layout.length, layout.width),
+        Axis::Vertical => (layout.width, layout.length),
     };
+    assert!(layout.width <= settings.width + 0.1);
     let edge = settings.edge - 0.1;
     let free = Rect::new(edge, edge, length - edge, width - edge);
     let placed: Vec<(&Object, Vec<Point>)> = after.objects.iter().map(|o| (o, dots(o))).collect();
@@ -328,6 +330,7 @@ fn random_sets_of_parts_never_overlap_leave_the_material_or_break_the_gap() {
             along: [Axis::Horizontal, Axis::Vertical][k % 2],
             turn: [Turn::Quarter, Turn::Freely, Turn::Half, Turn::Not][k / 2 % 4],
             pieces: 1 + k % 3,
+            goal: [Goal::Area, Goal::Length][k / 3 % 2],
             ..settings()
         };
         sets.push((drawing(curves), settings));
@@ -340,6 +343,56 @@ fn random_sets_of_parts_never_overlap_leave_the_material_or_break_the_gap() {
             }
         });
     }
+}
+
+/// Ten L shapes of two bars, two of which make a block of 47 x 52 mm.
+fn ten_l() -> Document {
+    let l = path(
+        &[
+            (0., 0.),
+            (15., 0.),
+            (15., 25.),
+            (30., 25.),
+            (30., 50.),
+            (0., 50.),
+        ],
+        true,
+    );
+    drawing(
+        (0..10)
+            .map(|k| Affine::translate((100.0 * k as f64, 0.0)) * l.clone())
+            .collect(),
+    )
+}
+
+#[test]
+fn the_smallest_area_is_a_compact_block_and_the_shortest_layout_is_pressed_across_too() {
+    let document = ten_l();
+    let parts: f64 = 10.0 * (30.0 * 50.0 - 15.0 * 25.0);
+    let settings = Settings {
+        width: 600.0,
+        seconds: 3.0,
+        ..settings()
+    };
+    let shortest = measure(&document, &settings);
+    let smallest = measure(
+        &document,
+        &Settings {
+            goal: Goal::Area,
+            ..settings.clone()
+        },
+    );
+    let size = |layout: &Layout| (layout.length - 10.0, layout.width - 10.0);
+    println!("{:?} {:?}", size(&shortest), size(&smallest));
+    // One row across the material, five pairs without room to spare between them.
+    let (length, width) = size(&shortest);
+    assert!(length < 33.0 && width < 520.0, "{length} x {width}");
+    let (length, width) = size(&smallest);
+    assert!(
+        length.max(width) < 2.0 * length.min(width),
+        "{length} x {width}"
+    );
+    assert!(parts / (length * width) > 0.75, "{length} x {width}");
 }
 
 #[test]

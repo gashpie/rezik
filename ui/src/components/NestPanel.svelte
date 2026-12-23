@@ -1,8 +1,8 @@
 <!-- Lays the parts out on a sheet or a roll. The solver works in the background, and the window stays usable. -->
 <script lang="ts">
-  import { cancelNesting, document, layOut, nesting, nestingOpen, nestingRun, selection, snapshot, usedLength } from "../lib/app";
+  import { cancelNesting, document, layOut, nesting, nestingOpen, nestingRun, selection, snapshot, usedSize } from "../lib/app";
   import { locale, t } from "../lib/i18n";
-  import { invalidNesting, leastGap, type Nesting, type NestingField, type Turn } from "../lib/nest";
+  import { invalidNesting, leastGap, type Goal, type Nesting, type NestingField, type Turn } from "../lib/nest";
   import { feedAxis } from "../lib/settings";
   import Field from "./Field.svelte";
 
@@ -12,6 +12,9 @@
   const nothing = $derived($document === null || $document.objects.size === 0);
 
   const TURNS: [Turn, string][] = [["not", "Not at all"], ["half", "By 180°"], ["quarter", "By 90°"], ["freely", "Freely"]];
+
+  const GOALS: [Goal, string][] = [["area", "Smallest area"], ["length", "Shortest length"]];
+  const mm = (value: number) => value.toLocaleString($locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
   let now = $state(Date.now());
   // The time runs only while something is laid out.
@@ -65,6 +68,11 @@
       {#each TURNS as [turn, label] (turn)}<option value={turn}>{$t(label)}</option>{/each}
     </select>
   </Field>
+  <Field label={$t("Look for")} title={$t("The smallest area leaves the most of a sheet for later. The shortest length is for a roll that is cut off behind the parts")}>
+    <select data-test="nest-goal" value={$nesting.goal} onchange={(e) => set({ goal: e.currentTarget.value as Goal })}>
+      {#each GOALS as [goal, label] (goal)}<option value={goal}>{$t(label)}</option>{/each}
+    </select>
+  </Field>
   <label class="check" title={$t("For a text or a picture without an outline: otherwise every shape that lies in no other one is a part of its own")}>
     <input type="checkbox" data-test="nest-together" checked={$nesting.together} onchange={(e) => set({ together: e.currentTarget.checked })} />
     {$t("Keep everything together as one part")}
@@ -75,8 +83,8 @@
 </section>
 <div class="foot">
   {#if $nestingRun === null}
-    {#if $usedLength !== null}
-      <p class="used" data-test="nest-length">{$t("Length used")} <strong>{$usedLength.toLocaleString($locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} mm</strong></p>
+    {#if $usedSize !== null}
+      <p class="used" data-test="nest-length">{$t("Material used")} <strong>{mm($usedSize[0])} × {mm($usedSize[1])} mm</strong></p>
     {/if}
     <button onclick={() => nestingOpen.set(false)}>{$t("Close")}</button>
     <button class="primary" data-test="nest-start" disabled={bad.length > 0 || nothing} onclick={() => layOut()}>{$t("Lay out")}</button>

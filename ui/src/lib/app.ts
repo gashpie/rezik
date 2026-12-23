@@ -416,13 +416,13 @@ snapshot.subscribe(({ settings }) => {
 export const nestingOpen = writable(false);
 /** The nesting that runs now: when it began (in ms), and how long the solver was given. */
 export const nestingRun = writable<{ started: number; seconds: number } | null>(null);
-/** How much of the length of the material the last layout uses, in mm, until the drawing or the direction of the feed changes. */
-const lastLayout = writable<{ length: number; revision: number; along: "x" | "y" } | null>(null);
-export const usedLength = derived([lastLayout, document, snapshot], ([$last, $document, $snapshot]) =>
-  $last !== null && $last.revision === $document?.revision && $last.along === feedAxis($snapshot.settings) ? $last.length : null,
+/** How much of the material the last layout uses along x and y, in mm, until the drawing or the direction of the feed changes. */
+const lastLayout = writable<{ size: [number, number]; revision: number; along: "x" | "y" } | null>(null);
+export const usedSize = derived([lastLayout, document, snapshot], ([$last, $document, $snapshot]) =>
+  $last !== null && $last.revision === $document?.revision && $last.along === feedAxis($snapshot.settings) ? $last.size : null,
 );
 
-type Laid = (Change & { length: number }) | { cancelled: true } | { refused: { text: string; detail: string | null; ids: number[] } };
+type Laid = (Change & { length: number; width: number }) | { cancelled: true } | { refused: { text: string; detail: string | null; ids: number[] } };
 
 /** Lays the selected objects, or all of them, out on the material. The rest of the application works meanwhile. */
 export async function layOut(): Promise<void> {
@@ -443,7 +443,8 @@ export async function layOut(): Promise<void> {
     // A change is shown also after Cancel: it came too late, and the core has made it.
     if ("revision" in answer) {
       show(answer);
-      lastLayout.set({ length: answer.length, revision: answer.revision, along });
+      const { length, width } = answer;
+      lastLayout.set({ size: along === "x" ? [length, width] : [width, length], revision: answer.revision, along });
       fitRequests.update((n) => n + 1);
     } else if ("refused" in answer) {
       if (answer.refused.ids.length > 0) selection.set(answer.refused.ids);

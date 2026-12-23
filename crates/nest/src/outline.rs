@@ -40,7 +40,7 @@ impl Ring {
             .map(move |k| (self.points[k], self.points[(k + 1) % count]))
     }
 
-    fn area(&self) -> f64 {
+    pub fn area(&self) -> f64 {
         self.sides()
             .map(|(a, b)| a.to_vec2().cross(b.to_vec2()))
             .sum::<f64>()

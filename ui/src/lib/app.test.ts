@@ -1161,13 +1161,13 @@ describe("the nesting", () => {
     expect(asked).toHaveLength(1);
 
     core.revision++;
-    asked[0].answer({ ...core.change(), length: 123.4 });
+    asked[0].answer({ ...core.change(), length: 123.4, width: 50 });
     await work;
     expect(get(app.nestingRun)).toBeNull();
-    expect(get(app.usedLength)).toBe(123.4);
-    // It is the length of that layout only.
+    expect(get(app.usedSize)).toEqual([123.4, 50]);
+    // It is the size of that layout only.
     await app.undo();
-    expect(get(app.usedLength)).toBeNull();
+    expect(get(app.usedSize)).toBeNull();
   });
 
   it("says why there is no layout, and selects the part that is to blame", async () => {
