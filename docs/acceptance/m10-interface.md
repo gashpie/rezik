@@ -67,4 +67,5 @@ other tool, set the zero of Z again and press **Continue**.
 
 | | |
 | --- | --- |
-| Signed by, date | |
+| Everything passed, or the tasks made of what did not | Everything passed |
+| Signed | 2026-12-23, gashpie |

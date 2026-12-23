@@ -2,7 +2,7 @@
 
 What changed for the people who use Rezik, newest first.
 
-## 0.6.0, not released yet
+## 0.6.0, 2026-12-23
 
 The server and the application of 0.5.0 work with those of 0.6.0; projects and settings stay as they are.
 

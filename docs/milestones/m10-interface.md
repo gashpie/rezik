@@ -109,7 +109,7 @@ screen, with the three fake machines, and compares them with the design.
 
 ### P9: The maintainer's check and the release
 
-- [ ] `docs/acceptance/m10-interface.md`: a short job on each machine in the new window; Stop, Pause and a pulled cable;
+- [x] `docs/acceptance/m10-interface.md`: a short job on each machine in the new window; Stop, Pause and a pulled cable;
       a change of the tool; a job from another computer.
 - [ ] The tag and the release.
 - Verified by: the list, filled in.
