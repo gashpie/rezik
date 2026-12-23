@@ -47,8 +47,8 @@ stickers, and cut the layout.
 
 | Record | |
 | --- | --- |
-| The direction and the length | |
-| The stickers | |
+| The direction and the length | 2026-12-23: at first the canvas showed the material and the origin at the left, while this plotter starts at the right; fixed (b67c81e), and the coordinates count from its corner (b440cd2). Then the direction and the place were right |
+| The stickers | 2026-12-23, `two-stickers.svg`, 10 pieces of each: in order |
 
 ## 5. Two parts beside each other, the mill
 
