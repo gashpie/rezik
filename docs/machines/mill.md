@@ -81,3 +81,9 @@ Vendor sources claim limit switches on all axes, and `$21=1`, `$22=1` and `$5=1`
 set. In practice they do not work: running homing (`$H`) from Universal G-code
 Sender on 2026-11-17 drove the axes into the stops with the motors grinding.
 Treat the mill as having no limit switches. Never send `$H` to this machine.
+
+## Spindle speed
+
+The control box has a potentiometer for the speed of the spindle, and the maintainer sets the speed there. On
+2026-12-23 a job whose layer asked for a lower speed did not turn slower, so the `S` of the program probably
+has no effect on this mill. Turning the spindle on and off from the program works.

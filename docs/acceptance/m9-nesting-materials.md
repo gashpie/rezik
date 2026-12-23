@@ -60,9 +60,9 @@ the cut around the other.
 
 | Record | |
 | --- | --- |
-| The small gap | |
-| The spindle | |
-| The parts | |
+| The small gap | 2026-12-23: refused with the reason; with a larger gap both parts were laid out |
+| The spindle | 2026-12-23: **not slower**. The maintainer sets the speed with a potentiometer on the control box, which probably overrides the `S` of the program. That the program gets the speed of the layer is covered by a test (`a_layer_may_turn_the_spindle_at_its_own_speed`); what was sent to this mill was not recorded |
+| The parts | 2026-12-23, `part-with-hole.svg`, 2 pieces: both whole, neither cut into |
 
 ## 6. Signed
 

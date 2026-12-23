@@ -382,6 +382,7 @@ spindle off, and the panel **Job** says which tool to put in.
 | Start says "Set the zero of Z to start" | The zero belongs to one connection and one tool: see [The zero of Z](#the-zero-of-z). |
 | The probe ends in alarm 5 | It touched nothing: unlock, check the clip on the tool and the plate under it, and probe again. |
 | The mill cuts too shallow or into the board under the material | The zero of Z is off: set it again on the top of the material, after every change of the tool. |
+| The spindle does not change its speed | Some mills set the speed with a knob on the control box, and the speed typed in Rezik does nothing there: turn the knob before the start. |
 | A layer of the mill "cuts nothing" | The tool is wider than its shapes: choose a narrower one. |
 
 When you report a problem, say what the application showed, which machine and firmware you have
