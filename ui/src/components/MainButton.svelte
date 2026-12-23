@@ -4,7 +4,7 @@
     askStart, buttons, cancelStart, confirming, confirmReady, confirmStart, connectPort, continueJob, pause, prepared, prepareJob, resume, selectedPort, snapshot,
   } from "../lib/app";
   import { t } from "../lib/i18n";
-  import { nextStep, type Step } from "../lib/next";
+  import { DANGERS, nextStep, type Step } from "../lib/next";
   import Elsewhere from "./Elsewhere.svelte";
 
   const next = $derived(nextStep($snapshot, $buttons, $prepared, $selectedPort));
@@ -27,11 +27,7 @@
 {#if $confirming !== null}
   <div class="foot confirm" role="alertdialog" aria-labelledby="question" aria-describedby="danger" data-test="confirm-box">
     <h2 id="question">{$t($confirming !== "Start" ? "Go on with the job?" : mill ? "Start milling?" : "Start cutting?")}</h2>
-    <p id="danger">{$t(plotter
-      ? "The plotter moves. Keep your hands away from the head."
-      : mill
-        ? "The spindle starts and the mill moves. Wear eye protection and keep your hands away from the spindle."
-        : "The laser moves and switches on. Nobody may be near it without eye protection.")}</p>
+    <p id="danger">{$t(DANGERS[kind])}</p>
     <Elsewhere />
     <div class="answers">
       <!-- svelte-ignore a11y_autofocus -->

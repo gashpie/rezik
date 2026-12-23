@@ -10,9 +10,16 @@ export function detectLocale(language: string): Locale {
   return language.toLowerCase().startsWith("sk") ? "sk" : "en";
 }
 
+const STORED = "rezik.language";
+/** The language that was chosen in the settings, or else the one of the system. */
 export const locale = writable<Locale>(
-  detectLocale(typeof navigator === "undefined" ? "en" : navigator.language),
+  detectLocale(globalThis.localStorage?.getItem(STORED) ?? (typeof navigator === "undefined" ? "en" : navigator.language)),
 );
+
+export function chooseLocale(next: Locale): void {
+  globalThis.localStorage?.setItem(STORED, next);
+  locale.set(next);
+}
 
 /** In a template: `{$t(English text in quotes)}`. */
 export const t = derived(

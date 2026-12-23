@@ -1,10 +1,10 @@
-<!-- What is done before a job may start, with a tick at what is done. While a tool is changed, only its zero of Z. -->
+<!-- What is done before a job may start, with a tick at what is done. While a tool is changed, only its zero of Z; for the calibration all but the outline. -->
 <script lang="ts">
   import { buttons, outline, outlined, probeZ, setOrigin, setZeroZ, snapshot } from "../lib/app";
   import { t } from "../lib/i18n";
   import Icon from "./Icon.svelte";
 
-  const { changing = false }: { changing?: boolean } = $props();
+  const { changing = false, calibrating = false }: { changing?: boolean; calibrating?: boolean } = $props();
   const able = $derived($snapshot.abilities);
   const kind = $derived($snapshot.settings.kind);
 </script>
@@ -17,7 +17,7 @@
   {#if able.origin && !changing}
     <li data-test="origin" data-state={$snapshot.origin_set ? "set" : "none"}>
       {@render tick($snapshot.origin_set)}
-      <div><strong>{$t("Origin")}</strong><small>{$t("The bottom-left corner of the material")}</small></div>
+      <div><strong>{$t("Origin")}</strong><small>{calibrating ? $t("Free room in every direction") : $t("The bottom-left corner of the material")}</small></div>
       <button data-test="set-origin" onclick={setOrigin} disabled={!$buttons.canSetOrigin}>{$t("Set origin")}</button>
     </li>
   {/if}
@@ -37,7 +37,7 @@
       <button class="quiet" data-test="probe-z" onclick={probeZ} disabled={!$buttons.canZ} title={$t("Put the plate under the tool and the clip on the tool first")}>{$t("Probe Z")}</button>
     </li>
   {/if}
-  {#if !changing}
+  {#if !changing && !calibrating}
     <li>
       {@render tick($outlined)}
       <div>

@@ -67,7 +67,7 @@ const setting = (name: string) => find<HTMLInputElement>(`settings-${name}`);
 /** The settings of the machine go to the server and come back: a speed of jogging that is typed is there when the window opens again. */
 async function settings(): Promise<void> {
   (await until("the Settings button", button("open-settings"))).click();
-  const feed = await until("the settings window", () => (find<HTMLDialogElement>("settings")?.open ? setting("jog-feed") : null));
+  const feed = await until("the settings window", () => (setting("jog-feed")));
   const save = find<HTMLButtonElement>("settings-save")!;
   // What is not a number cannot be saved.
   feed.value = "fast";
@@ -77,26 +77,24 @@ async function settings(): Promise<void> {
   feed.dispatchEvent(new Event("input", { bubbles: true }));
   await until("Save allowed again", () => !save.disabled);
   save.click();
-  await until("the settings window closed", () => find<HTMLDialogElement>("settings")?.open === false);
+  await until("the settings window closed", () => find("settings") === null);
   // The window shows what the server holds, so it is asked until the server has answered.
   await settingShown("the saved speed of jogging", "jog-feed", (field) => field.value === "2500");
 }
 
 /**
- * Waits until the settings window shows what the server holds. The window is opened again and read at
- * the next look, when it has been drawn: at once a field would still hold what was typed.
+ * Waits until the settings show what the server holds.
  */
 async function settingShown(what: string, name: string, wanted: (field: HTMLInputElement) => boolean): Promise<void> {
-  let reopened = false;
+  // The page reads the settings when it opens, so it is closed and opened until they are there.
   await until(what, () => {
     const field = setting(name);
-    if (reopened && field !== null && wanted(field)) return true;
-    find<HTMLButtonElement>("settings-cancel")!.click();
-    find<HTMLButtonElement>("open-settings")!.click();
-    reopened = true;
+    if (field !== null && wanted(field)) return true;
+    find<HTMLButtonElement>(field === null ? "open-settings" : "settings-cancel")!.click();
     return false;
   });
   find<HTMLButtonElement>("settings-cancel")!.click();
+  await until("the settings closed", () => find("settings") === null);
 }
 
 /**
@@ -175,12 +173,12 @@ async function calibrateUpsideDown(size: number | null = null): Promise<void> {
   find<HTMLButtonElement>("calibration-finish")!.click();
 }
 
-/** The About window says the licence, which comes from the core. */
+/** The page of the application says the licence, which comes from the core. */
 async function about(): Promise<void> {
   (await until("the About button", button("open-about"))).click();
-  await until("the licence in the About window", () => find<HTMLDialogElement>("about")?.open === true && /MIT OR Apache-2\.0/.test(find("about-licence")?.textContent ?? ""));
-  find<HTMLButtonElement>("about-close")!.click();
-  await until("the About window closed", () => find<HTMLDialogElement>("about")?.open === false);
+  await until("the licence", () => /MIT OR Apache-2\.0/.test(find("about-licence")?.textContent ?? ""));
+  find<HTMLButtonElement>("settings-close")!.click();
+  await until("the page closed", () => find("settings") === null);
 }
 
 export async function smoke(): Promise<void> {
@@ -452,7 +450,7 @@ async function mill(): Promise<void> {
   (await until("the Disconnect button", button("disconnect"))).click();
   await until("the plotter disconnected", () => find("connection")?.getAttribute("data-state") === "Disconnected");
   (await until("the Settings button", button("open-settings"))).click();
-  await until("the settings window", () => find<HTMLDialogElement>("settings")?.open);
+  await until("the settings window", () => find("settings"));
   (await until("the button that adds a mill", button("add-grbl-mill"))).click();
   await until("the settings of the mill", () => find("settings-kind")?.getAttribute("data-kind") === "grbl-mill");
   if (setting("name")?.value !== "Mill") throw new Error(`smoke test: the new machine is called "${setting("name")?.value}"`);
@@ -464,10 +462,11 @@ async function mill(): Promise<void> {
   const second = await until("the second tool", () => find("tool-1")?.querySelector<HTMLInputElement>('[data-test="tool-number"]'));
   if (second.value !== "2") throw new Error(`smoke test: the second tool has the number ${second.value}`);
   (await until("Save", button("settings-save"))).click();
-  await until("the settings window closed", () => find<HTMLDialogElement>("settings")?.open === false);
+  await until("the settings window closed", () => find("settings") === null);
   (await until("the Settings button", button("open-settings"))).click();
   await until("the two tools kept", () => find("tool-1"));
   find<HTMLButtonElement>("settings-cancel")!.click();
+  await until("the settings closed", () => find("settings") === null);
   await until("the mill chosen in the panel", () => find<HTMLSelectElement>("machine")?.value === "2");
 
   const port = await until("the fake mill in the list of ports", () => {
@@ -562,7 +561,7 @@ async function plotter(revision: () => number): Promise<void> {
   const machines = () => find<HTMLSelectElement>("machine")?.options.length ?? 0;
   if (machines() !== 1) throw new Error(`smoke test: ${machines()} machines before one was added`);
   (await until("the Settings button", button("open-settings"))).click();
-  await until("the settings window", () => find<HTMLDialogElement>("settings")?.open);
+  await until("the settings window", () => find("settings"));
   (await until("the button that adds a plotter", button("add-hpgl-plotter"))).click();
   // The window shows the new machine: a plotter, with the speed of its head in place of the power.
   const speed = await until("the settings of the plotter", () =>
@@ -573,7 +572,7 @@ async function plotter(revision: () => number): Promise<void> {
   speed.value = "20000";
   speed.dispatchEvent(new Event("input", { bubbles: true }));
   (await until("Save", button("settings-save"))).click();
-  await until("the settings window closed", () => find<HTMLDialogElement>("settings")?.open === false);
+  await until("the settings window closed", () => find("settings") === null);
   const machine = await until("the plotter chosen in the panel", () => {
     const select = find<HTMLSelectElement>("machine");
     return select !== null && select.options.length === 2 && select.value === "1" ? select : null;

@@ -40,4 +40,16 @@ describe("architecture rules", () => {
     const missing = [...used].filter((text) => !(text in sk));
     expect(missing).toEqual([]);
   });
+
+  it("a text that is chosen in the logic or given to a field has a Slovak translation too", () => {
+    const logic = ["alarms", "controls", "faults", "next", "startup"].map((name) => join(import.meta.dirname, "lib", `${name}.ts`));
+    const texts = [
+      // A sentence in the logic is a text for the user.
+      ...logic.flatMap((file) => [...readFileSync(file, "utf8").matchAll(/"([A-Z][^"\n]* [^"\n]*)"/g)]),
+      ...sources().flatMap((file) => [...readFileSync(file, "utf8").matchAll(/@render (?:text|number|choice)\("[^"]+", "([^"]+)"/g)]),
+    ].map((match) => match[1]);
+
+    expect(texts.length).toBeGreaterThan(40);
+    expect(texts.filter((text) => !(text in sk))).toEqual([]);
+  });
 });

@@ -1,6 +1,6 @@
 // The one big button of the machine: what comes next in the state that the server reports, and why it cannot be yet.
 import type { Controls } from "./controls";
-import type { Snapshot } from "./protocol";
+import type { Kind, Snapshot } from "./protocol";
 
 export type Step = "connect" | "prepare" | "start" | "pause" | "resume" | "continue";
 
@@ -32,3 +32,10 @@ export function jogNeeds(snapshot: Snapshot, can: Controls): string | null {
   if (can.canUnlock) return "The head can be moved after the machine is unlocked.";
   return status === null ? "The machine has not said its state yet." : "The machine is moving.";
 }
+
+/** What the user is told before a machine is set to work. */
+export const DANGERS: Record<Kind, string> = {
+  "hpgl-plotter": "The plotter moves. Keep your hands away from the head.",
+  "grbl-mill": "The spindle starts and the mill moves. Wear eye protection and keep your hands away from the spindle.",
+  "grbl-laser": "The laser moves and switches on. Nobody may be near it without eye protection.",
+};

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import CalibrationDialog from "./components/CalibrationDialog.svelte";
+  import Calibration from "./components/Calibration.svelte";
   import Header from "./components/Header.svelte";
   import LayersPanel from "./components/LayersPanel.svelte";
   import MachinePanel from "./components/MachinePanel.svelte";
@@ -7,24 +7,19 @@
   import Notices from "./components/Notices.svelte";
   import Preview from "./components/Preview.svelte";
   import SelectionBar from "./components/SelectionBar.svelte";
-  import SettingsDialog from "./components/SettingsDialog.svelte";
+  import Settings from "./components/Settings.svelte";
   import StatusBar from "./components/StatusBar.svelte";
   import Toolbar from "./components/Toolbar.svelte";
-  import { about, nestingOpen, runKey, sendDialogTexts, snapshot } from "./lib/app";
+  import { nestingOpen, runKey, sendDialogTexts, snapshot } from "./lib/app";
   import { actionOf } from "./lib/keys";
   import { locale, t } from "./lib/i18n";
 
-  let settings: SettingsDialog;
-  let calibration: CalibrationDialog;
-  let aboutDialog: HTMLDialogElement;
-  let aboutInfo = $state<{ version: string; licence: string } | null>(null);
-
-  async function showAbout() {
-    aboutInfo = await about();
-    aboutDialog.showModal();
-  }
+  /** What is over the canvas, if anything. */
+  let view = $state<"settings" | "about" | "calibration" | null>(null);
 
   function keydown(event: KeyboardEvent) {
+    // The drawing under a page is not changed by its keys.
+    if (view !== null) return;
     const { key, ctrlKey, shiftKey, metaKey } = event;
     const action = actionOf({ key, ctrlKey, shiftKey, metaKey, target: event.target as HTMLElement | null });
     if (action === null) return;
@@ -42,49 +37,51 @@
 <svelte:window onkeydown={keydown} />
 
 <main>
-  <Header onabout={showAbout} onsettings={() => settings.open()} oncalibrate={() => calibration.open()} />
-  <div class="body">
-    <aside class="left">
-      {#if $snapshot.job.type === "Running" || $snapshot.job.type === "ToolChange"}
-        <p class="later">{$t("A job runs. Changes come into the next one.")}</p>
-      {/if}
-      {#if $nestingOpen}<NestPanel />{:else}<LayersPanel />{/if}
-    </aside>
-    <Toolbar />
-    <div class="middle">
-      <SelectionBar />
-      <div class="canvas">
-        <Preview />
-        <Notices />
+  <div class="work">
+    <div class="under" inert={view !== null}>
+      <Header onabout={() => (view = "about")} onsettings={() => (view = "settings")} oncalibrate={() => (view = "calibration")} />
+      <div class="body">
+        <aside class="left">
+          {#if $snapshot.job.type === "Running" || $snapshot.job.type === "ToolChange"}
+            <p class="later">{$t("A job runs. Changes come into the next one.")}</p>
+          {/if}
+          {#if $nestingOpen}<NestPanel />{:else}<LayersPanel />{/if}
+        </aside>
+        <Toolbar />
+        <div class="middle">
+          <SelectionBar />
+          <div class="canvas">
+            <Preview />
+            <Notices />
+          </div>
+        </div>
+        <aside class="right">
+          <MachinePanel />
+        </aside>
       </div>
     </div>
-    <aside class="right">
-      <MachinePanel />
-    </aside>
+    {#if view === "calibration"}
+      <Calibration onclose={() => (view = null)} />
+    {:else if view !== null}
+      <Settings page={view === "about" ? "application" : "machine"} onclose={() => (view = null)} oncalibrate={() => (view = "calibration")} />
+    {/if}
   </div>
   <StatusBar />
 </main>
-
-<SettingsDialog bind:this={settings} />
-<CalibrationDialog bind:this={calibration} />
-<dialog bind:this={aboutDialog} data-test="about" class="about">
-  <h2>Rezik {aboutInfo?.version ?? ""}</h2>
-  <p>{$t("Prepares jobs for a cutting plotter, a diode laser and a CNC mill, and sends them to the machine.")}</p>
-  <p data-test="about-licence">{$t("Licence")}: {aboutInfo?.licence ?? ""}. {$t("The program comes with no warranty.")}</p>
-  <p>{$t("The licences of the libraries it is built of are in the file THIRD-PARTY-LICENSES of the package.")}</p>
-  <p class="row">
-    {$t("Language")}:
-    <button onclick={() => locale.set("en")}>English</button>
-    <button onclick={() => locale.set("sk")}>Slovenčina</button>
-  </p>
-  <p><button class="primary" data-test="about-close" onclick={() => aboutDialog.close()}>{$t("Close")}</button></p>
-</dialog>
 
 <style>
   main {
     display: flex;
     flex-direction: column;
     height: 100vh;
+  }
+  .work,
+  .under {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
   }
   .body {
     position: relative;
@@ -139,15 +136,5 @@
     .right {
       width: 296px;
     }
-  }
-  .about {
-    width: min(30rem, 90vw);
-    padding: 1rem 1.25rem;
-    border: 1px solid var(--edge);
-    border-radius: 6px;
-    color: var(--ink);
-  }
-  .about .row {
-    align-items: center;
   }
 </style>

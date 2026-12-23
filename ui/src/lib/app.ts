@@ -578,12 +578,17 @@ export async function applyCalibration(seen: Seen, long: number, short: number, 
   }
 }
 
-function ask(what: keyof typeof RUNS): void {
-  notice.set(null);
-  confirming.set(get(buttons)[RUNS[what]] ? what : null);
+/** A question was put: its answer counts only after a while. */
+export function awaitAnswer(): void {
   clearTimeout(confirmTimer);
   confirmReady.set(false);
   confirmTimer = setTimeout(() => confirmReady.set(true), CONFIRM_AFTER_MS);
+}
+
+function ask(what: keyof typeof RUNS): void {
+  notice.set(null);
+  confirming.set(get(buttons)[RUNS[what]] ? what : null);
+  awaitAnswer();
 }
 
 /** The first step of Start: the user is asked to confirm. */

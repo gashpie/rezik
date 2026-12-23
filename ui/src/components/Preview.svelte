@@ -478,9 +478,11 @@
   }
   .empty {
     position: absolute;
-    top: 48px;
-    left: 48px;
+    top: 40%;
+    right: 40px;
+    left: 64px;
     margin: 0;
+    text-align: center;
     color: var(--muted);
     font-size: 16px;
     pointer-events: none;

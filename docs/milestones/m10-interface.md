@@ -92,8 +92,9 @@ screen, with the three fake machines, and compares them with the design.
 
 ### P6: Settings and calibration
 
-- [ ] Both over the whole window, with the bar of the machine at the bottom; the computers and their keys; materials and tools; the
-      language and About.
+- [x] Both over the whole window, with the bar of the machine at the bottom; the computers and their keys; materials and tools; the
+      language and About. The computers and their keys stayed in the panel of the machine, where one is chosen; the
+      calibration has the arrows and the origin in it, so that it need not be closed for them.
 - Verified by: UI tests; the smoke test changes a setting and goes through a calibration.
 
 ### P7: The whole
