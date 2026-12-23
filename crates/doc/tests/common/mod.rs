@@ -129,6 +129,7 @@ pub fn command(random: &mut Random, editor: &mut Editor) -> Command {
             Command::Insert(vec![(
                 index,
                 Object {
+                    tabs: None,
                     id,
                     layer,
                     paths,

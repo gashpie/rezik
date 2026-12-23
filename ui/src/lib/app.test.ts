@@ -147,7 +147,7 @@ class FakeCore {
       case "cam.plan":
         return new Uint8Array([7, 7, 7]).buffer;
       case "cam.mill_preview":
-        return { cuts: [{ depth: 2, points: [[0, 0], [10, 0]] }], seconds: 150, idle: ["holes"], first_tool: 2 };
+        return { cuts: [{ depth: 2, points: [[0, 0], [10, 0]] }], seconds: 150, idle: ["holes"], first_tool: 2, tabs: [{ object: 1, at: [5, 0] }] };
       case "calibration.toolpath":
         return new Uint8Array([5, 5]).buffer;
       case "calibration.mill_toolpath":
@@ -729,6 +729,9 @@ describe("a job of the mill", () => {
     app.setMillJob({ safe_z: 10 });
     expect(get(app.confirming)).toBeNull();
     expect(get(app.shownMillPreview)).toBeNull();
+    // The tabs are asked for by hand as points of the drawing.
+    await app.setTabs(1, [[5, 0]]);
+    expect(last("doc.set_tabs")?.args).toEqual({ items: [{ id: 1, points: [[5, 0]] }] });
   });
 });
 

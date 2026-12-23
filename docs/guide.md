@@ -388,7 +388,11 @@ With a mill chosen, the panel **Layers** shows, for every layer:
   leaves a small round notch there. It is for **Cut out**, **Cut a hole** and **Pocket**. Corners sharper than 45° and those that
   the tool does not fit into stay as they are.
 - **Tabs** for a part that is cut out: bridges that hold it in the material until the end, so that
-  it does not fly away. Cut them by hand afterwards.
+  it does not fly away. Cut them by hand afterwards. The number places them evenly on every closed shape; the dots on
+  the drawing show where. **Edit the tabs**, or the tool **Place the tabs** beside the drawing, changes them: click an
+  outline to add a tab, drag a tab to move it, click it to remove it. The shape that you changed then keeps its tabs as
+  they are, also when it is moved or turned, and the number is for the others. **Place them again** goes back to
+  the even ones.
 
 Order the layers as they are to be milled: engravings and pockets first, holes, and the outline last.
 

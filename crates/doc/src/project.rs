@@ -23,7 +23,7 @@
 //! (`plot`); a layer of an older file is off for the plotter. Version 4 added what the mill does with a
 //! layer (`mill`); a layer of an older file is off for the mill. Version 5 added the cutting values of a
 //! layer of the mill (`cutting`); without them, as in an older file, those of the tool are used. Version 6 added the materials (`stock`),
-//! which values of a layer are its `own`, and `through` and `dogbones` of the mill, `rings` of a fill; in an older file those values are its
+//! which values of a layer are its `own`, and `through` and `dogbones` of the mill, `rings` of a fill, `tabs` of an object; in an older file those values are its
 //! own that are not the ones of a new layer.
 
 use crate::base64;
@@ -31,7 +31,7 @@ use crate::model::{
     Cut, Cutting, Document, Engrave, Fill, Image, Kind, Layer, LayerId, Mill, MillOperation,
     Object, ObjectId, Plot, Shading, Stock, Stocks, Tabs, Tool,
 };
-use kurbo::{Affine, BezPath};
+use kurbo::{Affine, BezPath, Point};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fmt;
@@ -408,6 +408,9 @@ struct ObjectFile {
     /// Since version 2.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     image: Option<ImageFile>,
+    /// Since version 6: the tabs placed by hand.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    tabs: Option<Vec<[f64; 2]>>,
 }
 
 /// Only what says which format and version a file is, so that a newer file is told apart before
@@ -509,6 +512,10 @@ pub fn save(document: &Document) -> String {
                     height_mm: image.height_mm,
                     pixels: base64::encode(&image.pixels),
                 }),
+                tabs: object
+                    .tabs
+                    .as_ref()
+                    .map(|tabs| tabs.iter().map(|p| [p.x, p.y]).collect()),
             })
             .collect(),
         stock: StocksFile::from(&document.stock),
@@ -648,6 +655,9 @@ pub fn load(text: &str) -> Result<Document, ProjectError> {
             paths,
             image,
             transform: Affine::new(object.transform),
+            tabs: object
+                .tabs
+                .map(|tabs| tabs.into_iter().map(|[x, y]| Point::new(x, y)).collect()),
         });
     }
     Ok(Document {

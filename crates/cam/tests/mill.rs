@@ -50,6 +50,7 @@ fn layer(id: u64, operation: MillOperation, tool: u32, depth: f64) -> Layer {
 
 fn object(id: u64, layer: u64, paths: Vec<BezPath>, x: f64, y: f64) -> Object {
     Object {
+        tabs: None,
         id: ObjectId(id),
         layer: LayerId(layer),
         paths,
@@ -619,4 +620,118 @@ fn a_curve_a_sharp_point_and_a_corner_where_the_tool_does_not_fit_get_no_dogbone
     );
     assert_eq!(nearest(&with, tip), nearest(&without, tip));
     assert!((nearest(&with, [0.0, 0.0]) - 1.5).abs() < 1e-6);
+}
+
+/// Two plates of 40 × 30 mm side by side, cut out 3 mm deep with the tool of 3 mm.
+fn two_plates(count: u32, first: Option<Vec<doc::Point>>) -> Document {
+    let mut cut = layer(1, MillOperation::Outside, 1, 3.0);
+    cut.mill.tabs = Tabs {
+        count,
+        width: 4.0,
+        height: 1.0,
+    };
+    let plate = || vec![geom::shapes::rectangle(40.0, 30.0)];
+    let mut left = object(2, 1, plate(), 0.0, 0.0);
+    left.tabs = first;
+    Document {
+        stock: Default::default(),
+        layers: vec![cut],
+        objects: vec![left, object(3, 1, plate(), 100.0, 0.0)],
+    }
+}
+
+/// How deep the cut goes in the end at a place of the way of the tool.
+fn bottom(toolpath: &Toolpath, p: [f64; 2]) -> f64 {
+    cuts(toolpath)
+        .iter()
+        .filter(|(a, b)| a.z == b.z && segment_distance(p, [a.x, a.y], [b.x, b.y]) < 1e-6)
+        .map(|(a, _)| a.z)
+        .fold(0.0, f64::min)
+}
+
+#[test]
+fn tabs_by_hand_are_where_they_were_put_and_the_other_objects_keep_theirs() {
+    // One in the middle of the lower side, one at each corner: wherever the way of the tool starts,
+    // one of them is over its start.
+    let tabs = [
+        [20.0, 0.0],
+        [0.0, 0.0],
+        [40.0, 0.0],
+        [40.0, 30.0],
+        [0.0, 30.0],
+    ];
+    let tabs = tabs.map(|[x, y]| doc::Point::new(x, y)).to_vec();
+    let toolpath = plan(&two_plates(2, Some(tabs)));
+    safe_moves(&toolpath);
+
+    // The tab of 4 mm and the tool on both sides of it: 3.5 mm to each side stay.
+    for (x, z) in [
+        (16.4, -3.0),
+        (16.6, -2.0),
+        (20.0, -2.0),
+        (23.4, -2.0),
+        (23.6, -3.0),
+    ] {
+        assert_eq!(bottom(&toolpath, [x, -1.5]), z, "at {x}");
+    }
+    let shallow = |x: f64, y: f64| bottom(&toolpath, [x, y]) == -2.0;
+    for (x, y) in [(0.0, -1.5), (40.0, -1.5), (40.0, 31.5), (0.0, 31.5)] {
+        // The arc around the corner is longer than the way to its middle on either side.
+        assert!(shallow(x, y) || shallow(if x == 0.0 { -1.5 } else { 41.5 }, y.clamp(0.0, 30.0)));
+    }
+
+    // The other plate still has the two of the layer.
+    let automatic = cam::mill::automatic_tabs(&two_plates(2, Some(Vec::new())), &mill());
+    assert_eq!(automatic.len(), 2);
+    assert!(
+        automatic
+            .iter()
+            .all(|(id, at)| *id == ObjectId(3) && at[0] >= 100.0)
+    );
+}
+
+#[test]
+fn an_object_with_an_empty_list_has_no_tabs_and_a_layer_without_tabs_can_have_them_by_hand() {
+    let none = plan(&two_plates(0, None));
+    assert_eq!(plan(&two_plates(0, Some(Vec::new()))), none);
+    assert!(cam::mill::automatic_tabs(&two_plates(0, None), &mill()).is_empty());
+
+    let one = plan(&two_plates(0, Some(vec![doc::Point::new(20.0, 0.0)])));
+    assert_eq!(bottom(&one, [20.0, -1.5]), -2.0);
+    assert_eq!(bottom(&one, [120.0, -1.5]), -3.0);
+}
+
+#[test]
+fn tabs_by_hand_go_with_the_object() {
+    let mut document = two_plates(0, Some(vec![doc::Point::new(20.0, 0.0)]));
+    document.objects[0].transform =
+        Affine::translate((0.0, 200.0)) * Affine::rotate(std::f64::consts::FRAC_PI_2);
+    // The lower side of the plate is now on the right, from (0, 200) up.
+    assert_eq!(bottom(&plan(&document), [1.5, 220.0]), -2.0);
+}
+
+#[test]
+fn automatic_tabs_that_are_taken_over_by_hand_stay_where_they_were() {
+    // Not in the corners, where the tool goes round the same point of the outline for a while.
+    let automatic = two_plates(4, None);
+    let places = cam::mill::automatic_tabs(&automatic, &mill());
+    assert_eq!(places.len(), 8);
+    let own: Vec<doc::Point> = places
+        .iter()
+        .filter(|(id, _)| *id == ObjectId(2))
+        .map(|(_, [x, y])| doc::Point::new(*x, *y))
+        .collect();
+    assert_eq!(own.len(), 4);
+    let taken = two_plates(4, Some(own));
+    let (before, after) = (plan(&automatic), plan(&taken));
+    for (_, at) in &places {
+        for (x, y) in [
+            (at[0] - 1.5, at[1]),
+            (at[0] + 1.5, at[1]),
+            (at[0], at[1] - 1.5),
+            (at[0], at[1] + 1.5),
+        ] {
+            assert_eq!(bottom(&before, [x, y]), bottom(&after, [x, y]), "{at:?}");
+        }
+    }
 }

@@ -5,6 +5,7 @@
     rectangle: "M4 6h16v12H4z",
     ellipse: "M12 5c5 0 9 3 9 7s-4 7-9 7-9-3-9-7 4-7 9-7z",
     line: "M5 19L19 5",
+    tabs: "M9 6H4v12h5M15 6h5v12h-5M9 3v6M15 3v6M9 15v6M15 15v6",
     nest: "M3 3h18v18H3zM7 7h7v4h-3v3H7zM17 17h-6",
     undo: "M9 7L4 12l5 5M4 12h11a5 5 0 010 10",
     redo: "M15 7l5 5-5 5M20 12H9a5 5 0 000 10",

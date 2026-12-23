@@ -28,6 +28,7 @@ fn object(id: u64, paths: &[&str], transform: Affine) -> Object {
         .map(|d| BezPath::from_svg(d).unwrap())
         .collect();
     Object {
+        tabs: None,
         id: ObjectId(id),
         layer: LayerId(1),
         paths,

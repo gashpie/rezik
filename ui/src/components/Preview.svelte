@@ -2,14 +2,14 @@
   import { untrack } from "svelte";
   import {
     addShape, document, fitRequests, grid, nesting, nestingOpen, pickAt, pickInside, selection, selectionBox, shownMillPreview, tool,
-    snapshot, transformSelection, weeding,
+    previewMill, setTabs, snapshot, tabs, transformSelection, weeding,
   } from "../lib/app";
   import { depthColor } from "../lib/layers";
   import { baseCache, buildScene, drawObjects, gridStep, rulerTicks } from "../lib/canvas";
   import { bitmaps, loadImages } from "../lib/images";
   import { objectsInOrder } from "../lib/document";
   import { t } from "../lib/i18n";
-  import { IDENTITY, boundsAfter, translate, type Box, type Matrix } from "../lib/matrix";
+  import { IDENTITY, apply, boundsAfter, translate, type Box, type Matrix } from "../lib/matrix";
   import { invalidNesting, materialBox } from "../lib/nest";
   import { drawingBounds, fit, headAt, headStart, pan, zoomAt, type View } from "../lib/preview";
   import { feedAxis, startCorner } from "../lib/settings";
@@ -17,6 +17,7 @@
   import { handleAt, handlePoints, resize, rotate, type Handle } from "../lib/selection";
   import { dark, themeColor } from "../lib/theme";
   import { snapMove, snapPoint, snapResize } from "../lib/snap";
+  import { canHaveTabs, onOutline, tabAt, type Tab } from "../lib/tabs";
 
   /** The width of the rulers in px. */
   const RULER = 24;
@@ -24,6 +25,9 @@
   const EMPTY_MARGIN = 40;
   /** How far from a line a click still hits it, and how near snapping pulls, in px. */
   const NEAR_PX = 6;
+  /** The radius of a tab on the drawing while the tabs are edited, and how far from one a click still hits it, in px. */
+  const TAB_PX = 6;
+  const NEAR_TAB_PX = 10;
 
   let canvas = $state<HTMLCanvasElement>();
   let box = $state<HTMLElement>();
@@ -37,6 +41,8 @@
     | { kind: "rotate"; from: [number, number]; box: Box }
     | { kind: "band"; from: [number, number]; to: [number, number]; additive: boolean }
     | { kind: "draw"; from: [number, number]; to: [number, number] }
+    /** A new tab, or one that is there: until it is moved, letting it go takes it away. */
+    | { kind: "tab"; tab: Tab; others: [number, number][]; from: [number, number]; remove: boolean }
     | { kind: "pan"; at: [number, number] };
   let gesture = $state<Gesture | null>(null);
   /** The matrix of a move, resize or turn while the mouse is down. It is sent when the mouse is let go. */
@@ -47,6 +53,7 @@
 
   const objects = $derived($document === null ? [] : objectsInOrder($document));
   const empty = $derived(objects.length === 0);
+  const forTabs = $derived($document === null ? [] : canHaveTabs($document));
   const corner = $derived(startCorner($snapshot.settings));
   /** Where the head starts: for a plotter it follows what is cut, with the weeding frame around it. */
   const start = $derived.by(() => {
@@ -255,7 +262,7 @@
       ctx.setLineDash([4, 3]);
       ctx.strokeRect(fx0, fy0, fx1 - fx0, fy1 - fy0);
       ctx.setLineDash([]);
-      if (gesture === null) {
+      if (gesture === null && $tool === "select") {
         ctx.fillStyle = themeColor("field");
         for (const h of handlePoints($selectionBox, view)) {
           if (h.handle === "rotate") {
@@ -270,6 +277,23 @@
         }
       }
     }
+    // The tabs of the mill, with the one that is dragged in its new place.
+    let shown = $tabs;
+    if (gesture?.kind === "tab") {
+      const { tab, others } = gesture;
+      shown = [...shown.filter(({ object }) => object !== tab.object), ...others.map((at) => ({ object: tab.object, at })), tab];
+    }
+    ctx.fillStyle = themeColor("accent");
+    ctx.strokeStyle = themeColor("field");
+    ctx.lineWidth = 2;
+    for (const { object, at } of shown) {
+      const [x, y] = $selection.includes(object) ? apply(live, at) : at;
+      ctx.beginPath();
+      ctx.arc(x * scale + view.x, y * scale + view.y, $tool === "tabs" ? TAB_PX : TAB_PX - 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.lineWidth = 1;
     if (gesture?.kind === "band") {
       const [ax, ay] = gesture.from;
       const [bx, by] = gesture.to;
@@ -341,6 +365,10 @@
       gesture = { kind: "pan", at: [event.clientX, event.clientY] };
       return;
     }
+    if ($tool === "tabs") {
+      await downOnTabs(at);
+      return;
+    }
     if ($tool !== "select") {
       const start = $grid.snap ? snapPoint(at, others, $grid, NEAR_PX / view.scale) : at;
       gesture = { kind: "draw", from: start, to: start };
@@ -361,6 +389,21 @@
     } else if (hit === null) {
       gesture = { kind: "band", from: at, to: at, additive };
     }
+  }
+
+  /** Takes the tab under the mouse, or starts a new one on the outline there. */
+  async function downOnTabs(at: [number, number]) {
+    // The automatic tabs of the shape become its own, so they have to be known. A job that cannot be made says why elsewhere.
+    await previewMill().catch(() => {});
+    if ($shownMillPreview === null) return;
+    const reach = NEAR_TAB_PX / view.scale;
+    const hit = tabAt($tabs, at, reach);
+    const tab = hit ?? onOutline(forTabs, at, reach);
+    if (tab === null) return;
+    const others = $tabs.filter((other) => other !== hit && other.object === tab.object).map((other) => other.at);
+    gesture = { kind: "tab", tab, others, from: at, remove: hit !== null };
+    // A quick click: the button was let go in the meantime.
+    if (!pressed) await up();
   }
 
   /** A click on an object that is already selected keeps the whole selection, so that it can be dragged together. */
@@ -405,6 +448,13 @@
       case "rotate":
         live = rotate(gesture.box, gesture.from, at, event.shiftKey);
         break;
+      case "tab": {
+        const { tab, from, remove } = gesture;
+        if (remove && Math.hypot(at[0] - from[0], at[1] - from[1]) * view.scale < 3) break;
+        const place = onOutline(objects.filter(({ id }) => id === tab.object), at);
+        if (place !== null) gesture = { ...gesture, tab: place, remove: false };
+        break;
+      }
       case "band":
         gesture = { ...gesture, to: at };
         break;
@@ -430,7 +480,9 @@
       if (Math.abs(bx - ax) * view.scale > 2 || Math.abs(by - ay) * view.scale > 2) {
         await pickInside([Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by)], done.additive);
       }
-    } else if (done.kind === "draw" && $tool !== "select") {
+    } else if (done.kind === "tab") {
+      await setTabs(done.tab.object, done.remove ? done.others : [...done.others, done.tab.at]);
+    } else if (done.kind === "draw" && $tool !== "select" && $tool !== "tabs") {
       const [ax, ay] = done.from;
       const [bx, by] = done.to;
       if ($tool === "line") {
@@ -463,6 +515,13 @@
       <div class="head" data-test="head" data-x={head[0]} data-y={head[1]}
         style:transform="translate({head[0] * view.scale + view.x - RULER}px, {head[1] * view.scale + view.y - RULER}px)"></div>
     </div>
+  {/if}
+  {#if $tool === "tabs"}
+    <p class="how" data-test="tabs-how" style:top="{RULER + 8}px">
+      {$t($shownMillPreview === null || forTabs.length === 0
+        ? "Tabs go on closed shapes that the mill cuts out. Switch such a layer on and set its values."
+        : "Click an outline to add a tab. Drag a tab to move it, click it to remove it.")}
+    </p>
   {/if}
   <p class="hint">{$t(head === null ? "The cross is where the head stands: the job starts there." : "The job starts at the cross. The ring is where the head is now.")}</p>
   <div class="view" bind:this={bar}>
@@ -518,6 +577,20 @@
     text-align: center;
     color: var(--muted);
     font-size: 16px;
+    pointer-events: none;
+  }
+  .how {
+    position: absolute;
+    left: 50%;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100% - 72px);
+    margin: 0;
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    transform: translateX(-50%);
+    background: var(--panel);
     pointer-events: none;
   }
   .hint {

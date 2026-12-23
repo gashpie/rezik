@@ -91,7 +91,7 @@ export const WITH_TABS: Mill["operation"][] = ["outside", "inside", "on"];
 /**
  * The fields of the mill that are not usable: a tool that the machine does not have, a depth that
  * is not above zero, cutting values of its own that are not usable, tabs that are not a whole number of 0 or more, or that are not above zero in
- * width and height when there are any.
+ * width and height (also with a number of 0, because a shape can have tabs by hand).
  */
 export function invalidMillFields(mill: Mill, tools: Tool[]): Field[] {
   const bad: Field[] = [];
@@ -101,8 +101,8 @@ export function invalidMillFields(mill: Mill, tools: Tool[]): Field[] {
   if (WITH_TABS.includes(mill.operation)) {
     const { count, width, height } = mill.tabs;
     if (!(Number.isInteger(count) && count >= 0)) bad.push("tabs_count");
-    if (count > 0 && !(Number.isFinite(width) && width > 0)) bad.push("tabs_width");
-    if (count > 0 && !(Number.isFinite(height) && height > 0)) bad.push("tabs_height");
+    if (!(Number.isFinite(width) && width > 0)) bad.push("tabs_width");
+    if (!(Number.isFinite(height) && height > 0)) bad.push("tabs_height");
   }
   return bad;
 }
@@ -116,6 +116,8 @@ export interface MillPreview {
   seconds: number;
   idle: string[];
   first_tool: number | null;
+  /** Where the layers place tabs on their own, for the objects that have none by hand. */
+  tabs: { object: number; at: [number, number] }[];
 }
 
 /** A warning about a job of the mill: a text for the user, and the layers that it is about. */

@@ -39,6 +39,7 @@ fn drawing(curves: Vec<BezPath>) -> Document {
         .into_iter()
         .enumerate()
         .map(|(k, path)| Object {
+            tabs: None,
             id: ObjectId(k as u64 + 1),
             layer: layer.id,
             paths: vec![path],

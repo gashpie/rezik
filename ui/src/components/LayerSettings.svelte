@@ -1,6 +1,8 @@
 <!-- What the machine that is worked with does with one layer. A layer has settings for each kind of machine. -->
 <script lang="ts">
-  import { fillLayer, keepInMaterial, moveSelectionToLayer, removeLayer, selection, serverUp, setLayer, snapshot, stock, updateLayer } from "../lib/app";
+  import {
+    document, fillLayer, keepInMaterial, moveSelectionToLayer, placeTabsAgain, removeLayer, selection, serverUp, setLayer, snapshot, stock, tool, updateLayer,
+  } from "../lib/app";
   import type { Cut, Kind, LayerView, Mill, Plot, Shading } from "../lib/document";
   import { locale, t } from "../lib/i18n";
   import {
@@ -38,7 +40,9 @@
   const setPlot = (patch: Partial<Plot>) => void updateLayer(layer.id, { plot: { ...plot, ...patch } });
   const setCut = (patch: Partial<Cut>) => void updateLayer(layer.id, { cut: { ...cut, ...patch } });
   const setTabs = (patch: Partial<Mill["tabs"]>) => setMill({ tabs: { ...mill.tabs, ...patch } });
-  const setOfKind = (patch: Record<string, number | Shading>) => setCut({ kind: { ...kind, ...patch } as Kind });
+  /** How many shapes of the layer have their tabs by hand. */
+  const byHand = $derived([...($document?.objects.values() ?? [])].filter((object) => object.layer === layer.id && object.tabs).length);
+  const setOfKind = (patch: Record<string, number | boolean | Shading>) => setCut({ kind: { ...kind, ...patch } as Kind });
   const setOwn = (next: Values | null) => void setLayer(withValues(layer, machine, next, true));
   /** Values to begin with: a layer of a mill starts with those of its tool. */
   const first = () => (machine === "grbl-mill" ? { ...cuttingOf(mill.tool, tools) } : values);
@@ -105,15 +109,22 @@
         {#if !tools.some((tool) => tool.number === mill.tool)}
           <option value={mill.tool}>{mill.tool} ({$t("not in the settings")})</option>
         {/if}
-        {#each tools as tool (tool.number)}<option value={tool.number}>{tool.number}: {tool.name}</option>{/each}
+        {#each tools as { number, name } (number)}<option value={number}>{number}: {name}</option>{/each}
       </select>
     </Field>
     {#if WITH_TABS.includes(mill.operation)}
       <div class="row">
         {@render number("tabs-count", "Tabs", "tabs_count", mill.tabs.count, (count) => setTabs({ count }), 1, 0, $t("Bridges that hold the part in the material until they are cut by hand"))}
-        {#if mill.tabs.count > 0}
-          {@render number("tabs-width", "Width mm", "tabs_width", mill.tabs.width, (width) => setTabs({ width }), 0.5)}
-          {@render number("tabs-height", "Height mm", "tabs_height", mill.tabs.height, (height) => setTabs({ height }), 0.1)}
+        {@render number("tabs-width", "Width mm", "tabs_width", mill.tabs.width, (width) => setTabs({ width }), 0.5)}
+        {@render number("tabs-height", "Height mm", "tabs_height", mill.tabs.height, (height) => setTabs({ height }), 0.1)}
+      </div>
+      {#if byHand > 0}
+        <p class="muted" data-test="tabs-by-hand">{$t("Shapes with tabs placed by hand, which the number does not change:")} {byHand}</p>
+      {/if}
+      <div class="buttons">
+        <button data-test="tabs-edit" aria-pressed={$tool === "tabs"} onclick={() => tool.set($tool === "tabs" ? "select" : "tabs")}>{$t($tool === "tabs" ? "Done" : "Edit the tabs")}</button>
+        {#if byHand > 0}
+          <button data-test="tabs-again" title={$t("The tabs placed by hand are given up")} onclick={() => void placeTabsAgain(layer.id)}>{$t("Place them again")}</button>
         {/if}
       </div>
     {:else if mill.operation === "drill"}
@@ -193,6 +204,11 @@
 </section>
 
 <style>
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
   .settings {
     display: flex;
     flex-direction: column;

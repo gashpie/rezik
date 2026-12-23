@@ -24,6 +24,7 @@ fn add_object(editor: &mut Editor) -> doc::ObjectId {
         .apply(Command::Insert(vec![(
             len,
             Object {
+                tabs: None,
                 id,
                 layer,
                 paths,

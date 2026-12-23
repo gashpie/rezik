@@ -98,6 +98,8 @@ export interface ObjectView {
   paths: PathView[];
   /** The size of an image, from (0, 0) before the matrix. The pixels are asked for apart (`doc.image`). */
   image?: ImageView | null;
+  /** The tabs placed by hand, on its curves before the matrix, or null for those that its layer places. */
+  tabs?: [number, number][] | null;
 }
 
 export interface ImageView {

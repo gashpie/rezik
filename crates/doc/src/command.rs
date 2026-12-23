@@ -1,5 +1,5 @@
 use crate::model::{Document, Layer, LayerId, Object, ObjectId, Stocks};
-use kurbo::Affine;
+use kurbo::{Affine, Point};
 use std::collections::HashSet;
 use std::fmt;
 
@@ -17,6 +17,8 @@ pub enum Command {
     },
     SetTransforms(Vec<(ObjectId, Affine)>),
     SetObjectLayers(Vec<(ObjectId, LayerId)>),
+    /// The tabs that objects have of their own, or `None` for those of the layer.
+    SetTabs(Vec<(ObjectId, Option<Vec<Point>>)>),
     InsertLayer(usize, Layer),
     /// The layer and all its objects.
     RemoveLayer(LayerId),
@@ -138,6 +140,15 @@ impl Document {
                     })
                     .collect();
                 Ok(Command::SetObjectLayers(before))
+            }
+            Command::SetTabs(items) => {
+                let places = object_places(self, items.iter().map(|(id, _)| *id))?;
+                let before = places
+                    .into_iter()
+                    .zip(items)
+                    .map(|(i, (id, tabs))| (id, std::mem::replace(&mut self.objects[i].tabs, tabs)))
+                    .collect();
+                Ok(Command::SetTabs(before))
             }
             Command::InsertLayer(index, layer) => {
                 if self.layer(layer.id).is_some() {

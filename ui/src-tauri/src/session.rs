@@ -4,8 +4,8 @@
 
 use doc::{
     Affine, Align, Axis, Command, Cut, Cutting, Document, Editor, Engrave, Fill, Kind, Layer,
-    LayerId, Mill, MillOperation, Object, ObjectId, Plot, Shading, Stock, Stocks, Tabs, Tool,
-    project,
+    LayerId, Mill, MillOperation, Object, ObjectId, Plot, Point, Shading, Stock, Stocks, Tabs,
+    Tool, project,
 };
 
 use serde::Deserialize;
@@ -248,7 +248,7 @@ pub(crate) struct MillJobArgs {
 
 /// What a job of the mill does, for its preview: the cuts by their depth, the time, and the
 /// layers that are on for the mill and cut nothing (a tool too wide for their shapes, or no
-/// curves on them). The arguments are those of `plan` with a mill.
+/// curves on them), and where the layers place tabs on their own. The arguments are those of `plan` with a mill.
 pub fn mill_preview(document: &Document, args: &Value) -> Result<Value, String> {
     let args: PlanArgs = parse(args.clone())?;
     let mill = mill_of(args.mill.ok_or("bad arguments: mill is missing")?);
@@ -270,6 +270,10 @@ pub fn mill_preview(document: &Document, args: &Value) -> Result<Value, String> 
             idle.push(layer.name.clone());
         }
     }
+    let tabs: Vec<Value> = cam::mill::automatic_tabs(document, &mill)
+        .iter()
+        .map(|(object, at)| json!({ "object": object.0, "at": at }))
+        .collect();
     let cuts: Vec<Value> = preview
         .cuts
         .iter()
@@ -280,7 +284,9 @@ pub fn mill_preview(document: &Document, args: &Value) -> Result<Value, String> 
         toolpath::Op::Tool(number) => Some(*number),
         _ => None,
     });
-    Ok(json!({ "cuts": cuts, "seconds": preview.seconds, "idle": idle, "first_tool": first_tool }))
+    Ok(
+        json!({ "cuts": cuts, "seconds": preview.seconds, "idle": idle, "first_tool": first_tool, "tabs": tabs }),
+    )
 }
 
 /// The mill of `cam` with the tools that the UI gave.
@@ -422,6 +428,18 @@ struct SetStockArgs {
     /// It belongs to the last command, such as the import of the layers: one undo takes both back.
     #[serde(default)]
     amend: bool,
+}
+
+#[derive(Deserialize)]
+struct SetTabsArgs {
+    items: Vec<TabsOfArgs>,
+}
+
+/// The tabs of an object by hand, as points of the drawing, or null for those of its layer.
+#[derive(Deserialize)]
+struct TabsOfArgs {
+    id: u64,
+    points: Option<Vec<[f64; 2]>>,
 }
 
 #[derive(Deserialize)]
@@ -586,6 +604,7 @@ fn object_view(object: &Object) -> Value {
             "width_mm": image.width_mm,
             "height_mm": image.height_mm,
         })),
+        "tabs": object.tabs.as_ref().map(|tabs| tabs.iter().map(|p| [p.x, p.y]).collect::<Vec<_>>()),
     })
 }
 
@@ -755,6 +774,27 @@ impl Session {
         Ok(layer)
     }
 
+    /// The tabs in the coordinates of their object, so that they go with it.
+    fn tabs_of(&self, a: TabsOfArgs) -> Result<(ObjectId, Option<Vec<Point>>), String> {
+        let id = ObjectId(a.id);
+        let object = self
+            .document()
+            .object(id)
+            .ok_or(format!("there is no object {}", a.id))?;
+        let back = object.transform.inverse();
+        let tabs: Option<Vec<Point>> = a.points.map(|points| {
+            points
+                .into_iter()
+                .map(|[x, y]| back * Point::new(x, y))
+                .collect()
+        });
+        // An object squashed to a line has no way back.
+        if tabs.iter().flatten().any(|p| !p.is_finite()) {
+            return Err("a tab cannot be placed on this shape".to_string());
+        }
+        Ok((id, tabs))
+    }
+
     /// Another material or thickness, and the layers with the values that they have for it.
     fn set_stock(&mut self, a: SetStockArgs) -> Result<Value, String> {
         let mut parts = Vec::new();
@@ -882,6 +922,11 @@ impl Session {
                 let created = created_by(&command);
                 self.apply(command, &created)
             })(),
+            "doc.set_tabs" => parse::<SetTabsArgs>(args).and_then(|a| {
+                let items = a.items.into_iter().map(|item| self.tabs_of(item));
+                let items = items.collect::<Result<Vec<_>, _>>()?;
+                self.apply(Command::SetTabs(items), &[])
+            }),
             "doc.transform" => parse::<TransformArgs>(args).and_then(|a| {
                 self.apply(
                     Command::Transform {
@@ -1020,6 +1065,7 @@ impl Session {
         };
         let id = self.editor.new_object_id();
         let object = Object {
+            tabs: None,
             id,
             layer: LayerId(args.layer),
             paths: vec![path],
@@ -1242,6 +1288,29 @@ mod tests {
         assert_eq!(place(false, true), [0, -35, 80, 0]);
         assert_eq!(place(true, true), [-80, -35, 0, 0]);
         assert_eq!(place(true, false), [-80, 0, 0, 35]);
+    }
+
+    #[test]
+    fn tabs_by_hand_are_points_of_the_drawing_and_go_with_their_object() {
+        let (mut session, dialogs) = imported();
+        let id = session.document().objects[0].id.0;
+        let set = |points: Value| json!({ "items": [{ "id": id, "points": points }] });
+
+        // The matrix of the square moves it by -100 in y.
+        let change = run(
+            &mut session,
+            &dialogs,
+            "doc.set_tabs",
+            set(json!([[10.0, -90.0]])),
+        );
+        assert_eq!(ids(&change, "order").len(), 2);
+        assert_eq!(change["changed"].as_array().unwrap().len(), 1);
+        assert_eq!(change["changed"][0]["tabs"], json!([[10.0, 10.0]]));
+
+        let change = run(&mut session, &dialogs, "doc.set_tabs", set(Value::Null));
+        assert_eq!(change["changed"][0]["tabs"], Value::Null);
+        let change = run(&mut session, &dialogs, "doc.undo", Value::Null);
+        assert_eq!(change["changed"][0]["tabs"], json!([[10.0, 10.0]]));
     }
 
     #[test]

@@ -22,6 +22,7 @@ import { DEFAULT_MACHINE, feedAxis, startCorner } from "./settings";
 import { faultText } from "./faults";
 import type { Server } from "./server";
 import { elsewhere } from "./servers";
+import { allTabs } from "./tabs";
 
 const DISCONNECTED: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, time: null, homing_allowed: false, ...DEFAULT_MACHINE };
 const NO_CONTROLS: Controls = {
@@ -46,7 +47,7 @@ const NO_CONTROLS: Controls = {
 /** The document as the core last showed it, or null before the first answer. */
 export const document = writable<DocumentState | null>(null);
 
-export type Tool = "select" | "rectangle" | "ellipse" | "line";
+export type Tool = "select" | "rectangle" | "ellipse" | "line" | "tabs";
 
 /** The ids of the selected objects, in the order they were selected. */
 export const selection = writable<number[]>([]);
@@ -160,6 +161,10 @@ export const outlined = derived([prepared, jobKey, outlinedKey, snapshot], ([$pr
 const millPreview = writable<{ key: string; preview: MillPreview } | null>(null);
 /** It is shown only while it is of what is on the screen. */
 export const shownMillPreview = derived([millPreview, jobKey], ([$made, $key]) => ($made?.key === $key ? $made.preview : null));
+/** The tabs of the mill on the drawing; the automatic ones are known only with the preview. */
+export const tabs = derived([document, shownMillPreview, snapshot], ([$document, $preview, $snapshot]) =>
+  $document === null || $snapshot.settings.kind !== "grbl-mill" ? [] : allTabs($document, $preview?.tabs ?? []),
+);
 /** What may be wrong with the job of the mill that is shown. */
 export const millWarningsShown = derived([shownMillPreview, document], ([$preview, $document]) =>
   $preview === null || $document === null ? [] : millWarnings($document, $document.stock.mill.thickness, $preview),
@@ -493,7 +498,7 @@ let previewTimer: ReturnType<typeof setTimeout> | undefined;
 let previewing: Promise<void> = Promise.resolve();
 
 /** Makes the preview of the job of the mill, if there is none of what is on the screen. One at a time: each may take a while. */
-function previewMill(): Promise<void> {
+export function previewMill(): Promise<void> {
   const made = previewing.then(async () => {
     if (get(snapshot).settings.kind !== "grbl-mill" || !get(cutPossible) || get(shownMillPreview) !== null) return;
     const key = get(jobKey);
@@ -971,10 +976,19 @@ export async function distributeSelection(axis: "horizontal" | "vertical"): Prom
 }
 
 /** A shape on the active layer, which is made first if the project has none. The new shape is selected. */
-export async function addShape(shape: Exclude<Tool, "select">, x: number, y: number, width: number, height: number): Promise<void> {
+export async function addShape(shape: Exclude<Tool, "select" | "tabs">, x: number, y: number, width: number, height: number): Promise<void> {
   if (get(activeLayer) === null && (await edit("doc.add_layer", { name: `${get(t)("Layer")} 1` })) === null) return;
   await edit("doc.add_shape", { shape, layer: get(activeLayer), x, y, width, height });
   tool.set("select");
+}
+
+/** The tabs of an object by hand, in mm of the drawing. */
+export const setTabs = (id: number, points: [number, number][]) => edit("doc.set_tabs", { items: [{ id, points }] });
+
+/** The objects of a layer lose their tabs by hand, and the layer places them again. */
+export async function placeTabsAgain(layer: number): Promise<void> {
+  const own = [...(get(document)?.objects.values() ?? [])].filter((object) => object.layer === layer && object.tabs);
+  if (own.length > 0) await edit("doc.set_tabs", { items: own.map(({ id }) => ({ id, points: null })) });
 }
 
 export const addLayer = (name: string) => withNewLayers(() => edit("doc.add_layer", { name }));

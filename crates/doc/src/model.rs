@@ -1,4 +1,4 @@
-use kurbo::{Affine, BezPath};
+use kurbo::{Affine, BezPath, Point};
 use std::sync::Arc;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -161,7 +161,8 @@ pub enum MillOperation {
 /// Small bridges that hold a part that is cut out in the sheet, so that it does not come loose.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Tabs {
-    /// On every closed shape that is cut out; 0 is none.
+    /// On every closed shape that is cut out, evenly; 0 is none. An object with tabs of its own
+    /// ([`Object::tabs`]) has those instead.
     pub count: u32,
     /// Of the material that stays, along the cut, in mm.
     pub width: f64,
@@ -265,6 +266,9 @@ pub struct Object {
     /// An object is either curves or an image; an image has no paths.
     pub image: Option<Image>,
     pub transform: Affine,
+    /// Where the tabs of its outline are, when they were placed by hand: points on its curves,
+    /// before the matrix. `None` leaves them to the layer, an empty list is no tabs.
+    pub tabs: Option<Vec<Point>>,
 }
 
 /// The material that lies on a machine of one kind.

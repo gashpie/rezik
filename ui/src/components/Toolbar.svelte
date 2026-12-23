@@ -1,15 +1,22 @@
 <!-- The tools at the side of the canvas. -->
 <script lang="ts">
-  import { nestingOpen, tool, type Tool } from "../lib/app";
+  import { nestingOpen, snapshot, tool, type Tool } from "../lib/app";
   import { t } from "../lib/i18n";
   import Icon from "./Icon.svelte";
 
-  const tools: [Tool, string][] = [
+  const mill = $derived($snapshot.settings.kind === "grbl-mill");
+  $effect(() => {
+    if (!mill && $tool === "tabs") tool.set("select");
+  });
+
+  const drawing: [Tool, string][] = [
     ["select", "Select"],
     ["rectangle", "Rectangle"],
     ["ellipse", "Ellipse"],
     ["line", "Line"],
   ];
+  // Only a mill leaves tabs.
+  const tools = $derived(mill ? [...drawing, ["tabs", "Place the tabs"] as [Tool, string]] : drawing);
 </script>
 
 <div class="tools" role="toolbar" aria-label={$t("Tools for drawing")} aria-orientation="vertical">

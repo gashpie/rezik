@@ -318,6 +318,7 @@ fn with_image() -> Document {
     });
     let pixels: Vec<u8> = (0..=255).chain(0..44).collect();
     document.objects.push(Object {
+        tabs: None,
         id: ObjectId(901),
         layer: id,
         paths: Vec::new(),
@@ -342,6 +343,16 @@ fn an_image_and_the_way_its_layer_engraves_come_back_exactly() {
     assert_eq!(project::load(&text).unwrap(), document);
     assert!(text.contains("\"type\": \"engrave\""), "{text}");
     assert!(text.contains("\"shading\": \"grey\""), "{text}");
+}
+
+#[test]
+fn tabs_placed_by_hand_are_saved_and_an_object_without_them_says_nothing() {
+    let mut document = drawing();
+    assert!(!project::save(&document).contains("\"tabs\": ["));
+    document.objects[0].tabs = Some(vec![doc::Point::new(1.25, -3.0)]);
+    document.objects[1].tabs = Some(Vec::new());
+
+    assert_eq!(project::load(&project::save(&document)).unwrap(), document);
 }
 
 #[test]

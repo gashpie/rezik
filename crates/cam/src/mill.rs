@@ -12,7 +12,7 @@ use cavalier_contours::polyline::{
     PlineSource, PlineSourceMut, Polyline, seg_arc_radius_and_center,
 };
 use cavalier_contours::shape_algorithms::{Shape, ShapeOffsetOptions};
-use doc::{MillOperation, Tabs};
+use doc::{Layer, MillOperation, Object, ObjectId, Tabs};
 use geom::Path;
 use geom::svg::FLATTEN_TOLERANCE_MM;
 use toolpath::{Op, Point, Toolpath};
@@ -170,7 +170,8 @@ fn levels(depth: f64, pass: f64) -> Vec<f64> {
 ///
 /// Inner shapes are cut before the ones around them, as on the laser, and the passes of one path
 /// one after another, deeper each time. Tabs leave bridges on closed paths in the passes that are
-/// deeper than the depth less their height.
+/// deeper than the depth less their height: as many as the layer says, evenly, or where an object
+/// has them by hand.
 pub fn plan_mill(document: &doc::Document, mill: &Mill) -> Result<Toolpath, PlanError> {
     let bad = |why: String| PlanError::BadMill(why);
     if !(mill.safe_z.is_finite() && mill.safe_z > 0.0) {
@@ -221,35 +222,14 @@ pub fn plan_mill(document: &doc::Document, mill: &Mill) -> Result<Toolpath, Plan
         moves.speed = settings.cutting.map(|own| own.rpm);
         let levels = levels(settings.depth, tool.pass_depth);
         let radius = tool.radius(settings.depth);
-        let tabs = (settings.tabs.count > 0).then_some(&settings.tabs);
         match settings.operation {
-            MillOperation::On => contours(&mut moves, &paths, tool, &levels, tabs, radius),
-            MillOperation::Engrave => contours(&mut moves, &paths, tool, &levels, None, radius),
-            MillOperation::Outside | MillOperation::Inside => {
-                let outside = settings.operation == MillOperation::Outside;
-                let shape = areas(&paths);
-                let offset = shape.parallel_offset(
-                    if outside { -radius } else { radius },
-                    &ShapeOffsetOptions::default(),
-                );
-                let around: Vec<Path> = offset
-                    .ccw_plines
-                    .iter()
-                    .chain(&offset.cw_plines)
-                    .map(|p| {
-                        let mut points = flatten(&p.polyline);
-                        if settings.dogbones {
-                            points = dogbones(&points, &shape, radius, outside);
-                        }
-                        // The offset has the material on its left outside a part: turned, it
-                        // is on the right, as conventional milling wants it.
-                        if outside {
-                            points.reverse();
-                        }
-                        closed(points)
-                    })
-                    .collect();
-                contours(&mut moves, &around, tool, &levels, tabs, radius);
+            MillOperation::Engrave => contours(&mut moves, &paths, tool, &levels, None),
+            MillOperation::On | MillOperation::Outside | MillOperation::Inside => {
+                let ways = ways(layer, paths, radius);
+                let bridges = bridges(&ways, &outlines(document, layer), &settings.tabs, radius);
+                let bridges: Vec<_> = bridges.into_iter().map(|(_, marks)| marks).collect();
+                let tabs = Some((&settings.tabs, &bridges[..]));
+                contours(&mut moves, &ways, tool, &levels, tabs);
             }
             MillOperation::Pocket => {
                 pocket(&mut moves, &paths, tool, &levels, radius, settings.dogbones);
@@ -259,6 +239,101 @@ pub fn plan_mill(document: &doc::Document, mill: &Mill) -> Result<Toolpath, Plan
     }
     moves.up();
     Ok(Toolpath { ops: moves.ops })
+}
+
+/// The ways of the middle of the tool for an operation along the curves of a layer: around their
+/// areas at the radius of the tool, outside or inside, or the curves as they are.
+fn ways(layer: &Layer, paths: Vec<Path>, radius: f64) -> Vec<Path> {
+    let settings = &layer.mill;
+    let outside = settings.operation == MillOperation::Outside;
+    if !outside && settings.operation != MillOperation::Inside {
+        return paths;
+    }
+    let shape = areas(&paths);
+    let offset = shape.parallel_offset(
+        if outside { -radius } else { radius },
+        &ShapeOffsetOptions::default(),
+    );
+    offset
+        .ccw_plines
+        .iter()
+        .chain(&offset.cw_plines)
+        .map(|p| {
+            let mut points = flatten(&p.polyline);
+            if settings.dogbones {
+                points = dogbones(&points, &shape, radius, outside);
+            }
+            // The offset has the material on its left outside a part: turned, it is on the right,
+            // as conventional milling wants it.
+            if outside {
+                points.reverse();
+            }
+            closed(points)
+        })
+        .collect()
+}
+
+/// The closed curves of a layer, each with the object that it is of.
+fn outlines<'a>(document: &'a doc::Document, layer: &Layer) -> Vec<(&'a Object, Path)> {
+    document
+        .objects
+        .iter()
+        .filter(|object| object.layer == layer.id)
+        .flat_map(|object| {
+            object
+                .paths
+                .iter()
+                .flat_map(|path| geom::flatten_transformed(path, object.transform, ""))
+                .filter(|path| path.closed)
+                .map(move |path| (object, path))
+        })
+        .collect()
+}
+
+/// Which of the closed paths comes nearest to a point, and the point on it.
+fn nearest_path<'a>(
+    paths: impl Iterator<Item = &'a Path>,
+    to: [f64; 2],
+) -> Option<(usize, [f64; 2])> {
+    paths
+        .enumerate()
+        .filter(|(_, path)| path.closed)
+        .map(|(k, path)| (k, nearest(&path.points, to).1))
+        .min_by(|a, b| distance(a.1, to).total_cmp(&distance(b.1, to)))
+}
+
+/// The tabs that the layers place on their own: the object, and the point on its outline. Those
+/// placed by hand are in the objects.
+pub fn automatic_tabs(document: &doc::Document, mill: &Mill) -> Vec<(ObjectId, [f64; 2])> {
+    let mut tabs = Vec::new();
+    for layer in document.layers.iter().filter(|layer| {
+        layer.mill.enabled
+            && matches!(
+                layer.mill.operation,
+                MillOperation::On | MillOperation::Outside | MillOperation::Inside
+            )
+    }) {
+        let settings = &layer.mill;
+        let Some(tool) = mill.tools.iter().find(|tool| tool.number == settings.tool) else {
+            continue;
+        };
+        let radius = tool.radius(settings.depth);
+        let ways = ways(layer, curves(document, layer.id), radius);
+        let outlines = outlines(document, layer);
+        let bridges = bridges(&ways, &outlines, &settings.tabs, radius);
+        for (way, (own, marks)) in ways.iter().zip(bridges) {
+            if own {
+                continue;
+            }
+            for (from, to) in marks {
+                let at = along(&way.points, (from + to) / 2.0);
+                if let Some((k, at)) = nearest_path(outlines.iter().map(|(_, path)| path), at) {
+                    tabs.push((outlines[k].0.id, at));
+                }
+            }
+        }
+    }
+    tabs
 }
 
 fn closed(points: Vec<[f64; 2]>) -> Path {
@@ -386,15 +461,14 @@ fn dogbones(way: &[[f64; 2]], shape: &Shape<f64>, radius: f64, outside: bool) ->
 }
 
 /// The cuts of paths that the middle of the tool follows: in the order of cutting, each in all its
-/// passes. A closed path goes round and back to its start, and stays down for the next pass; an
+/// passes, with the bridges of each path when there are tabs. A closed path goes round and back to its start, and stays down for the next pass; an
 /// open one goes up and back to its start.
 fn contours(
     moves: &mut Moves,
     paths: &[Path],
     tool: &MillTool,
     levels: &[f64],
-    tabs: Option<&Tabs>,
-    radius: f64,
+    tabs: Option<(&Tabs, &[Bridges])>,
 ) {
     let refs: Vec<&Path> = paths.iter().collect();
     let from = [moves.at.x, moves.at.y];
@@ -408,40 +482,113 @@ fn contours(
         if path.closed {
             points.push(points[0]);
         }
-        let marks = match tabs {
-            Some(tabs) if path.closed => bridges(&points, tabs, radius),
-            _ => Vec::new(),
+        let (marks, top) = match tabs {
+            Some((tabs, bridges)) => (&bridges[index][..], -(depth - tabs.height)),
+            None => (&[][..], f64::NEG_INFINITY),
         };
-        let top = tabs
-            .map(|tabs| -(depth - tabs.height))
-            .unwrap_or(f64::NEG_INFINITY);
         for (k, &level) in levels.iter().enumerate() {
             if k == 0 || !path.closed {
                 moves.over(points[0]);
             }
-            follow(moves, &points, &marks, level, top, tool);
+            follow(moves, &points, marks, level, top, tool);
         }
         moves.up();
     }
 }
 
-/// The places along a closed path (by their length from its start) where the tool rises over a
-/// bridge: as many as asked, evenly, each wide enough that the material left is the width of the
-/// tab. None when they do not fit on the path.
-fn bridges(points: &[[f64; 2]], tabs: &Tabs, radius: f64) -> Vec<(f64, f64)> {
-    let length: f64 = points.windows(2).map(|w| distance(w[0], w[1])).sum();
+/// From where to where along a way the tool is over a bridge.
+type Bridges = Vec<(f64, f64)>;
+
+/// The places along every way (by their length from its start) where the tool rises over a bridge,
+/// each wide enough that the material left is the width of the tab, and whether they were placed
+/// by hand.
+///
+/// A tab by hand is on the way that comes nearest to it. A way with such tabs, or around an object
+/// that has its own, gets no others. Every other closed way gets as many as the layer says,
+/// evenly, or none when they do not fit on it.
+fn bridges(
+    ways: &[Path],
+    outlines: &[(&Object, Path)],
+    tabs: &Tabs,
+    radius: f64,
+) -> Vec<(bool, Bridges)> {
     let gap = tabs.width + 2.0 * radius;
-    let count = tabs.count as f64;
-    // ponytail: a shape too small for its tabs gets none; a warning in the UI says so (P7).
-    if gap * count >= length {
-        return Vec::new();
+    let mut objects: Vec<&Object> = outlines.iter().map(|(object, _)| *object).collect();
+    objects.dedup_by_key(|object| object.id);
+    let mut by_hand: Vec<Vec<[f64; 2]>> = vec![Vec::new(); ways.len()];
+    for object in &objects {
+        for &tab in object.tabs.iter().flatten() {
+            let tab = object.transform * tab;
+            if let Some((k, at)) = nearest_path(ways.iter(), [tab.x, tab.y]) {
+                by_hand[k].push(at);
+            }
+        }
     }
-    (0..tabs.count)
-        .map(|k| {
-            let middle = (k as f64 + 0.5) * length / count;
-            (middle - gap / 2.0, middle + gap / 2.0)
+    let any = objects.iter().any(|object| object.tabs.is_some());
+    ways.iter()
+        .zip(by_hand)
+        .map(|(way, by_hand)| {
+            if !way.closed {
+                return (false, Vec::new());
+            }
+            let length = along_to(&way.points, way.points.len());
+            let own = any
+                && (!by_hand.is_empty()
+                    || nearest_path(outlines.iter().map(|(_, path)| path), way.points[0])
+                        .is_some_and(|(k, _)| outlines[k].0.tabs.is_some()));
+            if own {
+                let marks = by_hand
+                    .into_iter()
+                    .flat_map(|at| {
+                        let (k, at) = nearest(&way.points, at);
+                        let middle = along_to(&way.points, k) + distance(way.points[k], at);
+                        let (from, to) = (middle - gap / 2.0, middle + gap / 2.0);
+                        // Over the start of the way it goes on at the other end.
+                        [
+                            (from, to),
+                            (from + length, to + length),
+                            (from - length, to - length),
+                        ]
+                    })
+                    .filter(|&(from, to)| to > 0.0 && from < length)
+                    .collect();
+                return (true, marks);
+            }
+            let count = tabs.count as f64;
+            // ponytail: a shape too small for its tabs gets none; the drawing shows none on it.
+            if gap * count >= length {
+                return (false, Vec::new());
+            }
+            let marks = (0..tabs.count)
+                .map(|k| {
+                    let middle = (k as f64 + 0.5) * length / count;
+                    (middle - gap / 2.0, middle + gap / 2.0)
+                })
+                .collect();
+            (false, marks)
         })
         .collect()
+}
+
+/// The length of a closed way from its start to its point `k`; all of it for the number of points.
+fn along_to(way: &[[f64; 2]], k: usize) -> f64 {
+    (0..k)
+        .map(|j| distance(way[j], way[(j + 1) % way.len()]))
+        .sum()
+}
+
+/// The point of a closed way at a length from its start.
+fn along(way: &[[f64; 2]], mut length: f64) -> [f64; 2] {
+    for (k, &a) in way.iter().enumerate() {
+        let b = way[(k + 1) % way.len()];
+        let piece = distance(a, b);
+        if length <= piece && piece > 0.0 {
+            let t = length / piece;
+            return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        }
+        length -= piece;
+    }
+    way[0]
 }
 
 pub(crate) fn distance(a: [f64; 2], b: [f64; 2]) -> f64 {
