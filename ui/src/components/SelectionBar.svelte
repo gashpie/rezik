@@ -41,16 +41,16 @@
     <label title={$t("In mm, from the origin.")}>Y <input type="number" step="1" data-test="frame-y" value={round(frame.y)} onchange={(e) => set("y", e)} /></label>
     <label>{$t("W")} <input type="number" step="1" min="0" data-test="frame-width" value={round(frame.width)} onchange={(e) => set("width", e)} /></label>
     <label>{$t("H")} <input type="number" step="1" min="0" data-test="frame-height" value={round(frame.height)} onchange={(e) => set("height", e)} /></label>
-    <label class="check" title={$t("Keep the ratio")}><input type="checkbox" aria-label={$t("Keep the ratio")} bind:checked={keepRatio} />1:1</label>
+    <label class="ratio" title={$t("Keep the ratio")}><input type="checkbox" aria-label={$t("Keep the ratio")} bind:checked={keepRatio} />1:1</label>
     <label title={$t("Angle")}>°
       <input type="number" step="15" data-test="frame-angle" aria-label={$t("Angle")} value={round($selectionAngle)} onchange={(e) => setAngle(e.currentTarget.valueAsNumber)} />
     </label>
-    <span class="actions">
+    <span class="actions" data-test="selected-count" data-count={$selection.length}>
       {@render action("mirror-h", $t("Mirror left to right"), "mirror-h", () => mirror("horizontal"))}
       {@render action("mirror-v", $t("Mirror top to bottom"), "mirror-v", () => mirror("vertical"))}
       {#if $selection.length > 1}
-        <Menu>
-          {#snippet label()}<Icon name="align-left" />{$t("Align")}{/snippet}
+        <Menu end>
+          {#snippet label()}<Icon name="align-left" /><span class="hidden">{$t("Align")}</span>{/snippet}
           {#each alignments as [how, label] (how)}
             <button class="quiet" data-test="align-{how}" onclick={() => alignSelection(how)}><Icon name="align-{how}" />{$t(label)}</button>
           {/each}
@@ -61,7 +61,6 @@
       {@render action("duplicate", $t("Duplicate"), "copy", () => duplicateSelection())}
       {@render action("delete", $t("Delete"), "delete", () => deleteSelection())}
     </span>
-    <span class="muted" data-test="selected-count" data-count={$selection.length}>{$selection.length} {$t("selected")}</span>
   {/if}
 </div>
 
@@ -70,9 +69,12 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px 12px;
-    min-height: 34px;
-    padding: 5px 12px;
+    align-content: center;
+    gap: 4px 10px;
+    box-sizing: border-box;
+    /* Always the same, so that the canvas does not move under the pointer when something gets selected. */
+    height: 45px;
+    padding: 0 12px;
     border-bottom: 1px solid var(--line);
     background: var(--panel);
   }
@@ -84,11 +86,15 @@
     font-size: 13px;
   }
   input[type="number"] {
-    width: 62px;
+    width: 56px;
     height: 28px;
     padding: 0 4px 0 6px;
     color: var(--ink);
     font-size: 14px;
+  }
+  .actions :global(.framed) {
+    padding: 0 8px;
+    border: 0;
   }
   .actions {
     display: flex;

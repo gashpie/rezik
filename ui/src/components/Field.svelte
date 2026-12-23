@@ -37,13 +37,8 @@
   .box :global(:is(input, select)) {
     width: 100%;
   }
-  /* The arrows of a number would lie under the unit. */
   .united :global(input) {
     padding-right: var(--unit);
-    appearance: textfield;
-  }
-  .united :global(input::-webkit-inner-spin-button) {
-    appearance: none;
   }
   .unit {
     position: absolute;

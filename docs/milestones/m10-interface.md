@@ -73,7 +73,7 @@ screen, with the three fake machines, and compares them with the design.
 
 ### P3: The canvas and the drawing tools
 
-- [ ] The tools at the side of the canvas, the bar of the selection (place, size, mirror, align, duplicate, delete), the grid and the snapping
+- [x] The tools at the side of the canvas, the bar of the selection (place, size, mirror, align, duplicate, delete), the grid and the snapping
       in the corner, the colours of the canvas.
 - Verified by: UI tests; the smoke test; `bench-editor` still at least 30 fps.
 

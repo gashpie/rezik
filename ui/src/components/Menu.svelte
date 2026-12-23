@@ -70,5 +70,6 @@
   }
   .list :global(button) {
     justify-content: flex-start;
+    white-space: nowrap;
   }
 </style>

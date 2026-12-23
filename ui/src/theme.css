@@ -134,6 +134,13 @@ select {
   padding: 0 8px;
   font-variant-numeric: tabular-nums;
 }
+/* The arrow keys change a number; the small arrows would only take its room. */
+input[type="number"] {
+  appearance: textfield;
+}
+input[type="number"]::-webkit-inner-spin-button {
+  appearance: none;
+}
 input[type="checkbox"],
 input[type="radio"] {
   flex: none;
@@ -181,4 +188,12 @@ select.bad {
   margin: 0;
   color: var(--stop);
   font-size: 13px;
+}
+/* Only for a screen reader. */
+.hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
 }
