@@ -11,6 +11,9 @@ a diode laser and a CNC mill. Rust core, Svelte UI, Tauri 2 desktop shell.
 
 ## Commands
 
+- Try the application with no machine: `scripts/dev.sh` (three fake machines; a change in `ui/src` shows at once)
+- All checks of CI for Linux in about a minute: `scripts/check.sh` (`scripts/check.sh sim` also runs grbl-sim). Run it before
+  every commit; a push need not wait for CI
 - Build: `cargo build --workspace`
 - Test: `cargo test --workspace`
 - One test: `cargo test -p <crate> <test_name>`

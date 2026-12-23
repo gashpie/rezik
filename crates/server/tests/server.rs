@@ -92,6 +92,20 @@ async fn a_fake_machine_is_refused_unless_the_server_was_told_to_offer_one() {
 }
 
 #[tokio::test]
+async fn a_server_of_fake_machines_never_opens_a_real_port() {
+    let address = start(true).await;
+    let mut client = Client::connect(address).await;
+
+    client
+        .send(ClientMessage::Connect {
+            port: "/dev/null".to_string(),
+        })
+        .await;
+
+    assert!(client.error().await.contains("only fake machines"));
+}
+
+#[tokio::test]
 async fn a_drawing_goes_from_the_toolpath_to_the_machine_and_ends() {
     let address = start(true).await;
     let mut client = Client::connect(address).await;

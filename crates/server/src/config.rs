@@ -204,7 +204,7 @@ impl Default for MachineConfig {
 #[serde(default)]
 pub struct Config {
     /// Offers the ports `fake:laser`, `fake:mill` and `fake:plotter`, which are machines made of
-    /// software.
+    /// software, and no other: such a server never opens a real port.
     pub fake: bool,
     /// Whether a client on another computer may move the machine: start a job, jog, home. It is
     /// changed only in the file, because a client that could switch it on would make it useless.

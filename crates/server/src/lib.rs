@@ -152,15 +152,16 @@ fn error(message: impl Into<String>) -> ServerMessage {
 
 /// The names of the ports that a client may connect to.
 async fn ports(config: &Config) -> Vec<String> {
-    let mut ports = tokio::task::spawn_blocking(machine::serial::list)
+    if config.fake {
+        return ["fake:laser", "fake:mill", "fake:plotter"]
+            .map(str::to_string)
+            .to_vec();
+    }
+    tokio::task::spawn_blocking(machine::serial::list)
         .await
         .ok()
         .and_then(Result::ok)
-        .unwrap_or_default();
-    if config.fake {
-        ports.extend(["fake:laser", "fake:mill", "fake:plotter"].map(str::to_string));
-    }
-    ports
+        .unwrap_or_default()
 }
 
 /// One client. It sends `Hello` and the current state, then answers its messages and passes the

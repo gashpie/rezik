@@ -67,10 +67,8 @@ Then follow [the guide](docs/guide.md) from connecting the machine to the first 
 Needs Rust, Node.js 24, and on Linux the development packages of GTK 3 and WebKitGTK 4.1.
 
 ```sh
-cargo test --workspace
-cd ui && npm ci && npm test && npm run build && cd ..
-cargo run -p server -- --dir target/rezik     # the server, in a terminal of its own
-cargo run --manifest-path ui/src-tauri/Cargo.toml
+scripts/dev.sh      # opens it with three machines made of software, no real one is needed
+scripts/check.sh    # all the tests; needs xvfb-run
 ```
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says how the project is worked on, and

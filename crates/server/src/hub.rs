@@ -656,6 +656,8 @@ impl Hub {
                     ));
                 }
             }
+        } else if self.config.fake {
+            return Err("this server has only fake machines (fake = true)".to_string());
         } else {
             let device = machine::serial::open(port, self.machine().baud).map_err(|e| {
                 self.fault = fault_of(&e);

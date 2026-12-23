@@ -1,0 +1,44 @@
+# The machines of scripts/dev.sh: made of software. The first run copies this file to target/dev/rezik.toml.
+fake = true
+
+[[machines]]
+name = "Laser"
+kind = "grbl-laser"
+port = "fake:laser"
+
+[[machines]]
+name = "Mill"
+kind = "grbl-mill"
+port = "fake:mill"
+jog_feed = 1500.0
+
+[machines.profile]
+power_max = 10000
+
+[[machines.tools]]
+number = 1
+name = "Flat 3.175 mm"
+shape = "flat"
+diameter = 3.175
+angle = 0.0
+feed = 600.0
+plunge = 200.0
+rpm = 10000
+pass_depth = 1.0
+
+[[machines.tools]]
+number = 2
+name = "V 20"
+shape = "v"
+diameter = 0.2
+angle = 20.0
+feed = 600.0
+plunge = 200.0
+rpm = 10000
+pass_depth = 1.0
+
+[[machines]]
+name = "Plotter"
+kind = "hpgl-plotter"
+port = "fake:plotter"
+baud = 9600

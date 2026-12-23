@@ -12,22 +12,18 @@
 - A change of a snapshot (toolpaths, G-code, the protocol types) is made with `UPDATE_SNAPSHOTS=1`,
   read as a diff, and explained in the commit.
 
+## Trying it with no machine
+
+`scripts/dev.sh` opens Rezik with a laser, a mill and a plotter that are made of software. A change in
+`ui/src` shows in the open window at once. It keeps its settings in `target/dev`, apart from an installed
+Rezik, and never opens a real port.
+
 ## Checks
 
-```sh
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-cd ui && npm ci && npm test && npm run build && cd ..
-cargo test --manifest-path ui/src-tauri/Cargo.toml
-```
-
-The smoke test drives the real window through the fake machine. It needs `xvfb-run`:
-
-```sh
-cargo build --manifest-path ui/src-tauri/Cargo.toml
-REZIK_MODE=smoke xvfb-run -a ui/src-tauri/target/debug/rezik-app
-```
+`scripts/check.sh` runs what CI checks on Linux: the format, the lints, the tests, the UI, and the smoke test, which
+drives the real window through the fake machines. It takes about a minute once everything was built, and needs `xvfb-run`.
+`scripts/check.sh sim` also runs the tests on grbl-sim, a simulator with the real code of GRBL; it needs `socat`,
+git and a C compiler.
 
 ## Licence of contributions
 
