@@ -41,9 +41,9 @@
   </label>
 {/snippet}
 
-<section>
-  <details bind:open={$nestingOpen} data-test="nest">
-    <summary>{$t("Lay out on the material")}</summary>
+{#if $nestingOpen}
+<section data-test="nest">
+    <h2>{$t("Lay out on the material")}</h2>
     <div class="fields">
       {#if along === "x"}
         {@render field("length", $t("Material along x mm"), $t("roll"))}
@@ -80,16 +80,12 @@
       <span>{elapsed < $nestingRun.seconds ? `${Math.floor(elapsed)} / ${$nestingRun.seconds} s` : $t("Finishing")}</span>
       <button data-test="nest-cancel" onclick={cancelNesting}>{$t("Cancel")}</button>
     {/if}
-  </details>
 </section>
+{/if}
 
 <style>
   section {
     margin-bottom: 0.75rem;
-  }
-  summary {
-    cursor: pointer;
-    font-weight: 600;
   }
   .fields {
     display: grid;

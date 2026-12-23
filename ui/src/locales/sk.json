@@ -375,5 +375,14 @@
   "A part is wider than the material. It is selected now.": "Diel je širší než materiál. Teraz je vybraný.",
   "The parts do not fit, and nothing was moved. The sheet would have to be this long:": "Diely sa nezmestia a nič sa neposunulo. Tabuľa by musela mať dĺžku:",
   "No layout was found.": "Rozloženie sa nenašlo.",
-  "The drawing has changed meanwhile, so the layout was thrown away.": "Výkres sa medzitým zmenil, preto sa rozloženie zahodilo."
+  "The drawing has changed meanwhile, so the layout was thrown away.": "Výkres sa medzitým zmenil, preto sa rozloženie zahodilo.",
+  "File": "Súbor",
+  "this computer": "tento počítač",
+  "No server": "Bez servera",
+  "Connected": "Pripojený",
+  "From where the machine was switched on": "Od miesta zapnutia stroja",
+  "The panel of the plotter shows the position.": "Polohu ukazuje panel plotra.",
+  "Tools for drawing": "Nástroje na kreslenie",
+  "Align": "Zarovnať",
+  "Size of the grid in mm": "Rozostup mriežky v mm"
 }

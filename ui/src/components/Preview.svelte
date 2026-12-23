@@ -13,19 +13,20 @@
   import { invalidNesting, materialBox } from "../lib/nest";
   import { drawingBounds, fit, headStart, pan, zoomAt, type View } from "../lib/preview";
   import { feedAxis, startCorner } from "../lib/settings";
+  import Icon from "./Icon.svelte";
   import { handleAt, handlePoints, resize, rotate, type Handle } from "../lib/selection";
   import { themeColor } from "../lib/theme";
   import { snapMove, snapPoint, snapResize } from "../lib/snap";
 
   /** The width of the rulers in px. */
-  const RULER = 20;
+  const RULER = 24;
   /** px between the origin and the edges of the view of an empty canvas. */
   const EMPTY_MARGIN = 40;
   /** How far from a line a click still hits it, and how near snapping pulls, in px. */
   const NEAR_PX = 6;
 
   let canvas = $state<HTMLCanvasElement>();
-  let box = $state<HTMLDivElement>();
+  let box = $state<HTMLElement>();
   let size = $state({ width: 0, height: 0 });
   let view = $state<View>({ scale: 1, x: RULER, y: RULER });
 
@@ -451,16 +452,20 @@
     onpointerup={up}
     onpointercancel={up}
   ></canvas>
-  <button class="fit" onclick={fitView}>{$t("Fit")}</button>
   <p class="hint">{$t("The cross is where the head stands: the job starts there.")}</p>
+  <div class="view">
+    <label class="check"><input type="checkbox" data-test="grid-show" bind:checked={$grid.show} />{$t("Grid")}</label>
+    <label class="check"><input type="checkbox" data-test="grid-snap" bind:checked={$grid.snap} />{$t("Snap")}</label>
+    <label class="check"><input type="number" class="step" min="0.1" step="1" data-test="grid-size" aria-label={$t("Size of the grid in mm")} bind:value={$grid.size} />mm</label>
+    <button class="quiet" onclick={fitView}><Icon name="fit" size={18} />{$t("Fit")}</button>
+  </div>
 </section>
 
 <style>
   .preview {
     position: relative;
-    min-height: 0;
-    background: var(--ground);
-    border: 1px solid var(--line);
+    flex: 1;
+    min-width: 0;
     overflow: hidden;
   }
   canvas {
@@ -473,24 +478,36 @@
   }
   .empty {
     position: absolute;
-    top: 2rem;
-    left: 2.5rem;
+    top: 48px;
+    left: 48px;
     margin: 0;
     color: var(--muted);
+    font-size: 16px;
     pointer-events: none;
-  }
-  .fit {
-    position: absolute;
-    top: 1.75rem;
-    right: 0.5rem;
   }
   .hint {
     position: absolute;
-    left: 1.75rem;
-    bottom: 0.25rem;
+    bottom: 58px;
+    right: 12px;
     margin: 0;
-    font-size: 0.8rem;
     color: var(--muted);
+    font-size: 12px;
     pointer-events: none;
+  }
+  .view {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 4px 4px 4px 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+  }
+  .step {
+    width: 56px;
+    height: 28px;
   }
 </style>

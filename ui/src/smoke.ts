@@ -29,6 +29,12 @@ const button = (name: string) => () => {
   return element !== null && !element.disabled ? element : null;
 };
 
+/** Where the bar at the bottom says that the head is, once it counts from the origin. */
+function headFromOrigin(): [number, number] | null {
+  if (find("position")?.getAttribute("data-from") !== "origin") return null;
+  return [Number(find("axis-x")?.getAttribute("data-value")), Number(find("axis-y")?.getAttribute("data-value"))];
+}
+
 /** A second drawing, on another layer. */
 const MARKS = `<svg xmlns="http://www.w3.org/2000/svg" width="40mm" height="20mm" viewBox="0 0 40 20">
   <g id="marks"><path d="M 20 2 H 35"/></g></svg>`;
@@ -97,7 +103,8 @@ async function nestThree(revision: () => number): Promise<void> {
   await until("the plate with its hole", () => count() === "2" && find("layer-plate"));
   find("layer-plate")!.querySelector<HTMLInputElement>('[data-test="enabled"]')!.click();
   await until("the layer of the plate switched on", () => find("layer-plate")?.querySelector<HTMLInputElement>('[data-test="enabled"]')?.checked);
-  find<HTMLDetailsElement>("nest")!.open = true;
+  find<HTMLButtonElement>("nest-open")!.click();
+  await until("the fields of the layout", () => find("nest"));
   const set = (name: string, value: string) => {
     const field = find<HTMLInputElement>(`nest-${name}`)!;
     field.value = value;
@@ -126,7 +133,7 @@ async function nestThree(revision: () => number): Promise<void> {
   await undone("the layout undone", () => count() === "2");
   await undone("the layer off again", () => true);
   await undone("the plate undone", () => find("layer-plate") === null);
-  find<HTMLDetailsElement>("nest")!.open = false;
+  find<HTMLButtonElement>("nest-open")!.click();
 }
 
 /** One run of the calibration guide on the fake machine: the pattern is cut, and the answer is that it lies upside down. */
@@ -295,18 +302,21 @@ export async function smoke(): Promise<void> {
 
   // The head goes back to the origin, and from there it is moved with an arrow of the panel, by the
   // step that is chosen.
-  const fromOrigin = (x: string, y: string) => () => find("origin")?.textContent?.includes(`${x}, ${y}, 0.0`) === true;
+  const fromOrigin = (x: number, y: number) => () => {
+    const at = headFromOrigin();
+    return at !== null && Math.abs(at[0] - x) < 0.05 && Math.abs(at[1] - y) < 0.05;
+  };
   (await until("the Go to origin button", button("go-to-origin"))).click();
-  await until("the head at the origin", fromOrigin("0.0", "0.0"));
+  await until("the head at the origin", fromOrigin(0, 0));
   const step = await until("the steps of jogging", () => find<HTMLSelectElement>("jog-step"));
   step.value = [...step.options].find((o) => o.textContent?.trim() === "10 mm")!.value;
   step.dispatchEvent(new Event("change", { bubbles: true }));
   const right = await until("the arrow to the right", button("jog-right"));
   right.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
   right.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
-  await until("the head 10 mm to the right", fromOrigin("10.0", "0.0"));
+  await until("the head 10 mm to the right", fromOrigin(10, 0));
   (await until("the Go to origin button", button("go-to-origin"))).click();
-  await until("the head at the origin again", fromOrigin("0.0", "0.0"));
+  await until("the head at the origin again", fromOrigin(0, 0));
 
   // The calibration guide: a pattern that lies upside down inverts y, and the same answer once more
   // (the machine now really cuts upside down) turns it back.
@@ -368,11 +378,11 @@ export async function smoke(): Promise<void> {
   await until("the prepared job", () => find("prepared"));
   // The pattern of the calibration ends in its far corner, not at the origin.
   (await until("the Go to origin button", button("go-to-origin"))).click();
-  await until("the head at the origin after the calibration", fromOrigin("0.0", "0.0"));
+  await until("the head at the origin after the calibration", fromOrigin(0, 0));
   right.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
   right.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
-  await until("the head away from the origin", fromOrigin("10.0", "0.0")).catch((failure: Error) => {
-    throw new Error(`${failure.message}; the panel says "${find("origin")?.textContent?.replace(/\s+/g, " ").trim()}"`);
+  await until("the head away from the origin", fromOrigin(10, 0)).catch((failure: Error) => {
+    throw new Error(`${failure.message}; the panel says "${find("position")?.textContent}"`);
   });
   // Every state of the job is noted, also one that lasts a moment: the outline is short.
   const states: string[] = [];
@@ -385,11 +395,11 @@ export async function smoke(): Promise<void> {
   // The image lies on the origin with its bottom-left corner, and its engraving starts at its top
   // edge, its height away (the fake laser has y of the drawing), half a line (0.05 mm) inside.
   await until("the head back at the corner of the job", () => {
-    const at = find("origin")?.textContent?.match(/(-?\d+\.\d), (-?\d+\.\d), /);
-    return at !== null && at !== undefined && Number(at[1]) === 0 && Math.abs(Number(at[2]) + imageHeight) <= 0.15;
+    const at = headFromOrigin();
+    return at !== null && Math.abs(at[0]) < 0.05 && Math.abs(at[1] + imageHeight) <= 0.15;
   }).catch((failure: Error) => {
     // Where the head is instead, and which states the job went through.
-    throw new Error(`${failure.message}; the panel says "${find("origin")?.textContent?.replace(/\s+/g, " ").trim()}", the job went ${states.join(" > ")}, the image is ${imageHeight} mm high`);
+    throw new Error(`${failure.message}; the panel says "${find("position")?.textContent}", the job went ${states.join(" > ")}, the image is ${imageHeight} mm high`);
   });
   (await until("the Start button", button("start"))).click();
   (await until("the confirmation", button("confirm"))).click();
@@ -472,7 +482,7 @@ async function mill(): Promise<void> {
   await until("no zero of Z", () => find("zero-z")?.getAttribute("data-state") === "none");
   // The fake mill says no pins, so its probe does not touch.
   await until("the pin of the probe", () => find("probe-pin")?.getAttribute("data-state") === "open");
-  const height = () => find("machine-state")?.textContent ?? "";
+  const height = () => find("axis-z")?.textContent ?? "";
   const before = height();
   (await until("the button that lowers the tool", button("jog-z-down"))).click();
   await until("the tool lower", () => height() !== before && find("machine-state")?.getAttribute("data-state") === "Idle");

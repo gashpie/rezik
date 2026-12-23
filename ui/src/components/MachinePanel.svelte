@@ -1,6 +1,6 @@
 <script lang="ts">
   import {
-    askHome, buttons, cancelHome, confirmHome, confirmingHome, connectPort, disconnectPort, goToOrigin, jogStep, jogZ, ports,
+    askHome, buttons, cancelHome, confirmHome, confirmingHome, connectPort, goToOrigin, jogStep, jogZ, ports,
     probeZ, refreshPorts, selectMachine, selectedPort, setOrigin, setZeroZ, snapshot, startJog, stopJog, unlock,
   } from "../lib/app";
   import { alarmText } from "../lib/alarms";
@@ -8,12 +8,7 @@
   import { t } from "../lib/i18n";
   import { JOG_STEPS, type Direction } from "../lib/jog";
   import { kindName } from "../lib/settings";
-  import CalibrationDialog from "./CalibrationDialog.svelte";
   import ServerPicker from "./ServerPicker.svelte";
-  import SettingsDialog from "./SettingsDialog.svelte";
-
-  let settings: SettingsDialog;
-  let calibration: CalibrationDialog;
 
   const connection = $derived($snapshot.connection);
   const status = $derived($snapshot.status);
@@ -26,9 +21,6 @@
     { direction: "down", sign: "▼", area: "down" },
   ];
 
-  function position(p: [number, number, number]): string {
-    return p.map((value) => value.toFixed(1)).join(", ");
-  }
 </script>
 
 <section>
@@ -58,11 +50,6 @@
     <button data-test="connect" onclick={connectPort} disabled={!$buttons.canConnect || $selectedPort === ""}>
       {$t("Connect")}
     </button>
-    <button data-test="disconnect" onclick={disconnectPort} disabled={!$buttons.canDisconnect}>
-      {$t("Disconnect")}
-    </button>
-    <button data-test="open-settings" onclick={() => settings.open()}>{$t("Settings")}</button>
-    <button data-test="open-calibration" onclick={() => calibration.open()}>{$t("Calibrate")}</button>
   </p>
   <p data-test="connection" data-state={connection.type}>
     {#if connection.type === "Connected"}
@@ -76,14 +63,6 @@
       {$t("Not connected")}
     {/if}
   </p>
-  {#if status !== null}
-    <p data-test="machine-state" data-state={status.state}>
-      {$t("State")}: <strong>{$t(status.state)}</strong>
-      {#if status.position !== null}
-        <span class="position">{$t("Position")}: {position(status.position)} mm</span>
-      {/if}
-    </p>
-  {/if}
   {#if connection.type === "Connected" && !able.origin}
     <p data-test="panel-note">{$t("Set the origin and move the head on the panel of the machine. Set there also the speed that the settings say.")}</p>
   {/if}
@@ -91,9 +70,6 @@
     <p data-test="origin" data-state={$snapshot.origin_set ? "set" : "none"} class:warn={!$snapshot.origin_set}>
       {#if $snapshot.origin_set}
         {$t("The origin is set.")}
-        {#if status !== null && status.work_position !== null}
-          <span class="position">{$t("From the origin")}: {position(status.work_position)} mm</span>
-        {/if}
       {:else}
         {$t("Move the head to the bottom-left corner of the material and set the origin there.")}
       {/if}
@@ -169,14 +145,8 @@
     </p>
   {/if}
 </section>
-<SettingsDialog bind:this={settings} />
-<CalibrationDialog bind:this={calibration} />
 
 <style>
-  .position {
-    margin-left: 0.5rem;
-    color: var(--muted);
-  }
   .warn {
     background: var(--notice);
     padding: 0.4rem;

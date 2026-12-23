@@ -1,7 +1,7 @@
 <script lang="ts">
   import {
     askStart, buttons, cancelStart, confirmStart, confirming, continueJob, cutPossible, millJob, millWarningsShown, outline, pause, prepareJob,
-    prepared, resume, setMillJob, setWeeding, shownMillPreview, snapshot, stop, weeding,
+    prepared, resume, setMillJob, setWeeding, shownMillPreview, snapshot, weeding,
   } from "../lib/app";
   import { t } from "../lib/i18n";
   import Elsewhere from "./Elsewhere.svelte";
@@ -88,8 +88,6 @@
         {$t($confirming === "Start" ? "Start cutting" : "Continue")}
       </button>
       <button data-test="cancel" onclick={cancelStart}>{$t("Cancel")}</button>
-      <!-- A paused job can be stopped also while the question waits. -->
-      <button data-test="stop" class="stop" onclick={stop} disabled={!$buttons.canStop}>{$t("Stop")}</button>
     </div>
   {:else}
     <p>
@@ -107,7 +105,6 @@
       <button data-test="start" onclick={askStart} disabled={!$buttons.canStart}>{$t("Start")}</button>
       <button data-test="pause" onclick={pause} disabled={!$buttons.canPause}>{$t("Pause")}</button>
       <button data-test="resume" onclick={resume} disabled={!$buttons.canResume}>{$t("Resume")}</button>
-      <button data-test="stop" class="stop" onclick={stop} disabled={!$buttons.canStop}>{$t("Stop")}</button>
     </p>
     {#if plotter && job.type === "Running"}
       <p class="muted" data-test="stop-note">{$t("Stop and Pause end the sending. The plotter still finishes the moves that it has already got.")}</p>
@@ -150,11 +147,6 @@
   .danger {
     background: var(--stop);
     color: var(--on-accent);
-  }
-  .stop:not(:disabled) {
-    background: var(--stop);
-    color: var(--on-accent);
-    font-weight: 700;
   }
   .ok {
     color: var(--go);

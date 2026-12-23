@@ -1,0 +1,91 @@
+<script lang="ts">
+  import {
+    buttons, disconnectPort, document, importImage, importSvg, newProject, openProject, redo, saveProject, saveProjectAs, snapshot, undo,
+  } from "../lib/app";
+  import { t } from "../lib/i18n";
+  import { elsewhere } from "../lib/servers";
+  import Icon from "./Icon.svelte";
+  import Menu from "./Menu.svelte";
+
+  const { onabout, onsettings, oncalibrate }: { onabout: () => void; onsettings: () => void; oncalibrate: () => void } = $props();
+
+  async function chosen(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (file !== undefined) {
+      // A drawing by its name or type; anything else is tried as an image, and the core says if it is not one.
+      const drawing = file.type === "image/svg+xml" || file.name.toLowerCase().endsWith(".svg");
+      if (drawing) await importSvg(await file.text());
+      else await importImage(new Uint8Array(await file.arrayBuffer()));
+    }
+    input.value = "";
+  }
+
+  let picker: HTMLInputElement;
+  const name = $derived($document?.path?.split(/[\\/]/).at(-1) ?? $t("New project"));
+  const connected = $derived($snapshot.connection.type === "Connected");
+</script>
+
+<header>
+  <h1>Rezik</h1>
+  <Menu>
+    {#snippet label()}{$t("File")}{/snippet}
+    <button class="quiet" data-test="new" onclick={() => newProject()}>{$t("New")}</button>
+    <button class="quiet" data-test="open" onclick={() => openProject()}>{$t("Open")}</button>
+    <button class="quiet" data-test="save" onclick={() => saveProject()}>{$t("Save")}</button>
+    <button class="quiet" data-test="save-as" onclick={() => saveProjectAs()}>{$t("Save as")}</button>
+    <button class="quiet" data-test="open-about" onclick={onabout}>{$t("About")}</button>
+  </Menu>
+  <button class="quiet" onclick={() => picker.click()}>{$t("Import")}</button>
+  <input
+    bind:this={picker} hidden type="file" accept=".svg,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg" data-test="file" onchange={chosen}
+  />
+  <button class="quiet icon" data-test="undo" title={$t("Undo")} aria-label={$t("Undo")} onclick={() => undo()} disabled={!$document?.canUndo}><Icon name="undo" /></button>
+  <button class="quiet icon" data-test="redo" title={$t("Redo")} aria-label={$t("Redo")} onclick={() => redo()} disabled={!$document?.canRedo}><Icon name="redo" /></button>
+  <span class="name" title={$document?.path ?? ""} data-test="title" data-dirty={String($document?.dirty ?? false)} data-revision={$document?.revision ?? 0}>
+    {name}{$document?.dirty ? " *" : ""}
+  </span>
+  <Menu end>
+    {#snippet label()}
+      <span class="lamp" class:connected></span>{$snapshot.settings.name}, {$elsewhere ?? $t("this computer")}
+    {/snippet}
+    <button class="quiet" data-test="open-calibration" onclick={oncalibrate}>{$t("Calibrate")}</button>
+    <button class="quiet" data-test="disconnect" onclick={disconnectPort} disabled={!$buttons.canDisconnect}>{$t("Disconnect")}</button>
+  </Menu>
+  <button class="quiet icon" data-test="open-settings" title={$t("Settings")} aria-label={$t("Settings")} onclick={onsettings}><Icon name="settings" /></button>
+</header>
+
+<style>
+  header {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+  }
+  h1 {
+    margin: 0 10px 0 0;
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .name {
+    flex: 1;
+    min-width: 0;
+    margin: 0 10px;
+    overflow: hidden;
+    color: var(--muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .lamp {
+    width: 9px;
+    height: 9px;
+    border: 1px solid var(--muted);
+    border-radius: 50%;
+  }
+  .connected {
+    border-color: var(--go);
+    background: var(--go);
+  }
+</style>

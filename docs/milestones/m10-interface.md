@@ -68,7 +68,7 @@ screen, with the three fake machines, and compares them with the design.
 
 ### P2: The frame of the window
 
-- [ ] The header with the menu File, the two side panels, the bar with the state, the position and Stop.
+- [x] The header with the menu File, the two side panels, the bar with the state, the position and Stop.
 - Verified by: UI tests of the bar for every state and kind of machine; the smoke test.
 
 ### P3: The canvas and the drawing tools
