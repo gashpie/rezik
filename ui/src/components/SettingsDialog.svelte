@@ -202,12 +202,12 @@
   dialog {
     width: min(48rem, 92vw);
     max-height: 90vh;
-    border: 1px solid #999;
+    border: 1px solid var(--edge);
     border-radius: 6px;
     padding: 1rem 1.25rem;
   }
   dialog::backdrop {
-    background: rgb(0 0 0 / 35%);
+    background: var(--shade);
   }
   h2 {
     margin: 0 0 0.25rem;
@@ -233,15 +233,15 @@
     max-width: 60%;
   }
   input.bad {
-    outline: 2px solid #c62828;
+    outline: 2px solid var(--stop);
   }
   .muted {
-    color: #666;
+    color: var(--muted);
     margin: 0.15rem 0;
     font-size: 0.9rem;
   }
   .warn {
-    color: #b45309;
+    color: var(--stop);
   }
   table.tools {
     border-collapse: collapse;
@@ -249,7 +249,7 @@
   }
   table.tools th {
     font-weight: normal;
-    color: #666;
+    color: var(--muted);
     text-align: left;
   }
   table.tools input,

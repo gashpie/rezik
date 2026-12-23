@@ -403,10 +403,10 @@
     gap: 0.25rem;
   }
   .bad {
-    outline: 2px solid #d62728;
+    outline: 2px solid var(--stop);
   }
   .muted {
-    color: #666;
+    color: var(--muted);
     font-size: 0.85rem;
   }
 </style>

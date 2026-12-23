@@ -53,7 +53,7 @@
     width: 5rem;
   }
   .muted {
-    color: #666;
+    color: var(--muted);
     font-size: 0.85rem;
   }
 </style>

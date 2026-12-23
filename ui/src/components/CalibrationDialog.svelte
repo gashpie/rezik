@@ -239,12 +239,12 @@
   dialog {
     width: min(40rem, 92vw);
     max-height: 92vh;
-    border: 1px solid #999;
+    border: 1px solid var(--edge);
     border-radius: 6px;
     padding: 1rem 1.25rem;
   }
   dialog::backdrop {
-    background: rgb(0 0 0 / 35%);
+    background: var(--shade);
   }
   h2 {
     margin: 0 0 0.5rem;
@@ -269,38 +269,38 @@
   }
   .picture {
     padding: 0.25rem;
-    background: white;
-    border: 2px solid #ccc;
+    background: var(--field);
+    border: 2px solid var(--line);
     border-radius: 4px;
-    color: #222;
+    color: var(--ink);
     cursor: pointer;
   }
   .picture.chosen {
-    border-color: #1f77b4;
-    background: #e8f1fa;
+    border-color: var(--accent);
+    background: var(--chosen);
   }
   .picture svg {
     display: block;
     width: 100%;
   }
   .picture circle {
-    fill: #d62728;
+    fill: var(--stop);
   }
   .confirm {
-    border: 1px solid #c62828;
+    border: 1px solid var(--stop);
     border-radius: 4px;
     padding: 0.5rem 0.75rem;
   }
   .danger,
   .stop {
-    background: #c62828;
-    color: white;
+    background: var(--stop);
+    color: var(--on-accent);
   }
   .warn {
-    color: #b45309;
+    color: var(--stop);
   }
   .bad {
-    color: #c62828;
+    color: var(--stop);
   }
   .buttons {
     display: flex;

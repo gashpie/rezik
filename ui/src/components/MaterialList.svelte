@@ -52,12 +52,12 @@
     font-size: 1rem;
   }
   .muted {
-    color: #666;
+    color: var(--muted);
     margin: 0.15rem 0;
     font-size: 0.9rem;
   }
   .warn {
-    color: #b45309;
+    color: var(--stop);
   }
   input {
     width: 16rem;

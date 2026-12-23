@@ -58,6 +58,6 @@
     margin: 0.3rem 0;
   }
   .warn {
-    color: #b45309;
+    color: var(--stop);
   }
 </style>

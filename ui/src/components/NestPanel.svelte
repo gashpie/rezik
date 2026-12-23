@@ -108,15 +108,15 @@
     width: 5.5rem;
   }
   input.bad {
-    outline: 2px solid #c62828;
+    outline: 2px solid var(--stop);
   }
   .muted {
-    color: #666;
+    color: var(--muted);
     margin: 0.3rem 0;
     font-size: 0.9rem;
   }
   .warn {
-    color: #b45309;
+    color: var(--stop);
     margin: 0.3rem 0;
   }
 </style>

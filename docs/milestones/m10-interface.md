@@ -1,6 +1,6 @@
 # Milestone 10: The new interface
 
-Status: proposed, waits for the maintainer's approval.
+Status: approved by the maintainer on 2026-12-23.
 
 ## Goal
 
@@ -63,7 +63,7 @@ screen, with the three fake machines, and compares them with the design.
 
 ### P1: The base
 
-- [ ] The colours, sizes and typeface in one file; the shared parts: a button, a field with a unit, an icon.
+- [x] The colours, sizes and typeface in one file; the shared parts: a button, a field with a unit, an icon.
 - Verified by: UI tests; a test that no component has a colour of its own; the licence of the typeface in the generated file.
 
 ### P2: The frame of the window

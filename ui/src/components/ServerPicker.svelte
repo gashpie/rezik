@@ -67,14 +67,14 @@
 
 <style>
   form {
-    border: 1px solid #ccc;
+    border: 1px solid var(--line);
     padding: 0.5rem;
   }
   .bad {
-    color: #d62728;
+    color: var(--stop);
   }
   .elsewhere {
-    background: #fff3cd;
+    background: var(--notice);
     padding: 0.4rem;
   }
 </style>

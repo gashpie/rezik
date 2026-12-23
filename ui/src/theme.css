@@ -1,0 +1,184 @@
+/* The look of the window: every colour, size and the typeface. Components use the names, never a colour of their own
+   (theme.test.ts guards it). */
+@import "@fontsource/ibm-plex-sans/latin-400.css";
+@import "@fontsource/ibm-plex-sans/latin-ext-400.css";
+@import "@fontsource/ibm-plex-sans/latin-500.css";
+@import "@fontsource/ibm-plex-sans/latin-ext-500.css";
+@import "@fontsource/ibm-plex-sans/latin-600.css";
+@import "@fontsource/ibm-plex-sans/latin-ext-600.css";
+@import "@fontsource/ibm-plex-sans-condensed/latin-400.css";
+@import "@fontsource/ibm-plex-sans-condensed/latin-ext-400.css";
+
+:root {
+  --ink: #18242a;
+  --muted: #50606a;
+  --line: #c6cfd4;
+  --edge: #87959d;
+  --panel: #f6f8f9;
+  --ground: #e3e8eb;
+  --field: #ffffff;
+  --accent: #0f5c74;
+  --on-accent: #ffffff;
+  --chosen: #d5e5ea;
+  --go: #1b7342;
+  --stop: #be2a1e;
+  --notice: #ffe9b0;
+  --error: #fbe3df;
+  --shade: rgb(0 0 0 / 35%);
+
+  /* The bar of the machine at the bottom. */
+  --bar: #132a33;
+  --bar-ink: #f2f7f5;
+  --bar-muted: #a9c0c8;
+  --bar-off: #2c4650;
+  --lamp-ready: #8fe0b4;
+  --lamp-busy: #7fc4ff;
+  --lamp-wait: #ffc94d;
+  --lamp-bad: #ff8a7a;
+
+  /* The canvas. */
+  --grid: #d2dade;
+  --material: #ebd9b8;
+  --material-edge: #a98a55;
+  --guide: #c2188b;
+  --band: rgb(15 92 116 / 10%);
+
+  --radius: 5px;
+  --label: "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--ground);
+  color: var(--ink);
+  font: 14px/1.45 "IBM Plex Sans", system-ui, sans-serif;
+}
+
+h2,
+h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+button,
+input,
+select {
+  box-sizing: border-box;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+button.go {
+  border-color: var(--go);
+  background: var(--go);
+  color: var(--on-accent);
+}
+button.stop {
+  border-color: var(--stop);
+  background: var(--stop);
+  color: var(--on-accent);
+}
+/* No frame until the pointer is over it: menus, tools and what is seldom pressed. */
+button.quiet {
+  border-color: transparent;
+  background: none;
+}
+button.quiet:hover:not(:disabled) {
+  background: var(--chosen);
+}
+button.icon {
+  width: 34px;
+  padding: 0;
+}
+button:disabled {
+  border-color: var(--line);
+  background: var(--ground);
+  color: var(--muted);
+  cursor: default;
+}
+button.quiet:disabled {
+  border-color: transparent;
+  background: none;
+  opacity: 0.45;
+}
+
+input,
+select {
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+input.bad,
+select.bad {
+  border-color: var(--stop);
+  outline: 1px solid var(--stop);
+}
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A tick with its text. */
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* Fields beside each other, of the same width. */
+.row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+.row > .field {
+  flex: 1;
+}
+.muted {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.problem {
+  margin: 0;
+  color: var(--stop);
+  font-size: 13px;
+}

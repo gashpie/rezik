@@ -51,8 +51,8 @@
     font-size: 0.85rem;
   }
   .active {
-    background: #0a64d6;
-    color: white;
+    background: var(--accent);
+    color: var(--on-accent);
   }
   .gap {
     width: 0.6rem;

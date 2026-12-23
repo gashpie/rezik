@@ -112,7 +112,7 @@
 <style>
   .about {
     width: min(30rem, 90vw);
-    border: 1px solid #999;
+    border: 1px solid var(--edge);
     border-radius: 6px;
     padding: 1rem 1.25rem;
   }
@@ -120,18 +120,12 @@
     opacity: 0.75;
   }
 
-  /* The page itself never scrolls: only the panels at the side do. */
-  :global(body) {
-    margin: 0;
-    overflow: hidden;
-  }
   main {
     display: flex;
     flex-direction: column;
     height: 100vh;
     box-sizing: border-box;
     padding: 0.5rem;
-    font-family: system-ui, sans-serif;
   }
   header {
     display: flex;
@@ -144,11 +138,11 @@
   }
   .name {
     margin-right: 0.75rem;
-    color: #444;
+    color: var(--muted);
   }
   .open {
     padding: 0.25rem 0.75rem;
-    border: 1px solid #888;
+    border: 1px solid var(--edge);
     border-radius: 4px;
     cursor: pointer;
   }
@@ -161,10 +155,10 @@
   .banner {
     margin: 0.5rem 0;
     padding: 0.4rem 0.6rem;
-    background: #fff3cd;
+    background: var(--notice);
   }
   .error {
-    background: #fde8e8;
+    background: var(--error);
   }
   .body {
     flex: 1;

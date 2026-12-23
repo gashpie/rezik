@@ -6,6 +6,7 @@ import { loadDocument } from "./lib/app";
 import { call } from "./lib/core";
 import { connectToServer } from "./lib/startup";
 import { smoke } from "./smoke";
+import "./theme.css";
 
 mount(App, { target: document.getElementById("app")! });
 

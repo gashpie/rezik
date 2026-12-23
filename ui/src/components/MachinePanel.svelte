@@ -175,10 +175,10 @@
 <style>
   .position {
     margin-left: 0.5rem;
-    color: #444;
+    color: var(--muted);
   }
   .warn {
-    background: #fff3cd;
+    background: var(--notice);
     padding: 0.4rem;
   }
   .jog {
@@ -204,7 +204,7 @@
     gap: 2px;
   }
   .danger {
-    background: #d62728;
-    color: white;
+    background: var(--stop);
+    color: var(--on-accent);
   }
 </style>

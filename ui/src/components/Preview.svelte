@@ -14,6 +14,7 @@
   import { drawingBounds, fit, headStart, pan, zoomAt, type View } from "../lib/preview";
   import { feedAxis, startCorner } from "../lib/settings";
   import { handleAt, handlePoints, resize, rotate, type Handle } from "../lib/selection";
+  import { themeColor } from "../lib/theme";
   import { snapMove, snapPoint, snapResize } from "../lib/snap";
 
   /** The width of the rulers in px. */
@@ -154,7 +155,7 @@
       const step = gridStep($grid.size, scale);
       const [x0, y0] = world(0, 0);
       const [x1, y1] = world(size.width, size.height);
-      ctx.strokeStyle = "#ececec";
+      ctx.strokeStyle = themeColor("grid");
       ctx.beginPath();
       for (let x = Math.ceil(x0 / step) * step; x <= x1; x += step) {
         ctx.moveTo(x, y0);
@@ -171,8 +172,8 @@
     if ($nestingOpen && invalidNesting($nesting).length === 0) {
       const [mx0, my0, mx1, my1] = materialBox($nesting, feedAxis($snapshot.settings), corner, start);
       const { edge } = $nesting;
-      ctx.fillStyle = "rgba(180, 130, 60, 0.10)";
-      ctx.strokeStyle = "#b4823c";
+      ctx.fillStyle = themeColor("material");
+      ctx.strokeStyle = themeColor("material-edge");
       ctx.fillRect(mx0, my0, mx1 - mx0, my1 - my0);
       ctx.strokeRect(mx0, my0, mx1 - mx0, my1 - my0);
       ctx.setLineDash([4 / scale, 3 / scale]);
@@ -198,7 +199,7 @@
 
     // Where the head stands when the job starts.
     const arm = 8 / scale;
-    ctx.strokeStyle = "#000000";
+    ctx.strokeStyle = themeColor("stop");
     ctx.beginPath();
     ctx.moveTo(start[0] - arm, start[1]);
     ctx.lineTo(start[0] + arm, start[1]);
@@ -206,7 +207,7 @@
     ctx.lineTo(start[0], start[1] + arm);
     ctx.stroke();
 
-    ctx.strokeStyle = "#ff00ff";
+    ctx.strokeStyle = themeColor("guide");
     ctx.beginPath();
     const [gx0, gy0] = world(0, 0);
     const [gx1, gy1] = world(size.width, size.height);
@@ -223,7 +224,7 @@
     if (gesture?.kind === "draw") {
       const [ax, ay] = gesture.from;
       const [bx, by] = gesture.to;
-      ctx.strokeStyle = "#1f77b4";
+      ctx.strokeStyle = themeColor("accent");
       ctx.beginPath();
       if ($tool === "line") {
         ctx.moveTo(ax, ay);
@@ -244,12 +245,12 @@
       // 4 px outside the objects, so that an outline on the edge of the frame still shows.
       const [fx0, fy0] = [frame[0] * scale + view.x - 4, frame[1] * scale + view.y - 4];
       const [fx1, fy1] = [frame[2] * scale + view.x + 4, frame[3] * scale + view.y + 4];
-      ctx.strokeStyle = "#0a64d6";
+      ctx.strokeStyle = themeColor("accent");
       ctx.setLineDash([4, 3]);
       ctx.strokeRect(fx0, fy0, fx1 - fx0, fy1 - fy0);
       ctx.setLineDash([]);
       if (gesture === null) {
-        ctx.fillStyle = "#ffffff";
+        ctx.fillStyle = themeColor("field");
         for (const h of handlePoints($selectionBox, view)) {
           if (h.handle === "rotate") {
             ctx.beginPath();
@@ -266,20 +267,20 @@
     if (gesture?.kind === "band") {
       const [ax, ay] = gesture.from;
       const [bx, by] = gesture.to;
-      ctx.strokeStyle = "#0a64d6";
-      ctx.fillStyle = "rgba(10, 100, 214, 0.08)";
+      ctx.strokeStyle = themeColor("accent");
+      ctx.fillStyle = themeColor("band");
       const [px, py] = [ax * scale + view.x, ay * scale + view.y];
       ctx.fillRect(px, py, (bx - ax) * scale, (by - ay) * scale);
       ctx.strokeRect(px, py, (bx - ax) * scale, (by - ay) * scale);
     }
 
     // The rulers, over the drawing.
-    ctx.fillStyle = "#f4f4f4";
+    ctx.fillStyle = themeColor("panel");
     ctx.fillRect(0, 0, size.width, RULER);
     ctx.fillRect(0, 0, RULER, size.height);
-    ctx.fillStyle = "#444444";
-    ctx.strokeStyle = "#999999";
-    ctx.font = "10px system-ui, sans-serif";
+    ctx.fillStyle = themeColor("muted");
+    ctx.strokeStyle = themeColor("edge");
+    ctx.font = '11px "IBM Plex Sans", sans-serif';
     ctx.beginPath();
     for (const tick of rulerTicks(scale, view.x, size.width)) {
       if (tick.px < RULER) continue;
@@ -458,8 +459,8 @@
   .preview {
     position: relative;
     min-height: 0;
-    background: #fafafa;
-    border: 1px solid #ccc;
+    background: var(--ground);
+    border: 1px solid var(--line);
     overflow: hidden;
   }
   canvas {
@@ -475,7 +476,7 @@
     top: 2rem;
     left: 2.5rem;
     margin: 0;
-    color: #666;
+    color: var(--muted);
     pointer-events: none;
   }
   .fit {
@@ -489,7 +490,7 @@
     bottom: 0.25rem;
     margin: 0;
     font-size: 0.8rem;
-    color: #666;
+    color: var(--muted);
     pointer-events: none;
   }
 </style>

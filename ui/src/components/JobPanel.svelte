@@ -143,31 +143,31 @@
 
 <style>
   .confirm {
-    background: #fde8e8;
-    border: 1px solid #d62728;
+    background: var(--error);
+    border: 1px solid var(--stop);
     padding: 0.5rem;
   }
   .danger {
-    background: #d62728;
-    color: white;
+    background: var(--stop);
+    color: var(--on-accent);
   }
   .stop:not(:disabled) {
-    background: #d62728;
-    color: white;
+    background: var(--stop);
+    color: var(--on-accent);
     font-weight: 700;
   }
   .ok {
-    color: #1a7f37;
+    color: var(--go);
   }
   .warning {
-    color: #9a5b00;
+    color: var(--stop);
     font-size: 0.85rem;
   }
   .bad {
-    color: #d62728;
+    color: var(--stop);
   }
   .muted {
-    color: #666;
+    color: var(--muted);
     font-size: 0.85rem;
   }
   progress {
