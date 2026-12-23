@@ -86,23 +86,24 @@
     font-size: 13px;
   }
   input[type="number"] {
-    width: 56px;
+    /* Room for -1234.56 and the arrows, and less in the smallest windows, where it all has to fit in two rows. */
+    width: min(88px, 46px + (100vw - 960px) / 4);
     height: 28px;
     padding: 0 4px 0 6px;
     color: var(--ink);
     font-size: 14px;
+  }
+  input[data-test="frame-angle"] {
+    width: min(66px, 46px + (100vw - 960px) / 4);
   }
   .actions :global(.framed) {
     padding: 0 8px;
     border: 0;
   }
   /* Two rows in a narrow window, also while nothing is selected. */
-  @media (max-width: 1240px) {
+  @media (max-width: 1460px) {
     .bar {
       height: 80px;
-    }
-    input[type="number"] {
-      width: 46px;
     }
   }
   .actions {

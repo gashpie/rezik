@@ -19,6 +19,7 @@ What changed for the people who use Rezik, newest first.
   each with one row
 - A layer of the mill can go through the whole material, whatever its thickness
 - The laser can fill shapes with rings along their outline (offset fill), besides parallel lines
+- The fields for the place and the size of the selection are wider
 - Stop is full red only while the machine works or moves; while it stands it is an outline, and works as before
 - The probe of a mill can be switched off in its settings, which hides all that belongs to it
 - The direction of the mill can be chosen: conventional or climb. Conventional is as before on a mill whose
