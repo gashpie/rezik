@@ -24,6 +24,7 @@ fn mill() -> Mill {
     Mill {
         tools: vec![tool(1, 3.0), tool(2, 6.0)],
         safe_z: SAFE,
+        mirrored: true,
     }
 }
 
@@ -38,6 +39,7 @@ fn layer(id: u64, operation: MillOperation, tool: u32, depth: f64) -> Layer {
             own: false,
             through: false,
             dogbones: false,
+            climb: false,
             enabled: true,
             operation,
             tool,
@@ -193,7 +195,7 @@ fn turn(cuts: &[(Point, Point)], depth: f64) -> f64 {
 }
 
 #[test]
-fn the_material_is_on_the_right_of_the_tool_outside_and_inside() {
+fn a_layer_is_milled_conventionally_unless_it_says_climb() {
     let square = || vec![geom::shapes::rectangle(20.0, 20.0)];
     let outside = Document {
         stock: Default::default(),
@@ -206,7 +208,8 @@ fn the_material_is_on_the_right_of_the_tool_outside_and_inside() {
         objects: vec![object(2, 1, square(), 0.0, 0.0)],
     };
 
-    // Around a part clockwise, around a window counter clockwise: conventional milling with M3.
+    // The mill turns the drawing over, so on its table this is counter clockwise around a part and
+    // clockwise in a window: conventional milling with M3.
     assert!(turn(&cuts(&plan(&outside)), -1.0) < 0.0);
     assert!(turn(&cuts(&plan(&inside)), -1.0) > 0.0);
     // Inside the window the path is the radius from its walls.

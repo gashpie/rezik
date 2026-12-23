@@ -38,6 +38,7 @@
           "height": 1.0
         },
         "dogbones": false,
+        "climb": false,
         "own": false
       }
     },
@@ -77,6 +78,7 @@
           "height": 1.0
         },
         "dogbones": false,
+        "climb": false,
         "own": false
       }
     },
@@ -116,6 +118,7 @@
           "height": 1.0
         },
         "dogbones": false,
+        "climb": false,
         "own": false
       }
     }

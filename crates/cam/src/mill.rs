@@ -60,6 +60,19 @@ pub struct Mill {
     pub tools: Vec<MillTool>,
     /// Above the top of the material, in mm: every move between two cuts goes at this height.
     pub safe_z: f64,
+    /// The axes of the machine turn the drawing over (one of them inverted, say, because y of a
+    /// drawing goes down), so what goes clockwise in the toolpath goes the other way on the table.
+    pub mirrored: bool,
+}
+
+impl Mill {
+    /// The material must be on the right of the tool in the toolpath.
+    ///
+    /// With a spindle that turns clockwise (`M3`) the material is on the right of the tool on the
+    /// table for climb milling and on the left for conventional milling.
+    fn material_right(&self, climb: bool) -> bool {
+        climb != self.mirrored
+    }
 }
 
 /// The step of a pocket from one ring to the next, of the diameter of the tool.
@@ -160,8 +173,8 @@ fn levels(depth: f64, pass: f64) -> Vec<f64> {
 /// first move of a layer that names another tool than the one in the spindle.
 ///
 /// - An outline (outside, inside) goes around the closed shapes of the layer at the radius of the
-///   tool; a shape inside another is a hole of it. The direction is that of conventional milling
-///   with a spindle that turns clockwise (`M3`): the material is on the right of the tool.
+///   tool; a shape inside another is a hole of it. The direction, there and in a pocket, is that of
+///   conventional or climb milling, as the layer says (see [`Mill::mirrored`]).
 /// - With dogbones the tool also goes from the outline or the wall of a pocket into every inside
 ///   corner, until its edge is at the corner, and back.
 /// - On the line and engraving follow the curves as they are.
@@ -223,10 +236,11 @@ pub fn plan_mill(document: &doc::Document, mill: &Mill) -> Result<Toolpath, Plan
         moves.speed = settings.cutting.map(|own| own.rpm);
         let levels = levels(settings.depth, tool.pass_depth);
         let radius = tool.radius(settings.depth);
+        let right = mill.material_right(settings.climb);
         match settings.operation {
             MillOperation::Engrave => contours(&mut moves, &paths, tool, &levels, None),
             MillOperation::On | MillOperation::Outside | MillOperation::Inside => {
-                let ways = ways(layer, paths, radius);
+                let ways = ways(layer, paths, radius, right);
                 let gap = settings.tabs.width + 2.0 * radius;
                 let bridges = bridges(&ways, &outlines(document, layer), settings.tabs.count, gap);
                 let bridges: Vec<_> = bridges.into_iter().map(|(_, marks)| marks).collect();
@@ -234,7 +248,8 @@ pub fn plan_mill(document: &doc::Document, mill: &Mill) -> Result<Toolpath, Plan
                 contours(&mut moves, &ways, tool, &levels, tabs);
             }
             MillOperation::Pocket => {
-                pocket(&mut moves, &paths, tool, &levels, radius, settings.dogbones);
+                let rings = rings(&paths, radius, settings.dogbones, right);
+                pocket(&mut moves, &paths, &rings, tool, &levels, radius);
             }
             MillOperation::Drill => drill(&mut moves, &paths, tool, &levels),
         }
@@ -245,7 +260,7 @@ pub fn plan_mill(document: &doc::Document, mill: &Mill) -> Result<Toolpath, Plan
 
 /// The ways of the middle of the tool for an operation along the curves of a layer: around their
 /// areas at the radius of the tool, outside or inside, or the curves as they are.
-fn ways(layer: &Layer, paths: Vec<Path>, radius: f64) -> Vec<Path> {
+fn ways(layer: &Layer, paths: Vec<Path>, radius: f64, material_right: bool) -> Vec<Path> {
     let settings = &layer.mill;
     let outside = settings.operation == MillOperation::Outside;
     if !outside && settings.operation != MillOperation::Inside {
@@ -265,9 +280,8 @@ fn ways(layer: &Layer, paths: Vec<Path>, radius: f64) -> Vec<Path> {
             if settings.dogbones {
                 points = dogbones(&points, &shape, radius, outside);
             }
-            // The offset has the material on its left outside a part: turned, it is on the right,
-            // as conventional milling wants it.
-            if outside {
+            // The offset has the material on its left outside a part and on its right inside.
+            if outside == material_right {
                 points.reverse();
             }
             closed(points)
@@ -291,7 +305,8 @@ pub fn automatic_tabs(document: &doc::Document, mill: &Mill) -> Vec<(ObjectId, [
             continue;
         };
         let radius = tool.radius(settings.depth);
-        let ways = ways(layer, curves(document, layer.id), radius);
+        let right = mill.material_right(settings.climb);
+        let ways = ways(layer, curves(document, layer.id), radius, right);
         let gap = settings.tabs.width + 2.0 * radius;
         let outlines = outlines(document, layer);
         let bridges = bridges(&ways, &outlines, settings.tabs.count, gap);
@@ -503,24 +518,10 @@ fn follow(
     }
 }
 
-/// The rings of a pocket from the middle out, each pass deeper. From one ring the tool goes to the
-/// next one in the material when the straight way between them keeps the radius from every wall;
-/// otherwise it goes up and over.
-fn pocket(
-    moves: &mut Moves,
-    paths: &[Path],
-    tool: &MillTool,
-    levels: &[f64],
-    radius: f64,
-    corners: bool,
-) {
+/// The rings of a pocket from the middle out, with the material that is still there on the right of
+/// the tool or on its left, and with `corners` the ways into the inside corners of the walls.
+fn rings(paths: &[Path], radius: f64, corners: bool, material_right: bool) -> Vec<Vec<[f64; 2]>> {
     let shape = areas(paths);
-    let walls: Vec<&Polyline> = shape
-        .ccw_plines
-        .iter()
-        .chain(&shape.cw_plines)
-        .map(|p| &p.polyline)
-        .collect();
     let options = ShapeOffsetOptions::default();
     let mut rings: Vec<Vec<[f64; 2]>> = Vec::new();
     let mut offset = radius;
@@ -533,19 +534,43 @@ fn pocket(
         // Only the ring at the wall comes to the corners.
         let corners = corners && rings.is_empty();
         rings.extend(ring.ccw_plines.iter().chain(&ring.cw_plines).map(|p| {
-            let points = flatten(&p.polyline);
+            let mut points = flatten(&p.polyline);
             if corners {
-                dogbones(&points, &shape, radius, false)
-            } else {
-                points
+                points = dogbones(&points, &shape, radius, false);
             }
+            // The offset has the wall on its right.
+            if !material_right {
+                points.reverse();
+            }
+            points
         }));
         offset += STEP * 2.0 * radius;
     }
     rings.reverse();
+    rings
+}
+
+/// Cuts the rings of a pocket, each pass deeper. From one ring the tool goes to the next one in the
+/// material when the straight way between them keeps the radius from every wall; otherwise it goes
+/// up and over.
+fn pocket(
+    moves: &mut Moves,
+    paths: &[Path],
+    rings: &[Vec<[f64; 2]>],
+    tool: &MillTool,
+    levels: &[f64],
+    radius: f64,
+) {
+    let shape = areas(paths);
+    let walls: Vec<&Polyline> = shape
+        .ccw_plines
+        .iter()
+        .chain(&shape.cw_plines)
+        .map(|p| &p.polyline)
+        .collect();
     for &level in levels {
         let mut first = true;
-        for ring in &rings {
+        for ring in rings {
             let here = [moves.at.x, moves.at.y];
             let start = nearest(ring, here);
             let mut points = rotated(ring, start);

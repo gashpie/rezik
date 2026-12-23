@@ -711,8 +711,8 @@ describe("a job of the mill", () => {
     await app.askStart();
     expect(core.calls.filter((c) => c.command === "cam.mill_preview")).toHaveLength(1);
 
-    expect(last("cam.plan")).toEqual({ command: "cam.plan", args: { mill: { safe_z: 5, tools: [tool] } }, binary: true });
-    expect(last("cam.mill_preview")?.args).toEqual({ mill: { safe_z: 5, tools: [tool] } });
+    expect(last("cam.plan")).toEqual({ command: "cam.plan", args: { mill: { safe_z: 5, mirrored: false, tools: [tool] } }, binary: true });
+    expect(last("cam.mill_preview")?.args).toEqual({ mill: { safe_z: 5, mirrored: false, tools: [tool] } });
     expect(get(app.shownMillPreview)?.seconds).toBe(150);
     expect(get(app.buttons).canStart).toBe(true);
     // The layers that cut nothing, and with a thinner material the layer that goes through it.

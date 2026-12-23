@@ -199,8 +199,10 @@ Names are working names.
   comes nearest to it. The laser has tabs too (`cam::tabs` is common to both): it goes dark over them at
   the same speed (`S0`), and its automatic ones come with every change of the document. Offsets come from cavalier_contours (experiment E4), each ring of
   a pocket from the shape itself so that no error adds up; arcs are divided within the tolerance of
-  the import. The direction is conventional milling with `M3` (the material on the right of the
-  tool), because a light machine with play grabs less that way. Passes are equal, at most the depth
+  the import. The direction is conventional milling unless a layer
+  says climb, because a light machine with play grabs less that way. With `M3` the material is on the left of
+  the tool **on the table** for conventional milling. The axes of the profile can turn the drawing over
+  (`invert_y`, because y of a drawing goes down), so CAM is told whether they do (`Mill::mirrored`). Passes are equal, at most the depth
   of a pass of the tool apart. A pocket goes from the middle out and moves from ring to ring in the
   material only when the straight way keeps the radius from every wall. Every move sideways above
   the material is at the safe height, and a tool change (`Op::Tool`) comes with the tool up.

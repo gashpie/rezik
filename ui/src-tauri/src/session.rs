@@ -199,6 +199,8 @@ struct MillArgs {
     #[serde(default)]
     dogbones: bool,
     #[serde(default)]
+    climb: bool,
+    #[serde(default)]
     own: bool,
 }
 
@@ -252,6 +254,8 @@ struct PlanArgs {
 #[serde(deny_unknown_fields)]
 pub(crate) struct MillJobArgs {
     pub(crate) safe_z: f64,
+    /// As [`cam::mill::Mill::mirrored`], from the axes in the settings of the mill.
+    pub(crate) mirrored: bool,
     pub(crate) tools: Vec<MillToolArgs>,
 }
 
@@ -299,6 +303,7 @@ pub fn mill_preview(document: &Document, args: &Value) -> Result<Value, String> 
 pub(crate) fn mill_of(mill: MillJobArgs) -> cam::mill::Mill {
     cam::mill::Mill {
         safe_z: mill.safe_z,
+        mirrored: mill.mirrored,
         tools: mill
             .tools
             .into_iter()
@@ -573,6 +578,7 @@ fn layer_view(layer: &Layer) -> Value {
             "depth": layer.mill.depth,
             "through": layer.mill.through,
             "dogbones": layer.mill.dogbones,
+            "climb": layer.mill.climb,
             "own": layer.mill.own,
             "tabs": {
                 "count": layer.mill.tabs.count,
@@ -782,6 +788,7 @@ impl Session {
                 depth: mill.depth,
                 through: mill.through,
                 dogbones: mill.dogbones,
+                climb: mill.climb,
                 own: mill.own,
                 tabs: Tabs {
                     count: mill.tabs.count,
@@ -1786,14 +1793,14 @@ mod tests {
         let (mut session, dialogs) = imported();
         let layer = session.document().layers[0].id.0;
         // The tools as the settings of the machine have them, with their names and speeds.
-        let job = json!({ "mill": { "safe_z": 5.0, "tools": [{
+        let job = json!({ "mill": { "safe_z": 5.0, "mirrored": true, "tools": [{
             "number": 2, "name": "Flat", "shape": "flat", "diameter": 3.175, "angle": 0.0,
             "feed": 600.0, "plunge": 200.0, "rpm": 10000, "pass_depth": 1.0
         }] } });
         let nothing = toolpath::from_bytes(&session.plan(&job).unwrap()).unwrap();
         assert!(nothing.ops.is_empty());
 
-        let mill = json!({ "enabled": true, "operation": "pocket", "tool": 2, "depth": 1.5, "through": false, "own": true, "dogbones": true,
+        let mill = json!({ "enabled": true, "operation": "pocket", "tool": 2, "depth": 1.5, "through": false, "own": true, "dogbones": true, "climb": true,
                            "cutting": { "feed": 300.0, "plunge": 90.0, "rpm": 8000, "pass_depth": 0.5 },
                            "tabs": { "count": 0, "width": 4.0, "height": 1.0 } });
         let view = run(
@@ -1831,9 +1838,9 @@ mod tests {
             json!([name])
         );
         // A tool that the mill does not have is refused, and so is a job for two machines.
-        let other = json!({ "mill": { "safe_z": 5.0, "tools": [] } });
+        let other = json!({ "mill": { "safe_z": 5.0, "mirrored": true, "tools": [] } });
         assert!(session.plan(&other).unwrap_err().contains("tool 2"));
-        let both = json!({ "mill": { "safe_z": 5.0, "tools": [] },
+        let both = json!({ "mill": { "safe_z": 5.0, "mirrored": true, "tools": [] },
                            "plotter": { "knife_offset": 0.0, "overcut": 0.0 } });
         assert!(session.plan(&both).is_err());
     }

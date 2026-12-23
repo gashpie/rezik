@@ -220,6 +220,7 @@ fn what_the_mill_does_with_a_layer_is_saved_and_read_back() {
         own: true,
         through: true,
         dogbones: true,
+        climb: true,
         enabled: true,
         operation: doc::MillOperation::Pocket,
         tool: 3,

@@ -391,6 +391,10 @@ With a mill chosen, the panel **Layers** shows, for every layer:
 - **Tool** of the settings, and the **depth**, or **Through the whole material**. A deep cut is made in passes.
 - How the tool cuts, from the [material](#materials). With no material chosen it cuts as the tool is set in the settings, or by
   **Own cutting values**.
+- **Direction** for **Cut out**, **Cut a hole** and **Pocket**. **Conventional** pushes the tool away from the material and
+  suits a light machine with play in its axes; a new layer has it. **Climb** pulls the tool into the material: the edge is
+  often cleaner and the tool stays sharp longer, but a machine with play can jerk, so try it with a shallow pass. It
+  follows the axes in the settings of the mill, so those have to be right (see the calibration).
 - **Clear the inside corners (dogbones)** for joints: a round tool leaves inside corners round, and a part with
   square corners does not fit in. With this the tool goes into every inside corner until its edge is at the corner, which
   leaves a small round notch there. It is for **Cut out**, **Cut a hole** and **Pocket**. Corners sharper than 45° and those that

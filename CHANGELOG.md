@@ -19,6 +19,8 @@ What changed for the people who use Rezik, newest first.
   each with one row
 - A layer of the mill can go through the whole material, whatever its thickness
 - The laser can fill shapes with rings along their outline (offset fill), besides parallel lines
+- The direction of the mill can be chosen: conventional or climb. Conventional is as before on a mill whose
+  y is inverted, as usual; on one whose axes do not turn the drawing over the tool went climb instead, and is now right
 - The tabs of the mill are shown on the drawing, and can be added, moved and removed there by hand
 - The laser can leave tabs too: places on the outline where it is off, in every pass
 - The mill can clear the inside corners (dogbones), so that parts with square corners fit together

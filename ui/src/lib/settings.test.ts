@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, feedAxis, startCorner, fromForm, invalidFields, invalidToolFields, newTool, toForm } from "./settings";
+import { DEFAULT_SETTINGS, feedAxis, startCorner, fromForm, invalidFields, invalidToolFields, isMirrored, newTool, toForm } from "./settings";
 
 describe("the form of the settings", () => {
   it("gives back the settings it was made of", () => {
@@ -84,4 +84,10 @@ it("a plotter starts in the corner that its inverted axes give, the others at th
   expect(startCorner({ ...plotter, invert_x: false })).toEqual({ right: true, bottom: false });
   expect(startCorner({ ...plotter, swap_xy: false, invert_x: false })).toEqual({ right: false, bottom: true });
   expect(startCorner({ ...plotter, kind: "grbl-laser" })).toEqual({ right: false, bottom: true });
+});
+
+it("knows when the axes turn the drawing over", () => {
+  const axes = (swap_xy: boolean, invert_x: boolean, invert_y: boolean) => isMirrored({ swap_xy, invert_x, invert_y });
+  expect([axes(false, false, false), axes(false, false, true), axes(false, true, true), axes(true, false, false), axes(true, true, true)])
+    .toEqual([false, true, false, true, true]);
 });

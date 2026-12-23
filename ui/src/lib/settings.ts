@@ -187,3 +187,8 @@ export function fromForm(form: SettingsForm): MachineSettings | null {
     }),
   };
 }
+
+/** The axes turn the drawing over: what goes clockwise in it as numbers goes the other way on the table. */
+export function isMirrored({ swap_xy, invert_x, invert_y }: Pick<MachineSettings, "swap_xy" | "invert_x" | "invert_y">): boolean {
+  return (swap_xy !== invert_x) !== invert_y;
+}

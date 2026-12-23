@@ -233,6 +233,9 @@ pub struct Mill {
     /// For a cut outside or inside and a pocket: the round tool also clears the inside corners, a
     /// little into the material, so that a part with square corners fits in.
     pub dogbones: bool,
+    /// For a cut outside or inside and a pocket: climb milling, where the teeth move
+    /// against the feed, instead of conventional milling, where they move along with it.
+    pub climb: bool,
     /// The values were set by hand, and a choice of a material leaves them.
     pub own: bool,
 }
@@ -249,6 +252,7 @@ impl Default for Mill {
             through: false,
             tabs: Tabs::default(),
             dogbones: false,
+            climb: false,
             own: false,
         }
     }

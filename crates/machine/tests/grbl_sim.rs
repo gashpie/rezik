@@ -491,6 +491,7 @@ fn the_g_code_of_a_mill_runs_on_grbl_sim_and_ends_with_the_tool_up() {
                 pass_depth: 1.0,
             }],
             safe_z: 5.0,
+            mirrored: true,
         };
         let toolpath = cam::mill::plan_mill(&document, &mill).unwrap();
         let spindle = post::Spindle { tool: 1, rpm: 1000 };

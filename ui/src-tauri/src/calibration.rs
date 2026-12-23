@@ -139,6 +139,7 @@ pub fn mill_toolpath(args: Value) -> Result<Vec<u8>, String> {
             own: false,
             through: false,
             dogbones: false,
+            climb: false,
             cutting: None,
             enabled: true,
             operation: doc::MillOperation::Engrave,
@@ -149,6 +150,8 @@ pub fn mill_toolpath(args: Value) -> Result<Vec<u8>, String> {
     }
     let mill = crate::session::mill_of(crate::session::MillJobArgs {
         safe_z,
+        // Along a line there is no direction to choose.
+        mirrored: false,
         tools: vec![tool],
     });
     let toolpath = cam::mill::plan_mill(&document, &mill).map_err(|e| e.to_string())?;

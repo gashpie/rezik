@@ -18,7 +18,7 @@ import { keepNesting, keptNesting, type Nesting } from "./nest";
 import { angleOf, reframe, turnTo, type Frame } from "./panel";
 import type { Grid } from "./snap";
 import type { Kind, MachineSettings, Material, Snapshot } from "./protocol";
-import { DEFAULT_MACHINE, feedAxis, startCorner } from "./settings";
+import { DEFAULT_MACHINE, feedAxis, isMirrored, startCorner } from "./settings";
 import { faultText } from "./faults";
 import type { Server } from "./server";
 import { elsewhere } from "./servers";
@@ -470,7 +470,8 @@ export const saveProjectAs = () => edit("project.save_as");
 function millArgs() {
   const { safe_z } = get(millJob);
   if (!(safe_z > 0)) throw new Error("The safe height must be above 0.");
-  return { mill: { safe_z, tools: get(snapshot).settings.tools } };
+  const { settings } = get(snapshot);
+  return { mill: { safe_z, mirrored: isMirrored(settings), tools: settings.tools } };
 }
 
 /** The arguments of the plan for the machine that is worked with. */

@@ -59,6 +59,8 @@ export interface Mill {
   tabs: { count: number; width: number; height: number };
   /** The inside corners are cleared too, a little into the material. */
   dogbones?: boolean;
+  /** Climb milling instead of conventional. */
+  climb?: boolean;
   own?: boolean;
 }
 

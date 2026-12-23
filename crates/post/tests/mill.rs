@@ -167,6 +167,7 @@ fn the_samples_of_cam_milled_outside_give_the_g_code_that_is_expected() {
             pass_depth: 1.0,
         }],
         safe_z: 5.0,
+        mirrored: true,
     };
     let mut snapshots = Snapshots::new();
     for name in names {
@@ -181,6 +182,7 @@ fn the_samples_of_cam_milled_outside_give_the_g_code_that_is_expected() {
                 own: false,
                 through: false,
                 dogbones: false,
+                climb: false,
                 cutting: None,
                 enabled: true,
                 operation: doc::MillOperation::Outside,
@@ -271,6 +273,7 @@ fn the_part_of_the_checklist_is_milled_with_two_tools_within_its_bounds() {
             own: false,
             through: false,
             dogbones: false,
+            climb: false,
             cutting: None,
             enabled: true,
             operation,
@@ -297,6 +300,7 @@ fn the_part_of_the_checklist_is_milled_with_two_tools_within_its_bounds() {
     let mill = cam::mill::Mill {
         tools: vec![flat, v],
         safe_z: 5.0,
+        mirrored: true,
     };
     let toolpath = cam::mill::plan_mill(&document, &mill).unwrap();
 
@@ -378,5 +382,97 @@ fn a_layer_may_turn_the_spindle_at_its_own_speed() {
                 max: 10_000
             })
         );
+    }
+}
+
+/// How the tool goes round on the table of the machine, seen from above with x to the right and y
+/// up: more than 0 is counter clockwise. Of the last closed way of the program.
+fn turn_on_the_table(program: &[String]) -> f64 {
+    let (mut x, mut y) = (0.0_f64, 0.0_f64);
+    let mut way: Vec<(f64, f64)> = Vec::new();
+    for line in program {
+        let sideways = line.contains('X') || line.contains('Y');
+        for word in line.split_whitespace() {
+            match word.split_at(1) {
+                ("X", value) => x = value.parse().unwrap(),
+                ("Y", value) => y = value.parse().unwrap(),
+                _ => {}
+            }
+        }
+        if line.starts_with("G1") && sideways {
+            way.push((x, y));
+        }
+    }
+    (0..way.len())
+        .map(|k| {
+            let (a, b) = (way[k], way[(k + 1) % way.len()]);
+            a.0 * b.1 - b.0 * a.1
+        })
+        .sum()
+}
+
+/// With `M3`, conventional milling goes counter clockwise around a part and clockwise along the
+/// wall of a hole or a pocket, and climb milling the other way. It has to be so on the table,
+/// whichever way the axes of the machine lie.
+#[test]
+fn conventional_and_climb_milling_are_so_on_the_table_of_every_machine() {
+    let square = geom::shapes::rectangle(20.0, 20.0);
+    for (swap_xy, invert_x, invert_y) in (0..8).map(|k| (k & 1 > 0, k & 2 > 0, k & 4 > 0)) {
+        let profile = Profile {
+            swap_xy,
+            invert_x,
+            invert_y,
+            ..Profile::default()
+        };
+        let mill = cam::mill::Mill {
+            tools: vec![cam::mill::MillTool {
+                number: 1,
+                shape: cam::mill::ToolShape::Flat,
+                diameter: 3.0,
+                feed: 600.0,
+                plunge: 200.0,
+                pass_depth: 1.0,
+            }],
+            safe_z: 5.0,
+            mirrored: swap_xy ^ invert_x ^ invert_y,
+        };
+        for operation in [
+            doc::MillOperation::Outside,
+            doc::MillOperation::Inside,
+            doc::MillOperation::Pocket,
+        ] {
+            for climb in [false, true] {
+                let mut document = doc::Document::default();
+                document.layers.push(doc::Layer {
+                    id: doc::LayerId(1),
+                    name: "part".to_string(),
+                    color: [0, 0, 0],
+                    cut: doc::Cut::default(),
+                    plot: doc::Plot::default(),
+                    mill: doc::Mill {
+                        enabled: true,
+                        operation,
+                        climb,
+                        ..doc::Mill::default()
+                    },
+                });
+                document.objects.push(doc::Object {
+                    id: doc::ObjectId(2),
+                    layer: doc::LayerId(1),
+                    paths: vec![square.clone()],
+                    image: None,
+                    transform: doc::Affine::IDENTITY,
+                    tabs: None,
+                });
+                let toolpath = cam::mill::plan_mill(&document, &mill).unwrap();
+                let programs = post::mill(&toolpath, &profile, &SPINDLES).unwrap();
+                let outside = operation == doc::MillOperation::Outside;
+                assert_eq!(
+                    turn_on_the_table(&programs[0]) > 0.0,
+                    outside != climb,
+                    "{operation:?}, climb {climb}, {profile:?}"
+                );
+            }
+        }
     }
 }
