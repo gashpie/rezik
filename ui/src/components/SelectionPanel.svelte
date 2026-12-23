@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { deleteSelection, duplicateSelection, selection, selectionAngle, selectionBox, setAngle, setFrame } from "../lib/app";
+  import { deleteSelection, duplicateSelection, selection, selectionAngle, selectionBox, setAngle, setFrame, snapshot } from "../lib/app";
   import { t } from "../lib/i18n";
   import { frameOf, type Frame } from "../lib/panel";
+  import { startCorner } from "../lib/settings";
 
   let keepRatio = $state(true);
-  const frame = $derived($selectionBox === null ? null : frameOf($selectionBox));
+  const frame = $derived($selectionBox === null ? null : frameOf($selectionBox, startCorner($snapshot.settings)));
   /** To 0.01 mm, which is finer than any of the machines cuts. */
   const round = (value: number) => Math.round(value * 100) / 100;
 

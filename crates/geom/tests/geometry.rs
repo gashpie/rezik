@@ -258,8 +258,8 @@ fn distributing_leaves_equal_gaps_and_the_first_and_last_where_they_are() {
 #[test]
 fn the_height_of_the_page() {
     let mm = r#"<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="45mm" viewBox="0 0 100 45"/>"#;
-    assert_eq!(geom::svg::page_height_mm(mm).unwrap(), 45.0);
+    assert_eq!(geom::svg::page_size_mm(mm).unwrap().1, 45.0);
     // Without units a user unit is a px of 96 per inch.
     let px = r#"<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"/>"#;
-    assert_eq!(geom::svg::page_height_mm(px).unwrap(), 25.4);
+    assert_eq!(geom::svg::page_size_mm(px).unwrap().1, 25.4);
 }

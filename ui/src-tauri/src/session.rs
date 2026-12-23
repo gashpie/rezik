@@ -713,8 +713,8 @@ impl Session {
                     .and_then(Value::as_str)
                     .ok_or("bad arguments: svg is missing")?;
                 let command = doc::import_svg(&mut self.editor, svg).map_err(|e| e.to_string())?;
-                let page = geom::svg::page_height_mm(svg).map_err(|e| e.to_string())?;
-                let command = above_origin(command, Some(page));
+                let page = geom::svg::page_size_mm(svg).map_err(|e| e.to_string())?;
+                let command = in_corner(command, Some(page), corner_of(&args)?);
                 let created = created_by(&command);
                 self.apply(command, &created)
             })(),
@@ -726,7 +726,7 @@ impl Session {
                 let bytes = doc::base64::decode(data).ok_or("bad arguments: data is not base64")?;
                 let command =
                     doc::import_image(&mut self.editor, &bytes).map_err(|e| e.to_string())?;
-                let command = above_origin(command, None);
+                let command = in_corner(command, None, corner_of(&args)?);
                 let created = created_by(&command);
                 self.apply(command, &created)
             })(),
@@ -957,20 +957,52 @@ impl Session {
     }
 }
 
-/// An import moved up by the height of its page, so that the bottom-left corner of the page is at
-/// the origin: the zero of the machine is at the bottom left, and the drawing lies above it, away
-/// from the user. The page of an image is the image (`page` None). The core keeps the drawing as
-/// SVG has it, with y down, and the screen and the machine show it the same way.
-fn above_origin(command: Command, page: Option<f64>) -> Command {
+/// The corner of the material that lies at the origin, where the head starts. A drawing lies on the
+/// material, so beside the origin in the directions away from the corner.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Corner {
+    pub right: bool,
+    pub bottom: bool,
+}
+
+impl Corner {
+    /// Moves what lies from (0, 0) to (`width`, `height`) with this corner of it to the origin.
+    pub fn shift(self, width: f64, height: f64) -> Affine {
+        Affine::translate((
+            if self.right { -width } else { 0.0 },
+            if self.bottom { -height } else { 0.0 },
+        ))
+    }
+}
+
+/// The `corner` of the arguments, the bottom left when they have none.
+fn corner_of(args: &Value) -> Result<Corner, String> {
+    match args.get("corner") {
+        None => Ok(Corner {
+            right: false,
+            bottom: true,
+        }),
+        Some(corner) => {
+            serde_json::from_value(corner.clone()).map_err(|e| format!("bad arguments: {e}"))
+        }
+    }
+}
+
+/// An import moved so that the corner of its page is at the origin. The page of an image is the
+/// image (`page` None). The core keeps the drawing as SVG has it, with y down, and the screen and
+/// the machine show it the same way.
+fn in_corner(command: Command, page: Option<(f64, f64)>, corner: Corner) -> Command {
     match command {
         Command::Insert(items) => Command::Insert(
             items
                 .into_iter()
                 .map(|(at, mut object)| {
-                    let height = page
-                        .or(object.image.as_ref().map(|image| image.height_mm))
-                        .unwrap_or(0.0);
-                    object.transform = Affine::translate((0.0, -height)) * object.transform;
+                    let image = object.image.as_ref();
+                    let (width, height) = page
+                        .or(image.map(|image| (image.width_mm, image.height_mm)))
+                        .unwrap_or((0.0, 0.0));
+                    object.transform = corner.shift(width, height) * object.transform;
                     (at, object)
                 })
                 .collect(),
@@ -978,7 +1010,7 @@ fn above_origin(command: Command, page: Option<f64>) -> Command {
         Command::Batch(commands) => Command::Batch(
             commands
                 .into_iter()
-                .map(|command| above_origin(command, page))
+                .map(|command| in_corner(command, page, corner))
                 .collect(),
         ),
         other => other,
@@ -1089,6 +1121,26 @@ mod tests {
         );
         assert!(change["dirty"].as_bool().unwrap());
         assert!(change["can_undo"].as_bool().unwrap());
+    }
+
+    #[test]
+    fn an_import_lies_on_the_material_beside_the_corner_of_the_head() {
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="80mm" height="35mm" viewBox="0 0 80 35"><path d="M 0 0 H 80 V 35 H 0 Z"/></svg>"#;
+        let place = |right: bool, bottom: bool| {
+            let mut session = Session::default();
+            let args = json!({ "svg": svg, "corner": { "right": right, "bottom": bottom } });
+            run(
+                &mut session,
+                &FakeDialogs::default(),
+                "doc.import_svg",
+                args,
+            );
+            let b = doc::object_bounds(&session.document().objects[0]).unwrap();
+            [b.x0, b.y0, b.x1, b.y1].map(|v| v.round() as i64)
+        };
+        assert_eq!(place(false, true), [0, -35, 80, 0]);
+        assert_eq!(place(true, true), [-80, -35, 0, 0]);
+        assert_eq!(place(true, false), [-80, 0, 0, 35]);
     }
 
     #[test]

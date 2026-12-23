@@ -299,12 +299,14 @@ Names are working names.
   the material, and the drawing lies to the right of it and away from the user. The core keeps the
   coordinates of SVG (y down); the editor counts y up (the ruler and the fields of a selection, which
   give the bottom-left corner), an import is moved up by the height of its page (`session.rs`,
-  `above_origin`), and the test pattern of the calibration has its bottom-left corner at the
+  `in_corner`), and the test pattern of the calibration has its bottom-left corner at the
   origin. The profiles of the machines do not change: the table still shows what the screen shows.
   The functions of the core that read SVG (`cam::document_from`, the regression samples) keep y as
   SVG has it, so their snapshots did not change. A plotter counts from a corner of
   its own and moves the job into it (`post::hpgl`, `shift`); which corner of the drawing that is comes from
-  its profile (`startCorner` in `settings.ts`). The cross, the material and a layout are put there, and the
+  its profile (`startCorner` in `settings.ts`). The cross, the material, an import and a layout are put there, the
+  rulers and the fields of a selection count from it onto the material (x to the left from a head at the
+  right), and the
   panels of a long job begin there.
 - **An image in the UI.** The answers of the core carry only the size of an image; its pixels are
   asked for once (`doc.image`, as bytes) and kept as a small canvas that is drawn with the matrix

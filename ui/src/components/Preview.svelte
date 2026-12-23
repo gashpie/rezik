@@ -285,7 +285,7 @@
       if (tick.px < RULER) continue;
       ctx.moveTo(tick.px, RULER - 6);
       ctx.lineTo(tick.px, RULER);
-      ctx.fillText(String(tick.mm), tick.px + 2, 10);
+      ctx.fillText(String((corner.right ? -tick.mm : tick.mm) || 0), tick.px + 2, 10);
     }
     for (const tick of rulerTicks(scale, view.y, size.height)) {
       if (tick.px < RULER) continue;
@@ -294,8 +294,8 @@
       ctx.save();
       ctx.translate(10, tick.px - 2);
       ctx.rotate(-Math.PI / 2);
-      // y grows up from the origin at the bottom left, the other way than the screen.
-      ctx.fillText(String(-tick.mm || 0), 0, 0);
+      // Both rulers count from the corner of the head onto the material: y up, the other way than the screen.
+      ctx.fillText(String((corner.bottom ? -tick.mm : tick.mm) || 0), 0, 0);
       ctx.restore();
     }
     ctx.stroke();

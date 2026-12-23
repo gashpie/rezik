@@ -252,10 +252,11 @@ async function editAndFit(command: string, args?: unknown): Promise<Change | nul
   return change;
 }
 
-/** Adds a drawing to the project, as one step of undo. */
-export const importSvg = (svg: string) => editAndFit("doc.import_svg", { svg });
+/** Adds a drawing to the project, in the corner where the head starts, as one step of undo. */
+export const importSvg = (svg: string) => editAndFit("doc.import_svg", { svg, corner: startCorner(get(snapshot).settings) });
 /** Adds an image (the bytes of a PNG or JPEG file) to the project, on a layer that engraves. */
-export const importImage = (bytes: Uint8Array) => editAndFit("doc.import_image", { data: toBase64(bytes) });
+export const importImage = (bytes: Uint8Array) =>
+  editAndFit("doc.import_image", { data: toBase64(bytes), corner: startCorner(get(snapshot).settings) });
 
 export const undo = () => edit("doc.undo");
 export const redo = () => edit("doc.redo");
@@ -732,7 +733,7 @@ export async function mirror(direction: "horizontal" | "vertical"): Promise<void
 /** A new place or size of the selection, from the panel. A size of nothing is refused. */
 export async function setFrame(patch: Partial<Frame>, keepRatio: boolean): Promise<void> {
   const box = get(selectionBox);
-  const matrix = box === null ? null : reframe(box, patch, keepRatio);
+  const matrix = box === null ? null : reframe(box, patch, keepRatio, startCorner(get(snapshot).settings));
   if (matrix !== null) await transformSelection(matrix);
 }
 

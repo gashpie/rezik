@@ -60,12 +60,13 @@ pub fn import_curves(text: &str) -> Result<Vec<Curve>, SvgError> {
     Ok(curves)
 }
 
-/// The height of the page of the drawing in mm, from its `height` or `viewBox`. usvg keeps it in
+/// The width and the height of the page of the drawing in mm, from its attributes or its `viewBox`. usvg keeps it in
 /// single precision, so it is rounded to a micrometre: 100 mm stays 100 and not 100.0000008.
-pub fn page_height_mm(text: &str) -> Result<f64, SvgError> {
+pub fn page_size_mm(text: &str) -> Result<(f64, f64), SvgError> {
     let tree =
         Tree::from_str(text, &Options::default()).map_err(|e| SvgError::Parse(e.to_string()))?;
-    Ok((f64::from(tree.size().height()) * MM_PER_PX * 1000.0).round() / 1000.0)
+    let mm = |px: f32| (f64::from(px) * MM_PER_PX * 1000.0).round() / 1000.0;
+    Ok((mm(tree.size().width()), mm(tree.size().height())))
 }
 
 fn walk(group: &Group, layer: &str, out: &mut Vec<Curve>) {

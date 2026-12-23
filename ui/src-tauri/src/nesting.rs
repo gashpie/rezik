@@ -1,8 +1,8 @@
 //! The nesting of the open project. The solver works for seconds, so the project is not locked
 //! meanwhile: it is read at the start, and the layout is used only if nothing has changed until the end.
 
-use crate::session::Session;
-use doc::{Affine, Axis, ObjectId};
+use crate::session::{Corner, Session};
+use doc::{Axis, ObjectId};
 use nest::{Error, Settings, Turn};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -26,13 +26,6 @@ enum TurnArg {
 enum AxisArg {
     X,
     Y,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Corner {
-    right: bool,
-    bottom: bool,
 }
 
 #[derive(Deserialize)]
@@ -127,10 +120,9 @@ pub fn lay_out(session: &Mutex<Session>, args: Value) -> Result<Value, String> {
         Axis::Horizontal => (layout.length, settings.width),
         Axis::Vertical => (settings.width, layout.length),
     };
-    let x = if args.corner.right { -width } else { 0.0 };
-    let y = if args.corner.bottom { -height } else { 0.0 };
+    let shift = args.corner.shift(width, height);
     for (_, matrix) in &mut layout.places {
-        *matrix = Affine::translate((x, y)) * *matrix;
+        *matrix = shift * *matrix;
     }
 
     let mut session = session.lock().unwrap();

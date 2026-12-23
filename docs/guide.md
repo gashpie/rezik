@@ -208,7 +208,8 @@ When the parts do not fit on the sheet, nothing is moved, and Rezik says how lon
 to be. Then **Prepare job** again: the drawing has changed.
 
 For a plotter the material is drawn from the corner where its head starts, which may be the right one, and in
-the direction of the feed. Both come from its calibration and its settings.
+the direction of the feed. Both come from its calibration and its settings. The rulers and the fields **X**
+and **Y** count from that corner onto the material: 0 and 0 is the part in the corner.
 
 ## Engraving and filling
 

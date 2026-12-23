@@ -187,7 +187,7 @@ describe("the document", () => {
   it("follows every change of the core: an import, a layer switched on, an undo", async () => {
     await app.importSvg("<svg>square</svg>");
     expect(get(app.document)?.objects.size).toBe(1);
-    expect(last("doc.import_svg")?.args).toEqual({ svg: "<svg>square</svg>" });
+    expect(last("doc.import_svg")?.args).toEqual({ svg: "<svg>square</svg>", corner: { right: false, bottom: true } });
 
     await app.updateLayer(1, { cut: outlineOn });
     expect(last("doc.update_layer")?.args).toEqual({ id: 1, cut: outlineOn });
@@ -201,7 +201,7 @@ describe("the document", () => {
   it("sends an image file to the core as base64", async () => {
     await app.importImage(new TextEncoder().encode("foobar"));
 
-    expect(last("doc.import_image")?.args).toEqual({ data: "Zm9vYmFy" });
+    expect(last("doc.import_image")?.args).toEqual({ data: "Zm9vYmFy", corner: { right: false, bottom: true } });
   });
 
   it("shows a failure of the core and keeps the document as it was", async () => {
