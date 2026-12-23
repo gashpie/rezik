@@ -11,7 +11,7 @@ every computer: they do not work with those of 0.4.0.
 
 | Record | |
 | --- | --- |
-| The laser and the plotter | |
+| The laser and the plotter | 2026-12-23: 0.5.0 opened without a yellow bar, both machines are there |
 | The mill and its tools | |
 
 ## 2. A material of the laser
@@ -22,8 +22,8 @@ new project with another drawing, and choose the material on its layer. Then loo
 
 | Record | |
 | --- | --- |
-| The values in the second project | |
-| The library from the workstation | |
+| The values in the second project | 2026-12-23: the same as saved |
+| The library from the workstation | 2026-12-23: the same material, and its values are the same on the layer |
 
 ## 3. Parts with holes on plywood, the laser
 
@@ -35,9 +35,9 @@ is about 2 mm less the width of the burn.
 
 | Record | |
 | --- | --- |
-| The outline and the edge of the material | |
-| The parts and the holes | |
-| The gap that you measured | |
+| The outline and the edge of the material | 2026-12-23, `part-with-hole.svg`, 6 pieces: checked, in order |
+| The parts and the holes | 2026-12-23: cut out and checked, in order |
+| The gap that you measured | 2026-12-23: checked, in order; the number was not written down |
 
 ## 4. Stickers on the roll, the plotter
 
