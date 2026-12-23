@@ -12,7 +12,7 @@ every computer: they do not work with those of 0.4.0.
 | Record | |
 | --- | --- |
 | The laser and the plotter | 2026-12-23: 0.5.0 opened without a yellow bar, both machines are there |
-| The mill and its tools | |
+| The mill and its tools | 2026-12-23: 0.5.0 opened without a yellow bar, the mill connects and its tools are there |
 
 ## 2. A material of the laser
 
