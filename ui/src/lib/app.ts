@@ -35,6 +35,7 @@ const NO_CONTROLS: Controls = {
   canPause: false,
   canResume: false,
   canStop: false,
+  working: false,
   canUnlock: false,
   canSetOrigin: false,
   canHome: false,

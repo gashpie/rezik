@@ -330,7 +330,8 @@ Names are working names.
   the desktop application.
 - **One window, and what is done next (milestone 10, `docs/design/m10/`).** `lib/next.ts` chooses the one big
   button of the machine from the state of the server, and the panel shows only the parts that the state
-  allows. Stop, the state and the position are in the bar at the bottom, which no page covers: the settings
+  allows. Stop, the state and the position are in the bar at the bottom, which no page covers (Stop is quiet
+  only when the machine surely stands, `working` in `lib/controls.ts`): the settings
   and the calibration are pages over the work, not dialogs over the bar. An answer to a question about
   starting counts only after 0.6 s, so that a double click cannot start a machine.
 - **One theme** (`ui/src/theme.css`): components use its colours and sizes and have none of their own, and a

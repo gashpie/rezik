@@ -16,7 +16,8 @@ English ones; the application also speaks Slovak (the gear at the top right, **L
   is always the next step: Connect, Start, Pause, Resume or Continue. When it cannot be
   pressed, the line above it says what is missing.
 - At the **bottom**: the state of the machine, where its head is, and **Stop**. This bar stays in its place in
-  the settings and in the calibration too.
+  the settings and in the calibration too. Stop is full red while the machine works or moves and only an outline while it stands,
+  but it works all the time. With a plotter it can be pressed only during a job.
 
 ## Safety
 

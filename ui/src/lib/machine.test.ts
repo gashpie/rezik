@@ -78,18 +78,29 @@ describe("the window", () => {
     return { panel, has, canStop: !/<button[^>]*data-test="stop"[^>]*disabled/.test(render(StatusBar).body) };
   };
 
-  it("can be stopped in every state of a connected machine, and has one main button", () => {
+  it("can be stopped in every state of a connected machine, a plotter only in a job, and has one main button", () => {
     const states: [string, Partial<Snapshot>][] = [
       ["Idle", {}], ["Run", { job: running(false) }], ["Hold", { job: running(true) }], ["Alarm", { alarm: 1 }], ["Idle", { job: { type: "Finished" } }], ["Idle", { job: { type: "Stopped" } }],
     ];
     for (const kind of KINDS) {
       for (const [state, patch] of states) {
         const { panel, canStop } = show(machine(kind, state, patch));
-        expect(canStop, `${kind} ${state}`).toBe(true);
+        expect(canStop, `${kind} ${state}`).toBe(kind !== "hpgl-plotter" || patch.job?.type === "Running");
         expect(panel.match(/class="main /g), `${kind} ${state}`).toHaveLength(1);
       }
       expect(show(machine(kind, "Idle", { connection: { type: "Disconnected" }, status: null })).canStop).toBe(false);
     }
+  });
+
+  it("has a quiet Stop only while the machine stands", () => {
+    const quiet = (s: Snapshot) => {
+      snapshot.set(s);
+      return /<button[^>]*data-test="stop"[^>]*class="[^"]*quiet/.test(render(StatusBar).body);
+    };
+    expect([quiet(machine("grbl-mill")), quiet(machine("grbl-mill", "Alarm"))]).toEqual([true, true]);
+    expect([quiet(machine("grbl-mill", "Jog")), quiet(machine("grbl-mill", "Run", { job: running(false) }))]).toEqual([false, false]);
+    // The mill stands, but Stop would end the job.
+    expect(quiet(machine("grbl-mill", "Idle", { job: toolChange }))).toBe(false);
   });
 
   it("offers each machine only what it can do", () => {

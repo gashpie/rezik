@@ -11,6 +11,8 @@ export interface Controls {
   canPause: boolean;
   canResume: boolean;
   canStop: boolean;
+  /** A job is under way or the machine may be moving. False only when it surely stands. */
+  working: boolean;
   /** Clear an alarm or the door state. */
   canUnlock: boolean;
   /** Make the place of the head the origin of the drawing. */
@@ -63,7 +65,9 @@ export function controls(snapshot: Snapshot, cutPossible: boolean, missing = fal
     canStart: connected && state === "Idle" && !running && !changing && cutPossible && !missing && origin && zero,
     canPause: running && !paused,
     canResume: running && paused,
-    canStop: connected,
+    // A plotter has nothing to stop but the sending of its job; the others may move, or have the laser on, without one.
+    canStop: connected && (able.jog || running),
+    working: connected && (running || changing || (state !== "Idle" && state !== "Alarm")),
     canUnlock: able.unlock && connected && !running && (state === "Alarm" || state === "Door"),
     canSetOrigin: able.origin && connected && state === "Idle" && !running,
     canHome: able.unlock && connected && !running && snapshot.homing_allowed && (state === "Idle" || state === "Alarm"),

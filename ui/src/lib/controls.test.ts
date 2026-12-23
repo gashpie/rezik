@@ -61,6 +61,14 @@ describe("Pause, Resume and Stop", () => {
     expect([none.canPause, none.canResume]).toEqual([false, false]);
   });
 
+  it("a machine works unless it surely stands", () => {
+    const working = (state: string | null, job?: Snapshot["job"]) => controls(snapshot(connected, state, job), true).working;
+    expect([working("Idle"), working("Alarm")]).toEqual([false, false]);
+    expect([working("Jog"), working("Home"), working("Run"), working("Hold"), working("Door"), working(null)]).toEqual(Array(6).fill(true));
+    expect([working("Idle", running(false)), working("Idle", running(true))]).toEqual([true, true]);
+    expect(controls(snapshot({ type: "Disconnected" }, null), true).working).toBe(false);
+  });
+
   it("Stop is possible whenever the machine is connected, and in no other case", () => {
     expect(controls(snapshot(connected, "Idle"), false).canStop).toBe(true);
     expect(controls(snapshot(connected, "Alarm"), false).canStop).toBe(true);

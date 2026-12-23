@@ -1,6 +1,6 @@
 <!-- The bar at the bottom: the state of the machine, where its head is, and Stop, which is never anywhere else. -->
 <script lang="ts">
-  import { buttons, serverUp, snapshot, stop } from "../lib/app";
+  import { buttons, preparing, serverUp, snapshot, stop } from "../lib/app";
   import { locale, t } from "../lib/i18n";
   import { statusOf } from "../lib/status";
 
@@ -22,7 +22,11 @@
   {:else if plotter}
     <span class="from">{$t("The panel of the plotter shows the position.")}</span>
   {/if}
-  <button data-test="stop" class="stop" onclick={stop} disabled={!$buttons.canStop}>{$t("Stop")}</button>
+  <!-- Stop also gives up a job that is only being prepared. -->
+  <button
+    data-test="stop" class="stop" class:quiet={!$buttons.working && $preparing === null} onclick={stop}
+    disabled={!$buttons.canStop && $preparing === null}
+  >{$t("Stop")}</button>
 </footer>
 
 <style>
@@ -97,6 +101,12 @@
     margin-left: auto;
     font-size: 18px;
     font-weight: 600;
+  }
+  /* The machine stands: Stop works, but does not call for attention. */
+  .stop.quiet {
+    border-color: var(--lamp-bad);
+    background: transparent;
+    color: var(--lamp-bad);
   }
   .stop:disabled {
     border-color: var(--bar-off);
