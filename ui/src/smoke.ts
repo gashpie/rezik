@@ -402,6 +402,11 @@ export async function smoke(): Promise<void> {
     // Where the head is instead, and which states the job went through.
     throw new Error(`${failure.message}; the panel says "${find("position")?.textContent}", the job went ${states.join(" > ")}, the image is ${imageHeight} mm high`);
   });
+  // The ring on the drawing is there too.
+  await until("the ring at the corner of the job", () => {
+    const ring = find("head");
+    return ring !== null && Math.abs(Number(ring.dataset.x)) < 0.05 && Math.abs(Number(ring.dataset.y) + imageHeight) <= 0.15;
+  });
   (await until("the Start button", button("start"))).click();
   (await until("the confirmation", button("confirm"))).click();
   await until("the end of the engraving", () => find("job-state")?.getAttribute("data-state") === "Finished", 30_000);

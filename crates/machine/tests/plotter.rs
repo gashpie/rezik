@@ -287,3 +287,23 @@ fn what_only_the_panel_can_do_is_refused_with_a_reason() {
     }
     assert!(stats.snapshot().commands.is_empty());
 }
+
+#[test]
+fn a_running_job_says_where_the_head_should_be() {
+    let (driver, events, _stats) = plotter(PlotterProfile::default(), 100.0);
+
+    // 100 mm along x, which take a second.
+    driver.send(Command::Start(vec!["PU4000,0;".to_string()]));
+    let seen = until(&events, |e| matches!(e, Event::Finished));
+
+    let at: Vec<f64> = seen
+        .iter()
+        .filter_map(|e| match e {
+            Event::Status(s) => s.position.map(|p| p.0),
+            _ => None,
+        })
+        .collect();
+    assert!(at.len() >= 3 && at.is_sorted(), "{at:?}");
+    assert!(at[0] > 5.0 && at[0] < 60.0, "{at:?}");
+    assert!(at.iter().all(|x| *x <= 100.0), "{at:?}");
+}

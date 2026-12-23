@@ -403,3 +403,25 @@ fn in_real_time_a_move_takes_as_long_as_its_feed_says() {
     assert!(taken >= Duration::from_millis(600), "{taken:?}");
     assert!(taken < Duration::from_secs(3), "{taken:?}");
 }
+
+#[test]
+fn in_real_time_the_head_is_on_its_way_in_the_middle_of_a_move() {
+    let faults = Faults {
+        real_time: true,
+        ..Faults::default()
+    };
+    let (mut conn, _) = connect(Profile::laser(), faults);
+    // 100 mm at 10 mm/s.
+    conn.send("G1 X100 F600\n");
+    std::thread::sleep(Duration::from_millis(300));
+    let mut x = || -> f64 {
+        conn.send("?");
+        let status = conn.line().unwrap();
+        let at = status.split("MPos:").nth(1).unwrap();
+        at.split(',').next().unwrap().parse().unwrap()
+    };
+    let first = x();
+    assert!(first > 1.0 && first < 60.0, "{first}");
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(x() > first);
+}

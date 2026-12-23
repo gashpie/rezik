@@ -2,6 +2,7 @@
 // millimetres, with y pointing down like in the SVG. What is drawn is in `canvas.ts`.
 
 import type { ObjectView } from "./document";
+import type { Snapshot } from "./protocol";
 import type { Corner } from "./settings";
 
 export interface Bounds {
@@ -55,6 +56,20 @@ export function drawingBounds(objects: ObjectView[]): Bounds {
  */
 export function headStart(job: Bounds, corner: Corner, plotter: boolean): [number, number] {
   return plotter ? [corner.right ? job.maxX : job.minX, corner.bottom ? job.maxY : job.minY] : [0, 0];
+}
+
+/**
+ * Where the head is in the drawing now, or null when that is not known. A machine counts from the origin that was set and
+ * a plotter from its own corner, which is at `start`; the axes are turned back from how the settings have them.
+ */
+export function headAt(snapshot: Snapshot, start: [number, number]): [number, number] | null {
+  const { connection, status, abilities, origin_set, settings } = snapshot;
+  if (connection.type !== "Connected") return null;
+  const at = !abilities.origin ? status?.position : origin_set ? status?.work_position : null;
+  if (at == null) return null;
+  const a = at[0] / settings.scale_x * (settings.invert_x ? -1 : 1);
+  const b = at[1] / settings.scale_y * (settings.invert_y ? -1 : 1);
+  return settings.swap_xy ? [start[0] + b, start[1] + a] : [start[0] + a, start[1] + b];
 }
 
 /** The view in which `bounds` fills the window, with a margin in px, in the middle. */

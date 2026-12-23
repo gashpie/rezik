@@ -7,7 +7,7 @@
 //! head has not reached yet. The speed is the one that the user set on the panel of the plotter:
 //! with a higher number here the memory overflows and the cut is ruined.
 //!
-//! What follows from the silence: there is no state and no position, the head is moved and the
+//! What follows from the silence: there is no state and no position but the one that is counted from the pace, the head is moved and the
 //! origin is set on the panel, a stop or a pause only stops the sending (what the plotter has
 //! already got is still carried out), and a lost machine is known only when the system refuses a
 //! write or a read, as it does for a USB adapter that was pulled out.
@@ -47,6 +47,9 @@ pub(crate) const UNITS_PER_MM: f64 = 40.0;
 
 /// How often the progress of a job is told at most.
 const PROGRESS_EVERY: Duration = Duration::from_millis(100);
+
+/// How often it is told where the head should be.
+const STATUS_EVERY: Duration = Duration::from_millis(200);
 
 /// The place that a command moves to, if it is a move: `PU10,20;` and `PD10,20;`.
 pub fn target(command: &str) -> Option<(i64, i64)> {
@@ -89,6 +92,18 @@ impl Pace {
     }
 }
 
+/// Where the head should be, in mm from the origin: the plotter does not say it, but the commands are sent at its pace.
+fn on_the_way(job: &Job, to: (i64, i64), now: Instant) -> (f64, f64, f64) {
+    let whole = (job.free_at - job.began).as_secs_f64();
+    let part = if whole > 0.0 {
+        ((now - job.began).as_secs_f64() / whole).min(1.0)
+    } else {
+        1.0
+    };
+    let between = |from: i64, to: i64| (from as f64 + (to - from) as f64 * part) / UNITS_PER_MM;
+    (between(job.from.0, to.0), between(job.from.1, to.1), 0.0)
+}
+
 /// Starts a driver on a port. It sends nothing until it is given a job.
 pub fn connect<P: Port>(port: P, config: Config) -> (Driver, Receiver<Event>) {
     let (command_tx, command_rx) = mpsc::channel();
@@ -113,7 +128,11 @@ struct Job {
     paused: bool,
     /// When the move of the last command that was sent has ended.
     free_at: Instant,
+    /// Where and when that move began.
+    from: (i64, i64),
+    began: Instant,
     last_progress: Instant,
+    last_status: Instant,
 }
 
 struct Runner<P: Port> {
@@ -216,6 +235,15 @@ impl<P: Port> Runner<P> {
             self.wait(self.config.poll)?;
             return Ok(true);
         };
+        if job.last_status.elapsed() >= STATUS_EVERY {
+            job.last_status = now;
+            let status = Status {
+                state: State::Run,
+                position: Some(on_the_way(job, self.pace.at, now)),
+                probe: false,
+            };
+            let _ = self.events.send(Event::Status(status));
+        }
         if job.paused || now < job.free_at {
             let limit = job
                 .free_at
@@ -236,7 +264,9 @@ impl<P: Port> Runner<P> {
         self.write(&line)?;
         let job = self.job.as_mut().expect("a job runs");
         job.sent += 1;
-        job.free_at = Instant::now() + self.pace.take(&line, &self.config);
+        job.from = self.pace.at;
+        job.began = Instant::now();
+        job.free_at = job.began + self.pace.take(&line, &self.config);
         let (sent, total) = (job.sent, job.lines.len());
         if sent == total || job.last_progress.elapsed() >= PROGRESS_EVERY {
             job.last_progress = Instant::now();
@@ -268,7 +298,10 @@ impl<P: Port> Runner<P> {
                     sent: 0,
                     paused: false,
                     free_at: Instant::now(),
+                    from: (0, 0),
+                    began: Instant::now(),
                     last_progress: Instant::now(),
+                    last_status: Instant::now(),
                 });
             }
             Command::Pause => {

@@ -464,6 +464,7 @@ impl Device {
             // Jog cancel: the jogs that wait are dropped, where the head is, and answered.
             0x85 => {
                 let now = Instant::now();
+                self.motion.position = self.head();
                 let (jogs, rest): (Vec<Queued>, Vec<Queued>) =
                     self.queue.drain(..).partition(|q| is_jog(&q.text));
                 for jog in jogs {
@@ -478,6 +479,7 @@ impl Device {
             }
             0x18 => {
                 self.stats.lock().unwrap().resets += 1;
+                self.motion.position = self.head();
                 self.held = false;
                 self.held_since = None;
                 self.line.clear();
@@ -502,6 +504,23 @@ impl Device {
         }
     }
 
+    /// Where the head is now, which in real time may be in the middle of a move.
+    fn head(&self) -> [f64; 3] {
+        let from = self.motion.position;
+        let Some(line) = self.queue.front().filter(|_| self.faults.real_time) else {
+            return from;
+        };
+        let mut after = self.motion.clone();
+        let whole = after.apply(&line.text).as_secs_f64();
+        if whole == 0.0 {
+            return from;
+        }
+        let now = self.held_since.unwrap_or_else(Instant::now);
+        let left = line.ready.saturating_duration_since(now).as_secs_f64();
+        let part = (1.0 - left / whole).clamp(0.0, 1.0);
+        std::array::from_fn(|k| from[k] + (after.position[k] - from[k]) * part)
+    }
+
     fn status(&self) -> String {
         let state = if self.door {
             "Door:0"
@@ -516,7 +535,7 @@ impl Device {
         } else {
             "Run"
         };
-        let [x, y, z] = self.motion.position;
+        let [x, y, z] = self.head();
         let [ox, oy, oz] = if self.profile.wco {
             self.motion.offset
         } else {

@@ -186,7 +186,8 @@ the ruler then counts a few times less, and the scale is that much finer.
    that you see where it will be.
 5. Press **Start**, which says how long the job takes, and confirm. The panel counts down the time that is left, and at the
    end it says how long the job really took. The big button then pauses the job and resumes it, and **Stop** is in the
-   bar at the bottom.
+   bar at the bottom. A ring on the drawing shows where the head is; for a plotter, which does not say it, it is where the
+   head should be by the speed in the settings.
 
 Start is possible only after the origin was set since you connected: the machine remembers an old
 origin, which may be anywhere. The steps under **Before the start** are ticked as they are done, and the

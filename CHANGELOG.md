@@ -12,6 +12,7 @@ What changed for the people who use Rezik, newest first.
   as the drawing changes
 - The time that is left is counted down while a job runs, for every machine and with its real acceleration, and at the end it
   is shown how long the job took
+- A ring on the drawing shows where the head is, also while a job runs
 
 ## 0.6.0, 2026-12-23
 

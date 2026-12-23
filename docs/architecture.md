@@ -71,6 +71,8 @@ Names are working names.
 - **Where the head is from the origin** comes from the machine: the driver reads `WCO` of the
   status reports, which GRBL sends now and then and after a change, and the server takes it from
   the position of the machine. It is in the coordinates of the machine, not of the drawing.
+  The ring on the drawing turns it back with the profile (`headAt` in the UI). The driver of the plotter says where the head
+  should be by the pace of the commands, only while a job runs.
 - **The operation of a layer** (from milestone 4) is a cut, a fill with lines or the engraving of
   images. An image is an object of the document and is base64 in the project file (version 2).
 - **Engraving** (`cam::raster`): the place of an image in the drawing is covered with a grid of
@@ -221,7 +223,7 @@ Names are working names.
   of the plotter, and the time to lift or lower the tool (`tool_time`, ms) when the command changes
   that. Without that time the driver got 4 to 5 s ahead of a fill of short lines on the real
   plotter, and a pause came that late; its memory took it, and with many commands in it the plotter
-  cut two corners of a square round (it likely smooths the moves that wait). There is no state and no position: the origin is set and the head is moved on the
+  cut two corners of a square round (it likely smooths the moves that wait). The plotter tells no state and no position: the origin is set and the head is moved on the
   panel. Stop and pause end the sending (a stop also sends the tool up); what the plotter already has
   is still carried out. A lost machine is known only from a write or a read that the system refuses.
 - **HPGL** (`post::hpgl`) is made from the same toolpath and the same profile as G-code: `IN;`, then

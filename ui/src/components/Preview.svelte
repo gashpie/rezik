@@ -11,7 +11,7 @@
   import { t } from "../lib/i18n";
   import { IDENTITY, boundsAfter, translate, type Box, type Matrix } from "../lib/matrix";
   import { invalidNesting, materialBox } from "../lib/nest";
-  import { drawingBounds, fit, headStart, pan, zoomAt, type View } from "../lib/preview";
+  import { drawingBounds, fit, headAt, headStart, pan, zoomAt, type View } from "../lib/preview";
   import { feedAxis, startCorner } from "../lib/settings";
   import Icon from "./Icon.svelte";
   import { handleAt, handlePoints, resize, rotate, type Handle } from "../lib/selection";
@@ -60,6 +60,7 @@
     }));
     return headStart(job, corner, $snapshot.settings.kind === "hpgl-plotter");
   });
+  const head = $derived(headAt($snapshot, start));
   /** The paths, made again only when the document or the selection changes, not while dragging. */
   const scene = $derived($document === null ? null : buildScene($document, $selection, () => new Path2D(), $snapshot.settings.kind, $dark));
 
@@ -456,7 +457,14 @@
     onpointerup={up}
     onpointercancel={up}
   ></canvas>
-  <p class="hint">{$t("The cross is where the head stands: the job starts there.")}</p>
+  <!-- Over the canvas, which is then not drawn again for every step of the head. -->
+  {#if head !== null}
+    <div class="heads" style:top="{RULER}px" style:left="{RULER}px">
+      <div class="head" data-test="head" data-x={head[0]} data-y={head[1]}
+        style:transform="translate({head[0] * view.scale + view.x - RULER}px, {head[1] * view.scale + view.y - RULER}px)"></div>
+    </div>
+  {/if}
+  <p class="hint">{$t(head === null ? "The cross is where the head stands: the job starts there." : "The job starts at the cross. The ring is where the head is now.")}</p>
   <div class="view" bind:this={bar}>
     <label class="check"><input type="checkbox" data-test="grid-show" bind:checked={$grid.show} />{$t("Grid")}</label>
     <label class="check"><input type="checkbox" data-test="grid-snap" bind:checked={$grid.snap} />{$t("Snap")}</label>
@@ -479,6 +487,27 @@
   }
   canvas.drawing {
     cursor: crosshair;
+  }
+  .heads {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  /* The machine says where it is five times a second: between that the ring goes on evenly. */
+  .head {
+    position: absolute;
+    top: -10px;
+    left: -10px;
+    box-sizing: border-box;
+    width: 20px;
+    height: 20px;
+    border: 3px solid var(--bad);
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--bad) 2px, transparent 2.5px);
+    box-shadow: 0 0 0 2px var(--field), inset 0 0 0 1px var(--field);
+    transition: transform 0.25s linear;
   }
   .empty {
     position: absolute;

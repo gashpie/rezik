@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ObjectView } from "./document";
-import { drawingBounds, fit, pan, zoomAt, headStart } from "./preview";
+import { drawingBounds, fit, headAt, headStart, pan, zoomAt } from "./preview";
+import type { Snapshot } from "./protocol";
+import { DEFAULT_MACHINE } from "./settings";
 
 const identity: ObjectView["transform"] = [1, 0, 0, 1, 0, 0];
 const squareObject: ObjectView = {
@@ -80,4 +82,30 @@ it("a plotter starts at the edge of a job that reaches past its corner, the othe
   expect(headStart({ minX: 0, minY: -50, maxX: 80, maxY: 0 }, right, true)).toEqual([80, 0]);
   expect(headStart({ minX: -200, minY: -50, maxX: 0, maxY: 0 }, right, true)).toEqual([0, 0]);
   expect(headStart({ minX: 0, minY: -50, maxX: 80, maxY: 0 }, { right: false, bottom: true }, false)).toEqual([0, 0]);
+});
+
+describe("the head on the drawing", () => {
+  const snapshot = (patch: Partial<Snapshot>, settings: Partial<Snapshot["settings"]> = {}): Snapshot => ({
+    connection: { type: "Connected", port: "fake", version: null }, job: { type: "None" }, origin_set: true, z_set: false, alarm: null, time: null,
+    homing_allowed: false, ...DEFAULT_MACHINE, status: { state: "Run", position: [50, 60, 0], work_position: [10, -20, 0], probe: false },
+    ...patch, settings: { ...DEFAULT_MACHINE.settings, ...settings },
+  });
+
+  it("is where the machine says from the origin, turned back from its axes", () => {
+    expect(headAt(snapshot({}), [0, 0])).toEqual([10, -20]);
+    // y of the drawing goes down and y of the machine up, and the machine goes twice as far in x.
+    expect(headAt(snapshot({}, { invert_y: true, scale_x: 2 }), [0, 0])).toEqual([5, 20]);
+    // x of the machine is y of the drawing, the other way round.
+    expect(headAt(snapshot({}, { swap_xy: true, invert_x: true }), [0, 0])).toEqual([-20, -10]);
+  });
+
+  it("is not known without an origin or a connection", () => {
+    expect(headAt(snapshot({ origin_set: false }), [0, 0])).toBeNull();
+    expect(headAt(snapshot({ connection: { type: "Disconnected" } }), [0, 0])).toBeNull();
+  });
+
+  it("of a plotter counts from the corner where it starts", () => {
+    const abilities = { jog: false, origin: false, unlock: false, z: false };
+    expect(headAt(snapshot({ abilities, origin_set: false }, { invert_x: true }), [100, 0])).toEqual([50, 60]);
+  });
 });
