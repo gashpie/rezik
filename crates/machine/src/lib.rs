@@ -7,3 +7,4 @@ pub mod hpgl;
 pub mod serial;
 pub mod status;
 pub mod stream;
+pub mod time;

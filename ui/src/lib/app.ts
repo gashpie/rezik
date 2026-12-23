@@ -23,7 +23,7 @@ import { faultText } from "./faults";
 import type { Server } from "./server";
 import { elsewhere } from "./servers";
 
-const DISCONNECTED: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, homing_allowed: false, ...DEFAULT_MACHINE };
+const DISCONNECTED: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, time: null, homing_allowed: false, ...DEFAULT_MACHINE };
 const NO_CONTROLS: Controls = {
   canConnect: false,
   canDisconnect: false,

@@ -10,6 +10,8 @@ What changed for the people who use Rezik, newest first.
   in its settings). The server and the application must both be of this version
 - No more "Prepare job": Start and Outline make the job of the drawing on their own, and the cuts of the mill are shown
   as the drawing changes
+- The time that is left is counted down while a job runs, for every machine and with its real acceleration, and at the end it
+  is shown how long the job took
 
 ## 0.6.0, 2026-12-23
 

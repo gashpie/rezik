@@ -1,20 +1,29 @@
 <!-- The machine and its job: what is wrong, what can be done in the state that it is in, and the button for what comes next. -->
 <script lang="ts">
-  import { askHome, buttons, cancelHome, confirmHome, confirmingHome, prepared, serverDown, serverUp, shownMillPreview, snapshot, unlock } from "../lib/app";
+  import { askHome, buttons, cancelHome, confirmHome, confirmingHome, serverDown, serverUp, snapshot, unlock } from "../lib/app";
   import { alarmText } from "../lib/alarms";
   import { faultText } from "../lib/faults";
   import { locale, t } from "../lib/i18n";
   import { jogNeeds } from "../lib/next";
+  import { duration } from "../lib/status";
   import ConnectPanel from "./ConnectPanel.svelte";
   import JobValues from "./JobValues.svelte";
   import JogPad from "./JogPad.svelte";
   import MainButton from "./MainButton.svelte";
   import Steps from "./Steps.svelte";
 
-  const { connection, job, abilities: able, settings, alarm } = $derived($snapshot);
+  const { connection, job, time, abilities: able, settings, alarm } = $derived($snapshot);
   const connected = $derived($serverUp && connection.type === "Connected");
   const tool = $derived(job.type === "ToolChange" ? settings.tools.find(({ number }) => number === job.tool) : undefined);
+  // By the time and not by the lines, of which some take long and some nothing.
+  const done = $derived(time !== null ? time.worked / Math.max(1, time.worked + time.left) : job.type === "Running" ? job.acked / Math.max(1, job.total) : 0);
 </script>
+
+{#snippet took(text: string)}
+  {#if time !== null}
+    <p data-test="took" data-seconds={time.worked}>{$t(text)} <strong>{duration(time.worked)}</strong>{#if time.waited > 0}, {$t("and it stood")} {duration(time.waited)}{/if}.</p>
+  {/if}
+{/snippet}
 
 <!-- One element that is always there says the state of the job. -->
 <div class="panel" data-test="job-state" data-state={job.type} data-lines={job.type === "Loaded" ? job.lines : undefined}>
@@ -44,14 +53,15 @@
   {#if job.type === "Failed" && connection.type !== "Lost"}
     <section class="wrong" role="alert"><h2>{$t("The job failed")}</h2><p>{job.reason}</p></section>
   {:else if job.type === "Stopped" && connected}
-    <section class="note"><h2>{$t("The job was stopped")}</h2><p>{$t("It cannot go on from there. Start does it again from its beginning.")}</p></section>
+    <section class="note"><h2>{$t("The job was stopped")}</h2><p>{$t("It cannot go on from there. Start does it again from its beginning.")}</p>{@render took("It ran for")}</section>
   {:else if job.type === "Finished" && connected}
-    <section class="done"><h2>{$t("The job is finished")}</h2></section>
+    <section class="done"><h2>{$t("The job is finished")}</h2>{@render took("It took")}</section>
   {:else if job.type === "ToolChange"}
     <section class="note" role="alert" data-test="tool-change" data-tool={job.tool}>
       <h2>{$t("Change the tool")}</h2>
       <p>{$t("Put in the tool")} <strong>{job.tool}{tool === undefined ? "" : `, ${tool.name}`}</strong> {$t("and set its zero of Z.")}</p>
       <p>{$t("Next is the part")} {job.next} / {job.parts}.</p>
+      {#if time !== null}<p>{$t("The rest takes about")} {duration(time.left)}.</p>{/if}
     </section>
   {/if}
 
@@ -60,10 +70,11 @@
     <JobValues />
   {:else if job.type === "Running"}
     <section>
-      <div class="head"><h2>{job.paused ? $t("Paused") : $t("Progress")}</h2><span>{Math.floor((100 * job.acked) / Math.max(1, job.total))} %</span></div>
-      <progress max={job.total} value={job.acked} aria-label={$t("Progress")}></progress>
-      {#if $prepared && $shownMillPreview !== null}
-        <p class="muted">{$t("The whole job takes about")} {Math.max(1, Math.round($shownMillPreview.seconds / 60)).toLocaleString($locale)} min.</p>
+      <div class="head"><h2>{job.paused ? $t("Paused") : $t("Progress")}</h2><span>{Math.floor(100 * done)} %</span></div>
+      <progress max={1} value={done} aria-label={$t("Progress")}></progress>
+      {#if time !== null}
+        <div class="head"><span>{$t("Time left")}</span><strong class="left" data-test="time-left" data-seconds={time.left}>{duration(time.left)}</strong></div>
+        <div class="head muted"><span>{$t("Running for")}</span><span>{duration(time.worked)}</span></div>
       {/if}
       {#if able.jog}<p class="muted" data-test="jog-needs">{$t(jogNeeds($snapshot, $buttons) ?? "")}</p>{/if}
     </section>
@@ -152,6 +163,10 @@
     display: flex;
     align-items: baseline;
     justify-content: space-between;
+  }
+  .left {
+    font-size: 22px;
+    font-variant-numeric: tabular-nums;
   }
   progress {
     width: 100%;

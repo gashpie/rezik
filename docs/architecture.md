@@ -252,6 +252,11 @@ Names are working names.
   way a machine is lost (`driver::Lost`: silent or broken). On Linux a port is listed by its name in
   `/dev/serial/by-id/` when it has one, and the port on which a machine answered is written into the
   configuration.
+- **The time of a job is counted from its lines, by the server** (`machine::time`), as GRBL plans them: with the acceleration, the
+  highest speeds and the corners of the machine (`$$`, read when connecting) and only as many moves ahead as its planner holds.
+  An answered line says where the machine is, less the moves that wait in the planner, and what is left is corrected by how
+  fast the machine was so far (`server::clock`). A pause and a change of the tool are counted apart. The time of a job is
+  not known to the application before it is made; only the preview of the mill guesses it, without the acceleration.
 - **The application connects on its own, not the server** (`auto_connect` of the machine, protocol 8): once for a server and
   for a machine that was chosen in it, only to the remembered port, and never after the machine was connected or lost.
   Locked right after its own connection, GRBL is unlocked once; the origin and the zero of Z are unknown then in any

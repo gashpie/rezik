@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "./protocol";
 import { DEFAULT_MACHINE } from "./settings";
-import { statusOf } from "./status";
+import { duration, statusOf } from "./status";
 
 const able = { jog: true, origin: true, unlock: true, z: false };
 const base: Snapshot = {
-  connection: { type: "Connected", port: "fake", version: null }, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, homing_allowed: false,
+  connection: { type: "Connected", port: "fake", version: null }, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, time: null, homing_allowed: false,
   ...DEFAULT_MACHINE, abilities: able,
   status: { state: "Idle", position: [1, 2, 3], work_position: [10, 20, 30], probe: false },
 };
@@ -34,4 +34,8 @@ describe("the bar of the machine", () => {
     expect(statusOf({ ...base, connection: { type: "Lost", reason: "", fault: "LineBroken" } }, true)).toMatchObject({ lamp: "bad", axes: null });
     expect(statusOf(base, false)).toMatchObject({ text: "No server", lamp: "bad", axes: null });
   });
+});
+
+it("says a time in the units that matter", () => {
+  expect([0, 59.6, 151, 3600, 7384].map(duration)).toEqual(["0 s", "1 min 0 s", "2 min 31 s", "1 h 0 min", "2 h 3 min"]);
 });

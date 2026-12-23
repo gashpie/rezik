@@ -299,6 +299,7 @@ export async function smoke(): Promise<void> {
   (await until("the Start button", button("start"))).click();
   (await until("the confirmation", button("confirm"))).click();
   await until("the end of the job", () => find("job-state")?.getAttribute("data-state") === "Finished", 30_000);
+  if (find("took") === null) throw new Error("smoke test: the finished job does not say how long it took");
 
   // The head goes back to the origin, and from there it is moved with an arrow of the panel, by the
   // step that is chosen.
@@ -411,7 +412,7 @@ export async function smoke(): Promise<void> {
   (await until("the Disconnect button", button("disconnect"))).click();
   await until("no connection", () => find("connection")?.getAttribute("data-state") === "Disconnected");
   const select = await until("the port list", () => find<HTMLSelectElement>("port"));
-  const hangs = new Option("fake:laser?drop=5", "fake:laser?drop=5");
+  const hangs = new Option("fake:laser?drop=6", "fake:laser?drop=6");
   select.add(hangs);
   select.value = hangs.value;
   select.dispatchEvent(new Event("change", { bubbles: true }));

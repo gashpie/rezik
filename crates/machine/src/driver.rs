@@ -6,6 +6,7 @@
 //! says nothing at all) simply never tells some of the events.
 
 use crate::status::Status;
+use crate::time::Limits;
 use std::sync::mpsc::Sender;
 use std::thread::JoinHandle;
 
@@ -69,6 +70,8 @@ pub enum Event {
         version: Option<Version>,
         status: Status,
     },
+    /// How fast the machine can move, as its settings say. Only when it could be asked.
+    Limits(Limits),
     /// The state or the position changed.
     Status(Status),
     JobStarted {

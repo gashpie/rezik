@@ -184,7 +184,8 @@ the ruler then counts a few times less, and the scale is that much finer.
    corner of its page on it.
 4. Press **Outline**: the head runs around the job with the laser dark, so
    that you see where it will be.
-5. Press **Start** and confirm. The big button then pauses the job and resumes it, and **Stop** is in the
+5. Press **Start**, which says how long the job takes, and confirm. The panel counts down the time that is left, and at the
+   end it says how long the job really took. The big button then pauses the job and resumes it, and **Stop** is in the
    bar at the bottom.
 
 Start is possible only after the origin was set since you connected: the machine remembers an old

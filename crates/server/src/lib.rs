@@ -4,6 +4,7 @@
 //! owns the machine, and a client only asks it to do things and watches its state, so a job goes
 //! on when a client leaves. A client on another computer has to know the key of the server.
 
+mod clock;
 pub mod config;
 mod hub;
 pub mod key;

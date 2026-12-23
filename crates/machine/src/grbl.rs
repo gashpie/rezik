@@ -14,6 +14,7 @@ pub use crate::driver::{Command, Driver, Event, Lost, Version};
 use crate::serial::Port;
 use crate::status::{State, Status, parse_parameters, parse_status};
 use crate::stream::{Streamer, Window, is_ok, prepare};
+use crate::time::Limits;
 use std::io::{self, ErrorKind};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::thread;
@@ -130,6 +131,12 @@ fn parse_version(lines: &[String]) -> Option<Version> {
     Some(Version { text, rx_buffer })
 }
 
+/// The size of the planner in `[OPT:V,15,128]`.
+fn parse_blocks(lines: &[String]) -> Option<usize> {
+    let options = lines.iter().find_map(|l| l.strip_prefix("[OPT:"))?;
+    options.split(',').nth(1)?.parse().ok().filter(|&n| n > 0)
+}
+
 fn lost_write(error: io::Error) -> Exit {
     Exit::Lost(Lost::Broken, format!("cannot write to the port: {error}"))
 }
@@ -241,6 +248,7 @@ impl<P: Port> Runner<P> {
         };
         // An alarm accepts `$I`. The door state ignores every line, so it is not asked there.
         let mut version = None;
+        let mut limits = Limits::default();
         let listens = matches!(status.state, State::Idle | State::Alarm);
         if listens {
             self.write(b"$I\n")?;
@@ -250,12 +258,21 @@ impl<P: Port> Runner<P> {
                 is_ok(line)
             })?;
             version = parse_version(&lines);
+            limits.blocks = parse_blocks(&lines).unwrap_or(limits.blocks);
         }
         self.status = Some(status.clone());
         self.version = version.clone();
         self.emit(Event::Connected { version, status });
         if listens {
             self.read_offset()?;
+            self.write(b"$$\n")?;
+            let mut lines = Vec::new();
+            self.read_until(Duration::from_secs(2), |line| {
+                lines.push(line.to_string());
+                is_ok(line) || line.starts_with("error")
+            })?;
+            limits.read(&lines);
+            self.emit(Event::Limits(limits));
         }
         Ok(())
     }

@@ -64,6 +64,31 @@ pub fn move_time(from: (i64, i64), to: (i64, i64), speed: f64) -> Duration {
     Duration::from_secs_f64(units / UNITS_PER_MM / speed)
 }
 
+/// Follows the head through the commands of a job, which starts at the origin with the tool up.
+#[derive(Debug, Default)]
+pub struct Pace {
+    /// Where the last command moves the head to, and whether it put the tool down.
+    at: (i64, i64),
+    down: bool,
+}
+
+impl Pace {
+    /// How long the plotter takes for the next command.
+    pub fn take(&mut self, line: &str, config: &Config) -> Duration {
+        let Some(to) = target(line) else {
+            return Duration::ZERO;
+        };
+        let mut time = move_time(self.at, to, config.speed);
+        self.at = to;
+        let down = line.starts_with("PD");
+        if down != self.down {
+            time += config.tool_time;
+            self.down = down;
+        }
+        time
+    }
+}
+
 /// Starts a driver on a port. It sends nothing until it is given a job.
 pub fn connect<P: Port>(port: P, config: Config) -> (Driver, Receiver<Event>) {
     let (command_tx, command_rx) = mpsc::channel();
@@ -75,8 +100,7 @@ pub fn connect<P: Port>(port: P, config: Config) -> (Driver, Receiver<Event>) {
             events: event_tx,
             commands: command_rx,
             job: None,
-            at: (0, 0),
-            down: false,
+            pace: Pace::default(),
         }
         .run();
     });
@@ -98,10 +122,8 @@ struct Runner<P: Port> {
     events: Sender<Event>,
     commands: Receiver<Command>,
     job: Option<Job>,
-    /// Where the last command that was sent moves the head to. A job starts at the origin.
-    at: (i64, i64),
-    /// Whether the last command that was sent put the tool down. A job starts with it up.
-    down: bool,
+    /// Where the commands that were sent have moved the head.
+    pace: Pace,
 }
 
 fn idle() -> Status {
@@ -214,16 +236,7 @@ impl<P: Port> Runner<P> {
         self.write(&line)?;
         let job = self.job.as_mut().expect("a job runs");
         job.sent += 1;
-        job.free_at = Instant::now();
-        if let Some(to) = target(&line) {
-            job.free_at += move_time(self.at, to, self.config.speed);
-            self.at = to;
-            let down = line.starts_with("PD");
-            if down != self.down {
-                job.free_at += self.config.tool_time;
-                self.down = down;
-            }
-        }
+        job.free_at = Instant::now() + self.pace.take(&line, &self.config);
         let (sent, total) = (job.sent, job.lines.len());
         if sent == total || job.last_progress.elapsed() >= PROGRESS_EVERY {
             job.last_progress = Instant::now();
@@ -249,8 +262,7 @@ impl<P: Port> Runner<P> {
                     probe: false,
                 }));
                 // The panel puts the head at the origin before a job.
-                self.at = (0, 0);
-                self.down = false;
+                self.pace = Pace::default();
                 self.job = Some(Job {
                     lines,
                     sent: 0,
@@ -280,7 +292,7 @@ impl<P: Port> Runner<P> {
                     // Nothing more is sent, but the tool must not stay down where the plotter
                     // ends what it has got.
                     if job.sent > 0 {
-                        self.write(&format!("PU{},{};", self.at.0, self.at.1))?;
+                        self.write(&format!("PU{},{};", self.pace.at.0, self.pace.at.1))?;
                     }
                     self.emit(Event::Stopped);
                     self.emit(Event::Status(idle()));

@@ -35,3 +35,11 @@ export function statusOf(snapshot: Snapshot, serverUp: boolean): Status {
     return state === "" ? ["Connected", "wait"] : [state, "busy"];
   }
 }
+
+/** A time in seconds for a person to read. The units are the same in every language of the application. */
+export function duration(seconds: number): string {
+  const all = Math.max(0, Math.round(seconds));
+  const [h, min, s] = [Math.floor(all / 3600), Math.floor(all / 60) % 60, all % 60];
+  if (h > 0) return `${h} h ${min} min`;
+  return min > 0 ? `${min} min ${s} s` : `${s} s`;
+}

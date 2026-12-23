@@ -174,7 +174,25 @@ probe: boolean, };
 
 export type Job = { "type": "None" } | { "type": "Loaded", lines: number, } | { "type": "Running", acked: number, total: number, paused: boolean, } | { "type": "ToolChange", tool: number, next: number, parts: number, } | { "type": "Finished" } | { "type": "Stopped" } | { "type": "Failed", reason: string, };
 
+export type JobTime = { 
+/**
+ * How long the machine should work, counted from the moves and from what the machine says of its speeds.
+ */
+estimate: number, 
+/**
+ * How long it still works, corrected by how fast it was so far. 0 after the job.
+ */
+left: number, 
+/**
+ * How long it has worked, and how long it stood in between: paused, or for a change of the tool.
+ */
+worked: number, waited: number, };
+
 export type Snapshot = { connection: Connection, status: MachineStatus | null, job: Job, 
+/**
+ * Known for as long as the job is, also after its end.
+ */
+time: JobTime | null, 
 /**
  * The origin was set in this connection to the machine, so a job may start.
  */

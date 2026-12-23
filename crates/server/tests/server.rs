@@ -309,7 +309,7 @@ async fn pause_resume_and_stop_show_in_the_state() {
 async fn a_machine_that_hangs_up_is_reported_as_lost_and_can_be_connected_again() {
     let address = start(true).await;
     let mut client = Client::connect(address).await;
-    client.connect_machine("fake:laser?drop=5").await;
+    client.connect_machine("fake:laser?drop=6").await;
     client.set_origin().await;
     let (bytes, _) = square();
     client.upload(bytes).await;
@@ -625,9 +625,9 @@ async fn an_alarm_is_shown_with_its_number_until_the_machine_is_unlocked() {
 async fn an_alarm_in_the_middle_of_a_job_fails_it_and_is_shown() {
     let address = start(true).await;
     let mut client = Client::connect(address).await;
-    // The 6th line that the machine gets is answered with an alarm: `$I`, the origin, and the
-    // fourth line of the job.
-    client.connect_machine("fake:laser?alarm_on=6:2").await;
+    // The 7th line that the machine gets is answered with an alarm: five come before the job
+    // (`$I`, `$#` and `$$`, then the origin and `$#` again), so it is the second line of the job.
+    client.connect_machine("fake:laser?alarm_on=7:2").await;
     client.set_origin().await;
     let (bytes, _) = square();
     client.upload(bytes).await;
@@ -698,4 +698,43 @@ async fn a_machine_that_does_not_answer_is_lost_as_silent() {
             ..
         }
     ));
+}
+
+#[tokio::test]
+async fn the_time_of_a_job_is_counted_down_and_then_says_how_long_it_took() {
+    let mut client = Client::connect(start(true).await).await;
+    let (bytes, _) = square();
+    // 100 ms for each line, so that there is something to measure.
+    client.connect_machine("fake:laser?line_ms=100").await;
+    client.set_origin().await;
+    client.upload(bytes).await;
+    let loaded = client.state_until(|s| s.time.is_some()).await.time.unwrap();
+    assert!(loaded.estimate > 0);
+    assert_eq!((loaded.left, loaded.worked), (loaded.estimate, 0));
+
+    // The outline is not the job.
+    client.send(ClientMessage::Outline).await;
+    let outline = client
+        .state_until(|s| matches!(s.job, Job::Running { .. }))
+        .await;
+    assert_eq!(outline.time, None);
+    let outlined = client
+        .state_until(|s| matches!(s.job, Job::Loaded { .. }))
+        .await;
+    assert_eq!(outlined.time, Some(loaded.clone()));
+
+    client.send(ClientMessage::Start).await;
+    client
+        .state_until(|s| matches!(s.job, Job::Running { .. }))
+        .await;
+    client.send(ClientMessage::Pause).await;
+    // The time of the pause goes on although the machine says nothing new.
+    client
+        .state_until(|s| s.time.as_ref().is_some_and(|t| t.waited >= 1))
+        .await;
+    client.send(ClientMessage::Resume).await;
+    let done = client.state_until(|s| s.job == Job::Finished).await;
+    let time = done.time.unwrap();
+    assert_eq!((time.estimate, time.left), (loaded.estimate, 0));
+    assert!(time.waited >= 1, "{time:?}");
 }

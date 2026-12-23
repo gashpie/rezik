@@ -301,6 +301,18 @@ pub enum Job {
     },
 }
 
+/// The time of the job that was uploaded last, in seconds.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct JobTime {
+    /// How long the machine should work, counted from the moves and from what the machine says of its speeds.
+    pub estimate: u32,
+    /// How long it still works, corrected by how fast it was so far. 0 after the job.
+    pub left: u32,
+    /// How long it has worked, and how long it stood in between: paused, or for a change of the tool.
+    pub worked: u32,
+    pub waited: u32,
+}
+
 /// One of the machines that are set up, for a list to choose from.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct MachineSummary {
@@ -339,6 +351,8 @@ pub struct Snapshot {
     pub connection: Connection,
     pub status: Option<MachineStatus>,
     pub job: Job,
+    /// Known for as long as the job is, also after its end.
+    pub time: Option<JobTime>,
     /// The origin was set in this connection to the machine, so a job may start.
     pub origin_set: bool,
     /// The zero of Z was set in this connection to the machine, by hand or with the probe.
@@ -384,6 +398,7 @@ impl Default for Snapshot {
             connection: Connection::Disconnected,
             status: None,
             job: Job::None,
+            time: None,
             origin_set: false,
             z_set: false,
             alarm: None,
@@ -416,6 +431,7 @@ pub fn typescript() -> String {
         Connection::decl(&cfg),
         MachineStatus::decl(&cfg),
         Job::decl(&cfg),
+        JobTime::decl(&cfg),
         Snapshot::decl(&cfg),
     ];
     let mut text = String::from(

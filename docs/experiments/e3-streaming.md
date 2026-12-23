@@ -92,6 +92,8 @@ What it shows:
   engraving that caps the speed at about 630 times the pixel length, for example 63 mm/s
   at 0.1 mm per pixel, unless neighbouring pixels are merged into longer moves. This
   matters for the engraving milestone.
+  *Added 2026-12-23:* the limit is not a number of moves per second but the planner, which sees 15 moves
+  ahead and must be able to stop within them: 0.75 mm at 800 mm/s². `machine::time` counts 225.8 s and 31.7 s for these runs.
 - The buffer size of 128 bytes was assumed, not measured. 80,020 lines without an error and
   with exact positions do not prove it is right, but they show it is not too large.
 

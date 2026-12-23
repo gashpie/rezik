@@ -506,3 +506,39 @@ fn the_g_code_of_a_mill_runs_on_grbl_sim_and_ends_with_the_tool_up() {
         assert!(status.contains(",5.000|"), "the tool is not up: {status}");
     });
 }
+
+/// The time that is counted for a job is what GRBL needs for it. The simulator runs GRBL itself, on a clock that is
+/// slower than a real one, so ways with corners are compared with a straight one. It cannot follow short moves; for
+/// those there are the times of a real laser (`crates/machine/src/time.rs`).
+#[test]
+#[ignore = "needs socat and grbl-sim: run scripts/build-grbl-sim.sh and set GRBL_SIM"]
+fn corners_take_as_long_on_grbl_sim_as_they_are_counted() {
+    twice("time", || {
+        let (mut conn, _socat) = start("grbl-sim-time");
+        for setting in ["$11=0.010", "$120=200", "$121=200"] {
+            conn.send(&format!("{setting}\n"));
+            assert_eq!(conn.reply(), "ok", "{setting}");
+        }
+        let mut limits = machine::time::Limits::default();
+        conn.send("$$\n");
+        limits.read(&conn.until_ok());
+        assert_eq!(limits.acceleration, [200.0, 200.0, 1000.0]);
+        // How many times longer it takes than it is counted. The answer to `M5` comes when all is done.
+        let mut slower = |moves: &[&str]| {
+            let lines: Vec<String> = [&["G21", "G90", "M4 S0"], moves, &["M5"]]
+                .concat()
+                .into_iter()
+                .map(String::from)
+                .collect();
+            let counted = machine::time::grbl(&lines, &limits, [0.0; 3], 115_200).total;
+            let report = stream(&mut conn.port, &lines, Window::Counting(RX_BUFFER)).unwrap();
+            report.elapsed.as_secs_f64() / counted
+        };
+        let straight = slower(&["G1 X200 F3000", "G0 X0"]);
+        let corners = slower(&["G1 X20 F4000", "G1 Y20", "G1 X0", "G1 Y0"].repeat(3));
+        assert!(
+            (corners / straight - 1.0).abs() < 0.05,
+            "{corners} {straight}"
+        );
+    });
+}

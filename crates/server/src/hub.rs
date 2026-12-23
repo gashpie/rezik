@@ -2,6 +2,7 @@
 //! every client sees. Clients ask it to do things through [`Request`]s and read the state from a
 //! `watch` channel, so that a client that joins late has the current state at once.
 
+use crate::clock::Clock;
 use crate::config::{Config, Kind, MachineConfig, Material};
 use crate::protocol::{
     Abilities, Connection, Fault, Job, MachineSettings, MachineStatus, Snapshot,
@@ -11,11 +12,12 @@ use machine::fake::picture::Work;
 use machine::fake::plotter::{FakePlotter, PlotterProfile};
 use machine::fake::{FakeGrbl, Faults, Profile};
 use machine::status::{State, Status};
+use machine::time::{self, Limits};
 use machine::{grbl, hpgl};
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
 /// What a client wants done.
@@ -101,6 +103,8 @@ pub fn spawn(config: Arc<Config>) -> (Handle, impl Future<Output = ()>) {
         outlining: false,
         position: None,
         offset: None,
+        limits: Limits::default(),
+        clock: None,
         fault: Fault::Other,
     };
     (handle, hub.run(requests_rx))
@@ -137,6 +141,10 @@ struct Hub {
     /// What the machine said last: its state and position, and where the work zero is.
     position: Option<Status>,
     offset: Option<(f64, f64, f64)>,
+    /// How fast the machine can move, as far as it said.
+    limits: Limits,
+    /// The time of the uploaded job.
+    clock: Option<Clock>,
     /// The kind of the failure of the action that is carried out, when it has one.
     fault: Fault,
 }
@@ -154,6 +162,8 @@ type Tagged = (u64, Event);
 impl Hub {
     async fn run(mut self, mut requests: mpsc::Receiver<Request>) {
         let (events_tx, mut events) = mpsc::channel::<Tagged>(256);
+        // The time goes on also when the machine says nothing new.
+        let mut tick = tokio::time::interval(Duration::from_millis(250));
         loop {
             tokio::select! {
                 request = requests.recv() => {
@@ -168,7 +178,12 @@ impl Hub {
                         self.on_event(event);
                     }
                 }
+                _ = tick.tick() => {}
             }
+            let now = Instant::now();
+            // What runs in an outline is not the job.
+            let clock = self.clock.as_ref().filter(|_| !self.outlining);
+            self.snapshot.time = clock.map(|clock| clock.time(now));
             let snapshot = self.snapshot.clone();
             self.state.send_if_modified(|current| {
                 let changed = *current != snapshot;
@@ -205,6 +220,7 @@ impl Hub {
         self.outline = None;
         if !self.running() {
             self.snapshot.job = Job::None;
+            self.clock = None;
         }
         Ok(())
     }
@@ -297,6 +313,7 @@ impl Hub {
                     (lines.len() + self.later.iter().map(|(_, l)| l.len()).sum::<usize>()) as u32;
                 self.snapshot.job = Job::Loaded { lines: count };
                 self.queue.clear();
+                self.clock = Some(self.count(&lines));
                 self.lines = Some(lines);
                 self.outline = outline;
                 self.uploaded_by = client;
@@ -497,6 +514,7 @@ impl Hub {
                 // A job that waits for a tool change runs no program: it ends here.
                 if matches!(self.snapshot.job, Job::ToolChange { .. }) {
                     self.snapshot.job = Job::Stopped;
+                    self.tell_clock(Clock::end);
                     self.draw_work();
                 }
                 self.queue.clear();
@@ -623,6 +641,42 @@ impl Hub {
         }
     }
 
+    fn plotter_config(&self) -> hpgl::Config {
+        hpgl::Config {
+            speed: self.machine().speed,
+            tool_time: Duration::from_secs_f64(self.machine().tool_time / 1000.0),
+            ..hpgl::Config::default()
+        }
+    }
+
+    /// Counts how long the job of these lines takes, with the other programs of a mill after them.
+    fn count(&self, lines: &[String]) -> Clock {
+        if self.machine().kind == Kind::HpglPlotter {
+            return Clock::new(vec![time::plotter(lines, &self.plotter_config())]);
+        }
+        let head = self.snapshot.status.as_ref().and_then(|s| s.work_position);
+        let mut from = head.map_or([0.0; 3], |(x, y, z)| [x, y, z]);
+        let programs = std::iter::once(lines).chain(self.later.iter().map(|(_, l)| l.as_slice()));
+        Clock::new(
+            programs
+                .map(|lines| {
+                    let times = time::grbl(lines, &self.limits, from, self.machine().baud);
+                    from = times.end;
+                    times
+                })
+                .collect(),
+        )
+    }
+
+    /// Tells the clock of the job what has happened now. The outline is not the job.
+    fn tell_clock(&mut self, happened: impl FnOnce(&mut Clock, Instant)) {
+        if !self.outlining
+            && let Some(clock) = &mut self.clock
+        {
+            happened(clock, Instant::now());
+        }
+    }
+
     fn connect(
         &mut self,
         port: &str,
@@ -632,11 +686,7 @@ impl Hub {
             return Err("already connected".to_string());
         }
         let kind = self.machine().kind;
-        let hpgl_config = hpgl::Config {
-            speed: self.machine().speed,
-            tool_time: std::time::Duration::from_secs_f64(self.machine().tool_time / 1000.0),
-            ..hpgl::Config::default()
-        };
+        let hpgl_config = self.plotter_config();
         let mut work = None;
         let (driver, receiver) = if let Some(fake) = port.strip_prefix("fake:") {
             if !self.config.fake {
@@ -685,6 +735,7 @@ impl Hub {
         };
         self.generation += 1;
         self.forget_machine();
+        self.limits = Limits::default();
         self.driver = Some(driver);
         self.port = port.to_string();
         self.work = work;
@@ -729,6 +780,7 @@ impl Hub {
                 self.position = Some(status);
                 self.show_status();
             }
+            Event::Limits(limits) => self.limits = limits,
             Event::Alarm(code) => self.snapshot.alarm = Some(code),
             // The zero of the machine has moved, and the origin with it.
             Event::Homed => {
@@ -742,6 +794,7 @@ impl Hub {
             Event::OriginSet => self.snapshot.origin_set = true,
             Event::ZSet => self.snapshot.z_set = true,
             Event::JobStarted { lines } => {
+                self.tell_clock(Clock::start);
                 self.snapshot.job = Job::Running {
                     acked: 0,
                     total: lines as u32,
@@ -749,6 +802,7 @@ impl Hub {
                 };
             }
             Event::Progress { acked, total } => {
+                self.tell_clock(|clock, now| clock.answered(acked, now));
                 if let Job::Running { paused, .. } = self.snapshot.job {
                     self.snapshot.job = Job::Running {
                         acked: acked as u32,
@@ -760,6 +814,7 @@ impl Hub {
             Event::Paused | Event::Resumed => {
                 if let Job::Running { acked, total, .. } = self.snapshot.job {
                     let paused = matches!(event, Event::Paused);
+                    self.tell_clock(if paused { Clock::pause } else { Clock::resume });
                     self.snapshot.job = Job::Running {
                         acked,
                         total,
@@ -775,6 +830,7 @@ impl Hub {
             }
             // A mill with programs left waits for the next tool, whose zero of Z is not known.
             Event::Finished if !self.queue.is_empty() => {
+                self.tell_clock(Clock::change);
                 let parts = self.later.len() as u32 + 1;
                 self.snapshot.job = Job::ToolChange {
                     tool: self.queue[0].0,
@@ -784,14 +840,17 @@ impl Hub {
                 self.snapshot.z_set = false;
             }
             Event::Finished => {
+                self.tell_clock(Clock::end);
                 self.snapshot.job = Job::Finished;
                 self.draw_work();
             }
             Event::Stopped => {
+                self.tell_clock(Clock::end);
                 self.snapshot.job = Job::Stopped;
                 self.draw_work();
             }
             Event::Failed { reason } => {
+                self.tell_clock(Clock::end);
                 self.queue.clear();
                 self.snapshot.job = Job::Failed { reason };
                 self.draw_work();
@@ -805,6 +864,7 @@ impl Hub {
                     Lost::Silent => Fault::NoAnswer,
                     Lost::Broken => Fault::LineBroken,
                 };
+                self.tell_clock(Clock::end);
                 self.snapshot.connection = Connection::Lost { reason, fault };
                 self.forget_machine();
                 self.driver = None;

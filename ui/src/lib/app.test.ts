@@ -8,7 +8,7 @@ import type { ClientMessage, Fault, Snapshot } from "./protocol";
 import type { Server } from "./server";
 import { chosen, servers, THIS_COMPUTER } from "./servers";
 
-const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, homing_allowed: false, ...DEFAULT_MACHINE };
+const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, time: null, homing_allowed: false, ...DEFAULT_MACHINE };
 const ready: Snapshot = {
   connection: { type: "Connected", port: "fake:laser", version: "1.5C" },
   status: { state: "Idle", position: null, work_position: null, probe: false },
@@ -16,6 +16,7 @@ const ready: Snapshot = {
   origin_set: true,
   z_set: false,
   alarm: null,
+  time: null,
   homing_allowed: false,
   ...DEFAULT_MACHINE,
 };
