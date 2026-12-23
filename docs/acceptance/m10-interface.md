@@ -11,8 +11,8 @@ application 0.6.0 on every computer that you draw on.
 
 | Record | |
 | --- | --- |
-| The computer of the laser and the plotter | |
-| The computer of the mill | |
+| The computer of the laser and the plotter | 2026-12-23: 0.6.0 opened, both machines are there |
+| The computer of the mill | 2026-12-23: 0.6.0 opened, the mill connects and its tools are there |
 
 ## 2. The laser
 
@@ -22,8 +22,8 @@ again and press **Stop** in the bar at the bottom.
 
 | Record | |
 | --- | --- |
-| The job from connecting to its end | |
-| Pause, Resume, Stop | |
+| The job from connecting to its end | 2026-12-23: ran to its end, with a pause and a resume in the middle |
+| Pause, Resume, Stop | 2026-12-23: all three work; Stop stopped the head at once and the laser went dark |
 
 ## 3. The plotter
 
@@ -32,7 +32,7 @@ again and press **Stop** in the bar at the bottom.
 
 | Record | |
 | --- | --- |
-| The job | |
+| The job | 2026-12-23: ran correctly |
 
 ## 4. The mill, with a change of the tool
 
@@ -42,7 +42,7 @@ other tool, set the zero of Z again and press **Continue**.
 
 | Record | |
 | --- | --- |
-| The job and the change of the tool | |
+| The job and the change of the tool | 2026-12-23: ran to its end; the window named the tool to put in and asked for the new zero of Z |
 
 ## 5. The cable and another computer
 
@@ -51,8 +51,8 @@ other tool, set the zero of Z again and press **Continue**.
 
 | Record | |
 | --- | --- |
-| The pulled cable | |
-| The job from another computer | |
+| The pulled cable | 2026-12-23: the window said that the machine is lost and what to do |
+| The job from another computer | 2026-12-23: it warned before the start, and the job ran to its end |
 
 ## 6. The calibration
 
@@ -61,7 +61,7 @@ other tool, set the zero of Z again and press **Continue**.
 
 | Record | |
 | --- | --- |
-| Which machine, and how it went | |
+| Which machine, and how it went | 2026-12-23: the plotter, gone through to the end |
 
 ## Sign-off
 
