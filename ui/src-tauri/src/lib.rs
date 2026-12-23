@@ -7,13 +7,13 @@ mod session;
 use std::time::Duration;
 use tauri::Manager;
 
-/// How long a test mode waits for the UI before it gives up: a smoke test is quick, the
-/// canvas experiment takes a couple of minutes.
+/// How long a test mode waits for the UI before it gives up. The steps of the smoke test have limits of
+/// their own; the first start of WebView2 alone took 24 s in CI. The canvas experiment takes a couple of minutes.
 fn timeout(mode: &str) -> Duration {
     if mode.starts_with("bench") {
         Duration::from_secs(600)
     } else {
-        Duration::from_secs(30)
+        Duration::from_secs(120)
     }
 }
 
