@@ -34,7 +34,9 @@ jobs:
       - run: sudo apt-get install -y socat
       - run: echo "GRBL_SIM=$(scripts/build-grbl-sim.sh)" >> "$GITHUB_ENV"
       - run: cargo test -p testkit -- --ignored
-      - run: cargo test -p machine --test grbl_sim -- --ignored
+      # The test that measures time runs alone: beside the others the simulator does not get enough of the processor.
+      - run: cargo test -p machine --test grbl_sim -- --ignored --skip corners_take
+      - run: cargo test -p machine --test grbl_sim -- --ignored corners_take
       - run: cargo test -p server --test sim -- --ignored
 
   ui:

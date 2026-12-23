@@ -48,7 +48,9 @@ if [ "${1:-}" = sim ]; then
 	GRBL_SIM=$(tail -1 "$logs/sim-build.log")
 	export GRBL_SIM
 	run sim-testkit cargo test -p testkit -- --ignored
-	run sim-driver cargo test -p machine --test grbl_sim -- --ignored
+	run sim-driver cargo test -p machine --test grbl_sim -- --ignored --skip corners_take
+	# It measures time, and beside the others the simulator does not get enough of the processor.
+	run sim-time cargo test -p machine --test grbl_sim -- --ignored corners_take
 	run sim-server cargo test -p server --test sim -- --ignored
 fi
 wait
