@@ -4,7 +4,8 @@
 //! [`PlotterStats::overflowed`] says so, which a real plotter would show as a ruined cut.
 
 use super::FakePort;
-use crate::hpgl::{move_time, target};
+use super::picture::{Stroke, Work};
+use crate::hpgl::{UNITS_PER_MM, move_time, target};
 use std::collections::VecDeque;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
@@ -41,12 +42,16 @@ pub struct PlotterSeen {
     pub overflowed: bool,
 }
 
-#[derive(Clone)]
-pub struct PlotterStats(Arc<Mutex<PlotterSeen>>);
+#[derive(Clone, Default)]
+pub struct PlotterStats {
+    seen: Arc<Mutex<PlotterSeen>>,
+    /// What the plotter has done on its material.
+    pub work: Work,
+}
 
 impl PlotterStats {
     pub fn snapshot(&self) -> PlotterSeen {
-        self.0.lock().unwrap().clone()
+        self.seen.lock().unwrap().clone()
     }
 }
 
@@ -58,7 +63,7 @@ impl FakePlotter {
         let (host_tx, device_rx) = mpsc::channel();
         // The other end is kept so that reading waits; the plotter never writes to it.
         let (device_tx, host_rx) = mpsc::channel::<Vec<u8>>();
-        let stats = PlotterStats(Arc::new(Mutex::new(PlotterSeen::default())));
+        let stats = PlotterStats::default();
         let seen = stats.clone();
         std::thread::spawn(move || {
             let _line = device_tx;
@@ -89,9 +94,15 @@ fn run(profile: PlotterProfile, incoming: Receiver<Vec<u8>>, stats: PlotterStats
             let command = String::from_utf8_lossy(&bytes).trim().to_string();
             if let Some(to) = target(&command) {
                 busy_until = Instant::now() + move_time(at, to, profile.speed);
+                let mm = |(x, y): (i64, i64)| (x as f64 / UNITS_PER_MM, y as f64 / UNITS_PER_MM);
+                stats.work.push(Stroke {
+                    from: mm(at),
+                    to: mm(to),
+                    power: if command.starts_with("PD") { 1.0 } else { 0.0 },
+                });
                 at = to;
             }
-            let mut seen = stats.0.lock().unwrap();
+            let mut seen = stats.seen.lock().unwrap();
             seen.commands.push(command);
             if profile.drop_after == Some(seen.commands.len()) {
                 return;
@@ -102,7 +113,7 @@ fn run(profile: PlotterProfile, incoming: Receiver<Vec<u8>>, stats: PlotterStats
             .max(Duration::from_millis(1));
         match incoming.recv_timeout(wait) {
             Ok(bytes) => {
-                let mut seen = stats.0.lock().unwrap();
+                let mut seen = stats.seen.lock().unwrap();
                 for byte in bytes {
                     if memory.len() < profile.memory {
                         memory.push_back(byte);

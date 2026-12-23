@@ -154,7 +154,8 @@ Names are working names.
   gets `Hello` and the whole state at once. A command that cannot be done is an `Error` for the
   client that sent it, and a refusal by the machine goes to everybody. The first message holds
   the version of the protocol. `ui/src/lib/protocol.ts` is made from the Rust types and guarded
-  as a snapshot. Fake machines (`fake:laser`, `fake:mill`, `fake:plotter`, with test options after a
+  as a snapshot. A server with `fake = true` has only fake machines and never opens a real port; with
+  `pictures` they take real time and draw what they did (`scripts/dev.sh`). Fake machines (`fake:laser`, `fake:mill`, `fake:plotter`, with test options after a
   `?`) are offered and accepted only when the configuration says `fake = true`.
 - **Who may use the server** (milestone 8): a client on a loopback address, and one from the network that
   gives the key of the server (`/ws?key=`), over plain HTTP in the home network only. A page in a

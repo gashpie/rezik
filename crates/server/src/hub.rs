@@ -7,6 +7,7 @@ use crate::protocol::{
     Abilities, Connection, Fault, Job, MachineSettings, MachineStatus, Snapshot,
 };
 use machine::driver::{Command, Driver, Event, Lost};
+use machine::fake::picture::Work;
 use machine::fake::plotter::{FakePlotter, PlotterProfile};
 use machine::fake::{FakeGrbl, Faults, Profile};
 use machine::status::{State, Status};
@@ -91,6 +92,7 @@ pub fn spawn(config: Arc<Config>) -> (Handle, impl Future<Output = ()>) {
         driver: None,
         generation: 0,
         port: String::new(),
+        work: None,
         lines: None,
         later: Vec::new(),
         queue: Vec::new(),
@@ -117,6 +119,8 @@ struct Hub {
     /// Which driver the events belong to, so that those of an old one are ignored.
     generation: u64,
     port: String,
+    /// What a fake machine has done, to be drawn after a job.
+    work: Option<Work>,
     /// The G-code of the uploaded job: of a mill its first program.
     lines: Option<Vec<String>>,
     /// The other programs of a job of a mill, each with its tool, which is changed by hand before it.
@@ -323,6 +327,9 @@ impl Hub {
                 self.with_origin()?;
                 // The outline too: it goes to a height from the zero of Z, which an old zero would make wrong.
                 self.with_zero_z()?;
+                if let Some(work) = &self.work {
+                    work.clear();
+                }
                 self.send(Command::Start(lines))?;
                 self.outlining = outlining;
                 self.queue = if outlining {
@@ -490,6 +497,7 @@ impl Hub {
                 // A job that waits for a tool change runs no program: it ends here.
                 if matches!(self.snapshot.job, Job::ToolChange { .. }) {
                     self.snapshot.job = Job::Stopped;
+                    self.draw_work();
                 }
                 self.queue.clear();
                 self.send(Command::Stop).map(|()| None)
@@ -629,6 +637,7 @@ impl Hub {
             tool_time: std::time::Duration::from_secs_f64(self.machine().tool_time / 1000.0),
             ..hpgl::Config::default()
         };
+        let mut work = None;
         let (driver, receiver) = if let Some(fake) = port.strip_prefix("fake:") {
             if !self.config.fake {
                 return Err(
@@ -637,8 +646,10 @@ impl Hub {
                 );
             }
             match (kind, parse_fake(fake)?) {
-                (Kind::GrblLaser | Kind::GrblMill, Fake::Grbl(profile, faults)) => {
-                    let (device, _) = FakeGrbl::spawn(profile, faults);
+                (Kind::GrblLaser | Kind::GrblMill, Fake::Grbl(profile, mut faults)) => {
+                    faults.real_time |= self.config.pictures.is_some();
+                    let (device, seen) = FakeGrbl::spawn(profile, faults);
+                    work = Some(seen.work);
                     grbl::connect(device, grbl::Config::default())
                 }
                 (Kind::HpglPlotter, Fake::Plotter(mut profile)) => {
@@ -646,7 +657,8 @@ impl Hub {
                     if profile.speed == 0.0 {
                         profile.speed = hpgl_config.speed;
                     }
-                    let (device, _) = FakePlotter::spawn(profile);
+                    let (device, seen) = FakePlotter::spawn(profile);
+                    work = Some(seen.work);
                     hpgl::connect(device, hpgl_config)
                 }
                 _ => {
@@ -672,8 +684,27 @@ impl Hub {
         self.forget_machine();
         self.driver = Some(driver);
         self.port = port.to_string();
+        self.work = work;
         forward(receiver, self.generation, events.clone());
         Ok(None)
+    }
+
+    /// Draws what a fake machine did in the job that has ended, when the configuration asks for it.
+    fn draw_work(&self) {
+        let (Some(folder), Some(work)) = (&self.config.pictures, &self.work) else {
+            return;
+        };
+        let file = folder.join(match self.machine().kind {
+            Kind::GrblLaser => "laser.svg",
+            Kind::GrblMill => "mill.svg",
+            Kind::HpglPlotter => "plotter.svg",
+        });
+        match std::fs::write(&file, work.svg()) {
+            Ok(()) => println!("what the machine did: {}", file.display()),
+            Err(e) => {
+                let _ = self.errors.send(format!("{}: {e}", file.display()));
+            }
+        }
     }
 
     fn on_event(&mut self, event: Event) {
@@ -749,11 +780,18 @@ impl Hub {
                 };
                 self.snapshot.z_set = false;
             }
-            Event::Finished => self.snapshot.job = Job::Finished,
-            Event::Stopped => self.snapshot.job = Job::Stopped,
+            Event::Finished => {
+                self.snapshot.job = Job::Finished;
+                self.draw_work();
+            }
+            Event::Stopped => {
+                self.snapshot.job = Job::Stopped;
+                self.draw_work();
+            }
             Event::Failed { reason } => {
                 self.queue.clear();
                 self.snapshot.job = Job::Failed { reason };
+                self.draw_work();
             }
             Event::Rejected { reason } | Event::UnlockFailed { reason } => {
                 let _ = self.errors.send(reason);

@@ -3,12 +3,13 @@
 //! The device runs in its own thread and is reached through [`FakePort`], which
 //! behaves like a serial port (`Read + Write`). It answers like the real laser
 //! and mill, keeps count of its receive buffer like GRBL does, and can fail on
-//! purpose. G-code is not parsed, except for what the position of the head needs: the words `X`,
-//! `Y` and `Z` of moves and of jogs (`$J=`), `G90` and `G91`, the work zero (`G10 L20`), and a
-//! probe (`G38.2`), whose plate is [`PLATE_BELOW`] under the tool.
+//! purpose. G-code is not parsed, except for what [`Motion`] needs to know where the head is and
+//! what it cuts, and a probe (`G38.2`), whose plate is [`PLATE_BELOW`] under the tool.
 
+pub mod picture;
 pub mod plotter;
 
+use picture::{Stroke, Work};
 use std::collections::VecDeque;
 use std::io::{self, ErrorKind, Read, Write};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
@@ -92,6 +93,8 @@ pub struct Faults {
     /// Time the planner needs per G-code line. The receive buffer drains at this pace. Homing
     /// (`$H`) takes this long too.
     pub line_time: Duration,
+    /// Take as long over every move as a real machine at its feed, and wait at `G4`.
+    pub real_time: bool,
     /// Homing finds no switch, as on a machine that has none: `$H` ends with `ALARM:9` and the
     /// machine is locked.
     pub home_fails: bool,
@@ -119,11 +122,15 @@ pub struct Stats {
 }
 
 #[derive(Clone)]
-pub struct FakeStats(Arc<Mutex<Stats>>);
+pub struct FakeStats {
+    stats: Arc<Mutex<Stats>>,
+    /// What the machine has done on its table.
+    pub work: Work,
+}
 
 impl FakeStats {
     pub fn snapshot(&self) -> Stats {
-        *self.0.lock().unwrap()
+        *self.stats.lock().unwrap()
     }
 }
 
@@ -193,12 +200,14 @@ impl FakeGrbl {
         let (host_tx, device_rx) = mpsc::channel();
         let (device_tx, host_rx) = mpsc::channel();
         let stats = Arc::new(Mutex::new(Stats::default()));
+        let work = Work::default();
         let locked = faults.alarm;
         let door = faults.door;
         let device = Device {
             profile,
             faults,
             stats: Arc::clone(&stats),
+            work: work.clone(),
             tx: device_tx,
             line: Vec::new(),
             line_len: 0,
@@ -215,9 +224,8 @@ impl FakeGrbl {
             held_since: None,
             // After no line at all: silent from the start, like the wrong port.
             muted,
-            position: [0.0; 3],
-            relative: false,
-            offset: [0.0; 3],
+            motion: Motion::default(),
+            planned: Motion::default(),
         };
         thread::spawn(move || device.run(device_rx));
         let port = FakePort {
@@ -227,13 +235,111 @@ impl FakeGrbl {
             pos: 0,
             timeout: None,
         };
-        (port, FakeStats(stats))
+        (port, FakeStats { stats, work })
     }
 }
 
 /// A jog: `$J=G91 G21 X10 F1000`.
 fn is_jog(line: &str) -> bool {
     line.starts_with("$J=")
+}
+
+/// The speed of `G0`, in mm/min.
+const RAPID: f64 = 5000.0;
+
+/// Where the head is and what the lines so far have set.
+#[derive(Clone, Default)]
+struct Motion {
+    /// In the coordinates of the machine.
+    position: [f64; 3],
+    /// Where the work zero is, in the same coordinates.
+    offset: [f64; 3],
+    relative: bool,
+    /// `G1` and not `G0`.
+    feeding: bool,
+    /// The laser or the spindle is on.
+    on: bool,
+    power: f64,
+    feed: f64,
+}
+
+impl Motion {
+    /// Carries a line out and says how long that takes. `G90` and `G91` say whether the `X`, `Y`
+    /// and `Z` of moves are from the work zero or from where the head is; in a jog (`$J=`) they hold for that
+    /// line only, and so does its feed. `G10 L20` moves no head: it puts the work zero so that the head is at the
+    /// place given.
+    fn apply(&mut self, line: &str) -> Duration {
+        let jog = is_jog(line);
+        let words: Vec<&str> = line.trim_start_matches("$J=").split_whitespace().collect();
+        let set_zero = words.contains(&"G10");
+        let before = self.clone();
+        let mut dwell = 0.0;
+        for word in &words {
+            match *word {
+                "G0" => self.feeding = false,
+                "G1" => self.feeding = true,
+                "G90" => self.relative = false,
+                "G91" => self.relative = true,
+                "M3" | "M4" => self.on = true,
+                "M5" => self.on = false,
+                _ => {}
+            }
+        }
+        for word in &words {
+            let Some(value) = word.get(1..).and_then(|v| v.parse::<f64>().ok()) else {
+                continue;
+            };
+            let axis = match word.as_bytes()[0] {
+                b'X' => 0,
+                b'Y' => 1,
+                b'Z' => 2,
+                b'S' => {
+                    self.power = value;
+                    continue;
+                }
+                b'F' => {
+                    self.feed = value;
+                    continue;
+                }
+                b'P' if words[0] == "G4" => {
+                    dwell = value;
+                    continue;
+                }
+                _ => continue,
+            };
+            let (position, offset) = (&mut self.position[axis], &mut self.offset[axis]);
+            if set_zero {
+                *offset = *position - value;
+            } else if self.relative {
+                *position += value;
+            } else {
+                *position = *offset + value;
+            }
+        }
+        let speed = if (jog || self.feeding) && self.feed > 0.0 {
+            self.feed
+        } else {
+            RAPID
+        };
+        if jog {
+            self.relative = before.relative;
+            self.feed = before.feed;
+        }
+        let way = (0..3)
+            .map(|axis| (self.position[axis] - before.position[axis]).powi(2))
+            .sum::<f64>()
+            .sqrt();
+        Duration::from_secs_f64(dwell + way / speed * 60.0)
+    }
+
+    /// The power with which the last move cut: 0 in the air, which for a mill is above its zero of Z.
+    fn cutting(&self) -> f64 {
+        if self.feeding && self.on && self.position[2] <= self.offset[2] {
+            self.power
+        } else {
+            0.0
+        }
+    }
 }
 
 /// A line in the receive buffer that waits for the planner.
@@ -251,6 +357,7 @@ struct Device {
     profile: Profile,
     faults: Faults,
     stats: Arc<Mutex<Stats>>,
+    work: Work,
     tx: Sender<Vec<u8>>,
     /// The line being received.
     line: Vec<u8>,
@@ -275,11 +382,10 @@ struct Device {
     held_since: Option<Instant>,
     /// Silent for good, see `Faults::mute_after_lines`.
     muted: bool,
-    /// Where the head is, from the moves that have been carried out, and whether they are relative.
-    position: [f64; 3],
-    relative: bool,
-    /// Where the work zero is, in the coordinates of the machine.
-    offset: [f64; 3],
+    /// After the lines that have been carried out.
+    motion: Motion,
+    /// After those that wait too, to know how long the next one takes.
+    planned: Motion,
 }
 
 impl Device {
@@ -380,6 +486,11 @@ impl Device {
                 self.queue.clear();
                 self.replies.clear();
                 self.door = false;
+                self.motion = Motion {
+                    position: self.motion.position,
+                    offset: self.motion.offset,
+                    ..Motion::default()
+                };
                 // A reset does not clear an alarm that the machine went into: only `$X` or homing do.
                 self.locked = self.alarmed || (self.faults.alarm && !self.faults.door_on_unlock);
                 self.send_banner()
@@ -405,9 +516,9 @@ impl Device {
         } else {
             "Run"
         };
-        let [x, y, z] = self.position;
+        let [x, y, z] = self.motion.position;
         let [ox, oy, oz] = if self.profile.wco {
-            self.offset
+            self.motion.offset
         } else {
             [0.0; 3]
         };
@@ -463,7 +574,7 @@ impl Device {
             (_, "$I") => Self::with_ok(self.profile.info),
             (_, "$$") => Self::with_ok(self.profile.settings),
             (_, "$#") => {
-                let [x, y, z] = self.offset;
+                let [x, y, z] = self.motion.offset;
                 let a = if self.profile.axes > 3 { ",0.000" } else { "" };
                 let zero = format!("0.000,0.000,0.000{a}");
                 format!("[G54:{x:.3},{y:.3},{z:.3}{a}]\r\n[G92:{zero}]\r\n[TLO:0.000]\r\nok\r\n")
@@ -483,6 +594,11 @@ impl Device {
         let refused = reply.starts_with("error") || alarm.is_some();
         let cost = if (text.starts_with('$') && !is_jog(&text) && text != "$H") || refused {
             Duration::ZERO
+        } else if self.faults.real_time && text != "$H" {
+            if self.queue.is_empty() {
+                self.planned = self.motion.clone();
+            }
+            self.planned.apply(&text)
         } else {
             self.faults.line_time
         };
@@ -512,8 +628,8 @@ impl Device {
             self.alarmed = true;
             return "ALARM:5\r\n".to_string();
         }
-        self.position[2] -= PLATE_BELOW;
-        let [x, y, z] = self.position;
+        self.motion.position[2] -= PLATE_BELOW;
+        let [x, y, z] = self.motion.position;
         format!("[PRB:{x:.3},{y:.3},{z:.3}:1]\r\nok\r\n")
     }
 
@@ -534,52 +650,28 @@ impl Device {
         }
     }
 
-    /// Carries a line out. `G90` and `G91` say whether the `X` and `Y` of moves are from the work
-    /// zero or from where the head is; in a jog (`$J=`) they hold for that line only. `G10 L20`
-    /// moves no head: it puts the work zero so that the head is at the `X` and `Y` given.
     fn carry_out(&mut self, line: &str) {
         if line == "$H" {
             // Homing ends at the zero of the machine and clears a lock, or finds no switch.
             self.locked = self.faults.home_fails;
             self.alarmed = self.faults.home_fails;
             if !self.faults.home_fails {
-                self.position = [0.0; 3];
+                self.motion.position = [0.0; 3];
             }
             return;
         }
-        let jog = is_jog(line);
-        let words: Vec<&str> = line.trim_start_matches("$J=").split_whitespace().collect();
-        let mut relative = self.relative;
-        for word in &words {
-            match *word {
-                "G90" => relative = false,
-                "G91" => relative = true,
-                _ => {}
-            }
-        }
-        if !jog {
-            self.relative = relative;
-        }
-        let set_zero = words.contains(&"G10") && words.contains(&"L20");
-        for word in &words {
-            let Some(value) = word.get(1..).and_then(|v| v.parse::<f64>().ok()) else {
-                continue;
-            };
-            let axis = match word.as_bytes()[0] {
-                b'X' => 0,
-                b'Y' => 1,
-                b'Z' => 2,
-                _ => continue,
-            };
-            let (position, offset) = (&mut self.position[axis], &mut self.offset[axis]);
-            if set_zero {
-                *offset = *position - value;
-            } else if relative {
-                *position += value;
+        let [x, y, _] = self.motion.position;
+        self.motion.apply(line);
+        let [to_x, to_y, _] = self.motion.position;
+        self.work.push(Stroke {
+            from: (x, y),
+            to: (to_x, to_y),
+            power: if is_jog(line) {
+                0.0
             } else {
-                *position = *offset + value;
-            }
-        }
+                self.motion.cutting()
+            },
+        });
     }
 
     /// Leaves the feed hold. What was left of the time of every queued line stays left.

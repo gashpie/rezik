@@ -43,7 +43,7 @@ impl Default for Config {
 }
 
 /// The units of HPGL in a millimetre.
-const UNITS_PER_MM: f64 = 40.0;
+pub(crate) const UNITS_PER_MM: f64 = 40.0;
 
 /// How often the progress of a job is told at most.
 const PROGRESS_EVERY: Duration = Duration::from_millis(100);

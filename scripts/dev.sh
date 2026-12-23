@@ -3,6 +3,9 @@
 # machine. A change in ui/src shows in the open window at once, a change of the shell builds it again; after a
 # change of the server run the script again.
 #
+# What a machine did in its last job is drawn into target/dev/laser.svg, mill.svg and plotter.svg: the moves that
+# it carried out, as they would lie on its table. Open it in a browser. The machines take as long as real ones.
+#
 # Its settings are in target/dev, apart from an installed Rezik; delete that folder to start anew.
 # The server takes only fake machines, and only from this computer.
 # Needs node and npm, a Rust toolchain, and the development packages of GTK 3 and WebKitGTK 4.1.

@@ -42,7 +42,7 @@ shell=ui/src-tauri/Cargo.toml
 wait
 # On Wayland the window would open on the real screen without the first line.
 run smoke env -u WAYLAND_DISPLAY GDK_BACKEND=x11 \
-	scripts/smoke.sh target/debug/rezik-server timeout 170 xvfb-run -a ui/src-tauri/target/debug/rezik-app
+	scripts/smoke.sh target/debug/rezik-server timeout 170 xvfb-run -a ui/src-tauri/target/debug/rezik-app &
 if [ "${1:-}" = sim ]; then
 	run sim-build scripts/build-grbl-sim.sh
 	GRBL_SIM=$(tail -1 "$logs/sim-build.log")
@@ -51,6 +51,7 @@ if [ "${1:-}" = sim ]; then
 	run sim-driver cargo test -p machine --test grbl_sim -- --ignored
 	run sim-server cargo test -p server --test sim -- --ignored
 fi
+wait
 
 [ -f "$logs/failed" ] || exit 0
 while read -r name; do

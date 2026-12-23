@@ -352,3 +352,54 @@ fn homing_with_no_switches_is_alarm_9() {
     conn.send("G0 X1\n");
     assert_eq!(conn.reply(), "error:9");
 }
+
+#[test]
+fn what_the_machine_cut_is_kept_apart_from_its_ways_in_the_air() {
+    let (mut conn, stats) = connect(Profile::mill(), Faults::default());
+    for line in [
+        "$J=G91 G21 X5 F1000",
+        "G10 L20 P1 X0 Y0 Z0",
+        "G90",
+        "G0 Z5",
+        "M3 S800",
+        "G0 X10 Y0",
+        "G1 Z-1 F200",
+        "G1 X30 F600",
+        "G0 Z5",
+        "M5",
+        "G1 X40",
+    ] {
+        conn.send(&format!("{line}\n"));
+        conn.until_ok();
+    }
+    let cuts: Vec<_> = stats
+        .work
+        .strokes()
+        .into_iter()
+        .filter(|s| s.power > 0.0)
+        .collect();
+    // In the coordinates of the machine, so 5 mm further than in those of the job.
+    assert_eq!(cuts.len(), 1);
+    assert_eq!(
+        (cuts[0].from, cuts[0].to, cuts[0].power),
+        ((15.0, 0.0), (35.0, 0.0), 800.0)
+    );
+}
+
+#[test]
+fn in_real_time_a_move_takes_as_long_as_its_feed_says() {
+    let faults = Faults {
+        real_time: true,
+        ..Faults::default()
+    };
+    let (mut conn, _) = connect(Profile::laser(), faults);
+    let start = Instant::now();
+    // 3 mm at 10 mm/s, and as much back.
+    for line in ["G1 X3 F600", "X0"] {
+        conn.send(&format!("{line}\n"));
+        conn.until_ok();
+    }
+    let taken = start.elapsed();
+    assert!(taken >= Duration::from_millis(600), "{taken:?}");
+    assert!(taken < Duration::from_secs(3), "{taken:?}");
+}

@@ -18,6 +18,11 @@
 `ui/src` shows in the open window at once. It keeps its settings in `target/dev`, apart from an installed
 Rezik, and never opens a real port.
 
+The fake machines take as long as real ones. What a machine did in its last job is drawn into
+`target/dev/laser.svg`, `mill.svg` or `plotter.svg`: the moves that it carried out, as they would lie on its table, with
+their size. So the directions, the measures and the order of the cuts can be checked with no machine. The quality of a cut, the
+force of a knife, a slipping material and the habits of a particular controller cannot.
+
 ## Checks
 
 `scripts/check.sh` runs what CI checks on Linux: the format, the lints, the tests, the UI, and the smoke test, which

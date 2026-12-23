@@ -206,6 +206,9 @@ pub struct Config {
     /// Offers the ports `fake:laser`, `fake:mill` and `fake:plotter`, which are machines made of
     /// software, and no other: such a server never opens a real port.
     pub fake: bool,
+    /// With it the fake machines take as long as real ones, and what the last job did on each kind of them is
+    /// drawn into this folder (`laser.svg`, `mill.svg`, `plotter.svg`).
+    pub pictures: Option<PathBuf>,
     /// Whether a client on another computer may move the machine: start a job, jog, home. It is
     /// changed only in the file, because a client that could switch it on would make it useless.
     pub remote_motion: bool,
@@ -230,6 +233,7 @@ impl Default for Config {
     fn default() -> Self {
         Config {
             fake: false,
+            pictures: None,
             remote_motion: true,
             machines: vec![MachineConfig::default()],
             selected: 0,

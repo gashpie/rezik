@@ -1,10 +1,16 @@
 # The machines of scripts/dev.sh: made of software. The first run copies this file to target/dev/rezik.toml.
 fake = true
+# What the last job of each machine did is drawn here.
+pictures = "target/dev"
 
 [[machines]]
 name = "Laser"
 kind = "grbl-laser"
 port = "fake:laser"
+
+# As the calibration sets it for a table with y going away from the user.
+[machines.profile]
+invert_y = true
 
 [[machines]]
 name = "Mill"
@@ -14,6 +20,7 @@ jog_feed = 1500.0
 
 [machines.profile]
 power_max = 10000
+invert_y = true
 
 [[machines.tools]]
 number = 1
@@ -42,3 +49,6 @@ name = "Plotter"
 kind = "hpgl-plotter"
 port = "fake:plotter"
 baud = 9600
+
+[machines.profile]
+invert_y = true

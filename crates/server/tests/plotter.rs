@@ -203,3 +203,30 @@ async fn the_fake_plotter_is_offered_with_the_other_fake_machines() {
         }
     }
 }
+
+#[tokio::test]
+async fn what_a_fake_plotter_did_is_drawn_when_the_configuration_asks_for_it() {
+    let folder = std::env::temp_dir().join(format!("rezik-pictures-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let mut config = Config::from_toml(
+        "fake = true\n[[machines]]\nname = \"Plotter\"\nkind = \"hpgl-plotter\"\nspeed = 20000.0",
+    )
+    .unwrap();
+    config.pictures = Some(folder.clone());
+    let mut client = Client::connect(start_with(config).await).await;
+    client.connect_machine("fake:plotter").await;
+    client.upload(zigzag(4)).await;
+    client.uploaded().await;
+    // The second job is drawn alone, and not over the first one.
+    for _ in 0..2 {
+        client.send(ClientMessage::Start).await;
+        client
+            .state_until(|s| matches!(s.job, Job::Running { .. }))
+            .await;
+        client.state_until(|s| s.job == Job::Finished).await;
+    }
+    let picture = std::fs::read_to_string(folder.join("plotter.svg")).unwrap();
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert!(picture.contains("Cut: 40.00 × 1.00 mm"), "{picture}");
+    assert!(picture.contains("40 mm long"), "{picture}");
+}
