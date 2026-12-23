@@ -5,6 +5,7 @@ import { apply, type Matrix } from "./matrix";
 import { enabledFor } from "./layers";
 import type { PathLike } from "./preview";
 import type { Kind } from "./protocol";
+import { onDark } from "./theme";
 
 export interface Scene {
   /** Per layer: its own, or grey when the layer is off for the machine that is worked with. */
@@ -26,7 +27,7 @@ export interface SceneImage {
 }
 
 /** The two sets of paths, one path per layer in each, in the coordinates of the drawing. */
-export function buildScene(state: DocumentState, selection: number[], newPath: () => PathLike, machine: Kind = "grbl-laser"): Scene {
+export function buildScene(state: DocumentState, selection: number[], newPath: () => PathLike, machine: Kind = "grbl-laser", dark = false): Scene {
   const chosen = new Set(selection);
   const base = state.layers.map(() => newPath());
   const selected = state.layers.map(() => newPath());
@@ -54,7 +55,9 @@ export function buildScene(state: DocumentState, selection: number[], newPath: (
       if (path.closed) target.closePath();
     }
   }
-  return { colors: state.layers.map((layer) => (enabledFor(layer, machine) ? layer.color : OFF_COLOR)), base, selected, images };
+  const shown = (color: string) => (dark ? onDark(color) : color);
+  const off = dark ? "#52616a" : "#b0b0b0";
+  return { colors: state.layers.map((layer) => (enabledFor(layer, machine) ? shown(layer.color) : off)), base, selected, images };
 }
 
 /** The fewest px between two lines of the grid. */
@@ -144,8 +147,6 @@ export function drawObjects(
   });
   ctx.restore();
 }
-
-const OFF_COLOR = "#b0b0b0";
 
 /** What `baseCache` needs of a canvas. */
 export interface Surface {

@@ -305,7 +305,8 @@ Names are working names.
   and the calibration are pages over the work, not dialogs over the bar. An answer to a question about
   starting counts only after 0.6 s, so that a double click cannot start a machine.
 - **One theme** (`ui/src/theme.css`): components use its colours and sizes and have none of their own, and a
-  test keeps the contrast of text at 4.5 : 1 or more. IBM Plex Sans (OFL-1.1) is packed in, so that the
+  test keeps the contrast of text at 4.5 : 1 or more, in the light and in the dark look. A layer
+  whose colour would be lost on the dark canvas (a black one) is drawn lighter there; the document keeps its colour. IBM Plex Sans (OFL-1.1) is packed in, so that the
   window looks the same on every system and needs no network.
 - **The origin is at the bottom left (2026-12-21, on the maintainer's word at the check of M7).** As
   in CNC programs (Kiri:Moto, Universal G-code Sender), the head stands at the near-left corner of

@@ -3,7 +3,7 @@ import { render } from "svelte/server";
 import { createRawSnippet } from "svelte";
 import { expect, test } from "vitest";
 import Field from "../components/Field.svelte";
-import { splitUnit } from "./theme";
+import { contrast, onDark, splitUnit } from "./theme";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const theme = read("../theme.css");
@@ -25,28 +25,33 @@ test("every colour that a component names is in the theme", () => {
   }
 });
 
-function luminance(hex: string): number {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-test("text can be read on every ground that it stands on", () => {
-  const hex = (name: string) => new RegExp(`--${name}: (#[0-9a-f]{6});`).exec(theme)![1];
+test.each(["light", "dark"])("text can be read on every ground that it stands on, %s", (look) => {
+  // What the dark look does not change it has from the light one.
+  const [light, dark] = theme.split(':root[data-theme="dark"]');
+  const find = (name: string, css: string) => new RegExp(`--${name}: (#[0-9a-f]{6});`).exec(css)?.[1];
+  const hex = (name: string) => (look === "dark" ? find(name, dark) : undefined) ?? find(name, light)!;
   const pairs: [string, string[]][] = [
     ["ink", ["panel", "ground", "field", "chosen", "notice", "error", "material"]],
     ["muted", ["panel", "ground", "field", "chosen"]],
     ["accent", ["panel", "field"]],
-    ["stop", ["panel", "field"]],
-    ["on-accent", ["accent", "go", "stop"]],
+    ["bad", ["panel", "field", "ground"]],
+    ["good", ["panel"]],
+    ["on-accent", ["accent"]],
+    ["on-strong", ["go", "stop"]],
     ["bar-ink", ["bar"]],
     ["bar-muted", ["bar", "bar-off"]],
   ];
   for (const [text, grounds] of pairs) {
     for (const ground of grounds) {
-      const [light, dark] = [luminance(hex(text)), luminance(hex(ground))].sort((a, b) => b - a);
-      expect((light + 0.05) / (dark + 0.05), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(hex(text), hex(ground)), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
     }
   }
+});
+
+test("a layer can be seen on the dark canvas, and keeps its colour when it can", () => {
+  const ground = /--ground: (#[0-9a-f]{6});/.exec(theme.split(':root[data-theme="dark"]')[1])![1];
+  expect(contrast(onDark("#000000"), ground)).toBeGreaterThanOrEqual(3.5);
+  expect(onDark("#2ca02c")).toBe("#2ca02c");
 });
 
 test("the unit of a label goes into the field", () => {

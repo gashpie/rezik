@@ -5,6 +5,7 @@
   import { t } from "../lib/i18n";
   import { choose, chosen as chosenServer, elsewhere, servers } from "../lib/servers";
   import { connectToServer } from "../lib/startup";
+  import { chooseLook, dark } from "../lib/theme";
   import Icon from "./Icon.svelte";
   import Menu from "./Menu.svelte";
 
@@ -59,6 +60,10 @@
     <button class="quiet" data-test="open-calibration" onclick={oncalibrate}>{$t("Calibrate")}</button>
     <button class="quiet" data-test="disconnect" onclick={disconnectPort} disabled={!$buttons.canDisconnect}>{$t("Disconnect")}</button>
   </Menu>
+  <button
+    class="quiet icon" data-test="theme" title={$dark ? $t("Light look") : $t("Dark look")} aria-label={$dark ? $t("Light look") : $t("Dark look")}
+    onclick={() => chooseLook($dark ? "light" : "dark")}
+  ><Icon name={$dark ? "sun" : "moon"} /></button>
   <button class="quiet icon" data-test="open-settings" title={$t("Settings")} aria-label={$t("Settings")} onclick={onsettings}><Icon name="settings" /></button>
 </header>
 
@@ -92,7 +97,7 @@
     border-radius: 50%;
   }
   .connected {
-    border-color: var(--go);
-    background: var(--go);
+    border-color: var(--good);
+    background: var(--good);
   }
 </style>

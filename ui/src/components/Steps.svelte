@@ -92,7 +92,7 @@
   .done {
     border-color: var(--go);
     background: var(--go);
-    color: var(--on-accent);
+    color: var(--on-strong);
   }
   .probe {
     justify-content: space-between;

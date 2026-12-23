@@ -132,11 +132,11 @@ export function millWarnings(state: DocumentState, thickness: number, preview: M
   return warnings;
 }
 
-/** The colour of a cut at `depth` mm in a material `thickness` mm thick: light near the top, dark at the bottom, red below it. */
-export function depthColor(depth: number, thickness: number): string {
-  if (depth > thickness) return "#d62728";
+/** The colour of a cut at `depth` mm in a material `thickness` mm thick: faint near the top, strong at the bottom, red below it. */
+export function depthColor(depth: number, thickness: number, dark = false): string {
+  if (depth > thickness) return dark ? "#ff6b5e" : "#d62728";
   const share = thickness > 0 ? depth / thickness : 1;
-  return `hsl(210 80% ${Math.round(75 - 55 * share)}%)`;
+  return `hsl(210 80% ${Math.round(dark ? 40 + 45 * share : 75 - 55 * share)}%)`;
 }
 
 /**

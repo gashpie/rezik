@@ -1,4 +1,4 @@
-/* The look of the window: every colour, size and the typeface. Components use the names, never a colour of their own
+/* The look of the window: every colour (light, and dark below), size and the typeface. Components use the names, never a colour of their own
    (theme.test.ts guards it). */
 @import "@fontsource/ibm-plex-sans/latin-400.css";
 @import "@fontsource/ibm-plex-sans/latin-ext-400.css";
@@ -9,7 +9,9 @@
 @import "@fontsource/ibm-plex-sans-condensed/latin-400.css";
 @import "@fontsource/ibm-plex-sans-condensed/latin-ext-400.css";
 
+/* `lib/theme.ts` sets data-theme. */
 :root {
+  color-scheme: light;
   --ink: #18242a;
   --muted: #50606a;
   --line: #c6cfd4;
@@ -22,6 +24,10 @@
   --chosen: #d5e5ea;
   --go: #1b7342;
   --stop: #be2a1e;
+  --on-strong: #ffffff;
+  /* The text of what is wrong, and the frame of a bad field. */
+  --bad: #be2a1e;
+  --good: #1b7342;
   --notice: #ffe9b0;
   --error: #fbe3df;
   --shade: rgb(0 0 0 / 35%);
@@ -45,6 +51,36 @@
 
   --radius: 5px;
   --label: "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e3eaed;
+  --muted: #a3b2ba;
+  --line: #35454e;
+  --edge: #6c7e88;
+  --panel: #1b272d;
+  --ground: #121b20;
+  --field: #223138;
+  --accent: #6cc0da;
+  --on-accent: #0c1c22;
+  --chosen: #24414c;
+  --go: #1c7f49;
+  --stop: #c8382b;
+  --bad: #ff8a7a;
+  --good: #6fcf9b;
+  --notice: #4d3c12;
+  --error: #55241f;
+  --shade: rgb(0 0 0 / 60%);
+
+  --bar: #0a1215;
+  --bar-off: #24353d;
+
+  --grid: #1f2c33;
+  --material: #43361f;
+  --material-edge: #b8955c;
+  --guide: #ff6ac6;
+  --band: rgb(108 192 218 / 14%);
 }
 
 body {
@@ -96,12 +132,12 @@ button.primary {
 button.go {
   border-color: var(--go);
   background: var(--go);
-  color: var(--on-accent);
+  color: var(--on-strong);
 }
 button.stop {
   border-color: var(--stop);
   background: var(--stop);
-  color: var(--on-accent);
+  color: var(--on-strong);
 }
 /* No frame until the pointer is over it: menus, tools and what is seldom pressed. */
 button.quiet {
@@ -134,6 +170,20 @@ select {
   padding: 0 8px;
   font-variant-numeric: tabular-nums;
 }
+/* The system would draw it in colours of its own. The arrow is two triangles. */
+select {
+  appearance: none;
+  padding-right: 26px;
+  background:
+    linear-gradient(45deg, transparent 50%, currentColor 50%) right 14px center / 5px 5px no-repeat,
+    linear-gradient(-45deg, transparent 50%, currentColor 50%) right 9px center / 5px 5px no-repeat,
+    var(--field);
+  text-overflow: ellipsis;
+}
+select:disabled {
+  border-color: var(--line);
+  color: var(--muted);
+}
 /* The arrow keys change a number; the small arrows would only take its room. */
 input[type="number"] {
   appearance: textfield;
@@ -151,8 +201,8 @@ input[type="radio"] {
 }
 input.bad,
 select.bad {
-  border-color: var(--stop);
-  outline: 1px solid var(--stop);
+  border-color: var(--bad);
+  outline: 1px solid var(--bad);
 }
 ::placeholder {
   color: var(--muted);
@@ -186,7 +236,7 @@ select.bad {
 }
 .problem {
   margin: 0;
-  color: var(--stop);
+  color: var(--bad);
   font-size: 13px;
 }
 /* Only for a screen reader. */

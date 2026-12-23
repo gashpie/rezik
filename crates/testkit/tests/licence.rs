@@ -53,11 +53,11 @@ fn the_core_the_shell_and_the_ui_have_one_version() {
     assert!(states("ui/src-tauri/Cargo.toml"));
     assert!(read("ui/src-tauri/tauri.conf.json").contains(&format!("\"version\": \"{version}\"")));
     assert!(read("ui/package.json").contains(&format!("\"version\": \"{version}\"")));
-    // The first line of the newest entry of the changelog is this version.
+    // The newest entry of the changelog, after what waits for the next release, is this version.
     let changelog = read("CHANGELOG.md");
     let newest = changelog
         .lines()
-        .find(|line| line.starts_with("## "))
+        .find(|line| line.starts_with("## ") && *line != "## Not released yet")
         .expect("the changelog has an entry");
     assert!(
         newest.contains(version),

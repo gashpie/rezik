@@ -408,7 +408,7 @@
   "Do the marks lie in one line?": "Ležia značky v jednej priamke?",
   "How it lies": "Ako vzor leží",
   "It is a rectangle with a letter F, twice as long as it is high. From how it lies on the table and what it measures, the directions of the axes and the scale are set.": "Je to obdĺžnik s písmenom F, dvakrát dlhší než vysoký. Z toho, ako leží na stole a koľko meria, sa nastavia smery osí a mierka.",
-  "Language and About": "Jazyk a o aplikácii",
+  "Language, look and About": "Jazyk, vzhľad a o aplikácii",
   "Measure the rectangle on the table": "Odmerajte obdĺžnik na stole",
   "Nothing is kept yet. Set up a layer that works well and press Save as a material.": "Zatiaľ tu nič nie je. Nastavte vrstvu, ktorá sa osvedčila, a stlačte Uložiť ako materiál.",
   "Preparation": "Príprava",
@@ -427,5 +427,11 @@
   "The tip of a drag knife is 0.25 to 0.5 mm behind the axis of its holder. The overcut cuts a closed shape past its start, so that it comes out of the foil.": "Hrot vlečeného noža je 0,25 až 0,5 mm za osou držiaka. Prerezanie vedie nôž cez začiatok uzavretého tvaru, aby sa dal vybrať z fólie.",
   "Which picture shows the pattern as it lies on the table?": "Ktorý obrázok ukazuje vzor tak, ako leží na stole?",
   "Correct the fields with a red frame.": "Opravte polia s červeným rámom.",
-  "Free room in every direction": "Voľné miesto na všetky strany"
+  "Free room in every direction": "Voľné miesto na všetky strany",
+  "Dark look": "Tmavý vzhľad",
+  "Light look": "Svetlý vzhľad",
+  "Look": "Vzhľad",
+  "As the system": "Podľa systému",
+  "Light": "Svetlý",
+  "Dark": "Tmavý"
 }

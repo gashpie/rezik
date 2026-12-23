@@ -5,6 +5,7 @@
   import {
     BAUDS, KINDS, fromForm, invalidFields, invalidToolFields, kindName, newTool, number, toForm, type SettingsForm, type ToolField,
   } from "../lib/settings";
+  import { chooseLook, look, type Look } from "../lib/theme";
   import Field from "./Field.svelte";
   import Group from "./Group.svelte";
   import Icon from "./Icon.svelte";
@@ -81,7 +82,7 @@
     {#if !changeable}<p class="muted">{$t("Disconnect the machine to choose, add or remove another one.")}</p>{/if}
     <h3>{$t("Application")}</h3>
     <button class="quiet item" class:on={page === "application"} aria-current={page === "application"} data-test="settings-application" onclick={() => (page = "application")}>
-      <strong>{$t("Language and About")}</strong><small>{LANGUAGES.find(([code]) => code === $locale)?.[1]}</small>
+      <strong>{$t("Language, look and About")}</strong><small>{LANGUAGES.find(([code]) => code === $locale)?.[1]}</small>
     </button>
   {/snippet}
 
@@ -90,6 +91,15 @@
       <Field label={$t("Language")}>
         <select data-test="language" value={$locale} onchange={(e) => chooseLocale(e.currentTarget.value as Locale)}>
           {#each LANGUAGES as [code, name] (code)}<option value={code}>{name}</option>{/each}
+        </select>
+      </Field>
+    </Group>
+    <Group title={$t("Look")}>
+      <Field label={$t("Look")}>
+        <select data-test="look" value={$look} onchange={(e) => chooseLook(e.currentTarget.value as Look)}>
+          <option value="system">{$t("As the system")}</option>
+          <option value="light">{$t("Light")}</option>
+          <option value="dark">{$t("Dark")}</option>
         </select>
       </Field>
     </Group>
@@ -288,6 +298,6 @@
     text-align: right;
   }
   .remove:not(:disabled) {
-    color: var(--stop);
+    color: var(--bad);
   }
 </style>

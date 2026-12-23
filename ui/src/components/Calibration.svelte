@@ -338,7 +338,7 @@
   .past .mark {
     border-color: var(--go);
     background: var(--go);
-    color: var(--on-accent);
+    color: var(--on-strong);
   }
   .on .mark {
     border-color: var(--accent);
@@ -365,7 +365,7 @@
     max-height: 150px;
   }
   .picture circle {
-    fill: var(--stop);
+    fill: var(--bad);
   }
   .measures {
     max-width: 520px;

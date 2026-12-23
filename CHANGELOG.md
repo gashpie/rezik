@@ -2,6 +2,11 @@
 
 What changed for the people who use Rezik, newest first.
 
+## Not released yet
+
+- A dark look: the moon at the top right, or as the system has it
+- The icon of the settings is a gear
+
 ## 0.6.0, 2026-12-23
 
 The server and the application of 0.5.0 work with those of 0.6.0; projects and settings stay as they are.

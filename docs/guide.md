@@ -3,12 +3,13 @@
 From a new installation to the first cut and the first engraving, on a diode laser with GRBL 1.1,
 to the first sticker on [a cutting plotter with HPGL](#a-plotter), and to the first part on
 [a CNC mill with GRBL](#a-mill). The names of buttons are the
-English ones; the application also speaks Slovak (the gear at the top right, **Language and About**).
+English ones; the application also speaks Slovak (the gear at the top right, **Language, look and About**).
 
 ## The window
 
 - At the **top**: the menu **File**, **Import**, undo and redo, and at the right the machine that is worked
-  with (its lamp is green when it is connected) and the gear, which opens the **Settings**.
+  with (its lamp is green when it is connected) and the gear, which opens the **Settings**. The moon or the sun beside it changes between the light and the dark look;
+  until you choose one, Rezik goes by the system.
 - At the **left**: the layers, and under them the settings of the chosen one.
 - In the **middle**: the drawing, with the tools beside it and the size and the place of the selection above it.
 - At the **right**: the machine. The panel shows what can be done now, and the **big button** at its foot
@@ -360,7 +361,7 @@ Order the layers as they are to be milled: engravings and pockets first, holes, 
 
 In the panel **Job** type the **thickness** of the material (it is only for the warnings) and the
 **safe height** at which the tool moves over the material. **Prepare job** shows the cuts on the
-drawing, light where they are shallow and dark where they are deep, red where they go below the
+drawing, faint where they are shallow and strong where they are deep, red where they go below the
 material, and about how long the job takes. A warning names the layers that go deeper than the
 material, and those that cut nothing because the tool is too wide for their shapes.
 

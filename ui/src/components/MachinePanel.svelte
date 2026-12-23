@@ -140,7 +140,7 @@
     gap: 6px;
   }
   .done h2 {
-    color: var(--go);
+    color: var(--good);
   }
   .wrong button {
     align-self: flex-start;

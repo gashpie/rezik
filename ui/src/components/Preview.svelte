@@ -15,7 +15,7 @@
   import { feedAxis, startCorner } from "../lib/settings";
   import Icon from "./Icon.svelte";
   import { handleAt, handlePoints, resize, rotate, type Handle } from "../lib/selection";
-  import { themeColor } from "../lib/theme";
+  import { dark, themeColor } from "../lib/theme";
   import { snapMove, snapPoint, snapResize } from "../lib/snap";
 
   /** The width of the rulers in px. */
@@ -61,7 +61,7 @@
     return headStart(job, corner, $snapshot.settings.kind === "hpgl-plotter");
   });
   /** The paths, made again only when the document or the selection changes, not while dragging. */
-  const scene = $derived($document === null ? null : buildScene($document, $selection, () => new Path2D(), $snapshot.settings.kind));
+  const scene = $derived($document === null ? null : buildScene($document, $selection, () => new Path2D(), $snapshot.settings.kind, $dark));
 
   /** The pixels of an image as a small canvas, which is drawn with the matrix of its object. */
   function bitmapOf(pixels: Uint8ClampedArray, width: number, height: number): CanvasImageSource {
@@ -194,7 +194,7 @@
       const cuts = [...$shownMillPreview.cuts].sort((a, b) => a.depth - b.depth);
       ctx.lineWidth = 2 / scale;
       for (const cut of cuts) {
-        ctx.strokeStyle = depthColor(cut.depth, $millJob.thickness);
+        ctx.strokeStyle = depthColor(cut.depth, $millJob.thickness, $dark);
         ctx.beginPath();
         cut.points.forEach(([x, y], k) => (k === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
         ctx.stroke();
@@ -204,7 +204,7 @@
 
     // Where the head stands when the job starts.
     const arm = 8 / scale;
-    ctx.strokeStyle = themeColor("stop");
+    ctx.strokeStyle = themeColor("bad");
     ctx.beginPath();
     ctx.moveTo(start[0] - arm, start[1]);
     ctx.lineTo(start[0] + arm, start[1]);
