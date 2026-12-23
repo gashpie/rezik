@@ -104,7 +104,7 @@ screen, with the three fake machines, and compares them with the design.
 
 ### P8: Documentation and the release prepared
 
-- [ ] The guide with the new places of things, README with a picture, CHANGELOG, architecture, the version 0.6.0, the maintainer's checklist.
+- [x] The guide with the new places of things, README with a picture, CHANGELOG, architecture, the version 0.6.0, the maintainer's checklist.
 - Verified by: the tests of the links and of the versions.
 
 ### P9: The maintainer's check and the release

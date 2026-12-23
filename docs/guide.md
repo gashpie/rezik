@@ -3,7 +3,19 @@
 From a new installation to the first cut and the first engraving, on a diode laser with GRBL 1.1,
 to the first sticker on [a cutting plotter with HPGL](#a-plotter), and to the first part on
 [a CNC mill with GRBL](#a-mill). The names of buttons are the
-English ones; the application also speaks Slovak (the buttons EN and SK at the top right).
+English ones; the application also speaks Slovak (the gear at the top right, **Language and About**).
+
+## The window
+
+- At the **top**: the menu **File**, **Import**, undo and redo, and at the right the machine that is worked
+  with (its lamp is green when it is connected) and the gear, which opens the **Settings**.
+- At the **left**: the layers, and under them the settings of the chosen one.
+- In the **middle**: the drawing, with the tools beside it and the size and the place of the selection above it.
+- At the **right**: the machine. The panel shows what can be done now, and the **big button** at its foot
+  is always the next step: Connect, Prepare job, Start, Pause, Resume or Continue. When it cannot be
+  pressed, the line above it says what is missing.
+- At the **bottom**: the state of the machine, where its head is, and **Stop**. This bar stays in its place in
+  the settings and in the calibration too.
 
 ## Safety
 
@@ -64,7 +76,7 @@ automated tests, never with a machine. Reports are welcome.
 
 1. On the computer of the machine print the key of the server: `rezik-server key` (on Windows
    `& "$env:ProgramFiles\Rezik server\rezik-server.exe" key`).
-2. In the application, in the panel **Machine**, press **Another computer…** and enter the address of that
+2. In the application, in the panel **Connection** at the right, press **Another computer** and enter the address of that
    computer, for example `192.168.1.20`, and the key. It is asked for only once.
 
 **Somebody must stand at the machine.** The application warns you before each start, because from
@@ -109,7 +121,7 @@ sudo systemctl restart rezik-server
 ## Connecting the machine
 
 1. Plug the machine in and switch it on. Start Rezik.
-2. In the panel **Machine** choose the port and press **Connect**. On Linux a USB adapter is listed
+2. In the panel **Connection** at the right choose the machine and its port, and press **Connect**. On Linux a USB adapter is listed
    by a long name from `/dev/serial/by-id/`: that name stays the same over restarts, and Rezik
    remembers the port on which a machine answered.
 3. If the panel says that nothing answers like a GRBL machine, it is the wrong port or the wrong
@@ -121,11 +133,11 @@ The state **Idle** means that the machine is ready.
 
 ## Setting up the machine
 
-**Settings** in the panel of the machine holds what is particular to your machine:
+The **Settings** (the gear at the top right) hold what is particular to your machine:
 
 - **Full power (S)**: the value of S for the full power, the setting `$30` of GRBL. A wrong value
   burns too weakly or cannot reach the full power.
-- **Directions** and **Size**: set them with the calibration guide below.
+- **Directions and scale**: set them with the calibration guide below.
 - **Speed of jogging**.
 - **The machine has limit switches and may home**: leave it off unless the switches work. A
   machine without switches runs into its frame when it homes.
@@ -136,11 +148,11 @@ save the settings, and comments added by hand are then lost.
 ### The calibration guide
 
 A machine may have its axes the other way round than the drawing, and it may move a little more or
-less than it is told. Press **Calibrate**:
+less than it is told. Press **Calibrate** in the settings:
 
 1. Type the **long side of the pattern**. The pattern is a rectangle with a letter F, twice as long
    as it is high; 100 mm is the size to start with. The guide says how much free room it needs.
-2. Fix scrap on the table and move the head (the arrows in the panel) to a place with **that much
+2. Fix scrap on the table and move the head (the arrows are in the guide) to a place with **that much
    free table in every direction**: before the calibration nobody knows which way the machine
    will go. Press **Set origin**, choose a low power, and cut the test pattern.
 3. Stand where you stand when you work at the machine and choose the picture that shows the pattern
@@ -162,30 +174,31 @@ the ruler then counts a few times less, and the scale is that much finer.
    corner of its page on it.
 4. Press **Prepare job**, then **Outline**: the head runs around the job with the laser dark, so
    that you see where it will be.
-5. Press **Start** and confirm. **Pause**, **Resume** and **Stop** are in the panel **Job**.
+5. Press **Start** and confirm. The big button then pauses the job and resumes it, and **Stop** is in the
+   bar at the bottom.
 
 Start is possible only after the origin was set since you connected: the machine remembers an old
-origin, which may be anywhere. Under the buttons the application says what a prepared job still
-waits for.
+origin, which may be anywhere. The steps under **Before the start** are ticked as they are done, and the
+line above the big button says what a prepared job still waits for.
 
 Inner shapes are cut before the ones around them, so that a part is cut while the sheet still holds it.
 
 ## Materials
 
-When a layer cuts well, press **Save as a material…** under it and give it a name, such as "Plywood
+When a layer cuts well, press **Save as a material** under it and give it a name, such as "Plywood
 3 mm, cut". The note is for what Rezik cannot set, such as the force of the knife. Another layer gets
-the values with **Use a material…**; what it had is one **Undo** away.
+the values when you choose the material at the top of its settings; what it had is one **Undo** away.
 
 - The library belongs to the machine and is kept by its server, so it is the same from every
   computer. It starts empty: values from another machine would be a guess.
 - The laser keeps the power, the speed, the passes and what the layer does; the plotter its tool,
   passes and fill; the mill the tool and how it cuts. The depth of a cut of the mill stays with the layer.
 - A layer only copies the values. A later change of the material does not change it.
-- Materials are renamed and removed in the **settings of the machine**.
+- Materials are renamed and removed in the **Settings** of the machine.
 
 ## Laying parts out
 
-**Lay out on the material** in the panel at the side puts the parts close to each other, from the origin to
+**Lay out on the material**, the last of the tools beside the drawing, puts the parts close to each other, from the origin to
 the right and up.
 
 1. Select the parts, or nothing for the whole drawing. What is not selected stays where it is, also when
@@ -228,9 +241,9 @@ plotter**, and so are the speed and the force of the knife.
 
 ### Setting it up
 
-1. Open **Settings** and press **Add: Plotter (HPGL)**. The new machine is the one that is worked
-   with; the list at the top of the panel **Machine** changes between the machines while none is
-   connected.
+1. Open **Settings** and press **Add a machine**, **Plotter (HPGL)**. The new machine is the one that is
+   worked with; the panel **Connection** and the menu at the top right change between the machines while
+   none is connected.
 2. Choose the port and the speed of the line (9600 is the usual one).
 3. **Speed of the head**: type the speed that is set on the panel of the plotter, in mm/s (1 inch
    per second is 25.4 mm/s). The plotter has no way to say that it is busy, so the job is sent at
@@ -300,7 +313,7 @@ it the tool goes.
 
 ### Setting it up
 
-1. Open **Settings** and press **Add: Mill (GRBL)**. Homing is off; leave it off on the TTC450.
+1. Open **Settings** and press **Add a machine**, **Mill (GRBL)**. Homing is off; leave it off on the TTC450.
 2. Choose the port. **Highest speed of the spindle (S)** is the `$30` of the machine (10000 on the
    TTC450).
 3. **Tools**: every cutter that you use, with its number, its shape (flat, ball or V with its
@@ -317,8 +330,8 @@ it the tool goes.
 Every job needs the zero of Z on the top of the material, set after the machine was connected and
 again after every change of the tool.
 
-- **By hand with paper**: put a sheet of paper on the material, move the tool down with **Z ▼**
-  (choose a small step near the material) until it just drags the paper, and press **Set Z zero**.
+- **By hand with paper**: put a sheet of paper on the material, move the tool down with the arrow
+  of **Z** (choose a small step near the material) until it just drags the paper, and press **Set Z zero**.
   The paper is about 0.1 mm: that much shallower are the cuts.
 - **With the probe**: lay the plate on the material under the tool, clip the wire to the tool, and
   press **Probe Z**. The tool goes down slowly, at most 25 mm, until it touches the plate; the zero
@@ -357,7 +370,7 @@ with the spindle off), then **Start**. The spindle starts and waits a moment bef
 ### A change of the tool
 
 A job whose layers use several tools stops after the last cut of a tool. The tool is up and the
-spindle off, and the panel **Job** says which tool to put in.
+spindle off, and the panel at the right says which tool to put in.
 
 1. Change the tool. The spindle must stand still; switch the machine off for it if you can.
 2. Set the zero of Z again, by paper or with the probe: the new tool is not as long as the old one.

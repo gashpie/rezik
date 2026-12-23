@@ -2,6 +2,21 @@
 
 What changed for the people who use Rezik, newest first.
 
+## 0.6.0, not released yet
+
+The server and the application of 0.5.0 work with those of 0.6.0; projects and settings stay as they are.
+
+- A new window: the layers at the left, the drawing in the middle, the machine at the right. The panel of
+  the machine shows only what can be done now, and one big button is always the next step
+- The state of the machine, where its head is and Stop are in a bar at the bottom that never goes away, not
+  even in the settings and in the calibration
+- What is to be done before the start (the origin, the zero of Z, the outline) is a list that ticks itself
+- The settings and the calibration have the whole window. The arrows and the origin are in the calibration
+- A layer shows the material whose values it has
+- Another machine is offered its own port, not the port of the one before it
+- The drawing greys the layers that the chosen machine does not cut; before it always went by the laser
+- The language that you chose is remembered
+
 ## 0.5.0, 2026-12-23
 
 **Update the server and the application together**: one of 0.4.0 does not work with one of 0.5.0.

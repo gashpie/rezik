@@ -294,6 +294,18 @@ Names are working names.
   origin of the canvas, marked by a cross in the preview. An upload is answered with
   `Uploaded { lines }`, because the state need not change (the same job again). The smoke test
   works the real interface through the DOM (`ui/src/smoke.ts`).
+- **The UI stays in HTML (2026-12-23, the maintainer's decision, milestone 10).** A desktop toolkit was
+  weighed: what was wrong with the first window was its design, not HTML, and the canvas already draws
+  10,000 paths at the rate of the screen. A client in a browser is not planned; the drawing is prepared in
+  the desktop application.
+- **One window, and what is done next (milestone 10, `docs/design/m10/`).** `lib/next.ts` chooses the one big
+  button of the machine from the state of the server, and the panel shows only the parts that the state
+  allows. Stop, the state and the position are in the bar at the bottom, which no page covers: the settings
+  and the calibration are pages over the work, not dialogs over the bar. An answer to a question about
+  starting counts only after 0.6 s, so that a double click cannot start a machine.
+- **One theme** (`ui/src/theme.css`): components use its colours and sizes and have none of their own, and a
+  test keeps the contrast of text at 4.5 : 1 or more. IBM Plex Sans (OFL-1.1) is packed in, so that the
+  window looks the same on every system and needs no network.
 - **The origin is at the bottom left (2026-12-21, on the maintainer's word at the check of M7).** As
   in CNC programs (Kiri:Moto, Universal G-code Sender), the head stands at the near-left corner of
   the material, and the drawing lies to the right of it and away from the user. The core keeps the

@@ -291,7 +291,7 @@ dependencies = [
 
 [[package]]
 name = "cam"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "cavalier_contours",
  "doc",
@@ -792,7 +792,7 @@ dependencies = [
 
 [[package]]
 name = "doc"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "geom",
  "image",
@@ -1274,7 +1274,7 @@ dependencies = [
 
 [[package]]
 name = "geom"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "kurbo",
  "usvg",
@@ -2314,7 +2314,7 @@ dependencies = [
 
 [[package]]
 name = "nest"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "doc",
  "geom",
@@ -2826,7 +2826,7 @@ dependencies = [
 
 [[package]]
 name = "post"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "serde",
  "toolpath",
@@ -3129,7 +3129,7 @@ dependencies = [
 
 [[package]]
 name = "rezik-app"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "cam",
  "doc",
@@ -4396,7 +4396,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "toolpath"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "postcard",
  "serde",

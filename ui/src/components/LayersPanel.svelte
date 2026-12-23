@@ -108,6 +108,10 @@
     font-weight: 600;
   }
   small {
+    overflow: hidden;
+    max-width: 100%;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: var(--muted);
     font-family: var(--label);
     font-size: 13px;
@@ -131,6 +135,8 @@
     border-radius: 3px;
   }
   .quiet.icon {
-    width: 32px;
+    width: 26px;
+    padding: 0;
+    margin-left: -6px;
   }
 </style>
