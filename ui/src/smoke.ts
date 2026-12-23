@@ -285,7 +285,7 @@ export async function smoke(): Promise<void> {
   await until("the prepared job", () => find("prepared"));
 
   // Nothing can be started before a machine is connected. Choose the fake one and connect.
-  if (find<HTMLButtonElement>("start")?.disabled !== true) throw new Error("smoke test: Start is possible without a machine");
+  if (button("start")() !== null) throw new Error("smoke test: Start is possible without a machine");
   const port = await until("the fake port", () => {
     const select = find<HTMLSelectElement>("port");
     return select !== null && [...select.options].some((o) => o.value === "fake:laser") ? select : null;
@@ -297,7 +297,7 @@ export async function smoke(): Promise<void> {
 
   // A job starts only from an origin that was set in this connection.
   await until("the state of the machine", () => find("machine-state")?.getAttribute("data-state") === "Idle");
-  if (find<HTMLButtonElement>("start")?.disabled !== true) throw new Error("smoke test: Start is possible before the origin is set");
+  if (button("start")() !== null) throw new Error("smoke test: Start is possible before the origin is set");
   (await until("the Set origin button", button("set-origin"))).click();
   await until("the origin", () => find("origin")?.getAttribute("data-state") === "set");
 
@@ -314,12 +314,13 @@ export async function smoke(): Promise<void> {
   };
   (await until("the Go to origin button", button("go-to-origin"))).click();
   await until("the head at the origin", fromOrigin(0, 0));
-  const step = await until("the steps of jogging", () => find<HTMLSelectElement>("jog-step"));
-  step.value = [...step.options].find((o) => o.textContent?.trim() === "10 mm")!.value;
-  step.dispatchEvent(new Event("change", { bubbles: true }));
-  const right = await until("the arrow to the right", button("jog-right"));
-  right.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
-  right.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  (await until("the steps of jogging", () => find<HTMLInputElement>("jog-step-10"))).click();
+  const goRight = async () => {
+    const right = await until("the arrow to the right", button("jog-right"));
+    right.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    right.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  };
+  await goRight();
   await until("the head 10 mm to the right", fromOrigin(10, 0));
   (await until("the Go to origin button", button("go-to-origin"))).click();
   await until("the head at the origin again", fromOrigin(0, 0));
@@ -387,8 +388,7 @@ export async function smoke(): Promise<void> {
   // The pattern of the calibration ends in its far corner, not at the origin.
   (await until("the Go to origin button", button("go-to-origin"))).click();
   await until("the head at the origin after the calibration", fromOrigin(0, 0));
-  right.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
-  right.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  await goRight();
   await until("the head away from the origin", fromOrigin(10, 0)).catch((failure: Error) => {
     throw new Error(`${failure.message}; the panel says "${find("position")?.textContent}"`);
   });
@@ -431,18 +431,14 @@ export async function smoke(): Promise<void> {
   await until("the origin", () => find("origin")?.getAttribute("data-state") === "set");
   (await until("the Start button", button("start"))).click();
   (await until("the confirmation", button("confirm"))).click();
-  const lost = await until("the lost machine", () => {
-    const connection = find("connection");
-    return connection?.getAttribute("data-state") === "Lost" ? connection : null;
-  });
   // The panel says that the machine is lost, and why. The reason depends on the timing (the end of
   // the line when reading, or a failed write), so only its being there is checked.
-  const said = lost.textContent?.trim() ?? "";
-  if (!/: \S/.test(said)) throw new Error(`smoke test: the panel of the machine says "${said}" with no reason`);
+  await until("the lost machine", () => find("connection")?.getAttribute("data-state") === "Lost");
+  await until("the reason why the machine is lost", () => /\S/.test(find("lost-reason")?.textContent ?? ""));
   // The reason is explained, and what the server said is there as the detail.
-  if (!/\(.+\)/.test(find("lost-detail")?.textContent ?? "")) throw new Error(`smoke test: the lost machine has no detail: "${said}"`);
+  if (!/\S/.test(find("lost-detail")?.textContent ?? "")) throw new Error("smoke test: the lost machine has no detail");
   await until("the failed job", () => find("job-state")?.getAttribute("data-state") === "Failed");
-  if (find<HTMLButtonElement>("start")?.disabled !== true) throw new Error("smoke test: Start is possible with a lost machine");
+  if (button("start")() !== null) throw new Error("smoke test: Start is possible with a lost machine");
 
   await plotter(revision);
   await mill();
@@ -531,8 +527,8 @@ async function mill(): Promise<void> {
   await until("the prepared job", () => find("prepared"));
   await until("the estimate of the time", () => find("estimate"));
   // The outline comes first, so the job starts with tool 1; the change goes to tool 2.
-  await until("the first tool", () => find("first-tool")?.textContent?.includes(" 1 (") === true).catch((failure: Error) => {
-    throw new Error(`${failure.message}; the panel says "${find("first-tool")?.textContent ?? "nothing"}", "${find("prepared")?.parentElement?.textContent?.replace(/\s+/g, " ")}"`);
+  await until("the first tool", () => find("first-tool")?.getAttribute("data-tool") === "1").catch((failure: Error) => {
+    throw new Error(`${failure.message}; the panel says "${find("first-tool")?.textContent ?? "nothing"}", "${find("job")?.textContent?.replace(/\s+/g, " ")}"`);
   });
   if (find("mill-warning") !== null) throw new Error(`smoke test: a warning about the job: ${find("mill-warning")?.textContent}`);
   // The zero of Z of the probe is set, and the origin was not set yet in this connection.
@@ -542,9 +538,9 @@ async function mill(): Promise<void> {
   await until("the question about the mill", () => /spindle|vreteno/i.test(find("confirm-box")?.textContent ?? ""));
   (await until("the confirmation", button("confirm"))).click();
   await until("the change of the tool", () => find("tool-change"), 30_000);
-  if (!/ 2 /.test(find("tool-change")?.textContent ?? "")) throw new Error(`smoke test: the change does not name tool 2: ${find("tool-change")?.textContent}`);
+  if (find("tool-change")?.getAttribute("data-tool") !== "2") throw new Error(`smoke test: the change does not name tool 2: ${find("tool-change")?.textContent}`);
   await until("no zero of Z for the new tool", () => find("zero-z")?.getAttribute("data-state") === "none");
-  if (find<HTMLButtonElement>("continue")?.disabled !== true) throw new Error("smoke test: Continue without the zero of Z of the new tool");
+  if (button("continue")() !== null) throw new Error("smoke test: Continue without the zero of Z of the new tool");
   (await until("Set Z zero", button("set-zero-z"))).click();
   (await until("the Continue button", button("continue"))).click();
   await until("the end of the job of the mill", () => find("job-state")?.getAttribute("data-state") === "Finished", 30_000);
@@ -598,7 +594,7 @@ async function plotter(revision: () => number): Promise<void> {
   for (const absent of ["origin", "jog", "set-origin", "unlock", "home"]) {
     if (find(absent) !== null) throw new Error(`smoke test: a plotter is offered "${absent}"`);
   }
-  if (find<HTMLSelectElement>("machine")?.disabled !== true) throw new Error("smoke test: the machine can be changed while one is connected");
+  if (find("machine") !== null) throw new Error("smoke test: the machine can be changed while one is connected");
 
   // A layer is on for the laser and for the plotter each on its own: what the laser did before is
   // nothing for the plotter, so there is no job to prepare yet.
@@ -615,7 +611,7 @@ async function plotter(revision: () => number): Promise<void> {
   await until("the layer switched on for the plotter", () => revision() > off);
   (await until("the Prepare button", button("prepare"))).click();
   await until("the prepared job", () => find("prepared"));
-  const lines = () => Number(/\d+/.exec(find("job-state")?.textContent ?? "")?.[0]);
+  const lines = () => Number(find("job-state")?.getAttribute("data-lines"));
   const plain = await until("the size of the job", () => (find("job-state")?.getAttribute("data-state") === "Loaded" ? lines() : null));
 
   // A weeding frame makes the prepared job stale, and the new one is longer by the rectangle.

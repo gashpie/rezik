@@ -3,7 +3,8 @@
     buttons, disconnectPort, document, importImage, importSvg, newProject, openProject, redo, saveProject, saveProjectAs, snapshot, undo,
   } from "../lib/app";
   import { t } from "../lib/i18n";
-  import { elsewhere } from "../lib/servers";
+  import { choose, chosen as chosenServer, elsewhere, servers } from "../lib/servers";
+  import { connectToServer } from "../lib/startup";
   import Icon from "./Icon.svelte";
   import Menu from "./Menu.svelte";
 
@@ -47,8 +48,14 @@
   </span>
   <Menu end>
     {#snippet label()}
-      <span class="lamp" class:connected></span>{$snapshot.settings.name}, {$elsewhere ?? $t("this computer")}
+      <span class="lamp" class:connected data-test="connection" data-state={$snapshot.connection.type}></span>{$snapshot.settings.name}, {$elsewhere ?? $t("this computer")}
     {/snippet}
+    <!-- A job on this machine goes on without the window, so another computer may be chosen at any time. -->
+    {#each $servers as server, index (server.address)}
+      {#if index !== $chosenServer}
+        <button class="quiet" onclick={() => { choose(index); void connectToServer(); }}>{$t("Go to")}: {index === 0 ? $t("this computer") : server.address}</button>
+      {/if}
+    {/each}
     <button class="quiet" data-test="open-calibration" onclick={oncalibrate}>{$t("Calibrate")}</button>
     <button class="quiet" data-test="disconnect" onclick={disconnectPort} disabled={!$buttons.canDisconnect}>{$t("Disconnect")}</button>
   </Menu>

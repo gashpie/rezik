@@ -42,7 +42,7 @@ describe("buildScene", () => {
     const moves = (paths: unknown[]) => (paths as FakePath[]).map((p) => p.calls.filter((c) => c.startsWith("M")));
     expect(moves(scene.base)).toEqual([["M0,0"], ["M9,0"]]);
     expect(moves(scene.selected)).toEqual([["M5,0"], []]);
-    expect(scene.layers.map((l) => l.id)).toEqual([1, 2]);
+    expect(scene.colors).toEqual(["#111111", "#b0b0b0"]);
   });
 
   it("has every object in the base when nothing is selected", () => {
@@ -189,4 +189,12 @@ describe("baseCache", () => {
     base(ctx, buildScene(state, [], () => new FakePath()))(stroke);
     expect(strokes).toBe(3);
   });
+});
+
+it("a layer has its colour on the machine that it is on for, and is grey on the others", () => {
+  const plot = { enabled: true, tool: "knife", passes: 1, fill: null } as const;
+  const both = { ...state, layers: state.layers.map((layer) => ({ ...layer, plot })) };
+  const path = () => new FakePath();
+  expect(buildScene(both, [], path).colors).toEqual(["#111111", "#b0b0b0"]);
+  expect(buildScene(both, [], path, "hpgl-plotter").colors).toEqual(["#111111", "#222222"]);
 });

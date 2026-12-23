@@ -321,19 +321,46 @@ describe("Start", () => {
     expect(get(app.confirming)).toBe("Start");
     expect(server.sent).toEqual([]);
 
+    app.confirmReady.set(true);
     app.confirmStart();
     expect(server.sent).toEqual([{ type: "Start" }]);
     expect(get(app.confirming)).toBeNull();
   });
 
+  it("is not sent by the second click of a double click, which lands on the answer", async () => {
+    await readyToStart();
+    vi.useFakeTimers();
+    app.askStart();
+    vi.advanceTimersByTime(500);
+    app.confirmStart();
+    expect(server.sent).toEqual([]);
+    expect(get(app.confirming)).toBe("Start");
+
+    vi.advanceTimersByTime(200);
+    app.confirmStart();
+    expect(server.sent).toEqual([{ type: "Start" }]);
+    vi.useRealTimers();
+  });
+
+  it("knows whether the outline of this job was run from this origin", async () => {
+    await readyToStart();
+    expect(get(app.outlined)).toBe(false);
+    app.outline();
+    expect(get(app.outlined)).toBe(true);
+    app.setOrigin();
+    expect(get(app.outlined)).toBe(false);
+  });
+
   it("is not sent without being asked for, and the confirmation can be cancelled", async () => {
     await readyToStart();
 
+    app.confirmReady.set(true);
     app.confirmStart();
     expect(server.sent).toEqual([]);
 
     app.askStart();
     app.cancelStart();
+    app.confirmReady.set(true);
     app.confirmStart();
     expect(server.sent).toEqual([]);
   });
@@ -358,6 +385,7 @@ describe("Start", () => {
     app.askStart();
     server.emit({ ...ready, job: { type: "Loaded", lines: 9 }, status: { state: "Door", position: null, work_position: null, probe: false } });
     expect(get(app.confirming)).toBeNull();
+    app.confirmReady.set(true);
     app.confirmStart();
     expect(server.sent).toEqual([]);
   });
@@ -519,6 +547,7 @@ describe("the machine", () => {
     app.resume();
     expect(get(app.confirming)).toBe("Resume");
     expect(server.sent).toEqual([]);
+    app.confirmReady.set(true);
     app.confirmStart();
     app.stop();
     expect(server.sent).toEqual([{ type: "Resume" }, { type: "Stop" }]);
@@ -711,6 +740,16 @@ describe("the machines", () => {
       { type: "AddMachine", kind: "hpgl-plotter" },
       { type: "RemoveMachine", index: 0 },
     ]);
+  });
+
+  it("each offer their own port", () => {
+    server.emit(two);
+    app.ports.set(["/dev/ttyUSB0", "/dev/ttyUSB1"]);
+    app.selectedPort.set("/dev/ttyUSB0");
+    server.emit({ ...two, selected: 1, settings: { ...two.settings, port: "/dev/ttyUSB1" } });
+    expect(get(app.selectedPort)).toBe("/dev/ttyUSB1");
+    server.emit({ ...two, selected: 0, settings: { ...two.settings, port: null } });
+    expect(get(app.selectedPort)).toBe("");
   });
 
   it("are left alone when the machine is already the chosen one, when it is the last, and while one is connected", () => {

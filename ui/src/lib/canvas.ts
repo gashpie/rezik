@@ -1,11 +1,14 @@
 // What the editor draws, apart from the components: the paths of a document split into the
 // selected objects and the others, the step of the grid and the marks of the rulers.
-import { objectsInOrder, type DocumentState, type LayerView, type PathView } from "./document";
+import { objectsInOrder, type DocumentState, type PathView } from "./document";
 import { apply, type Matrix } from "./matrix";
+import { enabledFor } from "./layers";
 import type { PathLike } from "./preview";
+import type { Kind } from "./protocol";
 
 export interface Scene {
-  layers: LayerView[];
+  /** Per layer: its own, or grey when the layer is off for the machine that is worked with. */
+  colors: string[];
   /** Per layer, the objects that are not selected. Made again only when the document or the selection changes. */
   base: PathLike[];
   /** Per layer, the selected objects, drawn with the matrix of a gesture while the mouse is down. */
@@ -23,7 +26,7 @@ export interface SceneImage {
 }
 
 /** The two sets of paths, one path per layer in each, in the coordinates of the drawing. */
-export function buildScene(state: DocumentState, selection: number[], newPath: () => PathLike): Scene {
+export function buildScene(state: DocumentState, selection: number[], newPath: () => PathLike, machine: Kind = "grbl-laser"): Scene {
   const chosen = new Set(selection);
   const base = state.layers.map(() => newPath());
   const selected = state.layers.map(() => newPath());
@@ -51,7 +54,7 @@ export function buildScene(state: DocumentState, selection: number[], newPath: (
       if (path.closed) target.closePath();
     }
   }
-  return { layers: state.layers, base, selected, images };
+  return { colors: state.layers.map((layer) => (enabledFor(layer, machine) ? layer.color : OFF_COLOR)), base, selected, images };
 }
 
 /** The fewest px between two lines of the grid. */
@@ -127,16 +130,16 @@ export function drawObjects(
   // The others are most of the work of a frame, so the editor gives `base` a bitmap that keeps them.
   base((to) => {
     to.lineWidth = 1 / scale;
-    scene.layers.forEach((layer, k) => {
-      to.strokeStyle = layer.cut.enabled ? layer.color : OFF_COLOR;
+    scene.colors.forEach((color, k) => {
+      to.strokeStyle = color;
       to.stroke(scene.base[k] as Path2D);
     });
   });
   ctx.save();
   ctx.transform(live[0], live[1], live[2], live[3], live[4], live[5]);
   ctx.lineWidth = 1.5 / scale;
-  scene.layers.forEach((layer, k) => {
-    ctx.strokeStyle = layer.cut.enabled ? layer.color : OFF_COLOR;
+  scene.colors.forEach((color, k) => {
+    ctx.strokeStyle = color;
     ctx.stroke(scene.selected[k] as Path2D);
   });
   ctx.restore();

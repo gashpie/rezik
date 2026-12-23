@@ -61,7 +61,7 @@
     return headStart(job, corner, $snapshot.settings.kind === "hpgl-plotter");
   });
   /** The paths, made again only when the document or the selection changes, not while dragging. */
-  const scene = $derived($document === null ? null : buildScene($document, $selection, () => new Path2D()));
+  const scene = $derived($document === null ? null : buildScene($document, $selection, () => new Path2D(), $snapshot.settings.kind));
 
   /** The pixels of an image as a small canvas, which is drawn with the matrix of its object. */
   function bitmapOf(pixels: Uint8ClampedArray, width: number, height: number): CanvasImageSource {

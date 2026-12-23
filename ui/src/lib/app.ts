@@ -90,6 +90,10 @@ const sentRevision = writable<number | null>(null);
 const RUNS = { Start: "canStart", Resume: "canResume", Continue: "canContinue" } as const;
 /** Which of them the user was asked about and has not answered yet. */
 export const confirming = writable<keyof typeof RUNS | null>(null);
+/** The question has been there long enough to be read. The answer stands where Start was, and a double click on Start is no answer. */
+export const confirmReady = writable(false);
+const CONFIRM_AFTER_MS = 600;
+let confirmTimer: ReturnType<typeof setTimeout> | undefined;
 /** The user was asked whether the machine should home. */
 export const confirmingHome = writable(false);
 
@@ -135,6 +139,12 @@ export const prepared = derived(
     $document !== null && $sent === $document.revision && $snapshot.job.type !== "None",
 );
 
+/** The outline of the prepared job was run from the origin that is set. */
+const outlinedRevision = writable<number | null>(null);
+export const outlined = derived([prepared, document, outlinedRevision, snapshot], ([$prepared, $document, $outlined, $snapshot]) =>
+  $prepared && $document?.revision === $outlined && $snapshot.job.type !== "Failed",
+);
+
 /** The preview of the job of the mill that was prepared last. */
 const millPreview = writable<MillPreview | null>(null);
 /** It is shown only while it is the job at the server. */
@@ -166,7 +176,13 @@ export function attach(next: Server): void {
   serverUp.set(true);
   detach = [
     next.onState((state) => {
+      const before = get(snapshot).selected;
       snapshot.set(state);
+      // Another machine has a port of its own.
+      if (state.selected !== before) {
+        selectedPort.set("");
+        offerPort();
+      }
       // A question that was asked is of no use when the answer would not be allowed any more.
       const asked = get(confirming);
       if (asked !== null && !get(buttons)[RUNS[asked]]) confirming.set(null);
@@ -378,6 +394,7 @@ export const saveProjectAs = () => edit("project.save_as");
 /** Makes the job of the document, the plan of the core, and sends it to the server. */
 export async function prepareJob(): Promise<void> {
   notice.set(null);
+  outlinedRevision.set(null);
   millPreview.set(null);
   const $document = get(document);
   if (server === null || $document === null || !get(buttons).canPrepare) return;
@@ -411,19 +428,24 @@ export async function prepareJob(): Promise<void> {
   }
 }
 
+/** The port of the settings, on which the machine answered the last time, is chosen when none is. */
+function offerPort(): void {
+  const remembered = get(snapshot).settings.port;
+  if (get(selectedPort) === "" && remembered !== null && get(ports).includes(remembered)) selectedPort.set(remembered);
+}
+
 export async function refreshPorts(): Promise<void> {
   try {
     const listed = (await server?.listPorts()) ?? [];
     ports.set(listed);
-    // The port of the settings, on which a machine answered the last time, is offered first.
-    const remembered = get(snapshot).settings.port;
-    if (get(selectedPort) === "" && remembered !== null && listed.includes(remembered)) selectedPort.set(remembered);
+    offerPort();
   } catch (failure) {
     notice.set(messageOf(failure));
   }
 }
 
 export function connectPort(): void {
+  outlinedRevision.set(null);
   const port = get(selectedPort);
   if (server === null || port === "" || !get(buttons).canConnect) return;
   notice.set(null);
@@ -559,6 +581,9 @@ export async function applyCalibration(seen: Seen, long: number, short: number, 
 function ask(what: keyof typeof RUNS): void {
   notice.set(null);
   confirming.set(get(buttons)[RUNS[what]] ? what : null);
+  clearTimeout(confirmTimer);
+  confirmReady.set(false);
+  confirmTimer = setTimeout(() => confirmReady.set(true), CONFIRM_AFTER_MS);
 }
 
 /** The first step of Start: the user is asked to confirm. */
@@ -570,6 +595,7 @@ export function cancelStart(): void {
 
 /** The second step. Nothing is sent if the question was not asked, or it is not allowed any more. */
 export function confirmStart(): void {
+  if (!get(confirmReady)) return;
   const asked = get(confirming);
   confirming.set(null);
   if (asked !== null) command(asked, RUNS[asked]);
@@ -585,13 +611,19 @@ function command(
 export const pause = () => command("Pause", "canPause");
 /** A machine on another computer is not seen from here, so it asks first; so does `continueJob`. */
 export const resume = () => (get(elsewhere) === null ? command("Resume", "canResume") : ask("Resume"));
-export const stop = () => command("Stop", "canStop");
+export function stop(): void {
+  outlinedRevision.set(null);
+  command("Stop", "canStop");
+}
 export const unlock = () => command("Unlock", "canUnlock");
 export const goToOrigin = () => command("GoToOrigin", "canGoToOrigin");
 /** The next program of a mill, after the tool was changed and its zero of Z set. */
 export const continueJob = () => (get(elsewhere) === null ? command("Continue", "canContinue") : ask("Continue"));
 /** Runs the head around what the job burns, with the laser off. Possible when Start is. */
-export const outline = () => command("Outline", "canStart");
+export function outline(): void {
+  outlinedRevision.set(get(document)?.revision ?? null);
+  command("Outline", "canStart");
+}
 
 /** The step of an arrow of the panel, in mm. */
 export const jogStep = writable(1);
@@ -655,7 +687,10 @@ export function confirmHome(): void {
 }
 
 /** The place of the head becomes the origin of the drawing. */
-export const setOrigin = () => command("SetOrigin", "canSetOrigin");
+export function setOrigin(): void {
+  outlinedRevision.set(null);
+  command("SetOrigin", "canSetOrigin");
+}
 /** The tip of the tool, found by hand on the material, becomes the zero of Z. */
 export const setZeroZ = () => command("SetZeroZ", "canZ");
 /** The tool goes down onto the plate of the probe, and the zero of Z is set from there. */

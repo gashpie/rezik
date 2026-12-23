@@ -1,180 +1,165 @@
+<!-- The machine and its job: what is wrong, what can be done in the state that it is in, and the button for what comes next. -->
 <script lang="ts">
-  import {
-    askHome, buttons, cancelHome, confirmHome, confirmingHome, connectPort, goToOrigin, jogStep, jogZ, ports,
-    probeZ, refreshPorts, selectMachine, selectedPort, setOrigin, setZeroZ, snapshot, startJog, stopJog, unlock,
-  } from "../lib/app";
+  import { askHome, buttons, cancelHome, confirmHome, confirmingHome, serverDown, serverUp, shownMillPreview, snapshot, unlock } from "../lib/app";
   import { alarmText } from "../lib/alarms";
   import { faultText } from "../lib/faults";
-  import { t } from "../lib/i18n";
-  import { JOG_STEPS, type Direction } from "../lib/jog";
-  import { kindName } from "../lib/settings";
-  import ServerPicker from "./ServerPicker.svelte";
+  import { locale, t } from "../lib/i18n";
+  import { jogNeeds } from "../lib/next";
+  import ConnectPanel from "./ConnectPanel.svelte";
+  import JobValues from "./JobValues.svelte";
+  import JogPad from "./JogPad.svelte";
+  import MainButton from "./MainButton.svelte";
+  import Steps from "./Steps.svelte";
 
-  const connection = $derived($snapshot.connection);
-  const status = $derived($snapshot.status);
-  const able = $derived($snapshot.abilities);
-
-  const arrows: { direction: Direction; sign: string; area: string }[] = [
-    { direction: "up", sign: "▲", area: "up" },
-    { direction: "left", sign: "◀", area: "left" },
-    { direction: "right", sign: "▶", area: "right" },
-    { direction: "down", sign: "▼", area: "down" },
-  ];
-
+  const { connection, job, abilities: able, settings, alarm } = $derived($snapshot);
+  const connected = $derived($serverUp && connection.type === "Connected");
+  const tool = $derived(job.type === "ToolChange" ? settings.tools.find(({ number }) => number === job.tool) : undefined);
 </script>
 
-<section>
-  <h2>{$t("Machine")}</h2>
-  <ServerPicker />
-  <p>
-    <select
-      data-test="machine" value={$snapshot.selected} disabled={!$buttons.canChangeMachines}
-      title={$t("The machine to work with. Disconnect to choose another one.")}
-      onchange={(event) => selectMachine(Number(event.currentTarget.value))}
-    >
-      {#each $snapshot.machines as machine, index (index)}
-        <option value={index}>{machine.name} · {$t(kindName(machine.kind))}</option>
-      {/each}
-    </select>
-  </p>
-  <p>
-    <select data-test="port" bind:value={$selectedPort} disabled={!$buttons.canConnect}>
-      <option value="">{$t("Choose a port")}</option>
-      {#each $ports as port (port)}
-        <option value={port}>{port}</option>
-      {/each}
-    </select>
-    <button data-test="refresh" onclick={refreshPorts} disabled={!$buttons.canConnect}>{$t("Refresh")}</button>
-  </p>
-  <p>
-    <button data-test="connect" onclick={connectPort} disabled={!$buttons.canConnect || $selectedPort === ""}>
-      {$t("Connect")}
-    </button>
-  </p>
-  <p data-test="connection" data-state={connection.type}>
-    {#if connection.type === "Connected"}
-      {$t("Connected to")} {connection.port}{connection.version === null ? "" : ` (${connection.version})`}
-    {:else if connection.type === "Lost"}
-      {$t("The machine is lost")}: {$t(faultText(connection.fault) ?? connection.reason)}
+<!-- One element that is always there says the state of the job. -->
+<div class="panel" data-test="job-state" data-state={job.type} data-lines={job.type === "Loaded" ? job.lines : undefined}>
+  {#if !$serverUp}
+    <section class="wrong" role="alert" data-test="server-down">
+      <h2>{$t("No server")}</h2>
+      <p>{$t($serverDown.text)}</p>
+      {#if $serverDown.detail !== null}<p class="muted">{$serverDown.detail}</p>{/if}
+    </section>
+  {:else if connection.type === "Lost"}
+    <section class="wrong" role="alert">
+      <h2>{$t("The machine is lost")}</h2>
+      <p data-test="lost-reason">{$t(faultText(connection.fault) ?? connection.reason)}</p>
+      {#if settings.kind === "grbl-mill"}<p>{$t("The spindle may still turn: switch it off at the machine.")}</p>{/if}
       {#if faultText(connection.fault) !== null}
-        <small class="detail" data-test="lost-detail">({connection.reason})</small>
+        <details><summary>{$t("Details")}</summary><p data-test="lost-detail">{connection.reason}</p></details>
       {/if}
+    </section>
+  {:else if alarm !== null || $buttons.canUnlock}
+    <section class="wrong" role="alert">
+      <h2>{alarm === null ? $t("The machine is locked") : `${$t("Alarm")} ${alarm}`}</h2>
+      {#if alarm !== null}<p data-test="alarm" data-code={alarm}>{$t(alarmText(alarm))}</p>{/if}
+      {#if $buttons.canUnlock}<button data-test="unlock" onclick={unlock}>{$t("Unlock")}</button>{/if}
+    </section>
+  {/if}
+
+  {#if job.type === "Failed" && connection.type !== "Lost"}
+    <section class="wrong" role="alert"><h2>{$t("The job failed")}</h2><p>{job.reason}</p></section>
+  {:else if job.type === "Stopped" && connected}
+    <section class="note"><h2>{$t("The job was stopped")}</h2><p>{$t("It cannot go on from there. Start does it again from its beginning.")}</p></section>
+  {:else if job.type === "Finished" && connected}
+    <section class="done"><h2>{$t("The job is finished")}</h2></section>
+  {:else if job.type === "ToolChange"}
+    <section class="note" role="alert" data-test="tool-change" data-tool={job.tool}>
+      <h2>{$t("Change the tool")}</h2>
+      <p>{$t("Put in the tool")} <strong>{job.tool}{tool === undefined ? "" : `, ${tool.name}`}</strong> {$t("and set its zero of Z.")}</p>
+      <p>{$t("Next is the part")} {job.next} / {job.parts}.</p>
+    </section>
+  {/if}
+
+  {#if !connected}
+    <ConnectPanel />
+    <JobValues />
+  {:else if job.type === "Running"}
+    <section>
+      <div class="head"><h2>{job.paused ? $t("Paused") : $t("Progress")}</h2><span>{Math.floor((100 * job.acked) / Math.max(1, job.total))} %</span></div>
+      <progress max={job.total} value={job.acked} aria-label={$t("Progress")}></progress>
+      {#if $shownMillPreview !== null}
+        <p class="muted">{$t("The whole job takes about")} {Math.max(1, Math.round($shownMillPreview.seconds / 60)).toLocaleString($locale)} min.</p>
+      {/if}
+      {#if able.jog}<p class="muted" data-test="jog-needs">{$t(jogNeeds($snapshot, $buttons) ?? "")}</p>{/if}
+    </section>
+  {:else}
+    {#if able.jog}
+      <section>
+        <h2>{$t("Machine")}</h2>
+        <JogPad />
+        {#if $snapshot.homing_allowed}
+          {#if $confirmingHome}
+            <p>{$t("Home the machine? It will move to its limit switches.")}</p>
+            <div class="row">
+              <button data-test="cancel-home" onclick={cancelHome}>{$t("Cancel")}</button>
+              <button data-test="confirm-home" class="go" onclick={confirmHome} disabled={!$buttons.canHome}>{$t("Home")}</button>
+            </div>
+          {:else}
+            <button data-test="home" onclick={askHome} disabled={!$buttons.canHome}>{$t("Home")}</button>
+          {/if}
+        {/if}
+      </section>
     {:else}
-      {$t("Not connected")}
+      <section data-test="panel-note">
+        <h2>{$t("On the panel of the plotter")}</h2>
+        <p>{$t("Set the origin there, and the speed")} <strong>{settings.speed.toLocaleString($locale)} mm/s</strong>. {$t("Rezik cannot read them from the plotter, so check them yourself.")}</p>
+      </section>
     {/if}
-  </p>
-  {#if connection.type === "Connected" && !able.origin}
-    <p data-test="panel-note">{$t("Set the origin and move the head on the panel of the machine. Set there also the speed that the settings say.")}</p>
+    <section>
+      {#if job.type !== "ToolChange"}<h2>{$t("Before the start")}</h2>{/if}
+      <Steps changing={job.type === "ToolChange"} />
+    </section>
+    {#if job.type !== "ToolChange"}<JobValues />{/if}
   {/if}
-  {#if connection.type === "Connected" && able.origin}
-    <p data-test="origin" data-state={$snapshot.origin_set ? "set" : "none"} class:warn={!$snapshot.origin_set}>
-      {#if $snapshot.origin_set}
-        {$t("The origin is set.")}
-      {:else}
-        {$t("Move the head to the bottom-left corner of the material and set the origin there.")}
-      {/if}
-      <button data-test="set-origin" onclick={setOrigin} disabled={!$buttons.canSetOrigin}>{$t("Set origin")}</button>
-      <button data-test="go-to-origin" onclick={goToOrigin} disabled={!$buttons.canGoToOrigin}>{$t("Go to origin")}</button>
-    </p>
-  {/if}
-  {#if connection.type === "Connected" && able.jog}
-    <div class="jog" data-test="jog">
-      <div class="pad">
-        {#each arrows as arrow (arrow.direction)}
-          <button
-            data-test="jog-{arrow.direction}" style:grid-area={arrow.area} title={$t("Move the head; hold to keep moving")}
-            disabled={!$buttons.canJog}
-            onpointerdown={() => startJog(arrow.direction)}
-            onpointerup={stopJog} onpointerleave={stopJog} onpointercancel={stopJog}
-          >{arrow.sign}</button>
-        {/each}
-      </div>
-      {#if able.z}
-        <div class="z">
-          <button data-test="jog-z-up" title={$t("Move the tool up by a step")} disabled={!$buttons.canZ} onclick={() => jogZ(1)}>Z ▲</button>
-          <button data-test="jog-z-down" title={$t("Move the tool down by a step")} disabled={!$buttons.canZ} onclick={() => jogZ(-1)}>Z ▼</button>
-        </div>
-      {/if}
-      <label>{$t("Step")}
-        <select data-test="jog-step" bind:value={$jogStep}>
-          {#each JOG_STEPS as step (step)}
-            <option value={step}>{step} mm</option>
-          {/each}
-        </select>
-      </label>
-    </div>
-  {/if}
-  {#if connection.type === "Connected" && able.z}
-    <p data-test="zero-z" data-state={$snapshot.z_set ? "set" : "none"} class:warn={!$snapshot.z_set}>
-      {$snapshot.z_set ? $t("The zero of Z is set.") : $t("Lower the tool onto the material and set the zero of Z, or measure it with the probe.")}
-      <button
-        data-test="set-zero-z" onclick={setZeroZ} disabled={!$buttons.canZ}
-        title={$t("The tip of the tool just touches the material: a sheet of paper under it can only just be moved")}
-      >{$t("Set Z zero")}</button>
-      <button
-        data-test="probe-z" onclick={probeZ} disabled={!$buttons.canZ}
-        title={$t("Put the plate under the tool and the clip on the tool first")}
-      >{$t("Probe Z")}</button>
-      {#if status !== null}
-        <span data-test="probe-pin" data-state={status.probe ? "touch" : "open"} title={$t("Touch the plate with the clip before you probe: this must say so, or the probe will not stop the tool")}>
-          {status.probe ? $t("The probe touches.") : $t("The probe does not touch.")}
-        </span>
-      {/if}
-    </p>
-  {/if}
-  {#if $snapshot.alarm !== null}
-    <p class="warn" data-test="alarm" data-code={$snapshot.alarm}>
-      <strong>{$t("Alarm")} {$snapshot.alarm}:</strong> {$t(alarmText($snapshot.alarm))}
-    </p>
-  {/if}
-  {#if $snapshot.homing_allowed && connection.type === "Connected"}
-    <p>
-      {#if $confirmingHome}
-        {$t("Home the machine? It will move to its limit switches.")}
-        <button data-test="confirm-home" class="danger" onclick={confirmHome} disabled={!$buttons.canHome}>{$t("Home")}</button>
-        <button data-test="cancel-home" onclick={cancelHome}>{$t("Cancel")}</button>
-      {:else}
-        <button data-test="home" onclick={askHome} disabled={!$buttons.canHome}>{$t("Home")}</button>
-      {/if}
-    </p>
-  {/if}
-  {#if $buttons.canUnlock}
-    <p class="warn">
-      {$t("The machine is locked.")}
-      <button data-test="unlock" onclick={unlock}>{$t("Unlock")}</button>
-    </p>
-  {/if}
-</section>
+  <MainButton />
+</div>
 
 <style>
-  .warn {
-    background: var(--notice);
-    padding: 0.4rem;
-  }
-  .jog {
+  .panel {
     display: flex;
-    align-items: center;
-    gap: 0.8rem;
-    margin: 0.3rem 0;
+    flex: 1 0 auto;
+    flex-direction: column;
   }
-  .pad {
-    display: grid;
-    grid-template-areas: ". up ." "left . right" ". down .";
-    gap: 2px;
-  }
-  .pad button {
-    width: 2rem;
-    height: 1.7rem;
-    padding: 0;
-    touch-action: none;
-  }
-  .z {
+  .panel > :global(section) {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 10px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
   }
-  .danger {
-    background: var(--stop);
-    color: var(--on-accent);
+  .panel > :global(section:nth-last-child(2)) {
+    border-bottom: 0;
+  }
+  .panel p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .wrong {
+    background: var(--error);
+  }
+  .note {
+    background: var(--notice);
+  }
+  .wrong,
+  .note,
+  .done {
+    gap: 6px;
+  }
+  .done h2 {
+    color: var(--go);
+  }
+  .wrong button {
+    align-self: flex-start;
+  }
+  summary {
+    cursor: pointer;
+  }
+  .head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  progress {
+    width: 100%;
+    height: 10px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 5px;
+    background: var(--ground);
+    appearance: none;
+  }
+  progress::-webkit-progress-bar {
+    background: var(--ground);
+  }
+  progress::-webkit-progress-value {
+    background: var(--accent);
+  }
+  .row button {
+    flex: 1;
   }
 </style>

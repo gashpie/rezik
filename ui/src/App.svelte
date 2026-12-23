@@ -1,7 +1,6 @@
 <script lang="ts">
   import CalibrationDialog from "./components/CalibrationDialog.svelte";
   import Header from "./components/Header.svelte";
-  import JobPanel from "./components/JobPanel.svelte";
   import LayersPanel from "./components/LayersPanel.svelte";
   import MachinePanel from "./components/MachinePanel.svelte";
   import NestPanel from "./components/NestPanel.svelte";
@@ -11,7 +10,7 @@
   import SettingsDialog from "./components/SettingsDialog.svelte";
   import StatusBar from "./components/StatusBar.svelte";
   import Toolbar from "./components/Toolbar.svelte";
-  import { about, nestingOpen, runKey, sendDialogTexts } from "./lib/app";
+  import { about, nestingOpen, runKey, sendDialogTexts, snapshot } from "./lib/app";
   import { actionOf } from "./lib/keys";
   import { locale, t } from "./lib/i18n";
 
@@ -46,6 +45,9 @@
   <Header onabout={showAbout} onsettings={() => settings.open()} oncalibrate={() => calibration.open()} />
   <div class="body">
     <aside class="left">
+      {#if $snapshot.job.type === "Running" || $snapshot.job.type === "ToolChange"}
+        <p class="later">{$t("A job runs. Changes come into the next one.")}</p>
+      {/if}
       {#if $nestingOpen}<NestPanel />{:else}<LayersPanel />{/if}
     </aside>
     <Toolbar />
@@ -58,7 +60,6 @@
     </div>
     <aside class="right">
       <MachinePanel />
-      <JobPanel />
     </aside>
   </div>
   <StatusBar />
@@ -105,6 +106,13 @@
   }
   aside > :global(section + section) {
     border-top: 1px solid var(--line);
+  }
+  .later {
+    margin: 0;
+    padding: 9px 16px;
+    border-bottom: 1px solid var(--line);
+    background: var(--ground);
+    font-size: 13px;
   }
   .left {
     border-right: 1px solid var(--line);

@@ -85,7 +85,7 @@ screen, with the three fake machines, and compares them with the design.
 
 ### P5: The machine and the job
 
-- [ ] The right panel by the state, the steps before the start, the main button, the question before the start, the progress, the change of the
+- [x] The right panel by the state, the steps before the start, the main button, the question before the start, the progress, the change of the
       tool, errors and alarms, the reason why jogging is not possible.
 - Verified by: UI tests that go through every state and check the main button and Stop; a double click on Start does not start; the
   smoke test on every fake machine.
