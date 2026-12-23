@@ -98,7 +98,7 @@ async function settingShown(what: string, name: string, wanted: (field: HTMLInpu
 }
 
 /**
- * Three pieces of a plate with a hole are laid out on the material and the job is prepared; then one step of
+ * Three pieces of a plate with a hole are laid out on the material; then one step of
  * undo puts the plate back, and another one takes it away.
  */
 async function nestThree(revision: () => number): Promise<void> {
@@ -127,8 +127,6 @@ async function nestThree(revision: () => number): Promise<void> {
   // It is where the panel says: at the free edge from the origin.
   const corner = Number(find<HTMLInputElement>("frame-x")?.value);
   if (Math.abs(corner - 5) > 0.2) throw new Error(`smoke test: the layout begins at ${corner} and not at the free edge`);
-  (await until("the Prepare button", button("prepare"))).click();
-  await until("the job of the layout", () => find("prepared"));
   find<HTMLButtonElement>("nest-open")!.click();
   const undone = async (what: string, done: () => unknown) => {
     const laid = revision();
@@ -188,11 +186,11 @@ export async function smoke(): Promise<void> {
   await until("the file input", () => find<HTMLInputElement>("file"));
   importFile("square.svg", SVG);
 
-  // The layer is there and is off, so nothing can be prepared yet. Switch it on and prepare the job.
+  // The layer is there and is off. Switch it on.
   const row = await until("the layer outline", () => find("layer-outline"));
-  if (find<HTMLButtonElement>("prepare")?.disabled !== true) throw new Error("smoke test: a job can be prepared with all layers off");
+  const imported = Number(find("title")?.getAttribute("data-revision"));
   row.querySelector<HTMLInputElement>('[data-test="enabled"]')!.click();
-  await until("the layer switched on", () => find<HTMLButtonElement>("prepare")?.disabled === false);
+  await until("the layer switched on", () => Number(find("title")?.getAttribute("data-revision")) > imported);
 
   // The values of the layer are kept as a material at the server, for the layer that comes later.
   const type = (field: HTMLInputElement, value: string, event: string) => {
@@ -279,8 +277,6 @@ export async function smoke(): Promise<void> {
     await until(`the rectangle placed (${field})`, () => revision() > drawn && find<HTMLInputElement>(field)?.value === value);
   }
 
-  (await until("the Prepare button", button("prepare"))).click();
-  await until("the prepared job", () => find("prepared"));
 
   // Nothing can be started before a machine is connected. Choose the fake one and connect.
   if (button("start")() !== null) throw new Error("smoke test: Start is possible without a machine");
@@ -381,8 +377,6 @@ export async function smoke(): Promise<void> {
 
   // The new job: its outline runs around the image and the square and leaves the job ready, with
   // the head at the first corner of what burns, which is the top-left corner of the image.
-  (await until("the Prepare button", button("prepare"))).click();
-  await until("the prepared job", () => find("prepared"));
   // The pattern of the calibration ends in its far corner, not at the origin.
   (await until("the Go to origin button", button("go-to-origin"))).click();
   await until("the head at the origin after the calibration", fromOrigin(0, 0));
@@ -522,8 +516,6 @@ async function mill(): Promise<void> {
   (await settingsOf("marks")).querySelector<HTMLInputElement>('[data-test="own-cutting"]')!.click();
   await until("the cutting values of the layer", () => Number(find<HTMLInputElement>("cutting-rpm")?.value) > 0);
   await until("the options of the job of the mill", () => find("safe-z"));
-  (await until("the Prepare button", button("prepare"))).click();
-  await until("the prepared job", () => find("prepared"));
   await until("the estimate of the time", () => find("estimate"));
   // The outline comes first, so the job starts with tool 1; the change goes to tool 2.
   await until("the first tool", () => find("first-tool")?.getAttribute("data-tool") === "1").catch((failure: Error) => {
@@ -596,11 +588,11 @@ async function plotter(revision: () => number): Promise<void> {
   if (find("machine") !== null) throw new Error("smoke test: the machine can be changed while one is connected");
 
   // A layer is on for the laser and for the plotter each on its own: what the laser did before is
-  // nothing for the plotter, so there is no job to prepare yet.
+  // nothing for the plotter, so there is nothing to start yet.
   const outline = await until("the layer of the square", () => find("layer-outline"));
   const enabled = outline.querySelector<HTMLInputElement>('[data-test="enabled"]')!;
   if (enabled.checked) throw new Error("smoke test: a layer of the laser is on for the plotter");
-  if (find<HTMLButtonElement>("prepare")?.disabled !== true) throw new Error("smoke test: a job for the plotter with no layer switched on");
+  if (button("start")() !== null) throw new Error("smoke test: a job for the plotter with no layer switched on");
   // The plotter has a tool in place of power and speed.
   const knife = await settingsOf("outline");
   if (knife.querySelector('[data-test="power"]') !== null) throw new Error("smoke test: a plotter is asked for the power of a laser");
@@ -608,23 +600,19 @@ async function plotter(revision: () => number): Promise<void> {
   const off = revision();
   enabled.click();
   await until("the layer switched on for the plotter", () => revision() > off);
-  (await until("the Prepare button", button("prepare"))).click();
-  await until("the prepared job", () => find("prepared"));
-  const lines = () => Number(find("job-state")?.getAttribute("data-lines"));
-  const plain = await until("the size of the job", () => (find("job-state")?.getAttribute("data-state") === "Loaded" ? lines() : null));
-
-  // A weeding frame makes the prepared job stale, and the new one is longer by the rectangle.
-  find<HTMLInputElement>("weeding")!.click();
-  await until("the job stale after the frame was switched on", () => find("prepared") === null);
-  await until("the margin of the frame", () => find("weeding-margin"));
-  (await until("the Prepare button", button("prepare"))).click();
-  await until("the prepared job", () => find("prepared"));
-  await until("a longer job with the frame", () => lines() > plain);
-
-  // It starts with no origin set in the application, and runs to its end.
+  // It starts with no origin set in the application. The question comes when the job is at the server.
   await until("no hint about an origin", () => find("start-needs") === null);
+  const lines = () => Number(find("job-state")?.getAttribute("data-lines"));
   (await until("the Start button", button("start"))).click();
   await until("the question about the plotter", () => /plotter|ploter/i.test(find("confirm-box")?.textContent ?? ""));
+  const plain = lines();
+
+  // A weeding frame takes the question back, and the new job is longer by the rectangle.
+  find<HTMLInputElement>("weeding")!.click();
+  await until("no question after the frame was switched on", () => find("confirm-box") === null && find("weeding-margin"));
+  (await until("the Start button", button("start"))).click();
+  await until("the question about the job with the frame", () => find("confirm-box"));
+  if (!(lines() > plain)) throw new Error(`smoke test: the job with the frame has ${lines()} lines and without it ${plain}`);
   (await until("the confirmation", button("confirm"))).click();
   await until("the end of the job on the plotter", () => find("job-state")?.getAttribute("data-state") === "Finished", 30_000);
 

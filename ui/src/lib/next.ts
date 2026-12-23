@@ -2,7 +2,7 @@
 import type { Controls } from "./controls";
 import type { Kind, Snapshot } from "./protocol";
 
-export type Step = "connect" | "prepare" | "start" | "pause" | "resume" | "continue";
+export type Step = "connect" | "start" | "pause" | "resume" | "continue";
 
 export interface Next {
   step: Step;
@@ -11,15 +11,14 @@ export interface Next {
   needs: string | null;
 }
 
-export function nextStep(snapshot: Snapshot, can: Controls, prepared: boolean, port: string): Next {
+export function nextStep(snapshot: Snapshot, can: Controls, port: string): Next {
   const { connection, job } = snapshot;
   if (connection.type !== "Connected") {
     return { step: "connect", enabled: can.canConnect && port !== "", needs: can.canConnect && port === "" ? "Choose a port to connect." : null };
   }
   if (job.type === "Running") return job.paused ? { step: "resume", enabled: can.canResume, needs: null } : { step: "pause", enabled: can.canPause, needs: null };
   if (job.type === "ToolChange") return { step: "continue", enabled: can.canContinue, needs: can.canContinue ? null : "Set the zero of Z to continue." };
-  if (prepared) return { step: "start", enabled: can.canStart, needs: can.startNeeds };
-  return { step: "prepare", enabled: can.canPrepare, needs: can.canPrepare ? "The job has to be prepared for this drawing." : "Switch on a layer with valid values." };
+  return { step: "start", enabled: can.canStart, needs: can.startNeeds };
 }
 
 /** Why the arrows do not move the head now (a text for the user), or null. */

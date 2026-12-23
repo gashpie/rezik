@@ -1,20 +1,20 @@
 <!-- The one button that takes the job a step further, and in its place the question before the machine moves. -->
 <script lang="ts">
   import {
-    askStart, buttons, cancelStart, confirming, confirmReady, confirmStart, connectPort, continueJob, pause, prepared, prepareJob, resume, selectedPort, snapshot,
+    askStart, buttons, cancelStart, confirming, confirmReady, confirmStart, connectPort, continueJob, pause, preparing, resume, selectedPort, snapshot,
   } from "../lib/app";
   import { t } from "../lib/i18n";
   import { DANGERS, nextStep, type Step } from "../lib/next";
   import Elsewhere from "./Elsewhere.svelte";
+  import MillFacts from "./MillFacts.svelte";
 
-  const next = $derived(nextStep($snapshot, $buttons, $prepared, $selectedPort));
+  const next = $derived(nextStep($snapshot, $buttons, $selectedPort));
   const kind = $derived($snapshot.settings.kind);
   const plotter = $derived(kind === "hpgl-plotter");
   const mill = $derived(kind === "grbl-mill");
 
   const STEPS: Record<Step, [string, string, () => unknown]> = {
     connect: ["Connect", "primary", connectPort],
-    prepare: ["Prepare job", "primary", prepareJob],
     start: ["Start", "go", askStart],
     pause: ["Pause", "", pause],
     resume: ["Resume", "go", resume],
@@ -28,6 +28,7 @@
   <div class="foot confirm" role="alertdialog" aria-labelledby="question" aria-describedby="danger" data-test="confirm-box">
     <h2 id="question">{$t($confirming !== "Start" ? "Go on with the job?" : mill ? "Start milling?" : "Start cutting?")}</h2>
     <p id="danger">{$t(DANGERS[kind])}</p>
+    {#if $confirming === "Start"}<MillFacts />{/if}
     <Elsewhere />
     <div class="answers">
       <!-- svelte-ignore a11y_autofocus -->
@@ -44,7 +45,7 @@
         ? "Stop and Pause end the sending. The plotter still finishes the moves that it has already got."
         : "Pause holds the movement and the job can go on. Stop ends the job.")}</p>
     {/if}
-    <button class="main {look}" data-test={next.step} onclick={() => act()} disabled={!next.enabled}>{$t(label)}</button>
+    <button class="main {look}" data-test={next.step} onclick={() => act()} disabled={!next.enabled || $preparing !== null}>{$t($preparing !== null ? "Preparing the job" : label)}</button>
   </div>
 {/if}
 

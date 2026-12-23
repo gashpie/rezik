@@ -207,7 +207,7 @@
       {#if invalid.length > 0}
         <p class="problem">{$t("Correct the fields with a red frame.")}</p>
       {:else}
-        <p class="muted">{$buttons.canSetSettings ? $t("A prepared job must be prepared again after a change.") : $t("The settings cannot be changed while a job runs.")}</p>
+        {#if !$buttons.canSetSettings}<p class="muted">{$t("The settings cannot be changed while a job runs.")}</p>{/if}
       {/if}
       <button data-test="settings-cancel" onclick={onclose}>{$t("Cancel")}</button>
       <button class="primary" data-test="settings-save" onclick={save} disabled={invalid.length > 0 || !$buttons.canSetSettings}>{$t("Save")}</button>

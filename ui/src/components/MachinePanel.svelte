@@ -1,6 +1,6 @@
 <!-- The machine and its job: what is wrong, what can be done in the state that it is in, and the button for what comes next. -->
 <script lang="ts">
-  import { askHome, buttons, cancelHome, confirmHome, confirmingHome, serverDown, serverUp, shownMillPreview, snapshot, unlock } from "../lib/app";
+  import { askHome, buttons, cancelHome, confirmHome, confirmingHome, prepared, serverDown, serverUp, shownMillPreview, snapshot, unlock } from "../lib/app";
   import { alarmText } from "../lib/alarms";
   import { faultText } from "../lib/faults";
   import { locale, t } from "../lib/i18n";
@@ -62,7 +62,7 @@
     <section>
       <div class="head"><h2>{job.paused ? $t("Paused") : $t("Progress")}</h2><span>{Math.floor((100 * job.acked) / Math.max(1, job.total))} %</span></div>
       <progress max={job.total} value={job.acked} aria-label={$t("Progress")}></progress>
-      {#if $shownMillPreview !== null}
+      {#if $prepared && $shownMillPreview !== null}
         <p class="muted">{$t("The whole job takes about")} {Math.max(1, Math.round($shownMillPreview.seconds / 60)).toLocaleString($locale)} min.</p>
       {/if}
       {#if able.jog}<p class="muted" data-test="jog-needs">{$t(jogNeeds($snapshot, $buttons) ?? "")}</p>{/if}

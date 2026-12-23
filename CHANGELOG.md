@@ -6,6 +6,8 @@ What changed for the people who use Rezik, newest first.
 
 - A dark look: the moon at the top right, or as the system has it
 - The icon of the settings is a gear
+- No more "Prepare job": Start and Outline make the job of the drawing on their own, and the cuts of the mill are shown
+  as the drawing changes
 
 ## 0.6.0, 2026-12-23
 

@@ -259,51 +259,86 @@ describe("the view", () => {
   });
 });
 
-describe("preparing the job", () => {
-  it("asks the core for the plan of the document and sends the bytes to the server", async () => {
+describe("making the job", () => {
+  it("asks the core for the plan of the document and sends the bytes to the server, before the question", async () => {
     server.emit(ready);
     await drawingWithOutlineOn();
 
-    await app.prepareJob();
+    await app.askStart();
 
     expect(last("cam.plan")).toEqual({ command: "cam.plan", args: undefined, binary: true });
     expect(server.uploads).toEqual([new Uint8Array([7, 7, 7])]);
-    expect(get(app.prepared)).toBe(true);
+    expect(get(app.confirming)).toBe("Start");
+    expect(server.sent).toEqual([]);
   });
 
   it("is refused when nothing would be cut or a value is not valid, and nothing is sent", async () => {
+    server.emit(ready);
     await app.importSvg("<svg>square</svg>");
-    await app.prepareJob();
+    await app.askStart();
     await app.updateLayer(1, { cut: { ...outlineOn, power_percent: 150 } });
-    await app.prepareJob();
+    await app.askStart();
+    await app.outline();
 
     expect(server.uploads).toEqual([]);
-    expect(core.calls.some((c) => c.command === "cam.plan")).toBe(false);
-    expect(get(app.prepared)).toBe(false);
+    expect(server.sent).toEqual([]);
+    expect(get(app.confirming)).toBeNull();
   });
 
-  it("is not done when the server refuses the toolpath, and the job stays not prepared", async () => {
+  it("ends with a message and no question when the server refuses it", async () => {
+    server.emit(ready);
     await drawingWithOutlineOn();
     server.uploadError = "not a toolpath";
 
-    await app.prepareJob();
+    await app.askStart();
 
     expect(get(app.notice)).toContain("not a toolpath");
-    expect(get(app.prepared)).toBe(false);
+    expect(get(app.confirming)).toBeNull();
+    expect(get(app.preparing)).toBeNull();
   });
 
-  it("stops being prepared at any change of the document, an undo too", async () => {
+  it("is made anew at every start, of what is on the screen then", async () => {
+    server.emit(ready);
     await drawingWithOutlineOn();
-    await app.prepareJob();
-    expect(get(app.prepared)).toBe(true);
-
-    await app.updateLayer(1, { cut: { ...outlineOn, power_percent: 11 } });
-    expect(get(app.prepared)).toBe(false);
-
-    await app.prepareJob();
-    expect(get(app.prepared)).toBe(true);
+    await app.askStart();
     await app.undo();
-    expect(get(app.prepared)).toBe(false);
+    expect(get(app.confirming)).toBeNull();
+    await app.askStart();
+    expect(server.uploads).toHaveLength(2);
+    expect(get(app.confirming)).toBe("Start");
+  });
+
+  /** The upload takes a while: something happens meanwhile. */
+  async function meanwhile(act: () => unknown, start: () => Promise<void>) {
+    server.emit(ready);
+    await drawingWithOutlineOn();
+    const upload = server.upload.bind(server);
+    server.upload = async (bytes) => {
+      expect(get(app.preparing)).not.toBeNull();
+      await act();
+      return upload(bytes);
+    };
+    await start();
+    expect(get(app.preparing)).toBeNull();
+  }
+
+  it("asks nothing when the drawing was changed meanwhile, and says so", async () => {
+    await meanwhile(() => app.updateLayer(1, { cut: { ...outlineOn, power_percent: 11 } }), app.askStart);
+    expect(get(app.confirming)).toBeNull();
+    expect(get(app.notice)).toContain("Something was changed");
+  });
+
+  it("moves nothing when Stop was pressed meanwhile", async () => {
+    await meanwhile(app.stop, app.outline);
+    expect(server.sent).toEqual([{ type: "Stop" }]);
+  });
+
+  it("is made once when Start is pressed twice", async () => {
+    server.emit(ready);
+    await drawingWithOutlineOn();
+    await Promise.all([app.askStart(), app.askStart()]);
+    expect(server.uploads).toHaveLength(1);
+    expect(get(app.confirming)).toBe("Start");
   });
 });
 
@@ -311,13 +346,12 @@ describe("Start", () => {
   async function readyToStart() {
     server.emit(ready);
     await drawingWithOutlineOn();
-    await app.prepareJob();
   }
 
   it("is asked for first and sent only after the confirmation", async () => {
     await readyToStart();
 
-    app.askStart();
+    await app.askStart();
     expect(get(app.confirming)).toBe("Start");
     expect(server.sent).toEqual([]);
 
@@ -330,7 +364,7 @@ describe("Start", () => {
   it("is not sent by the second click of a double click, which lands on the answer", async () => {
     await readyToStart();
     vi.useFakeTimers();
-    app.askStart();
+    await app.askStart();
     vi.advanceTimersByTime(500);
     app.confirmStart();
     expect(server.sent).toEqual([]);
@@ -345,7 +379,7 @@ describe("Start", () => {
   it("knows whether the outline of this job was run from this origin", async () => {
     await readyToStart();
     expect(get(app.outlined)).toBe(false);
-    app.outline();
+    await app.outline();
     expect(get(app.outlined)).toBe(true);
     app.setOrigin();
     expect(get(app.outlined)).toBe(false);
@@ -358,7 +392,7 @@ describe("Start", () => {
     app.confirmStart();
     expect(server.sent).toEqual([]);
 
-    app.askStart();
+    await app.askStart();
     app.cancelStart();
     app.confirmReady.set(true);
     app.confirmStart();
@@ -369,20 +403,19 @@ describe("Start", () => {
     await readyToStart();
     server.emit({ ...ready, status: { state: "Alarm", position: null, work_position: null, probe: false } });
 
-    app.askStart();
+    await app.askStart();
 
     expect(get(app.confirming)).toBeNull();
     expect(server.sent).toEqual([]);
   });
 
-  it("is cancelled when the settings change or the machine leaves the idle state while it waits", async () => {
+  it("is cancelled when a layer or an option of the job changes, or the machine leaves the idle state while it waits", async () => {
     await readyToStart();
-    app.askStart();
+    await app.askStart();
     await app.updateLayer(1, { cut: { ...outlineOn, power_percent: 99 } });
     expect(get(app.confirming)).toBeNull();
 
-    await app.prepareJob();
-    app.askStart();
+    await app.askStart();
     server.emit({ ...ready, job: { type: "Loaded", lines: 9 }, status: { state: "Door", position: null, work_position: null, probe: false } });
     expect(get(app.confirming)).toBeNull();
     app.confirmReady.set(true);
@@ -443,15 +476,14 @@ describe("jogging", () => {
   it("goes to the origin and runs the outline only when they are allowed", async () => {
     server.emit({ ...ready, origin_set: false });
     app.goToOrigin();
-    app.outline();
+    void app.outline();
     expect(server.sent).toEqual([]);
 
     vi.useRealTimers();
     server.emit(ready);
     await drawingWithOutlineOn();
-    await app.prepareJob();
     app.goToOrigin();
-    app.outline();
+    await app.outline();
     expect(server.sent).toEqual([{ type: "GoToOrigin" }, { type: "Outline" }]);
   });
 });
@@ -629,12 +661,12 @@ describe("a job for the plotter", () => {
     await drawingWithOutlineOn();
     // On for the laser only: nothing for the plotter to do.
     expect(get(app.cutPossible)).toBe(false);
-    await app.prepareJob();
+    await app.askStart();
     expect(core.calls.some((c) => c.command === "cam.plan")).toBe(false);
 
     await app.updateLayer(1, { plot: { enabled: true, tool: "knife", passes: 1, fill: null } });
     expect(get(app.cutPossible)).toBe(true);
-    await app.prepareJob();
+    await app.askStart();
 
     expect(last("cam.plan")).toEqual({ command: "cam.plan", args: { plotter: { knife_offset: 0.25, overcut: 0.5 } }, binary: true });
     expect(get(app.prepared)).toBe(true);
@@ -660,7 +692,11 @@ describe("a job of the mill", () => {
 
     await app.updateLayer(1, { mill: { enabled: true, operation: "outside", tool: 1, cutting: null, depth: 2, tabs: { count: 0, width: 4, height: 1 } } });
     expect(get(app.cutPossible)).toBe(true);
-    await app.prepareJob();
+    // The preview comes on its own, with nothing sent to the server.
+    await vi.waitFor(() => expect(get(app.shownMillPreview)?.seconds).toBe(150));
+    expect(server.uploads).toEqual([]);
+    await app.askStart();
+    expect(core.calls.filter((c) => c.command === "cam.mill_preview")).toHaveLength(1);
 
     expect(last("cam.plan")).toEqual({ command: "cam.plan", args: { mill: { safe_z: 5, tools: [tool] } }, binary: true });
     expect(last("cam.mill_preview")?.args).toEqual({ mill: { safe_z: 5, tools: [tool] } });
@@ -670,10 +706,10 @@ describe("a job of the mill", () => {
     expect(get(app.millWarningsShown)).toEqual([{ text: expect.stringContaining("Cut nothing"), layers: ["holes"] }]);
     app.setMillJob({ thickness: 1 });
     expect(get(app.millWarningsShown).map((w) => w.layers)).toEqual([["outline"], ["holes"]]);
-    expect(get(app.prepared)).toBe(true);
-    // Another safe height makes the job stale, and its preview is not shown.
+    expect(get(app.confirming)).toBe("Start");
+    // Another safe height makes the job and the question stale, and the preview is not shown.
     app.setMillJob({ safe_z: 10 });
-    expect(get(app.prepared)).toBe(false);
+    expect(get(app.confirming)).toBeNull();
     expect(get(app.shownMillPreview)).toBeNull();
   });
 });
@@ -691,19 +727,19 @@ describe("the weeding frame", () => {
     server.emit(plotter);
     await drawingWithOutlineOn();
     await app.updateLayer(1, { plot: { enabled: true, tool: "knife", passes: 1, fill: null } });
-    await app.prepareJob();
+    await app.askStart();
     expect(get(app.prepared)).toBe(true);
 
     app.setWeeding({ on: true, margin: 8, divide: true });
     expect(get(app.prepared)).toBe(false);
-    await app.prepareJob();
+    await app.askStart();
     expect(last("cam.plan")?.args).toEqual({ plotter: { knife_offset: 0.25, overcut: 0.5, frame: { margin: 8, divide: true } } });
     expect(get(app.prepared)).toBe(true);
 
     // A margin that is no number is refused before the core is asked.
     app.setWeeding({ margin: NaN });
     const asked = core.calls.filter((c) => c.command === "cam.plan").length;
-    await app.prepareJob();
+    await app.askStart();
     expect(core.calls.filter((c) => c.command === "cam.plan").length).toBe(asked);
     expect(get(app.prepared)).toBe(false);
     app.setWeeding({ on: false, margin: 5, divide: false });
@@ -713,7 +749,7 @@ describe("the weeding frame", () => {
     server.emit({ ...plotter, settings: { ...plotter.settings, panel: 400, swap_xy: true } });
     await drawingWithOutlineOn();
     await app.updateLayer(1, { plot: { enabled: true, tool: "knife", passes: 1, fill: null } });
-    await app.prepareJob();
+    await app.askStart();
     expect(last("cam.plan")?.args).toEqual({ plotter: { knife_offset: 0.25, overcut: 0.5, panels: { length: 400, along: "y", from_end: false } } });
   });
 
@@ -721,7 +757,7 @@ describe("the weeding frame", () => {
     app.setWeeding({ on: true, margin: 8, divide: true });
     server.emit(ready);
     await drawingWithOutlineOn();
-    await app.prepareJob();
+    await app.askStart();
     expect(last("cam.plan")?.args).toBeUndefined();
     app.setWeeding({ on: false, margin: 5, divide: false });
   });
@@ -768,10 +804,10 @@ describe("the machines", () => {
 describe("the calibration guide", () => {
   const upsideDown = { swapped: false, mirrored_x: false, mirrored_y: true };
 
-  it("cuts its pattern: uploads it and starts it, and the job of the drawing must be prepared again", async () => {
+  it("cuts its pattern: uploads it and starts it, which is not the job of the drawing", async () => {
     server.emit(ready);
     await drawingWithOutlineOn();
-    await app.prepareJob();
+    await app.askStart();
     expect(get(app.prepared)).toBe(true);
     server.sent = [];
 

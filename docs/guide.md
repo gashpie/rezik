@@ -13,7 +13,7 @@ English ones; the application also speaks Slovak (the gear at the top right, **L
 - At the **left**: the layers, and under them the settings of the chosen one.
 - In the **middle**: the drawing, with the tools beside it and the size and the place of the selection above it.
 - At the **right**: the machine. The panel shows what can be done now, and the **big button** at its foot
-  is always the next step: Connect, Prepare job, Start, Pause, Resume or Continue. When it cannot be
+  is always the next step: Connect, Start, Pause, Resume or Continue. When it cannot be
   pressed, the line above it says what is missing.
 - At the **bottom**: the state of the machine, where its head is, and **Stop**. This bar stays in its place in
   the settings and in the calibration too.
@@ -173,14 +173,15 @@ the ruler then counts a few times less, and the scale is that much finer.
    you stand at the machine) and press **Set origin**. The cross in the preview is the origin: the
    canvas counts from it to the right and up, and an imported drawing lies with the bottom-left
    corner of its page on it.
-4. Press **Prepare job**, then **Outline**: the head runs around the job with the laser dark, so
+4. Press **Outline**: the head runs around the job with the laser dark, so
    that you see where it will be.
 5. Press **Start** and confirm. The big button then pauses the job and resumes it, and **Stop** is in the
    bar at the bottom.
 
 Start is possible only after the origin was set since you connected: the machine remembers an old
 origin, which may be anywhere. The steps under **Before the start** are ticked as they are done, and the
-line above the big button says what a prepared job still waits for.
+line above the big button says what is still missing. The job is made of the drawing when you press Start or Outline, so it is always
+what you see; with a large drawing it takes a moment.
 
 Inner shapes are cut before the ones around them, so that a part is cut while the sheet still holds it.
 
@@ -219,7 +220,7 @@ its engraving move with it. A text without an outline around it would be laid ou
 tick **Keep everything together as one part**. No part is laid into the hole of another one.
 
 When the parts do not fit on the sheet, nothing is moved, and Rezik says how long the sheet would have
-to be. Then **Prepare job** again: the drawing has changed.
+to be.
 
 For a plotter the material is drawn from the corner where its head starts, which may be the right one, and in
 the direction of the feed. Both come from its calibration and its settings. The rulers and the fields **X**
@@ -265,7 +266,7 @@ own. With a plotter chosen, the panel **Layers** shows the tool in place of the 
 - **Knife**: cuts along the curves, inner shapes first.
 - **Pen**: draws the curves, and fills the closed shapes with lines if you tick it.
 
-Set the origin on the panel of the plotter, press **Prepare job**, **Outline** (the head runs around
+Set the origin on the panel of the plotter, press **Outline** (the head runs around
 the job with the tool up) and **Start**. **Stop and Pause only end the sending**: the plotter still
 carries out the moves that it has already got, a few at most when the time of the tool is right. For an emergency use the switch of the
 plotter.
@@ -360,8 +361,8 @@ With a mill chosen, the panel **Layers** shows, for every layer:
 Order the layers as they are to be milled: engravings and pockets first, holes, and the outline last.
 
 In the panel **Job** type the **thickness** of the material (it is only for the warnings) and the
-**safe height** at which the tool moves over the material. **Prepare job** shows the cuts on the
-drawing, faint where they are shallow and strong where they are deep, red where they go below the
+**safe height** at which the tool moves over the material. The cuts are shown on the
+drawing as you change it, faint where they are shallow and strong where they are deep, red where they go below the
 material, and about how long the job takes. A warning names the layers that go deeper than the
 material, and those that cut nothing because the tool is too wide for their shapes.
 
@@ -384,7 +385,7 @@ spindle off, and the panel at the right says which tool to put in.
 | The window stays empty (Linux, NVIDIA card) | Rezik switches the DMA-BUF renderer of WebKitGTK off on its own for NVIDIA. If the window is still empty, start it with `WEBKIT_DISABLE_DMABUF_RENDERER=1`. |
 | "No server answers on this computer" | Install the server, or look at why it does not run: `systemctl status rezik-server`. |
 | "The server does not answer" | Check the address, that the computer is on, and its firewall (the TCP port 7878). |
-| "The connection to the server is lost" | The job goes on. Use the switch of the machine if you must stop it. The application connects again by itself; the job is then prepared again. |
+| "The connection to the server is lost" | The job goes on. Use the switch of the machine if you must stop it. The application connects again by itself. |
 | "There is no such port" | The machine is not plugged in or not switched on. Press **Refresh**. |
 | "You have no right to use this port" | See [The rights on the port](#the-rights-on-the-port). |
 | "Another program uses this port" | Close the other sender (LaserGRBL, LightBurn, a serial monitor). |

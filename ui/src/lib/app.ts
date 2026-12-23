@@ -27,7 +27,6 @@ const DISCONNECTED: Snapshot = { connection: { type: "Disconnected" }, status: n
 const NO_CONTROLS: Controls = {
   canConnect: false,
   canDisconnect: false,
-  canPrepare: false,
   canStart: false,
   startNeeds: null,
   canSetSettings: false,
@@ -84,8 +83,6 @@ export const notice = {
 export const serverUp = writable(false);
 /** Why there is no link to a server, while there is none. */
 export const serverDown = writable<{ text: string; detail: string | null }>({ text: "Connecting to the server.", detail: null });
-/** The revision of the document whose job the server holds. */
-const sentRevision = writable<number | null>(null);
 /** What sets the machine to work, and the control that allows it. */
 const RUNS = { Start: "canStart", Resume: "canResume", Continue: "canContinue" } as const;
 /** Which of them the user was asked about and has not answered yet. */
@@ -107,10 +104,9 @@ export interface Weeding {
 
 export const weeding = writable<Weeding>({ on: false, margin: 5, divide: false });
 
-/** Changes the weeding frame. A job that was prepared without the change must be prepared again. */
+/** Changes the weeding frame. */
 export function setWeeding(patch: Partial<Weeding>): void {
   weeding.update((current) => ({ ...current, ...patch }));
-  sentRevision.set(null);
 }
 
 /** The layers make a job for the machine that is worked with. */
@@ -126,36 +122,43 @@ export interface MillJob {
 
 export const millJob = writable<MillJob>({ safe_z: 5, thickness: 6 });
 
-/** Changes the options of a job of the mill. Another safe height makes another job; the thickness only changes the warnings. */
+/** Changes the options of a job of the mill. */
 export function setMillJob(patch: Partial<MillJob>): void {
   millJob.update((current) => ({ ...current, ...patch }));
-  if (patch.safe_z !== undefined) sentRevision.set(null);
 }
 
-/** The job at the server is the one of the document on the screen: any change of it, also an undo, makes a new revision. */
-export const prepared = derived(
-  [document, sentRevision, snapshot],
-  ([$document, $sent, $snapshot]) =>
-    $document !== null && $sent === $document.revision && $snapshot.job.type !== "None",
+/**
+ * All that a job is made of: the document (any change of it, also an undo, makes a new revision), the settings
+ * and the options of the job. The thickness is not in it: it is only for the warnings.
+ */
+const jobKey = derived([document, snapshot, weeding, millJob], ([$document, $snapshot, $weeding, $millJob]) =>
+  JSON.stringify([$document?.revision, $snapshot.settings, $weeding, $millJob.safe_z]),
 );
 
-/** The outline of the prepared job was run from the origin that is set. */
-const outlinedRevision = writable<number | null>(null);
-export const outlined = derived([prepared, document, outlinedRevision, snapshot], ([$prepared, $document, $outlined, $snapshot]) =>
-  $prepared && $document?.revision === $outlined && $snapshot.job.type !== "Failed",
+/** What the job that the server holds was made of. */
+const sentKey = writable<string | null>(null);
+/** The job at the server is the one of what is on the screen. */
+export const prepared = derived([jobKey, sentKey, snapshot], ([$key, $sent, $snapshot]) => $sent === $key && $snapshot.job.type !== "None");
+/** A job is being made for Start or for the outline. Stop gives it up: then it is another one, or null. */
+export const preparing = writable<object | null>(null);
+
+/** What the job was made of whose outline was run from the origin that is set. */
+const outlinedKey = writable<string | null>(null);
+export const outlined = derived([prepared, jobKey, outlinedKey, snapshot], ([$prepared, $key, $outlined, $snapshot]) =>
+  $prepared && $key === $outlined && $snapshot.job.type !== "Failed",
 );
 
-/** The preview of the job of the mill that was prepared last. */
-const millPreview = writable<MillPreview | null>(null);
-/** It is shown only while it is the job at the server. */
-export const shownMillPreview = derived([millPreview, prepared], ([$preview, $prepared]) => ($prepared ? $preview : null));
+/** The preview of the job of the mill, and what it was made of. */
+const millPreview = writable<{ key: string; preview: MillPreview } | null>(null);
+/** It is shown only while it is of what is on the screen. */
+export const shownMillPreview = derived([millPreview, jobKey], ([$made, $key]) => ($made?.key === $key ? $made.preview : null));
 /** What may be wrong with the job of the mill that is shown. */
 export const millWarningsShown = derived([shownMillPreview, document, millJob], ([$preview, $document, $job]) =>
   $preview === null || $document === null ? [] : millWarnings($document, $job.thickness, $preview),
 );
 
-export const buttons = derived([snapshot, prepared, cutPossible, serverUp], ([$snapshot, $prepared, $cut, $up]) =>
-  $up ? controls($snapshot, $prepared, $cut) : NO_CONTROLS,
+export const buttons = derived([snapshot, cutPossible, serverUp], ([$snapshot, $cut, $up]) =>
+  $up ? controls($snapshot, $cut) : NO_CONTROLS,
 );
 
 let server: Server | null = null;
@@ -172,7 +175,7 @@ export function attach(next: Server): void {
   server = next;
   snapshot.set(next.state);
   // The server starts a job only for the connection that uploaded it.
-  sentRevision.set(null);
+  sentKey.set(null);
   serverUp.set(true);
   detach = [
     next.onState((state) => {
@@ -198,6 +201,7 @@ export function attach(next: Server): void {
     }),
     next.onClose(() => {
       serverUp.set(false);
+      preparing.set(null);
       confirming.set(null);
       confirmingHome.set(false);
     }),
@@ -214,10 +218,16 @@ export function leave(): void {
   ports.set([]);
   selectedPort.set("");
   serverUp.set(false);
-  sentRevision.set(null);
+  sentKey.set(null);
+  preparing.set(null);
   confirming.set(null);
   confirmingHome.set(false);
 }
+
+// A change of what the job is made of makes the question about Start out of date.
+prepared.subscribe(($prepared) => {
+  if (!$prepared) confirming.update((asked) => (asked === "Start" ? null : asked));
+});
 
 // When something else gets selected, its layer is chosen. A change of the document keeps the selection, and the choice with it.
 let selectedBefore = "";
@@ -248,8 +258,6 @@ function show(change: Change): void {
   if (!change.layers.some((layer) => layer.id === get(activeLayer))) {
     activeLayer.set(change.layers[0]?.id ?? null);
   }
-  // A change of the document, of any kind, makes the question about Start out of date.
-  confirming.set(null);
 }
 
 /**
@@ -391,41 +399,83 @@ export const openProject = () => editAndFit("project.open");
 export const saveProject = () => edit("project.save");
 export const saveProjectAs = () => edit("project.save_as");
 
-/** Makes the job of the document, the plan of the core, and sends it to the server. */
-export async function prepareJob(): Promise<void> {
-  notice.set(null);
-  outlinedRevision.set(null);
-  millPreview.set(null);
-  const $document = get(document);
-  if (server === null || $document === null || !get(buttons).canPrepare) return;
-  const revision = $document.revision;
-  try {
-    // A plotter gets the layers that are on for it, with the way of the knife made for its blade.
-    const settings = get(snapshot).settings;
-    const { kind, knife_offset, overcut, panel } = settings;
-    const { on, margin, divide } = get(weeding);
-    if (kind === "hpgl-plotter" && on && !(margin >= 0)) throw new Error("The margin of the frame must be 0 or more.");
-    const plotter = {
+/** What the core needs to know for a job of the mill. The thickness is only for the warnings. */
+function millArgs() {
+  const { safe_z } = get(millJob);
+  if (!(safe_z > 0)) throw new Error("The safe height must be above 0.");
+  return { mill: { safe_z, tools: get(snapshot).settings.tools } };
+}
+
+/** The arguments of the plan for the machine that is worked with. */
+function planArgs() {
+  const settings = get(snapshot).settings;
+  const { kind, knife_offset, overcut, panel } = settings;
+  if (kind === "grbl-mill") return millArgs();
+  if (kind === "grbl-laser") return undefined;
+  // A plotter gets the layers that are on for it, with the way of the knife made for its blade.
+  const { on, margin, divide } = get(weeding);
+  if (on && !(margin >= 0)) throw new Error("The margin of the frame must be 0 or more.");
+  return {
+    plotter: {
       knife_offset, overcut,
       ...(on ? { frame: { margin, divide } } : {}),
       // A long job from a roll is done panel by panel along the feed.
       ...(panel > 0 ? { panels: { length: panel, along: feedAxis(settings), from_end: startCorner(settings)[feedAxis(settings) === "x" ? "right" : "bottom"] } } : {}),
-    };
-    // A mill gets its tools and the safe height. The thickness is only for the warnings.
-    const { safe_z } = get(millJob);
-    if (kind === "grbl-mill" && !(safe_z > 0)) throw new Error("The safe height must be above 0.");
-    const mill = { safe_z, tools: settings.tools };
-    const bytes = await callBytes(
-      "cam.plan",
-      kind === "hpgl-plotter" ? { plotter } : kind === "grbl-mill" ? { mill } : undefined,
-    );
-    await server.upload(bytes);
-    if (kind === "grbl-mill") millPreview.set(await call<MillPreview>("cam.mill_preview", { mill }));
-    sentRevision.set(revision);
+    },
+  };
+}
+
+/** How long nothing changes before the preview of the mill is made anew, in ms. */
+const PREVIEW_AFTER_MS = 300;
+let previewTimer: ReturnType<typeof setTimeout> | undefined;
+let previewing: Promise<void> = Promise.resolve();
+
+/** Makes the preview of the job of the mill, if there is none of what is on the screen. One at a time: each may take a while. */
+function previewMill(): Promise<void> {
+  const made = previewing.then(async () => {
+    if (get(snapshot).settings.kind !== "grbl-mill" || !get(cutPossible) || get(shownMillPreview) !== null) return;
+    const key = get(jobKey);
+    millPreview.set({ key, preview: await call<MillPreview>("cam.mill_preview", millArgs()) });
+  });
+  previewing = made.catch(() => {});
+  return made;
+}
+
+jobKey.subscribe(() => {
+  clearTimeout(previewTimer);
+  // What goes wrong here is said when the job is started.
+  if (get(snapshot).settings.kind === "grbl-mill") previewTimer = setTimeout(() => void previewMill().catch(() => {}), PREVIEW_AFTER_MS);
+});
+
+/**
+ * Makes the job of what is on the screen and sends it to the server. False when it may not go on with it: it
+ * failed, Stop was pressed or something was changed meanwhile.
+ */
+async function prepareJob(): Promise<boolean> {
+  if (server === null || get(preparing) !== null || !get(buttons).canStart) return false;
+  notice.set(null);
+  const to = server;
+  const turn = {};
+  const key = get(jobKey);
+  preparing.set(turn);
+  try {
+    await to.upload(await callBytes("cam.plan", planArgs()));
+    // The answer to the upload comes before the state.
+    await to.waitFor((state) => state.job.type === "Loaded");
+    // The question about the mill says how long the job takes and what may be wrong with it.
+    await previewMill();
+    if (get(preparing) !== turn) return false;
+    sentKey.set(key);
+    if (get(prepared)) return true;
+    notice.set("Something was changed while the job was prepared. Try again.");
   } catch (failure) {
-    sentRevision.set(null);
+    if (get(preparing) !== turn) return false;
+    sentKey.set(null);
     notice.set(messageOf(failure));
+  } finally {
+    preparing.update((current) => (current === turn ? null : current));
   }
+  return false;
 }
 
 /** The port of the settings, on which the machine answered the last time, is chosen when none is. */
@@ -445,7 +495,7 @@ export async function refreshPorts(): Promise<void> {
 }
 
 export function connectPort(): void {
-  outlinedRevision.set(null);
+  outlinedKey.set(null);
   const port = get(selectedPort);
   if (server === null || port === "" || !get(buttons).canConnect) return;
   notice.set(null);
@@ -503,14 +553,14 @@ export const calibrationPattern = () => call<Pattern>("calibration.pattern");
 /** Whether a calibration cut may start, and if not, what it waits for (a text for the user). */
 export function calibrationNeeds(): string | null {
   if (server === null || !get(serverUp)) return "The server is not connected.";
-  const ready = controls(get(snapshot), true, true);
+  const ready = controls(get(snapshot), true);
   if (ready.canStart) return null;
   return ready.startNeeds ?? "A job is running.";
 }
 
 /**
  * Cuts the test pattern of the calibration guide, with its long side `long` mm. It takes the place
- * of the job of the drawing, which must be prepared again. The answer is what went wrong, or null.
+ * of the job of the drawing. The answer is what went wrong, or null.
  */
 export async function cutCalibrationPattern(
   power_percent: number,
@@ -528,7 +578,7 @@ export async function cutCalibrationPattern(
       engraving === null
         ? await callBytes("calibration.toolpath", { power_percent, feed, long })
         : await callBytes("calibration.mill_toolpath", { long, depth: engraving.depth, safe_z: get(millJob).safe_z, tool });
-    sentRevision.set(null);
+    sentKey.set(null);
     await server!.upload(bytes);
     // The answer to the upload comes before the state: wait until the state shows this job, so that
     // nobody takes the end of an earlier job for the end of this one.
@@ -551,7 +601,7 @@ export async function runFeedTest(length: number): Promise<string | null> {
   if (needs !== null) return needs;
   try {
     const bytes = await callBytes("calibration.feed_test", { length, along: feedAxis(get(snapshot).settings) });
-    sentRevision.set(null);
+    sentKey.set(null);
     await server!.upload(bytes);
     await server!.waitFor((state) => state.job.type === "Loaded");
     if (calibrationNeeds() !== null) return calibrationNeeds();
@@ -591,8 +641,10 @@ function ask(what: keyof typeof RUNS): void {
   awaitAnswer();
 }
 
-/** The first step of Start: the user is asked to confirm. */
-export const askStart = () => ask("Start");
+/** The first step of Start: the job is made of what is on the screen, and the user is asked to confirm. */
+export async function askStart(): Promise<void> {
+  if (await prepareJob()) ask("Start");
+}
 
 export function cancelStart(): void {
   confirming.set(null);
@@ -617,7 +669,9 @@ export const pause = () => command("Pause", "canPause");
 /** A machine on another computer is not seen from here, so it asks first; so does `continueJob`. */
 export const resume = () => (get(elsewhere) === null ? command("Resume", "canResume") : ask("Resume"));
 export function stop(): void {
-  outlinedRevision.set(null);
+  outlinedKey.set(null);
+  // Nothing may move after Stop, so an outline that still waits for its job is given up.
+  preparing.set(null);
   command("Stop", "canStop");
 }
 export const unlock = () => command("Unlock", "canUnlock");
@@ -625,8 +679,9 @@ export const goToOrigin = () => command("GoToOrigin", "canGoToOrigin");
 /** The next program of a mill, after the tool was changed and its zero of Z set. */
 export const continueJob = () => (get(elsewhere) === null ? command("Continue", "canContinue") : ask("Continue"));
 /** Runs the head around what the job burns, with the laser off. Possible when Start is. */
-export function outline(): void {
-  outlinedRevision.set(get(document)?.revision ?? null);
+export async function outline(): Promise<void> {
+  if (!(await prepareJob()) || !get(buttons).canStart) return;
+  outlinedKey.set(get(jobKey));
   command("Outline", "canStart");
 }
 
@@ -693,7 +748,7 @@ export function confirmHome(): void {
 
 /** The place of the head becomes the origin of the drawing. */
 export function setOrigin(): void {
-  outlinedRevision.set(null);
+  outlinedKey.set(null);
   command("SetOrigin", "canSetOrigin");
 }
 /** The tip of the tool, found by hand on the material, becomes the zero of Z. */

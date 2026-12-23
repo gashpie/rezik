@@ -1,6 +1,6 @@
 <!-- What is done before a job may start, with a tick at what is done. While a tool is changed, only its zero of Z; for the calibration all but the outline. -->
 <script lang="ts">
-  import { buttons, outline, outlined, probeZ, setOrigin, setZeroZ, snapshot } from "../lib/app";
+  import { buttons, outline, outlined, preparing, probeZ, setOrigin, setZeroZ, snapshot } from "../lib/app";
   import { t } from "../lib/i18n";
   import Icon from "./Icon.svelte";
 
@@ -44,7 +44,7 @@
         <strong>{$t("Outline")}</strong>
         <small>{$t(kind === "hpgl-plotter" ? "With the tool up, to see the place" : kind === "grbl-mill" ? "At the safe height, with the spindle off" : "With the laser off, to see the place")}</small>
       </div>
-      <button data-test="outline" onclick={outline} disabled={!$buttons.canStart}>{$t("Outline")}</button>
+      <button data-test="outline" onclick={outline} disabled={!$buttons.canStart || $preparing !== null}>{$t("Outline")}</button>
     </li>
   {/if}
 </ol>

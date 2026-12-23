@@ -24,7 +24,6 @@
   "Alarm": "Alarm",
   "Door": "Dvere",
   "Job": "Úloha",
-  "Prepare job": "Pripraviť úlohu",
   "Switch on a layer with valid values.": "Zapnite vrstvu s platnými hodnotami.",
   "Start cutting": "Spustiť rezanie",
   "Cancel": "Zrušiť",
@@ -343,7 +342,6 @@
   "Material": "Materiál",
   "Choose a port to connect.": "Na pripojenie vyberte port.",
   "Set the zero of Z to continue.": "Pokračovať sa dá po nastavení nuly Z.",
-  "The job has to be prepared for this drawing.": "Pre tento výkres treba pripraviť úlohu.",
   "The head can be moved when the job ends.": "Posúvať sa dá, až keď úloha skončí.",
   "A paused job holds its place. The head can be moved after the job ends, or after Stop.": "Pozastavená úloha drží svoje miesto. Posúvať sa dá, až keď úloha skončí, alebo po Stop.",
   "The head can be moved after the machine is unlocked.": "Posúvať sa dá po odomknutí stroja.",
@@ -365,8 +363,7 @@
   "With the tool up, to see the place": "So zdvihnutým nástrojom",
   "At the safe height, with the spindle off": "Skúška s vypnutým vretenom",
   "With the laser off, to see the place": "Skúška so zhasnutým laserom",
-  "The job is prepared.": "Úloha je pripravená.",
-  "It takes about": "Trvá asi",
+  "The job takes about": "Úloha potrvá asi",
   "It starts with the tool": "Začína nástrojom",
   "The whole job takes about": "Celá úloha trvá asi",
   "Go on with the job?": "Pokračovať v úlohe?",
@@ -397,7 +394,6 @@
   "A change here is kept at once and does not change the layers that have used the material.": "Zmena sa uloží hneď a nemení vrstvy, ktoré materiál použili.",
   "A layer chooses a tool by its number. The angle of a V bit is the whole angle of its point.": "Vrstva si nástroj vyberá podľa čísla. Uhol V frézy je celý vrcholový uhol.",
   "A long job is done panel by panel, so that the material is not fed far back and forth, which makes it slip. 0 does the job as a whole.": "Dlhá úloha sa robí po paneloch, aby sa materiál neposúval ďaleko tam a späť a neprešmykoval. 0 robí úlohu naraz.",
-  "A prepared job must be prepared again after a change.": "Pripravenú úlohu treba po zmene pripraviť znova.",
   "Add a machine": "Pridať stroj",
   "Application": "Aplikácia",
   "Back to the canvas": "Späť na plátno",
@@ -433,5 +429,7 @@
   "Look": "Vzhľad",
   "As the system": "Podľa systému",
   "Light": "Svetlý",
-  "Dark": "Tmavý"
+  "Dark": "Tmavý",
+  "Preparing the job": "Pripravuje sa úloha",
+  "Something was changed while the job was prepared. Try again.": "Počas prípravy úlohy sa niečo zmenilo. Skúste to znova."
 }

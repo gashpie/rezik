@@ -288,9 +288,12 @@ Names are working names.
   and 100 of them dragged it draws at the rate of the screen (`REZIK_MODE=bench-editor`).
 - **The UI of the first cut** keeps its logic out of the components, in modules that are tested
   without a DOM: `lib/controls.ts` is the one place that decides what may be pressed (Start only
-  for a connected machine that is idle, with a job that was prepared from what is on the screen),
+  for a connected machine that is idle, with a layer to cut),
   `lib/app.ts` holds the stores and asks `controls` again before it sends anything, and Start is
-  a two-step action with a confirmation in the application. A layer is cut only when the user
+  a two-step action with a confirmation in the application. The job is made and sent when Start or Outline is
+  pressed, never before: the server holds one job, which another client may have replaced. A change of anything
+  that it is made of (`jobKey`) takes the question back. The preview of the mill is made after every change, in
+  the application only. A layer is cut only when the user
   has switched it on, and the job starts from the origin that the user has set, which is the
   origin of the canvas, marked by a cross in the preview. An upload is answered with
   `Uploaded { lines }`, because the state need not change (the same job again). The smoke test

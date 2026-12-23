@@ -25,16 +25,15 @@ function machine(kind: Kind, state = "Idle", patch: Partial<Snapshot> = {}): Sna
     job: { type: "Loaded", lines: 9 }, origin_set: true, z_set: true, alarm: null, homing_allowed: false, ...patch,
   };
 }
-const next = (s: Snapshot, prepared = true, possible = true, port = "fake") => nextStep(s, controls(s, prepared, possible), prepared, port);
+const next = (s: Snapshot, possible = true, port = "fake") => nextStep(s, controls(s, possible), port);
 
 describe("the main button", () => {
   it("goes from the connection to the start on every kind of machine", () => {
     for (const kind of KINDS) {
       const away = machine(kind, "Idle", { connection: { type: "Disconnected" }, status: null });
       expect(next(away)).toEqual({ step: "connect", enabled: true, needs: null });
-      expect(next(away, true, true, "")).toMatchObject({ step: "connect", enabled: false, needs: "Choose a port to connect." });
-      expect(next(machine(kind), false)).toMatchObject({ step: "prepare", enabled: true });
-      expect(next(machine(kind), false, false)).toEqual({ step: "prepare", enabled: false, needs: "Switch on a layer with valid values." });
+      expect(next(away, true, "")).toMatchObject({ step: "connect", enabled: false, needs: "Choose a port to connect." });
+      expect(next(machine(kind), false)).toEqual({ step: "start", enabled: false, needs: "Switch on a layer with valid values." });
       expect(next(machine(kind))).toEqual({ step: "start", enabled: true, needs: null });
       expect(next(machine(kind, "Run", { job: running(false) }))).toMatchObject({ step: "pause", enabled: true });
       expect(next(machine(kind, "Hold", { job: running(true) }))).toMatchObject({ step: "resume", enabled: true });
@@ -57,7 +56,7 @@ describe("the main button", () => {
 });
 
 it("the arrows say why they do not move the head", () => {
-  const needs = (s: Snapshot) => jogNeeds(s, controls(s, true, true));
+  const needs = (s: Snapshot) => jogNeeds(s, controls(s, true));
   expect(needs(machine("grbl-laser"))).toBeNull();
   expect(needs(machine("grbl-laser", "Hold", { job: running(true) }))).toMatch(/paused job/);
   expect(needs(machine("grbl-laser", "Run", { job: running(false) }))).toMatch(/job ends/);

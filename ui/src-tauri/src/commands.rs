@@ -41,7 +41,11 @@ pub fn dispatch(command: &str, args: Value, dialogs: &dyn Dialogs) -> Result<Val
     }
     match command {
         // The cuts, the time and the idle layers of a job of the mill.
-        "cam.mill_preview" => SESSION.lock().unwrap().mill_preview(&args),
+        // It is made after every change, so the next one does not wait for it.
+        "cam.mill_preview" => {
+            let document = SESSION.lock().unwrap().document().clone();
+            crate::session::mill_preview(&document, &args)
+        }
         "nest.lay_out" => crate::nesting::lay_out(&SESSION, args),
         "nest.cancel" => {
             crate::nesting::cancel(&SESSION);

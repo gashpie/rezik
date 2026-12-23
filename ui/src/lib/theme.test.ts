@@ -34,7 +34,7 @@ test.each(["light", "dark"])("text can be read on every ground that it stands on
     ["ink", ["panel", "ground", "field", "chosen", "notice", "error", "material"]],
     ["muted", ["panel", "ground", "field", "chosen"]],
     ["accent", ["panel", "field"]],
-    ["bad", ["panel", "field", "ground"]],
+    ["bad", ["panel", "field", "ground", "notice"]],
     ["good", ["panel"]],
     ["on-accent", ["accent"]],
     ["on-strong", ["go", "stop"]],

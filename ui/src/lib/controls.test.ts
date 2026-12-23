@@ -13,7 +13,7 @@ function snapshot(connection: Connection, state: string | null, job: Job = { typ
 const running = (paused = false): Job => ({ type: "Running", acked: 1, total: 10, paused });
 
 describe("Start", () => {
-  const ready = (s: Snapshot) => controls(s, true, true).canStart;
+  const ready = (s: Snapshot) => controls(s, true).canStart;
 
   it("is possible only for a connected machine that is idle, with a job that is ready and no job running", () => {
     expect(ready(snapshot(connected, "Idle", { type: "Loaded", lines: 5 }))).toBe(true);
@@ -40,76 +40,70 @@ describe("Start", () => {
     expect(ready(snapshot(connected, "Idle", running(true)))).toBe(false);
   });
 
-  it("needs a job that was prepared from what is on the screen, and a layer to cut", () => {
+  it("needs a layer to cut, and says so", () => {
     const idle = snapshot(connected, "Idle");
 
-    expect(controls(idle, false, true).canStart).toBe(false);
-    expect(controls(idle, true, false).canStart).toBe(false);
+    expect(controls(idle, true).canStart).toBe(true);
+    expect(controls(idle, false).canStart).toBe(false);
+    expect(controls(idle, false).startNeeds).toBe("Switch on a layer with valid values.");
   });
 });
 
 describe("Pause, Resume and Stop", () => {
   it("pause only a running job, resume only a paused one", () => {
-    const run = controls(snapshot(connected, "Run", running()), true, true);
+    const run = controls(snapshot(connected, "Run", running()), true);
     expect([run.canPause, run.canResume]).toEqual([true, false]);
 
-    const held = controls(snapshot(connected, "Hold", running(true)), true, true);
+    const held = controls(snapshot(connected, "Hold", running(true)), true);
     expect([held.canPause, held.canResume]).toEqual([false, true]);
 
-    const none = controls(snapshot(connected, "Idle"), true, true);
+    const none = controls(snapshot(connected, "Idle"), true);
     expect([none.canPause, none.canResume]).toEqual([false, false]);
   });
 
   it("Stop is possible whenever the machine is connected, and in no other case", () => {
-    expect(controls(snapshot(connected, "Idle"), false, false).canStop).toBe(true);
-    expect(controls(snapshot(connected, "Alarm"), false, false).canStop).toBe(true);
-    expect(controls(snapshot(connected, "Run", running(true)), true, true).canStop).toBe(true);
-    expect(controls(snapshot({ type: "Disconnected" }, null), true, true).canStop).toBe(false);
-    expect(controls(snapshot({ type: "Lost", reason: "x" }, null), true, true).canStop).toBe(false);
+    expect(controls(snapshot(connected, "Idle"), false).canStop).toBe(true);
+    expect(controls(snapshot(connected, "Alarm"), false).canStop).toBe(true);
+    expect(controls(snapshot(connected, "Run", running(true)), true).canStop).toBe(true);
+    expect(controls(snapshot({ type: "Disconnected" }, null), true).canStop).toBe(false);
+    expect(controls(snapshot({ type: "Lost", reason: "x" }, null), true).canStop).toBe(false);
   });
 });
 
 describe("Unlock", () => {
   it("is offered for an alarm and for the door state, and not while a job runs", () => {
-    expect(controls(snapshot(connected, "Alarm"), false, false).canUnlock).toBe(true);
-    expect(controls(snapshot(connected, "Door"), false, false).canUnlock).toBe(true);
-    expect(controls(snapshot(connected, "Idle"), false, false).canUnlock).toBe(false);
-    expect(controls(snapshot(connected, "Alarm", running()), false, false).canUnlock).toBe(false);
-    expect(controls(snapshot({ type: "Disconnected" }, null), false, false).canUnlock).toBe(false);
+    expect(controls(snapshot(connected, "Alarm"), false).canUnlock).toBe(true);
+    expect(controls(snapshot(connected, "Door"), false).canUnlock).toBe(true);
+    expect(controls(snapshot(connected, "Idle"), false).canUnlock).toBe(false);
+    expect(controls(snapshot(connected, "Alarm", running()), false).canUnlock).toBe(false);
+    expect(controls(snapshot({ type: "Disconnected" }, null), false).canUnlock).toBe(false);
   });
 });
 
-describe("Connect, Disconnect and Prepare", () => {
+describe("Connect and Disconnect", () => {
   it("connects when there is no connection or it was lost, and disconnects when there is none running", () => {
-    expect(controls(snapshot({ type: "Disconnected" }, null), false, false).canConnect).toBe(true);
-    expect(controls(snapshot({ type: "Lost", reason: "x" }, null), false, false).canConnect).toBe(true);
-    expect(controls(snapshot(connected, "Idle"), false, false).canConnect).toBe(false);
-    expect(controls(snapshot(connected, "Idle"), false, false).canDisconnect).toBe(true);
-    expect(controls(snapshot(connected, "Run", running()), false, false).canDisconnect).toBe(false);
-  });
-
-  it("prepares a job when there is something to cut and no job runs, connected or not", () => {
-    expect(controls(snapshot({ type: "Disconnected" }, null), false, true).canPrepare).toBe(true);
-    expect(controls(snapshot({ type: "Disconnected" }, null), false, false).canPrepare).toBe(false);
-    expect(controls(snapshot(connected, "Run", running()), false, true).canPrepare).toBe(false);
+    expect(controls(snapshot({ type: "Disconnected" }, null), false).canConnect).toBe(true);
+    expect(controls(snapshot({ type: "Lost", reason: "x" }, null), false).canConnect).toBe(true);
+    expect(controls(snapshot(connected, "Idle"), false).canConnect).toBe(false);
+    expect(controls(snapshot(connected, "Idle"), false).canDisconnect).toBe(true);
+    expect(controls(snapshot(connected, "Run", running()), false).canDisconnect).toBe(false);
   });
 });
 
 describe("the origin", () => {
   it("must be set in this connection before Start is possible", () => {
     const loaded: Job = { type: "Loaded", lines: 5 };
-    expect(controls(snapshot(connected, "Idle", loaded, false), true, true).canStart).toBe(false);
-    expect(controls(snapshot(connected, "Idle", loaded, true), true, true).canStart).toBe(true);
-    // A prepared job says what it waits for, so that a dead Start button is not a riddle.
-    const needs = (s: Snapshot) => controls(s, true, true).startNeeds;
+    expect(controls(snapshot(connected, "Idle", loaded, false), true).canStart).toBe(false);
+    expect(controls(snapshot(connected, "Idle", loaded, true), true).canStart).toBe(true);
+    // Start says what it waits for, so that a dead Start button is not a riddle.
+    const needs = (s: Snapshot) => controls(s, true).startNeeds;
     expect(needs(snapshot(connected, "Idle", loaded, false))).toBe("Set the origin to start.");
     expect(needs(snapshot(connected, "Alarm", loaded, true))).toBe("The machine must be idle to start.");
     expect(needs(snapshot(connected, "Idle", loaded, true))).toBeNull();
-    expect(controls(snapshot(connected, "Idle", loaded, false), false, true).startNeeds).toBeNull();
   });
 
   it("can be set only on a connected machine that is idle, with no job running", () => {
-    const can = (s: Snapshot) => controls(s, false, false).canSetOrigin;
+    const can = (s: Snapshot) => controls(s, false).canSetOrigin;
     expect(can(snapshot(connected, "Idle", { type: "None" }, false))).toBe(true);
     // Again too, to move it.
     expect(can(snapshot(connected, "Idle"))).toBe(true);
@@ -122,7 +116,7 @@ describe("the origin", () => {
 });
 
 describe("homing", () => {
-  const can = (s: Snapshot) => controls(s, false, false).canHome;
+  const can = (s: Snapshot) => controls(s, false).canHome;
   const allowed = (state: string | null, job?: Job): Snapshot => ({ ...snapshot(connected, state, job), homing_allowed: true });
 
   it("is never offered for a machine whose configuration does not allow it", () => {
@@ -140,7 +134,7 @@ describe("homing", () => {
 
 describe("jogging and the way to the origin", () => {
   it("is possible on a connected machine that is idle or jogs already, with no job running", () => {
-    const can = (s: Snapshot) => controls(s, false, false).canJog;
+    const can = (s: Snapshot) => controls(s, false).canJog;
     expect(can(snapshot(connected, "Idle", { type: "None" }, false))).toBe(true);
     expect(can(snapshot(connected, "Jog"))).toBe(true);
     for (const state of ["Run", "Hold", "Alarm", "Door", "Home"]) expect(can(snapshot(connected, state))).toBe(false);
@@ -149,7 +143,7 @@ describe("jogging and the way to the origin", () => {
   });
 
   it("goes to the origin only when there is one, from a machine that is idle", () => {
-    const can = (s: Snapshot) => controls(s, false, false).canGoToOrigin;
+    const can = (s: Snapshot) => controls(s, false).canGoToOrigin;
     expect(can(snapshot(connected, "Idle"))).toBe(true);
     expect(can(snapshot(connected, "Idle", { type: "None" }, false))).toBe(false);
     expect(can(snapshot(connected, "Jog"))).toBe(false);
@@ -165,20 +159,20 @@ describe("a plotter, whose origin is set and whose head is moved on its panel", 
   });
 
   it("starts without an origin of the application and is never asked for one", () => {
-    const buttons = controls(plotter("Idle"), true, true);
+    const buttons = controls(plotter("Idle"), true);
     expect(buttons.canStart).toBe(true);
     expect(buttons.startNeeds).toBeNull();
   });
 
   it("offers no jog, no origin, no unlock and no homing", () => {
     for (const state of ["Idle", "Alarm", "Door"]) {
-      const buttons = controls({ ...plotter(state), homing_allowed: true }, true, true);
+      const buttons = controls({ ...plotter(state), homing_allowed: true }, true);
       expect([buttons.canJog, buttons.canSetOrigin, buttons.canGoToOrigin, buttons.canUnlock, buttons.canHome]).toEqual([false, false, false, false, false]);
     }
   });
 
   it("can be paused and stopped while it runs", () => {
-    const buttons = controls(plotter("Run", running()), true, true);
+    const buttons = controls(plotter("Run", running()), true);
     expect([buttons.canPause, buttons.canStop, buttons.canStart]).toEqual([true, true, false]);
   });
 });
@@ -193,26 +187,26 @@ describe("a mill, which needs the zero of Z and changes its tool between two pro
   const change: Job = { type: "ToolChange", tool: 2, next: 2, parts: 2 };
 
   it("starts only when the zero of Z is set, and says so", () => {
-    expect(controls(mill(), true, true).canStart).toBe(true);
-    const buttons = controls(mill(undefined, false), true, true);
+    expect(controls(mill(), true).canStart).toBe(true);
+    const buttons = controls(mill(undefined, false), true);
     expect(buttons.canStart).toBe(false);
     expect(buttons.startNeeds).toBe("Set the zero of Z to start.");
   });
 
   it("continues after a tool change only with the new zero of Z, and does not start anew", () => {
-    expect(controls(mill(change, false), true, true).canContinue).toBe(false);
-    const buttons = controls(mill(change), true, true);
+    expect(controls(mill(change, false), true).canContinue).toBe(false);
+    const buttons = controls(mill(change), true);
     expect([buttons.canContinue, buttons.canStart, buttons.canStop, buttons.canZ]).toEqual([true, false, true, true]);
     expect(buttons.startNeeds).toBeNull();
-    expect(controls(mill(), true, true).canContinue).toBe(false);
+    expect(controls(mill(), true).canContinue).toBe(false);
   });
 });
 
 describe("the list of machines", () => {
   it("changes only while no machine is connected", () => {
-    expect(controls(snapshot({ type: "Disconnected" }, null), false, false).canChangeMachines).toBe(true);
-    expect(controls(snapshot({ type: "Lost", reason: "x", fault: "LineBroken" }, null), false, false).canChangeMachines).toBe(true);
-    expect(controls(snapshot(connected, "Idle"), false, false).canChangeMachines).toBe(false);
-    expect(controls(snapshot(connected, "Run", running()), false, false).canChangeMachines).toBe(false);
+    expect(controls(snapshot({ type: "Disconnected" }, null), false).canChangeMachines).toBe(true);
+    expect(controls(snapshot({ type: "Lost", reason: "x", fault: "LineBroken" }, null), false).canChangeMachines).toBe(true);
+    expect(controls(snapshot(connected, "Idle"), false).canChangeMachines).toBe(false);
+    expect(controls(snapshot(connected, "Run", running()), false).canChangeMachines).toBe(false);
   });
 });

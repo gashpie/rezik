@@ -5,10 +5,8 @@ import type { Snapshot } from "./protocol";
 export interface Controls {
   canConnect: boolean;
   canDisconnect: boolean;
-  /** Make the job from the drawing and send it to the server. */
-  canPrepare: boolean;
   canStart: boolean;
-  /** What a prepared job still waits for (a text for the user), or null. */
+  /** What Start still waits for (a text for the user), or null. */
   startNeeds: string | null;
   canPause: boolean;
   canResume: boolean;
@@ -33,10 +31,9 @@ export interface Controls {
 }
 
 /**
- * `prepared` says that the job at the server is the one of the drawing and settings on the screen,
- * and `cutPossible` that at least one layer is switched on and all such layers are valid.
+ * `cutPossible` says that at least one layer is switched on and all such layers are valid.
  */
-export function controls(snapshot: Snapshot, prepared: boolean, cutPossible: boolean): Controls {
+export function controls(snapshot: Snapshot, cutPossible: boolean): Controls {
   const connected = snapshot.connection.type === "Connected";
   const state = snapshot.status?.state ?? null;
   const running = snapshot.job.type === "Running";
@@ -49,8 +46,9 @@ export function controls(snapshot: Snapshot, prepared: boolean, cutPossible: boo
   // A mill waits between two programs for its tool to be changed: that is no time to start anew.
   const changing = snapshot.job.type === "ToolChange";
   let startNeeds: string | null = null;
-  if (prepared && cutPossible && !running && !changing) {
+  if (!running && !changing) {
     if (!connected) startNeeds = "Connect the machine to start.";
+    else if (!cutPossible) startNeeds = "Switch on a layer with valid values.";
     else if (state !== "Idle") startNeeds = "The machine must be idle to start.";
     else if (!origin) startNeeds = "Set the origin to start.";
     else if (!zero) startNeeds = "Set the zero of Z to start.";
@@ -59,9 +57,8 @@ export function controls(snapshot: Snapshot, prepared: boolean, cutPossible: boo
     startNeeds,
     canConnect: !connected && !running,
     canDisconnect: connected && !running,
-    canPrepare: cutPossible && !running,
     // The origin of this connection: the machine remembers an old one, which may be anywhere.
-    canStart: connected && state === "Idle" && !running && !changing && prepared && cutPossible && origin && zero,
+    canStart: connected && state === "Idle" && !running && !changing && cutPossible && origin && zero,
     canPause: running && !paused,
     canResume: running && paused,
     canStop: connected,
