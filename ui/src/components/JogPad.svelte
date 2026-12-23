@@ -69,6 +69,12 @@
     padding: 0;
     touch-action: none;
   }
+  @media (max-height: 760px) {
+    .jog button {
+      width: 38px;
+      height: 38px;
+    }
+  }
   .steps {
     display: flex;
     align-items: center;

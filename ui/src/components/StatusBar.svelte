@@ -17,7 +17,7 @@
       {#each status.axes as axis (axis.name)}
         <span class="axis"><small>{axis.name}</small><output data-test="axis-{axis.name.toLowerCase()}" data-value={axis.value}>{format.format(Math.round(axis.value * 1000) / 1000 || 0)}</output></span>
       {/each}
-      <span class="from">{status.fromOrigin ? $t("From the origin") : $t("From where the machine was switched on")}</span>
+      <span class="from">{status.fromOrigin ? $t("From the origin") : $t("From power-on")}</span>
     </div>
   {:else if plotter}
     <span class="from">{$t("The panel of the plotter shows the position.")}</span>

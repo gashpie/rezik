@@ -85,18 +85,22 @@
   const world = (px: number, py: number): [number, number] => [(px - view.x) / view.scale, (py - view.y) / view.scale];
 
   /** Shows all the objects in the room beside the rulers. */
+  let bar = $state<HTMLElement>();
+
   function fitView() {
     if (size.width === 0) return;
+    // What lies under the bar in the corner could not be seen.
+    const height = size.height - (bar?.offsetHeight ?? 0);
     if (empty) {
       // The origin in the corner where the head starts, and the room beside it for the drawing.
       view = {
         scale: 1,
         x: corner.right ? size.width - EMPTY_MARGIN : RULER + EMPTY_MARGIN,
-        y: corner.bottom ? size.height - EMPTY_MARGIN : RULER + EMPTY_MARGIN,
+        y: corner.bottom ? height - EMPTY_MARGIN : RULER + EMPTY_MARGIN,
       };
       return;
     }
-    const fitted = fit(drawingBounds(objects), { width: size.width - RULER, height: size.height - RULER });
+    const fitted = fit(drawingBounds(objects), { width: size.width - RULER, height: height - RULER });
     view = { ...fitted, x: fitted.x + RULER, y: fitted.y + RULER };
   }
 
@@ -453,7 +457,7 @@
     onpointercancel={up}
   ></canvas>
   <p class="hint">{$t("The cross is where the head stands: the job starts there.")}</p>
-  <div class="view">
+  <div class="view" bind:this={bar}>
     <label class="check"><input type="checkbox" data-test="grid-show" bind:checked={$grid.show} />{$t("Grid")}</label>
     <label class="check"><input type="checkbox" data-test="grid-snap" bind:checked={$grid.snap} />{$t("Snap")}</label>
     <label class="check"><input type="number" class="step" min="0.1" step="1" data-test="grid-size" aria-label={$t("Size of the grid in mm")} bind:value={$grid.size} />mm</label>
@@ -501,12 +505,21 @@
     right: 12px;
     bottom: 12px;
     display: flex;
+    flex-wrap: wrap;
+    max-width: calc(100% - 48px);
+    box-sizing: border-box;
     align-items: center;
-    gap: 14px;
+    gap: 4px 14px;
     padding: 4px 4px 4px 12px;
     border: 1px solid var(--line);
     border-radius: 6px;
     background: var(--panel);
+  }
+  /* The narrow window has no room for the hint above two rows. */
+  @media (max-width: 1240px) {
+    .hint {
+      display: none;
+    }
   }
   .step {
     width: 56px;

@@ -70,7 +70,7 @@
   {:else}
     {#if able.jog}
       <section>
-        <h2>{$t("Machine")}</h2>
+        <h2 class="obvious">{$t("Machine")}</h2>
         <JogPad />
         {#if $snapshot.homing_allowed}
           {#if $confirmingHome}
@@ -114,6 +114,15 @@
   }
   .panel > :global(section:nth-last-child(2)) {
     border-bottom: 0;
+  }
+  @media (max-height: 760px) {
+    .panel > :global(section) {
+      gap: 8px;
+      padding: 10px 16px;
+    }
+    .obvious {
+      display: none;
+    }
   }
   .panel p {
     margin: 0;

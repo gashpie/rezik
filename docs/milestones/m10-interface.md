@@ -99,7 +99,7 @@ screen, with the three fake machines, and compares them with the design.
 
 ### P7: The whole
 
-- [ ] The window from 960 px wide, both languages without cut texts, the keyboard, the contrast (at least 4.5:1 for text); the old styles removed.
+- [x] The window from 960 px wide, both languages without cut texts, the keyboard, the contrast (at least 4.5:1 for text); the old styles removed.
 - Verified by: a test of the contrast of the colours; screenshots of every state in both languages at 1280 × 720 and at the smallest size.
 
 ### P8: Documentation and the release prepared

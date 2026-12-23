@@ -21,6 +21,11 @@
     padding: 20px 0;
     border-bottom: 1px solid var(--line);
   }
+  @media (max-width: 1180px) {
+    section {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
   section:first-child {
     padding-top: 0;
   }

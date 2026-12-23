@@ -96,6 +96,15 @@
     padding: 0 8px;
     border: 0;
   }
+  /* Two rows in a narrow window, also while nothing is selected. */
+  @media (max-width: 1240px) {
+    .bar {
+      height: 80px;
+    }
+    input[type="number"] {
+      width: 46px;
+    }
+  }
   .actions {
     display: flex;
     align-items: center;
