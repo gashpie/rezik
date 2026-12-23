@@ -9,7 +9,7 @@ use crate::config::{Kind, MachineConfig, Material, Shape, Tool};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-pub const PROTOCOL_VERSION: u32 = 7;
+pub const PROTOCOL_VERSION: u32 = 8;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(tag = "type")]
@@ -94,6 +94,8 @@ pub struct MachineSettings {
     pub kind: Kind,
     /// The port that is offered first.
     pub port: Option<String>,
+    /// The application connects to that port on its own, and unlocks a machine that is locked then.
+    pub auto_connect: bool,
     pub baud: u32,
     /// The drawing is turned for the machine: the axes swapped, then inverted, then scaled.
     pub swap_xy: bool,
@@ -133,6 +135,7 @@ impl From<&MachineConfig> for MachineSettings {
             name: machine.name.clone(),
             kind: machine.kind,
             port: machine.port.clone(),
+            auto_connect: machine.auto_connect,
             baud: machine.baud,
             swap_xy: machine.profile.swap_xy,
             invert_x: machine.profile.invert_x,
@@ -160,6 +163,7 @@ impl From<MachineSettings> for MachineConfig {
             name: settings.name,
             kind: settings.kind,
             port: settings.port,
+            auto_connect: settings.auto_connect,
             baud: settings.baud,
             profile: post::Profile {
                 swap_xy: settings.swap_xy,

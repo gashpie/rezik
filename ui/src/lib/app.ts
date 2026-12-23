@@ -161,6 +161,15 @@ export const buttons = derived([snapshot, cutPossible, serverUp], ([$snapshot, $
   $up ? controls($snapshot, $cut) : NO_CONTROLS,
 );
 
+/** The application may still connect the machine on its own: once for a server and for a machine that was chosen. */
+let mayConnect = true;
+/** The machine that was chosen here, until the server says so. */
+let choosing: number | null = null;
+/** The machine is being connected from here, so it is unlocked when it turns out to be locked. */
+let mayUnlock = false;
+/** How often the ports are listed while a machine is waited for, in ms. */
+const PORTS_EVERY_MS = 2_000;
+
 let server: Server | null = null;
 let detach: (() => void)[] = [];
 
@@ -184,8 +193,13 @@ export function attach(next: Server): void {
       // Another machine has a port of its own.
       if (state.selected !== before) {
         selectedPort.set("");
+        if (state.selected === choosing) mayConnect = true;
+        choosing = null;
         offerPort();
       }
+      // It was connected, or lost: from now on only the user connects it.
+      if (state.connection.type !== "Disconnected") mayConnect = false;
+      if (state.connection.type === "Connected" && state.status !== null) unlockConnected();
       // A question that was asked is of no use when the answer would not be allowed any more.
       const asked = get(confirming);
       if (asked !== null && !get(buttons)[RUNS[asked]]) confirming.set(null);
@@ -195,6 +209,7 @@ export function attach(next: Server): void {
     }),
     // A failure with a kind is explained; what the server said stays as the detail.
     next.onError((message, fault) => {
+      mayUnlock = false;
       const text = faultText(fault);
       if (text === null) notice.set(message);
       else notice.set(text, message);
@@ -206,12 +221,18 @@ export function attach(next: Server): void {
       confirmingHome.set(false);
     }),
   ];
+  if (next.state.connection.type !== "Disconnected") mayConnect = false;
+  const waiting = setInterval(() => void waitForPort(), PORTS_EVERY_MS);
+  detach.push(() => clearInterval(waiting));
 }
 
 /** Lets go of the server, for another one. A job that runs there goes on. */
 export function leave(): void {
   detach.forEach((stop) => stop());
   detach = [];
+  mayConnect = true;
+  mayUnlock = false;
+  choosing = null;
   server?.close();
   server = null;
   snapshot.set(DISCONNECTED);
@@ -482,6 +503,32 @@ async function prepareJob(): Promise<boolean> {
 function offerPort(): void {
   const remembered = get(snapshot).settings.port;
   if (get(selectedPort) === "" && remembered !== null && get(ports).includes(remembered)) selectedPort.set(remembered);
+  // Only this port: what answers on another one is not known. A port that the user has chosen instead is left to them.
+  if (mayConnect && remembered !== null && get(selectedPort) === remembered && get(ports).includes(remembered) && get(snapshot).settings.auto_connect) connectPort();
+}
+
+/** Looks whether the machine that may still be connected was plugged in. */
+async function waitForPort(): Promise<void> {
+  const { port, auto_connect } = get(snapshot).settings;
+  if (server === null || !get(serverUp) || !mayConnect || !auto_connect || port === null) return;
+  // It is asked again soon, so a failure is no message for the user.
+  const listed = await server.listPorts().catch(() => null);
+  if (listed === null || listed.join() === get(ports).join()) return;
+  ports.set(listed);
+  offerPort();
+}
+
+/**
+ * Unlocks a machine that was locked when it was connected, as GRBL is after it is switched on. Only then: an alarm that
+ * comes later has a reason that the user must see. Nothing moves, and the origin has to be set anew in any case.
+ */
+function unlockConnected(): void {
+  if (!mayUnlock) return;
+  mayUnlock = false;
+  const { status, alarm, settings, homing_allowed } = get(snapshot);
+  if (status?.state !== "Alarm" || alarm !== null || !settings.auto_connect || homing_allowed || get(elsewhere) !== null) return;
+  unlock();
+  notice.set("The machine was locked, as it is after it is switched on, and it was unlocked. Look at it before you move it.");
 }
 
 export async function refreshPorts(): Promise<void> {
@@ -499,6 +546,8 @@ export function connectPort(): void {
   const port = get(selectedPort);
   if (server === null || port === "" || !get(buttons).canConnect) return;
   notice.set(null);
+  mayConnect = false;
+  mayUnlock = true;
   server.send({ type: "Connect", port });
 }
 
@@ -519,6 +568,7 @@ export function saveSettings(settings: MachineSettings): void {
 export function selectMachine(index: number): void {
   if (server === null || !get(buttons).canChangeMachines || index === get(snapshot).selected) return;
   notice.set(null);
+  choosing = index;
   server.send({ type: "SelectMachine", index });
 }
 

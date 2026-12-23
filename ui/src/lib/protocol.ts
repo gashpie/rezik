@@ -1,7 +1,7 @@
 // Generated from crates/server/src/protocol.rs by `UPDATE_SNAPSHOTS=1 cargo test -p server --test protocol`.
 // Do not edit by hand.
 
-export const PROTOCOL_VERSION = 7;
+export const PROTOCOL_VERSION = 8;
 
 export type ClientMessage = { "type": "ListPorts" } | { "type": "Connect", port: string, } | { "type": "Disconnect" } | { "type": "Start" } | { "type": "Pause" } | { "type": "Resume" } | { "type": "Stop" } | { "type": "Unlock" } | { "type": "SetOrigin" } | { "type": "Continue" } | { "type": "SetZeroZ" } | { "type": "ProbeZ" } | { "type": "Jog", dx: number, dy: number, } | { "type": "JogZ", dz: number, } | { "type": "JogCancel" } | { "type": "Outline" } | { "type": "GoToOrigin" } | { "type": "Home" } | { "type": "SetSettings", settings: MachineSettings, } | { "type": "SelectMachine", index: number, } | { "type": "AddMachine", kind: Kind, } | { "type": "RemoveMachine", index: number, } | { "type": "SaveMaterial", material: Material, } | { "type": "RemoveMaterial", name: string, };
 
@@ -19,7 +19,11 @@ kind: Kind,
 /**
  * The port that is offered first.
  */
-port: string | null, baud: number, 
+port: string | null, 
+/**
+ * The application connects to that port on its own, and unlocks a machine that is locked then.
+ */
+auto_connect: boolean, baud: number, 
 /**
  * The drawing is turned for the machine: the axes swapped, then inverted, then scaled.
  */

@@ -543,6 +543,13 @@ async function mill(): Promise<void> {
   find<HTMLButtonElement>("calibration-close")!.click();
   await calibrateUpsideDown();
   await settingShown("y inverted by the calibration of the mill", "invert-y", (field) => field.checked);
+
+  // The laser has answered on its port before, so it connects on its own as soon as it is chosen.
+  (await until("the Disconnect button", button("disconnect"))).click();
+  const machine = await until("the list of machines", () => find<HTMLSelectElement>("machine"));
+  machine.value = "0";
+  machine.dispatchEvent(new Event("change", { bubbles: true }));
+  await until("the laser connected on its own", () => find("connection")?.getAttribute("data-state") === "Connected" && find("zero-z") === null);
 }
 
 /**

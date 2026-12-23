@@ -25,6 +25,7 @@ fn changed() -> MachineSettings {
         name: "Laser".to_string(),
         kind: Kind::GrblLaser,
         port: Some("/dev/serial/by-id/usb-laser".to_string()),
+        auto_connect: false,
         baud: 57600,
         swap_xy: false,
         invert_x: false,

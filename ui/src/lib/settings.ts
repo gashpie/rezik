@@ -5,7 +5,7 @@ import type { Abilities, Kind, MachineSettings, MachineSummary, Material, Shape,
 /** A machine as it comes, the same as the server has without a configuration file. */
 export const DEFAULT_SETTINGS: MachineSettings = {
   name: "Laser", kind: "grbl-laser",
-  port: null, baud: 115200, swap_xy: false, invert_x: false, invert_y: false,
+  port: null, auto_connect: true, baud: 115200, swap_xy: false, invert_x: false, invert_y: false,
   scale_x: 1, scale_y: 1, power_max: 1000, jog_feed: 3000, homing: false, speed: 100, knife_offset: 0, overcut: 0, panel: 0, feed_axis_y: false,
   tool_time: 80, probe_plate: 20, tools: [],
 };
@@ -39,6 +39,7 @@ export interface SettingsForm {
   name: string;
   kind: Kind;
   port: string;
+  auto_connect: boolean;
   baud: number;
   swap_xy: boolean;
   invert_x: boolean;

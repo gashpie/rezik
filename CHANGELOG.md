@@ -6,6 +6,8 @@ What changed for the people who use Rezik, newest first.
 
 - A dark look: the moon at the top right, or as the system has it
 - The icon of the settings is a gear
+- The machine connects on its own to the port that it was on, and a machine that is locked then is unlocked (can be switched off
+  in its settings). The server and the application must both be of this version
 - No more "Prepare job": Start and Outline make the job of the drawing on their own, and the cuts of the mill are shown
   as the drawing changes
 

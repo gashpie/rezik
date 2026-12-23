@@ -127,8 +127,17 @@ sudo systemctl restart rezik-server
    remembers the port on which a machine answered.
 3. If the panel says that nothing answers like a GRBL machine, it is the wrong port or the wrong
    speed of the line: open **Settings** and try another speed (115200 is the usual one).
-4. If the state is **Alarm** or **Door**, press **Unlock**. GRBL starts locked when it is set to
-   home at power-on.
+4. If the state is **Alarm** or **Door**, press **Unlock**.
+
+From then on Rezik connects the machine **on its own** when you start it, when you choose the machine, and when
+it is plugged in while Rezik waits for it. It tries once, and only the port on which the machine answered. After you press
+Disconnect, or when the machine is lost, connect it yourself.
+
+GRBL starts locked when it is set to home at power-on (`$22=1`). Rezik unlocks such a machine once, right after
+it is connected, and says so: **look at the machine before you move it**, because Rezik cannot know whether something
+happened before. It never unlocks an alarm that comes later, a machine that may home, or one on another
+computer. To switch all of this off, untick **Connect and unlock on its own** in the settings of the machine, for example when
+another program uses the same port.
 
 The state **Idle** means that the machine is ready.
 
@@ -323,7 +332,7 @@ it the tool goes.
    the spindle and how deep one pass goes. A new mill has one flat cutter of 3.175 mm. Start with
    the values of the maker of the cutter and with shallow passes.
 4. **Thickness of the probe plate**, if you have a probe (see below). Measure it.
-5. Connect. The TTC450 starts in an alarm: press **Unlock**.
+5. Connect. The TTC450 starts locked, and Rezik unlocks it.
 6. Run **Calibrate**: the test pattern is only engraved, a few tenths of a millimetre deep, with a
    tool that you choose. Clamp a flat piece of scrap, set the origin and the zero of Z on it first.
 

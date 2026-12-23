@@ -142,6 +142,8 @@ pub struct MachineConfig {
     /// The port that the client is offered first. The client may choose another one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub port: Option<String>,
+    /// The application connects to that port on its own, and unlocks a machine that is locked then.
+    pub auto_connect: bool,
     pub baud: u32,
     /// Axes, scale and the range of `S`, see `post::Profile`.
     pub profile: post::Profile,
@@ -183,6 +185,7 @@ impl Default for MachineConfig {
             name: "Laser".to_string(),
             kind: Kind::GrblLaser,
             port: None,
+            auto_connect: true,
             baud: 115_200,
             profile: post::Profile::default(),
             jog_feed: 3000.0,

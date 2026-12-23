@@ -924,6 +924,112 @@ describe("the port of the settings", () => {
   });
 });
 
+describe("a machine that connects on its own", () => {
+  const known: Snapshot = { ...idle, settings: { ...DEFAULT_SETTINGS, port: "fake:laser" } };
+  const connects = () => server.sent.filter((m) => m.type === "Connect").length;
+
+  it("is connected once to the port that is remembered, and not after it was disconnected or lost", async () => {
+    server.emit(known);
+    await app.refreshPorts();
+    expect(server.sent).toEqual([{ type: "Connect", port: "fake:laser" }]);
+
+    server.emit({ ...ready, settings: known.settings });
+    server.emit(known);
+    await app.refreshPorts();
+    server.emit({ ...known, connection: { type: "Lost", reason: "x", fault: "LineBroken" } });
+    await app.refreshPorts();
+    expect(connects()).toBe(1);
+  });
+
+  it("is left alone when it is switched off in the settings, with no port remembered, and with another one chosen", async () => {
+    server.emit({ ...known, settings: { ...known.settings, auto_connect: false } });
+    await app.refreshPorts();
+    server.emit(idle);
+    await app.refreshPorts();
+    app.selectedPort.set("/dev/ttyUSB0");
+    server.emit(known);
+    await app.refreshPorts();
+    expect(server.sent).toEqual([]);
+  });
+
+  it("is left alone when another computer has it connected already, also after that one disconnects it", async () => {
+    server.state = { ...ready, settings: known.settings };
+    app.attach(server);
+    await app.refreshPorts();
+    server.emit(known);
+    await app.refreshPorts();
+    expect(server.sent).toEqual([]);
+  });
+
+  it("is connected when it is plugged in later", async () => {
+    vi.useFakeTimers();
+    app.attach(server);
+    server.ports = [];
+    server.emit(known);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(server.sent).toEqual([]);
+    server.ports = ["fake:laser"];
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(connects()).toBe(1);
+    vi.useRealTimers();
+  });
+
+  it("is connected when it is chosen here, and not when another client chooses it", async () => {
+    const machines = [{ name: "Laser", kind: "grbl-laser" as const }, { name: "Mill", kind: "grbl-mill" as const }];
+    server.emit({ ...ready, machines });
+    server.emit({ ...idle, machines });
+    await app.refreshPorts();
+    server.emit({ ...known, machines, selected: 1 });
+    expect(connects()).toBe(0);
+    server.emit({ ...idle, machines });
+    app.selectMachine(1);
+    server.emit({ ...known, machines, selected: 1 });
+    expect(connects()).toBe(1);
+  });
+
+  const locked: Snapshot = { ...ready, status: { state: "Alarm", position: null, work_position: null, probe: false } };
+  const connectTo = (state: Snapshot) => {
+    app.selectedPort.set("fake:laser");
+    app.connectPort();
+    server.sent = [];
+    server.emit(state);
+  };
+
+  it("is unlocked once when it is locked at the connection, and the user is told", () => {
+    connectTo(locked);
+    expect(server.sent).toEqual([{ type: "Unlock" }]);
+    expect(get(app.notice)).toContain("it was unlocked");
+    // It locks itself again, or an alarm comes later: that is for the user.
+    server.emit(ready);
+    server.emit(locked);
+    expect(server.sent).toHaveLength(1);
+  });
+
+  it("is not unlocked in an alarm with a number, at an open door, when it may home, when it is switched off, or on another computer", () => {
+    const cases: Snapshot[] = [
+      { ...locked, alarm: 1 },
+      { ...locked, status: { ...locked.status!, state: "Door" } },
+      { ...locked, homing_allowed: true },
+      { ...locked, settings: { ...locked.settings, auto_connect: false } },
+    ];
+    for (const state of cases) {
+      server.emit(idle);
+      connectTo(state);
+      expect(server.sent).toEqual([]);
+    }
+    servers.set([THIS_COMPUTER, { address: "mill.lan:7878", key: "k" }]);
+    chosen.set(1);
+    server.emit(idle);
+    connectTo(locked);
+    expect(server.sent).toEqual([]);
+  });
+
+  it("is not unlocked when somebody else has connected it", () => {
+    server.emit(locked);
+    expect(server.sent).toEqual([]);
+  });
+});
+
 describe("the library of materials", () => {
   const plywood = { name: "Plywood", note: "", values: { power_percent: 80, feed: 300, passes: 2 } };
 

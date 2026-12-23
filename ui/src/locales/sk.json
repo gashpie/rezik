@@ -431,5 +431,9 @@
   "Light": "Svetlý",
   "Dark": "Tmavý",
   "Preparing the job": "Pripravuje sa úloha",
-  "Something was changed while the job was prepared. Try again.": "Počas prípravy úlohy sa niečo zmenilo. Skúste to znova."
+  "Something was changed while the job was prepared. Try again.": "Počas prípravy úlohy sa niečo zmenilo. Skúste to znova.",
+  "Connect on its own": "Pripojiť automaticky",
+  "Connect and unlock on its own": "Pripojiť a odomknúť automaticky",
+  "To the port above, once it is plugged in. A machine that may home is not unlocked, nor is one on another computer.": "Na port uvedený vyššie, keď je zapojený. Stroj, ktorý smie hľadať referenciu, ani stroj na inom počítači sa neodomkne.",
+  "The machine was locked, as it is after it is switched on, and it was unlocked. Look at it before you move it.": "Stroj bol zamknutý, ako býva po zapnutí, a Rezik ho odomkol. Skôr než ním pohnete, pozrite sa naň."
 }

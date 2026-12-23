@@ -647,7 +647,10 @@ impl Hub {
             }
             match (kind, parse_fake(fake)?) {
                 (Kind::GrblLaser | Kind::GrblMill, Fake::Grbl(profile, mut faults)) => {
-                    faults.real_time |= self.config.pictures.is_some();
+                    // As real as it can be: a mill is locked after it is switched on and after a reset.
+                    let real = self.config.pictures.is_some();
+                    faults.real_time |= real;
+                    faults.alarm |= real && kind == Kind::GrblMill;
                     let (device, seen) = FakeGrbl::spawn(profile, faults);
                     work = Some(seen.work);
                     grbl::connect(device, grbl::Config::default())

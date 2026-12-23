@@ -124,6 +124,9 @@
           {#each [...new Set([...BAUDS, form.baud])].sort((a, b) => a - b) as baud (baud)}<option value={baud}>{baud}</option>{/each}
         </select>
       </Field>
+      <label class="check wide" title={$t("To the port above, once it is plugged in. A machine that may home is not unlocked, nor is one on another computer.")}>
+        <input type="checkbox" data-test="settings-auto-connect" bind:checked={form.auto_connect} /> {$t(plotter ? "Connect on its own" : "Connect and unlock on its own")}
+      </label>
     </Group>
 
     {#if form.kind === "grbl-mill"}

@@ -252,6 +252,10 @@ Names are working names.
   way a machine is lost (`driver::Lost`: silent or broken). On Linux a port is listed by its name in
   `/dev/serial/by-id/` when it has one, and the port on which a machine answered is written into the
   configuration.
+- **The application connects on its own, not the server** (`auto_connect` of the machine, protocol 8): once for a server and
+  for a machine that was chosen in it, only to the remembered port, and never after the machine was connected or lost.
+  Locked right after its own connection, GRBL is unlocked once; the origin and the zero of Z are unknown then in any
+  case. An alarm with a number, a machine that may home and one on another computer are left to the user.
 - **The calibration guide** (milestone 5) cuts a test pattern with the profile of now, and the user says
   which of eight pictures shows how it lies on the table and what its two sides measure. The new
   profile is `profile · seen⁻¹`, computed by `post::calibrate`, which also gives the UI the pattern and

@@ -11,7 +11,7 @@ import { CONFIG_PROBLEM, connectToServer, CONNECTING, LOST, NONE_HERE, NONE_THER
 function fake(problem: string | null = null) {
   const closing = new Set<() => void>();
   const server = {
-    state: { settings: { port: null } }, problem,
+    state: { connection: { type: "Disconnected" }, settings: { port: null } }, problem,
     listPorts: async () => [], onState: () => () => {}, onError: () => () => {},
     onClose: (listener: () => void) => { closing.add(listener); return () => closing.delete(listener); },
     close: vi.fn(() => server.drop()),
