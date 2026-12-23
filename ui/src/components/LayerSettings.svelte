@@ -147,7 +147,10 @@
   {:else}
     {@render choice("kind", "What it does", KINDS, kind.type, (type) => fillLayer({ ...layer, cut: { ...cut, kind: defaultKind(type as Kind["type"]) } }))}
     {#if kind.type === "fill"}
-      {@render number("angle", "Angle °", "angle", kind.angle, (angle) => setOfKind({ angle }), 15, undefined)}
+      <div class="row wide">
+        {@render choice("pattern", "Pattern", [["lines", "Parallel lines"], ["rings", "Along the outline (offset)"]], kind.rings ? "rings" : "lines", (pattern) => setOfKind({ rings: pattern === "rings" }))}
+        {#if !kind.rings}{@render number("angle", "Angle °", "angle", kind.angle, (angle) => setOfKind({ angle }), 15, undefined)}{/if}
+      </div>
     {:else if kind.type === "engrave"}
       <div class="row wide">
         {@render choice("shading", "Shading", [["dither", "Dots (dithering)"], ["grey", "Shades as power"], ["threshold", "Black and white"]], kind.shading, (shading) => setOfKind({ shading: shading as Shading }))}

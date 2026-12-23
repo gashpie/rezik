@@ -260,7 +260,8 @@ and **Y** count from that corner onto the material: 0 and 0 is the part in the c
   10 lines per mm is a good start.
 - **A drawing** is filled when its layer is set to "Fill the shapes": closed shapes are filled with
   lines at the gap and the angle that you choose, and holes stay empty. A gap of 0.2 mm gives an
-  even fill with most diodes.
+  even fill with most diodes. The pattern "Along the outline (offset)" fills with rings instead, from the middle
+  out to the edge, as a pocket on the mill: the edge comes out smooth and there are no ends of lines on it.
 
 ## A plotter
 

@@ -46,6 +46,9 @@ pub struct Fill {
     pub gap: f64,
     /// Of the lines to the x axis, in degrees.
     pub angle: f64,
+    /// Rings along the outline from the middle out, instead of parallel lines; the angle does
+    /// nothing then.
+    pub rings: bool,
 }
 
 impl Default for Fill {
@@ -53,6 +56,7 @@ impl Default for Fill {
         Fill {
             gap: 0.1,
             angle: 0.0,
+            rings: false,
         }
     }
 }

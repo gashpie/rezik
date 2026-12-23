@@ -271,7 +271,7 @@ fn closed(points: Vec<[f64; 2]>) -> Path {
 
 /// The closed paths as areas: a path inside an odd number of others is a hole (clockwise), the
 /// others are filled (counter clockwise).
-fn areas(paths: &[Path]) -> Shape<f64> {
+pub(crate) fn areas(paths: &[Path]) -> Shape<f64> {
     let plines: Vec<Polyline> = paths
         .iter()
         .filter(|path| path.closed && path.points.len() > 2)
@@ -307,7 +307,7 @@ fn areas(paths: &[Path]) -> Shape<f64> {
 
 /// The points of a closed polyline with its arcs divided into straight pieces, the first point
 /// not repeated at the end.
-fn flatten(pline: &Polyline) -> Vec<[f64; 2]> {
+pub(crate) fn flatten(pline: &Polyline) -> Vec<[f64; 2]> {
     let mut points = Vec::new();
     for (a, b) in pline.iter_segments() {
         points.push([a.x, a.y]);
@@ -444,7 +444,7 @@ fn bridges(points: &[[f64; 2]], tabs: &Tabs, radius: f64) -> Vec<(f64, f64)> {
         .collect()
 }
 
-fn distance(a: [f64; 2], b: [f64; 2]) -> f64 {
+pub(crate) fn distance(a: [f64; 2], b: [f64; 2]) -> f64 {
     (b[0] - a[0]).hypot(b[1] - a[1])
 }
 
@@ -554,7 +554,7 @@ fn pocket(
 }
 
 /// Where on the closed ring the tool comes nearest to `to`: the piece and the point on it.
-fn nearest(ring: &[[f64; 2]], to: [f64; 2]) -> (usize, [f64; 2]) {
+pub(crate) fn nearest(ring: &[[f64; 2]], to: [f64; 2]) -> (usize, [f64; 2]) {
     let mut best = (0, ring[0], f64::INFINITY);
     for k in 0..ring.len() {
         let (a, b) = (ring[k], ring[(k + 1) % ring.len()]);
@@ -575,7 +575,7 @@ fn nearest(ring: &[[f64; 2]], to: [f64; 2]) -> (usize, [f64; 2]) {
 }
 
 /// The ring starting at a point on its piece `k`, round to the same point (not repeated).
-fn rotated(ring: &[[f64; 2]], (k, start): (usize, [f64; 2])) -> Vec<[f64; 2]> {
+pub(crate) fn rotated(ring: &[[f64; 2]], (k, start): (usize, [f64; 2])) -> Vec<[f64; 2]> {
     let mut points = vec![start];
     points.extend((1..=ring.len()).map(|j| ring[(k + j) % ring.len()]));
     points.dedup();

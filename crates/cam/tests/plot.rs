@@ -207,6 +207,7 @@ fn passes_repeat_the_cut_and_a_pen_fills_after_the_outline() {
     filling.fill = Some(Fill {
         gap: 2.0,
         angle: 0.0,
+        rings: false,
     });
     let filled = document(vec![layer(1, filling)], vec![square(1, 1, 0.0, 0.0)]);
     let ops = plan(&filled, &NO_KNIFE, None).unwrap().ops;
@@ -231,6 +232,7 @@ fn passes_repeat_the_cut_and_a_pen_fills_after_the_outline() {
     bad.fill = Some(Fill {
         gap: 0.0,
         angle: 0.0,
+        rings: false,
     });
     let bad = document(vec![layer(1, bad)], vec![square(1, 1, 0.0, 0.0)]);
     assert!(matches!(

@@ -275,6 +275,7 @@ mod milestone_4 {
         let fill = Kind::Fill(Fill {
             gap: 0.2,
             angle: 0.0,
+            rings: false,
         });
         let toolpath = cam::plan_document(&document("letters.svg", fill)).unwrap();
         let lines = post::gcode(&toolpath, &Profile::default()).unwrap();

@@ -3,7 +3,7 @@
 use geom::Path;
 
 /// Whether the point is inside the closed polygon, by the even-odd rule.
-fn inside(polygon: &[[f64; 2]], point: [f64; 2]) -> bool {
+pub(crate) fn inside(polygon: &[[f64; 2]], point: [f64; 2]) -> bool {
     let mut odd = false;
     for (k, a) in polygon.iter().enumerate() {
         let b = polygon[(k + 1) % polygon.len()];

@@ -86,6 +86,7 @@ fn kind(random: &mut Random) -> Kind {
         return Kind::Fill(doc::Fill {
             gap: random.number().abs() + 0.05,
             angle: random.number(),
+            rings: false,
         });
     }
     Kind::Engrave(Engrave {

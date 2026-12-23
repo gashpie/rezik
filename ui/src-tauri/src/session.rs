@@ -97,6 +97,8 @@ enum KindArgs {
     Fill {
         gap: f64,
         angle: f64,
+        #[serde(default)]
+        rings: bool,
     },
 }
 
@@ -124,7 +126,7 @@ fn kind_of(args: KindArgs) -> Kind {
             },
             overscan,
         }),
-        KindArgs::Fill { gap, angle } => Kind::Fill(Fill { gap, angle }),
+        KindArgs::Fill { gap, angle, rings } => Kind::Fill(Fill { gap, angle, rings }),
     }
 }
 
@@ -141,7 +143,9 @@ fn kind_view(kind: &Kind) -> Value {
             },
             "overscan": engrave.overscan,
         }),
-        Kind::Fill(fill) => json!({ "type": "fill", "gap": fill.gap, "angle": fill.angle }),
+        Kind::Fill(fill) => {
+            json!({ "type": "fill", "gap": fill.gap, "angle": fill.angle, "rings": fill.rings })
+        }
     }
 }
 
@@ -717,6 +721,7 @@ impl Session {
                 fill: plot.fill.map(|fill| Fill {
                     gap: fill.gap,
                     angle: fill.angle,
+                    rings: false,
                 }),
                 own: plot.own,
             };
@@ -1915,7 +1920,7 @@ mod tests {
             json!({ "type": "cut" })
         );
 
-        let fill = json!({ "type": "fill", "gap": 0.2, "angle": 45.0 });
+        let fill = json!({ "type": "fill", "gap": 0.2, "angle": 45.0, "rings": true });
         let filled = run(
             &mut session,
             &dialogs,
@@ -1927,7 +1932,8 @@ mod tests {
             session.document().layers[0].cut.kind,
             doc::Kind::Fill(doc::Fill {
                 gap: 0.2,
-                angle: 45.0
+                angle: 45.0,
+                rings: true,
             })
         );
 

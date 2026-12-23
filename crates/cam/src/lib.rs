@@ -6,6 +6,7 @@ pub mod knife;
 pub mod mill;
 mod order;
 pub mod raster;
+mod rings;
 
 use geom::Path;
 use serde::Deserialize;
@@ -430,7 +431,12 @@ pub fn plan_plot(document: &doc::Document, plotter: &Plotter) -> Result<Toolpath
     Ok(Toolpath { ops })
 }
 
-/// The moves that fill the closed shapes of one object: a rapid to every line and a cut along it.
+/// The most rings from the edge of an object to its middle. Each is an offset of the whole shape,
+/// so a gap that is far too small would hold the application for minutes.
+const MOST_RINGS: f64 = 2000.0;
+
+/// The moves that fill the closed shapes of one object: a rapid to every line or ring and a cut
+/// along it.
 /// The curves are divided after the matrix, so the gap is in mm of the drawing at any size.
 fn filled(
     object: &doc::Object,
@@ -460,11 +466,21 @@ fn filled(
     if (high[0] - low[0]).hypot(high[1] - low[1]) / fill.gap > 1_000_000.0 {
         return Err(bad("the gap is too small for the size of the shape"));
     }
-    let at = |p: [f64; 2]| Point {
-        x: p[0],
-        y: p[1],
-        z: 0.0,
-    };
+    if fill.rings {
+        if (high[0] - low[0]).min(high[1] - low[1]) / 2.0 / fill.gap > MOST_RINGS {
+            return Err(bad("the gap is too small for the size of the shape"));
+        }
+        let mut ops = Vec::new();
+        for ring in rings::rings(&paths, fill.gap) {
+            ops.push(Op::Rapid(at(ring[0])));
+            ops.extend(ring[1..].iter().map(|&to| Op::Feed {
+                to: at(to),
+                power,
+                feed,
+            }));
+        }
+        return Ok(ops);
+    }
     Ok(geom::hatch::hatch(&paths, fill.gap, fill.angle)
         .into_iter()
         .flat_map(|line| {

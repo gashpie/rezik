@@ -7,7 +7,7 @@ export type Shading = "grey" | "threshold" | "dither";
 /** What a layer does with its objects: it cuts along its curves, fills its closed shapes with lines, or engraves its images. */
 export type Kind =
   | { type: "cut" }
-  | { type: "fill"; /** Between two lines, in mm. */ gap: number; /** In degrees. */ angle: number }
+  | { type: "fill"; /** Between two lines, in mm. */ gap: number; /** In degrees. */ angle: number; /** Rings along the outline instead of parallel lines; the angle does nothing then. */ rings?: boolean }
   | { type: "engrave"; lines_per_mm: number; shading: Shading; /** In mm. */ overscan: number };
 
 export interface Cut {

@@ -187,6 +187,7 @@ fn what_the_plotter_does_with_a_layer_is_saved_and_read_back() {
         fill: Some(doc::Fill {
             gap: 1.5,
             angle: 45.0,
+            rings: false,
         }),
     };
 
@@ -349,6 +350,7 @@ fn a_layer_that_fills_comes_back_exactly() {
     document.layers[0].cut.kind = Kind::Fill(Fill {
         gap: 0.15,
         angle: 45.0,
+        rings: true,
     });
 
     let text = project::save(&document);
@@ -358,6 +360,7 @@ fn a_layer_that_fills_comes_back_exactly() {
     assert_eq!(
         Fill::default(),
         Fill {
+            rings: false,
             gap: 0.1,
             angle: 0.0
         }

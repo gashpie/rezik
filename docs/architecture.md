@@ -86,6 +86,8 @@ Names are working names.
   even-odd rule, so a path inside another of the same object is a hole (the letter O), and two
   objects that overlap are each filled whole. The lines lie on a grid from the zero of the drawing,
   not from the shape, so shapes that touch are filled as one. Every other line runs back.
+  A laser can fill with rings along the outline instead (`cam::rings`, the offsets of the pockets): from
+  the middle out, one area after another, the first ring half a gap from the edge.
 - **The order of cutting** (`cam::order`): within a layer a path that lies inside a closed one is
   cut before it, so that a hole is cut while the sheet still holds the part, and of the paths that
   are free the one that starts nearest to the head is next. An open path is cut from its nearer end;

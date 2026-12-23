@@ -18,6 +18,7 @@ What changed for the people who use Rezik, newest first.
 - An editor of the materials in the settings, with the values for every thickness, operation and tool. The materials that you have are kept,
   each with one row
 - A layer of the mill can go through the whole material, whatever its thickness
+- The laser can fill shapes with rings along their outline (offset fill), besides parallel lines
 - The mill can clear the inside corners (dogbones), so that parts with square corners fit together
 - A project saved by this version does not open in an older one
 

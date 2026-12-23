@@ -23,7 +23,7 @@
 //! (`plot`); a layer of an older file is off for the plotter. Version 4 added what the mill does with a
 //! layer (`mill`); a layer of an older file is off for the mill. Version 5 added the cutting values of a
 //! layer of the mill (`cutting`); without them, as in an older file, those of the tool are used. Version 6 added the materials (`stock`),
-//! which values of a layer are its `own`, and `through` and `dogbones` of the mill; in an older file those values are its
+//! which values of a layer are its `own`, and `through` and `dogbones` of the mill, `rings` of a fill; in an older file those values are its
 //! own that are not the ones of a new layer.
 
 use crate::base64;
@@ -372,6 +372,9 @@ enum KindFile {
     Fill {
         gap: f64,
         angle: f64,
+        /// Since version 6.
+        #[serde(default)]
+        rings: bool,
     },
 }
 
@@ -430,6 +433,7 @@ fn kind_file(kind: &Kind) -> KindFile {
         Kind::Fill(fill) => KindFile::Fill {
             gap: fill.gap,
             angle: fill.angle,
+            rings: fill.rings,
         },
     }
 }
@@ -450,7 +454,7 @@ fn kind_of(file: KindFile) -> Kind {
             },
             overscan,
         }),
-        KindFile::Fill { gap, angle } => Kind::Fill(Fill { gap, angle }),
+        KindFile::Fill { gap, angle, rings } => Kind::Fill(Fill { gap, angle, rings }),
     }
 }
 
@@ -594,6 +598,7 @@ pub fn load(text: &str) -> Result<Document, ProjectError> {
                 fill: layer.plot.fill.map(|fill| Fill {
                     gap: fill.gap,
                     angle: fill.angle,
+                    rings: false,
                 }),
                 own: layer.plot.own,
             },
