@@ -13,6 +13,12 @@ What changed for the people who use Rezik, newest first.
 - The time that is left is counted down while a job runs, for every machine and with its real acceleration, and at the end it
   is shown how long the job took
 - A ring on the drawing shows where the head is, also while a job runs
+- The material and its thickness are chosen once, above the layers, and every layer has its values from it. A layer with no
+  values is red and nothing starts; a layer may have values of its own
+- An editor of the materials in the settings, with the values for every thickness, operation and tool. The materials that you have are kept,
+  each with one row
+- A layer of the mill can go through the whole material, whatever its thickness
+- A project saved by this version does not open in an older one
 
 ## 0.6.0, 2026-12-23
 

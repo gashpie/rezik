@@ -31,9 +31,10 @@ export interface Controls {
 }
 
 /**
- * `cutPossible` says that at least one layer is switched on and all such layers are valid.
+ * `cutPossible` says that at least one layer is switched on and all such layers are valid, and `missing` that the
+ * material has no values for one of them.
  */
-export function controls(snapshot: Snapshot, cutPossible: boolean): Controls {
+export function controls(snapshot: Snapshot, cutPossible: boolean, missing = false): Controls {
   const connected = snapshot.connection.type === "Connected";
   const state = snapshot.status?.state ?? null;
   const running = snapshot.job.type === "Running";
@@ -48,6 +49,7 @@ export function controls(snapshot: Snapshot, cutPossible: boolean): Controls {
   let startNeeds: string | null = null;
   if (!running && !changing) {
     if (!connected) startNeeds = "Connect the machine to start.";
+    else if (missing) startNeeds = "Fill in the values of the layers that are marked red.";
     else if (!cutPossible) startNeeds = "Switch on a layer with valid values.";
     else if (state !== "Idle") startNeeds = "The machine must be idle to start.";
     else if (!origin) startNeeds = "Set the origin to start.";
@@ -58,7 +60,7 @@ export function controls(snapshot: Snapshot, cutPossible: boolean): Controls {
     canConnect: !connected && !running,
     canDisconnect: connected && !running,
     // The origin of this connection: the machine remembers an old one, which may be anywhere.
-    canStart: connected && state === "Idle" && !running && !changing && cutPossible && origin && zero,
+    canStart: connected && state === "Idle" && !running && !changing && cutPossible && !missing && origin && zero,
     canPause: running && !paused,
     canResume: running && paused,
     canStop: connected,

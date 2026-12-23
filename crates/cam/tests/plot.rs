@@ -40,6 +40,7 @@ fn layer(id: u64, plot: Plot) -> Layer {
 
 fn plot(tool: Tool) -> Plot {
     Plot {
+        own: false,
         enabled: true,
         tool,
         passes: 1,
@@ -59,7 +60,11 @@ fn square(id: u64, layer: u64, x: f64, y: f64) -> Object {
 }
 
 fn document(layers: Vec<Layer>, objects: Vec<Object>) -> Document {
-    Document { layers, objects }
+    Document {
+        stock: Default::default(),
+        layers,
+        objects,
+    }
 }
 
 fn rapid(x: f64, y: f64) -> Op {

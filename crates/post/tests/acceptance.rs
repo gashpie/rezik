@@ -205,6 +205,7 @@ mod milestone_4 {
         editor.apply(command).unwrap();
         let mut layer = editor.document().layers[0].clone();
         layer.cut = Cut {
+            own: false,
             enabled: true,
             power_percent: 20.0,
             feed: 600.0,

@@ -80,6 +80,7 @@ class FakeCore {
   cut = { enabled: false, power_percent: 10, feed: 600, passes: 1 };
   plot = { enabled: false, tool: "knife" as "knife" | "pen", passes: 1, fill: null as { gap: number; angle: number } | null };
   mill: Mill = { enabled: false, operation: "outside", tool: 1, cutting: null, depth: 1, tabs: { count: 0, width: 4, height: 1 } };
+  stock: Change["stock"] = { cut: { material: null, thickness: 3 }, plot: { material: null, thickness: 0 }, mill: { material: null, thickness: 6 } };
   hasObject = false;
   calls: { command: string; args: unknown; binary: boolean | undefined }[] = [];
   /** What the next project command answers: a dialog that the user cancels, or a failure. */
@@ -102,6 +103,7 @@ class FakeCore {
       can_undo: this.revision > 0,
       can_redo: false,
       layers: [{ id: 1, name: "outline", color: "#1f77b4", cut: { ...this.cut }, plot: { ...this.plot }, mill: { ...this.mill } }],
+      stock: this.stock,
       order: this.hasObject ? [7] : [],
       changed: this.hasObject ? [object] : [],
       removed: [],
@@ -123,6 +125,16 @@ class FakeCore {
         this.plot = { ...this.plot, ...(args as { plot?: object }).plot };
         this.mill = { ...this.mill, ...(args as { mill?: object }).mill };
         break;
+      case "doc.set_stock": {
+        const { stock, layers } = args as { stock?: Change["stock"]; layers: { cut?: object; plot?: object; mill?: object }[] };
+        this.stock = stock ?? this.stock;
+        for (const layer of layers) {
+          this.cut = { ...this.cut, ...layer.cut };
+          this.plot = { ...this.plot, ...layer.plot };
+          this.mill = { ...this.mill, ...layer.mill };
+        }
+        break;
+      }
       case "doc.undo":
         break;
       case "project.new":
@@ -686,7 +698,7 @@ describe("a job of the mill", () => {
   };
 
   it("is made of the layers that are on for the mill, with its tools and the safe height", async () => {
-    app.setMillJob({ safe_z: 5, thickness: 6 });
+    app.setMillJob({ safe_z: 5 });
     server.emit(mill);
     await drawingWithOutlineOn();
     expect(get(app.cutPossible)).toBe(false);
@@ -705,9 +717,14 @@ describe("a job of the mill", () => {
     expect(get(app.buttons).canStart).toBe(true);
     // The layers that cut nothing, and with a thinner material the layer that goes through it.
     expect(get(app.millWarningsShown)).toEqual([{ text: expect.stringContaining("Cut nothing"), layers: ["holes"] }]);
-    app.setMillJob({ thickness: 1 });
-    expect(get(app.millWarningsShown).map((w) => w.layers)).toEqual([["outline"], ["holes"]]);
     expect(get(app.confirming)).toBe("Start");
+    await app.setStock({ thickness: 1 });
+    await vi.waitFor(() => expect(get(app.millWarningsShown).map((w) => w.layers)).toEqual([["outline"], ["holes"]]));
+    // A layer that goes through the material follows its thickness.
+    await app.updateLayer(1, { mill: { ...get(app.document)!.layers[0].mill, through: true } });
+    await app.setStock({ thickness: 4 });
+    expect(get(app.document)!.layers[0].mill.depth).toBe(4);
+    await app.askStart();
     // Another safe height makes the job and the question stale, and the preview is not shown.
     app.setMillJob({ safe_z: 10 });
     expect(get(app.confirming)).toBeNull();
@@ -1031,40 +1048,87 @@ describe("a machine that connects on its own", () => {
   });
 });
 
-describe("the library of materials", () => {
-  const plywood = { name: "Plywood", note: "", values: { power_percent: 80, feed: 300, passes: 2 } };
+describe("the material of the job", () => {
+  const cut = (power_percent: number, thickness?: number) => ({ operation: "cut", power_percent, feed: 300, passes: 2, ...(thickness === undefined ? {} : { thickness }) });
+  const plywood = { name: "Plywood", note: "", rows: [cut(80, 3), cut(90, 4)] };
+  const layer = () => get(app.document)!.layers[0];
+  const source = () => get(app.stock)?.sources.get(1);
 
-  it("fills a layer as one step of undo, and shows the note", async () => {
+  beforeEach(() => server.emit({ ...ready, materials: [plywood] }));
+
+  it("fills the layers together with the choice, and a change of the thickness fills them again", async () => {
     await drawingWithOutlineOn();
-    const layer = () => get(app.document)!.layers[0];
+    expect(source()).toBe("free");
     const before = core.calls.length;
 
-    await app.applyMaterial(layer(), { ...plywood, note: "with tape" });
+    await app.chooseMaterial("Plywood");
 
-    expect(core.calls.slice(before).map((c) => c.command)).toEqual(["doc.update_layer"]);
-    expect(layer().cut).toMatchObject({ enabled: true, power_percent: 80, feed: 300, passes: 2 });
-    expect(get(app.noticeDetail)).toBe("with tape");
+    // One command is one step of undo.
+    expect(core.calls.slice(before).map((c) => c.command)).toEqual(["doc.set_stock"]);
+    expect(layer().cut).toMatchObject({ enabled: true, power_percent: 80, feed: 300, passes: 2, own: false });
+    expect(source()).toBe("material");
+    await app.setStock({ thickness: 4 });
+    expect(layer().cut.power_percent).toBe(90);
   });
 
-  it("says so when the values cannot be used, and leaves the layer", async () => {
+  it("nothing starts while a layer that is on has no values", async () => {
     await drawingWithOutlineOn();
-    const before = core.calls.length;
-    await app.applyMaterial(get(app.document)!.layers[0], { ...plywood, values: { feed: -1 } });
-    expect(core.calls).toHaveLength(before);
-    expect(get(app.notice)).toContain("cannot be used");
+    await app.chooseMaterial("Plywood");
+    expect(get(app.buttons).canStart).toBe(true);
+
+    await app.setStock({ thickness: 6 });
+
+    expect(source()).toBe("missing");
+    // It does not keep the values of another thickness.
+    expect(layer().cut.power_percent).toBe(10);
+    expect(get(app.buttons)).toMatchObject({ canStart: false, startNeeds: expect.stringContaining("marked red") });
+    await app.askStart();
+    expect(get(app.confirming)).toBeNull();
   });
 
-  it("a new name is kept before the old one goes, and a name that is taken is refused", () => {
-    server.emit({ ...idle, materials: [plywood, { ...plywood, name: "Card" }] });
+  it("own values stay, until they are saved into the material", async () => {
+    await drawingWithOutlineOn();
+    await app.updateLayer(1, { cut: { ...outlineOn, power_percent: 55, own: true } });
+    await app.chooseMaterial("Plywood");
+    expect([source(), layer().cut.power_percent]).toEqual(["own", 55]);
 
-    expect(app.changeMaterial(plywood, { name: "Card" })).toBe(false);
-    expect(app.changeMaterial(plywood, { name: "" })).toBe(false);
-    expect(server.sent).toEqual([]);
-    expect(app.changeMaterial(plywood, { name: "Birch" })).toBe(true);
-    expect(server.sent).toEqual([
-      { type: "SaveMaterial", material: { ...plywood, name: "Birch" } },
-      { type: "RemoveMaterial", name: "Plywood" },
-    ]);
+    await app.keepInMaterial(layer());
+
+    const sent = server.sent.at(-1) as { type: string; materials: (typeof plywood)[] };
+    expect(sent.type).toBe("SetMaterials");
+    expect(sent.materials[0].rows).toEqual([cut(90, 4), { ...cut(55, 3), feed: 600, passes: 1 }]);
+    server.emit({ ...ready, materials: sent.materials });
+    expect(source()).toBe("material");
+  });
+
+  it("a layer that is imported gets the values as a part of the import", async () => {
+    await app.chooseMaterial("Plywood");
+    core.cut = { ...core.cut, power_percent: 10 };
+    // The layer of this small core is there always; an empty document makes it new.
+    app.document.update((state) => ({ ...state!, layers: [] }));
+
+    await app.importSvg("<svg>square</svg>");
+
+    expect(last("doc.set_stock")?.args).toMatchObject({ amend: true, layers: [{ id: 1, cut: { power_percent: 80 } }] });
+  });
+
+  it("a material that was changed elsewhere, or is not here, leaves the values of the project", async () => {
+    await drawingWithOutlineOn();
+    await app.chooseMaterial("Plywood");
+    server.emit({ ...ready, materials: [{ ...plywood, rows: [cut(70, 3)] }] });
+    expect([source(), layer().cut.power_percent, get(app.buttons).canStart]).toEqual(["changed", 80, true]);
+    await app.setStock();
+    expect([source(), layer().cut.power_percent]).toEqual(["material", 70]);
+
+    server.emit({ ...ready, materials: [] });
+    expect([source(), layer().cut.power_percent]).toEqual(["free", 70]);
+  });
+
+  it("a material with another name stays chosen", async () => {
+    await app.chooseMaterial("Plywood");
+    await app.saveMaterials([{ ...plywood, name: "Birch" }], "Birch");
+    expect(server.sent.at(-1)).toEqual({ type: "SetMaterials", materials: [{ ...plywood, name: "Birch" }] });
+    expect(get(app.document)?.stock.cut.material).toBe("Birch");
   });
 });
 

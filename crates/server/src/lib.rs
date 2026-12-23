@@ -264,8 +264,7 @@ async fn handle(message: Message, shared: &Shared, peer: Peer) -> Option<ServerM
             Ok(ClientMessage::SelectMachine { index }) => Action::SelectMachine(index as usize),
             Ok(ClientMessage::AddMachine { kind }) => Action::AddMachine(kind),
             Ok(ClientMessage::RemoveMachine { index }) => Action::RemoveMachine(index as usize),
-            Ok(ClientMessage::SaveMaterial { material }) => Action::SaveMaterial(material),
-            Ok(ClientMessage::RemoveMaterial { name }) => Action::RemoveMaterial(name),
+            Ok(ClientMessage::SetMaterials { materials }) => Action::SetMaterials(materials),
         },
         _ => return None,
     };
@@ -321,7 +320,6 @@ fn moves(action: &Action) -> bool {
         | Action::SelectMachine(_)
         | Action::AddMachine(_)
         | Action::RemoveMachine(_)
-        | Action::SaveMaterial(_)
-        | Action::RemoveMaterial(_) => false,
+        | Action::SetMaterials(_) => false,
     }
 }

@@ -81,6 +81,8 @@ pub struct Cut {
     pub feed: f64,
     pub passes: u32,
     pub kind: Kind,
+    /// The values were set by hand, and a choice of a material leaves them.
+    pub own: bool,
 }
 
 impl Default for Cut {
@@ -92,6 +94,7 @@ impl Default for Cut {
             feed: 600.0,
             passes: 1,
             kind: Kind::Cut,
+            own: false,
         }
     }
 }
@@ -116,6 +119,8 @@ pub struct Plot {
     pub passes: u32,
     /// The pen also fills the closed shapes with lines. A knife does not.
     pub fill: Option<Fill>,
+    /// The values were set by hand, and a choice of a material leaves them.
+    pub own: bool,
 }
 
 impl Default for Plot {
@@ -125,6 +130,7 @@ impl Default for Plot {
             tool: Tool::Knife,
             passes: 1,
             fill: None,
+            own: false,
         }
     }
 }
@@ -193,8 +199,12 @@ pub struct Mill {
     pub cutting: Option<Cutting>,
     /// How deep the cut goes below the top of the material, in mm.
     pub depth: f64,
+    /// The depth is the thickness of the material, and follows a change of it.
+    pub through: bool,
     /// For a cut outside, inside or on the curves of closed shapes.
     pub tabs: Tabs,
+    /// The values were set by hand, and a choice of a material leaves them.
+    pub own: bool,
 }
 
 impl Default for Mill {
@@ -206,7 +216,9 @@ impl Default for Mill {
             tool: 1,
             cutting: None,
             depth: 1.0,
+            through: false,
             tabs: Tabs::default(),
+            own: false,
         }
     }
 }
@@ -247,12 +259,49 @@ pub struct Object {
     pub transform: Affine,
 }
 
+/// The material that lies on a machine of one kind.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Stock {
+    /// Its name in the library of the machine, or none.
+    pub material: Option<String>,
+    /// In mm. A plotter does not use it.
+    pub thickness: f64,
+}
+
+impl Stock {
+    fn of(thickness: f64) -> Self {
+        Stock {
+            material: None,
+            thickness,
+        }
+    }
+}
+
+/// The material for each kind of machine, named as the settings of a layer for it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Stocks {
+    pub cut: Stock,
+    pub plot: Stock,
+    pub mill: Stock,
+}
+
+impl Default for Stocks {
+    fn default() -> Self {
+        Stocks {
+            cut: Stock::of(3.0),
+            plot: Stock::of(0.0),
+            mill: Stock::of(6.0),
+        }
+    }
+}
+
 /// The order of the layers is the order of cutting, and the order of the objects is the order in
 /// which they are drawn and, within a layer, cut. Every object is on a layer of the document.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Document {
     pub layers: Vec<Layer>,
     pub objects: Vec<Object>,
+    pub stock: Stocks,
 }
 
 impl Document {

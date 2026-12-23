@@ -198,16 +198,32 @@ Inner shapes are cut before the ones around them, so that a part is cut while th
 
 ## Materials
 
-When a layer cuts well, press **Save as a material** under it and give it a name, such as "Plywood
-3 mm, cut". The note is for what Rezik cannot set, such as the force of the knife. Another layer gets
-the values when you choose the material at the top of its settings; what it had is one **Undo** away.
+Above the layers choose the **Material** and its **Thickness**, once for the whole job. A layer says only what is
+done with it (and, on a mill, with which tool); the power, the speed, the passes and the like come from
+the material. Another material or thickness changes them in all the layers at once, and one **Undo** takes it back.
 
+To start a library, choose **Add a material…** and give it a name, such as "Plywood". Type the values of a layer that
+you have tried, and press **Save into the material**.
+
+- **A layer whose values are missing** is red and nothing starts until it has them: type them, or start with
+  the values for the nearest thickness and try them on a scrap.
+- **Change only for this layer** gives a layer its own values. It is marked **own**, and another material leaves it
+  as it is. Save its values into the material, or go back to those of the material.
+- **The laser** has values of a cut for every thickness; a row with no thickness is for all that have none of their
+  own. A fill and an engraving are for all thicknesses. **The mill** has values for every tool, and the thickness is the depth of
+  the layers that go **Through the whole material**. **The plotter** has the passes; the force and the speed are
+  set on its panel, so write them into the note.
+- **Edit the materials** opens the library in the **Settings**: names, notes, all the values, a copy and removal. The
+  changes are kept with **Save**, and the layers that have their values from the material take them.
 - The library belongs to the machine and is kept by its server, so it is the same from every
   computer. It starts empty: values from another machine would be a guess.
-- The laser keeps the power, the speed, the passes and what the layer does; the plotter its tool,
-  passes and fill; the mill the tool and how it cuts. The depth of a cut of the mill stays with the layer.
-- A layer only copies the values. A later change of the material does not change it.
-- Materials are renamed and removed in the **Settings** of the machine.
+- A project keeps the values that it was made with. When the material has others by the time you open it, Rezik says so
+  and changes nothing until you press **Take the values of the material**.
+
+Without a material every layer has the values that you type into it.
+
+A library of version 0.6 or older is kept: each of its materials has one row now. Put rows of the same material together
+and give the cuts their thickness in **Edit the materials**.
 
 ## Laying parts out
 
@@ -363,16 +379,15 @@ With a mill chosen, the panel **Layers** shows, for every layer:
   tool; **Pocket** clears the inside of the closed shapes; **Drill** makes a hole at the middle of
   every shape, lifting the tool to clear the chips; **Engrave** follows the lines, for text and
   marks.
-- **Tool** of the settings, and the **depth**. A deep cut is made in passes of the depth of the tool.
-- **Own cutting values** when this material needs other feeds, another speed of the spindle or
-  another depth of a pass than the tool has in the settings.
+- **Tool** of the settings, and the **depth**, or **Through the whole material**. A deep cut is made in passes.
+- How the tool cuts, from the [material](#materials). With no material chosen it cuts as the tool is set in the settings, or by
+  **Own cutting values**.
 - **Tabs** for a part that is cut out: bridges that hold it in the material until the end, so that
   it does not fly away. Cut them by hand afterwards.
 
 Order the layers as they are to be milled: engravings and pockets first, holes, and the outline last.
 
-In the panel **Job** type the **thickness** of the material (it is only for the warnings) and the
-**safe height** at which the tool moves over the material. The cuts are shown on the
+In the panel **Job** type the **safe height** at which the tool moves over the material. The cuts are shown on the
 drawing as you change it, faint where they are shallow and strong where they are deep, red where they go below the
 material, and about how long the job takes. A warning names the layers that go deeper than the
 material, and those that cut nothing because the tool is too wide for their shapes.

@@ -19,6 +19,7 @@ fn lines(shading: Shading) -> Vec<String> {
         overscan: 1.0,
     });
     layer.cut = Cut {
+        own: false,
         enabled: true,
         power_percent: 40.0,
         feed: 3000.0,

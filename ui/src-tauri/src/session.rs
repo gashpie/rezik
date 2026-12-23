@@ -4,7 +4,8 @@
 
 use doc::{
     Affine, Align, Axis, Command, Cut, Cutting, Document, Editor, Engrave, Fill, Kind, Layer,
-    LayerId, Mill, MillOperation, Object, ObjectId, Plot, Shading, Tabs, Tool, project,
+    LayerId, Mill, MillOperation, Object, ObjectId, Plot, Shading, Stock, Stocks, Tabs, Tool,
+    project,
 };
 
 use serde::Deserialize;
@@ -80,6 +81,8 @@ struct CutArgs {
     passes: u32,
     /// What the layer does. It stays as it is when it is not given.
     kind: Option<KindArgs>,
+    #[serde(default)]
+    own: bool,
 }
 
 #[derive(Deserialize)]
@@ -150,6 +153,8 @@ struct PlotArgs {
     tool: ToolArg,
     passes: u32,
     fill: Option<FillArgs>,
+    #[serde(default)]
+    own: bool,
 }
 
 #[derive(Deserialize)]
@@ -175,7 +180,11 @@ struct MillArgs {
     tool: u32,
     cutting: Option<CuttingArgs>,
     depth: f64,
+    #[serde(default)]
+    through: bool,
     tabs: TabsArgs,
+    #[serde(default)]
+    own: bool,
 }
 
 #[derive(Deserialize)]
@@ -369,6 +378,47 @@ struct UpdateLayerArgs {
 }
 
 #[derive(Deserialize)]
+struct StockArgs {
+    material: Option<String>,
+    thickness: f64,
+}
+
+impl From<StockArgs> for Stock {
+    fn from(args: StockArgs) -> Self {
+        Stock {
+            material: args.material,
+            thickness: args.thickness,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct StocksArgs {
+    cut: StockArgs,
+    plot: StockArgs,
+    mill: StockArgs,
+}
+
+impl From<StocksArgs> for Stocks {
+    fn from(args: StocksArgs) -> Self {
+        Stocks {
+            cut: args.cut.into(),
+            plot: args.plot.into(),
+            mill: args.mill.into(),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct SetStockArgs {
+    stock: Option<StocksArgs>,
+    layers: Vec<UpdateLayerArgs>,
+    /// It belongs to the last command, such as the import of the layers: one undo takes both back.
+    #[serde(default)]
+    amend: bool,
+}
+
+#[derive(Deserialize)]
 struct MoveLayerArgs {
     id: u64,
     to: usize,
@@ -467,6 +517,7 @@ fn layer_view(layer: &Layer) -> Value {
             "feed": layer.cut.feed,
             "passes": layer.cut.passes,
             "kind": kind_view(&layer.cut.kind),
+            "own": layer.cut.own,
         },
         "plot": {
             "enabled": layer.plot.enabled,
@@ -476,6 +527,7 @@ fn layer_view(layer: &Layer) -> Value {
             },
             "passes": layer.plot.passes,
             "fill": layer.plot.fill.as_ref().map(|fill| json!({ "gap": fill.gap, "angle": fill.angle })),
+            "own": layer.plot.own,
         },
         "mill": {
             "enabled": layer.mill.enabled,
@@ -488,6 +540,8 @@ fn layer_view(layer: &Layer) -> Value {
                 "feed": own.feed, "plunge": own.plunge, "rpm": own.rpm, "pass_depth": own.pass_depth,
             })),
             "depth": layer.mill.depth,
+            "through": layer.mill.through,
+            "own": layer.mill.own,
             "tabs": {
                 "count": layer.mill.tabs.count,
                 "width": layer.mill.tabs.width,
@@ -495,6 +549,10 @@ fn layer_view(layer: &Layer) -> Value {
             },
         },
     })
+}
+
+fn stock_view(stock: &Stock) -> Value {
+    json!({ "material": stock.material, "thickness": stock.thickness })
 }
 
 /// What the UI draws of an object: its curves divided into segments in its own coordinates, its
@@ -579,6 +637,11 @@ impl Session {
             "can_undo": self.editor.can_undo(),
             "can_redo": self.editor.can_redo(),
             "layers": document.layers.iter().map(layer_view).collect::<Vec<_>>(),
+            "stock": {
+                "cut": stock_view(&document.stock.cut),
+                "plot": stock_view(&document.stock.plot),
+                "mill": stock_view(&document.stock.mill),
+            },
             "order": document.objects.iter().map(|o| o.id.0).collect::<Vec<_>>(),
             "changed": changed,
             "removed": removed,
@@ -619,6 +682,89 @@ impl Session {
         self.document()
             .layer(LayerId(id))
             .ok_or_else(|| format!("there is no layer {id}"))
+    }
+
+    /// The layer with the changes of the arguments.
+    fn updated(&self, a: UpdateLayerArgs) -> Result<Layer, String> {
+        let mut layer = self.layer(a.id)?.clone();
+        if let Some(name) = a.name {
+            layer.name = name;
+        }
+        if let Some(colour) = a.color {
+            layer.color = project::colour(&colour).map_err(|e| e.to_string())?;
+        }
+        if let Some(cut) = a.cut {
+            layer.cut = Cut {
+                enabled: cut.enabled,
+                power_percent: cut.power_percent,
+                feed: cut.feed,
+                passes: cut.passes,
+                kind: cut.kind.map_or(layer.cut.kind.clone(), kind_of),
+                own: cut.own,
+            };
+        }
+        if let Some(plot) = a.plot {
+            layer.plot = Plot {
+                enabled: plot.enabled,
+                tool: match plot.tool {
+                    ToolArg::Knife => Tool::Knife,
+                    ToolArg::Pen => Tool::Pen,
+                },
+                passes: plot.passes,
+                fill: plot.fill.map(|fill| Fill {
+                    gap: fill.gap,
+                    angle: fill.angle,
+                }),
+                own: plot.own,
+            };
+        }
+        if let Some(mill) = a.mill {
+            layer.mill = Mill {
+                enabled: mill.enabled,
+                operation: MILL_OPERATIONS
+                    .iter()
+                    .find(|(arg, _, _)| *arg as u8 == mill.operation as u8)
+                    .map(|(_, operation, _)| *operation)
+                    .expect("every operation is in the list"),
+                tool: mill.tool,
+                cutting: mill.cutting.map(|own| Cutting {
+                    feed: own.feed,
+                    plunge: own.plunge,
+                    rpm: own.rpm,
+                    pass_depth: own.pass_depth,
+                }),
+                depth: mill.depth,
+                through: mill.through,
+                own: mill.own,
+                tabs: Tabs {
+                    count: mill.tabs.count,
+                    width: mill.tabs.width,
+                    height: mill.tabs.height,
+                },
+            };
+        }
+        Ok(layer)
+    }
+
+    /// Another material or thickness, and the layers with the values that they have for it.
+    fn set_stock(&mut self, a: SetStockArgs) -> Result<Value, String> {
+        let mut parts = Vec::new();
+        if let Some(stock) = a.stock.map(Stocks::from)
+            && stock != self.document().stock
+        {
+            parts.push(Command::SetStock(stock));
+        }
+        for layer in a.layers {
+            parts.push(Command::UpdateLayer(self.updated(layer)?));
+        }
+        if !a.amend || parts.is_empty() {
+            return self.apply(Command::Batch(parts), &[]);
+        }
+        let before = self.document().clone();
+        self.editor
+            .amend(Command::Batch(parts))
+            .map_err(|e| e.to_string())?;
+        Ok(self.change(Some(&before), &[]))
     }
 
     /// The bytes of the toolpath of the document, for the laser or, when the arguments name one,
@@ -762,61 +908,10 @@ impl Session {
                 self.apply(Command::InsertLayer(index, layer), &[])
             }),
             "doc.update_layer" => parse::<UpdateLayerArgs>(args).and_then(|a| {
-                let mut layer = self.layer(a.id)?.clone();
-                if let Some(name) = a.name {
-                    layer.name = name;
-                }
-                if let Some(colour) = a.color {
-                    layer.color = project::colour(&colour).map_err(|e| e.to_string())?;
-                }
-                if let Some(cut) = a.cut {
-                    layer.cut = Cut {
-                        enabled: cut.enabled,
-                        power_percent: cut.power_percent,
-                        feed: cut.feed,
-                        passes: cut.passes,
-                        kind: cut.kind.map_or(layer.cut.kind.clone(), kind_of),
-                    };
-                }
-                if let Some(plot) = a.plot {
-                    layer.plot = Plot {
-                        enabled: plot.enabled,
-                        tool: match plot.tool {
-                            ToolArg::Knife => Tool::Knife,
-                            ToolArg::Pen => Tool::Pen,
-                        },
-                        passes: plot.passes,
-                        fill: plot.fill.map(|fill| Fill {
-                            gap: fill.gap,
-                            angle: fill.angle,
-                        }),
-                    };
-                }
-                if let Some(mill) = a.mill {
-                    layer.mill = Mill {
-                        enabled: mill.enabled,
-                        operation: MILL_OPERATIONS
-                            .iter()
-                            .find(|(arg, _, _)| *arg as u8 == mill.operation as u8)
-                            .map(|(_, operation, _)| *operation)
-                            .expect("every operation is in the list"),
-                        tool: mill.tool,
-                        cutting: mill.cutting.map(|own| Cutting {
-                            feed: own.feed,
-                            plunge: own.plunge,
-                            rpm: own.rpm,
-                            pass_depth: own.pass_depth,
-                        }),
-                        depth: mill.depth,
-                        tabs: Tabs {
-                            count: mill.tabs.count,
-                            width: mill.tabs.width,
-                            height: mill.tabs.height,
-                        },
-                    };
-                }
+                let layer = self.updated(a)?;
                 self.apply(Command::UpdateLayer(layer), &[])
             }),
+            "doc.set_stock" => parse::<SetStockArgs>(args).and_then(|a| self.set_stock(a)),
             "doc.remove_layer" => parse::<LayerArgs>(args)
                 .and_then(|a| self.apply(Command::RemoveLayer(LayerId(a.id)), &[])),
             "doc.move_layer" => parse::<MoveLayerArgs>(args).and_then(|a| {
@@ -1587,7 +1682,7 @@ mod tests {
         let nothing = toolpath::from_bytes(&session.plan(&job).unwrap()).unwrap();
         assert!(nothing.ops.is_empty());
 
-        let mill = json!({ "enabled": true, "operation": "pocket", "tool": 2, "depth": 1.5,
+        let mill = json!({ "enabled": true, "operation": "pocket", "tool": 2, "depth": 1.5, "through": false, "own": true,
                            "cutting": { "feed": 300.0, "plunge": 90.0, "rpm": 8000, "pass_depth": 0.5 },
                            "tabs": { "count": 0, "width": 4.0, "height": 1.0 } });
         let view = run(
@@ -1866,5 +1961,40 @@ mod tests {
                     .is_err()
             );
         }
+    }
+
+    #[test]
+    fn a_material_and_the_values_that_it_gives_are_one_step_of_undo() {
+        let (mut session, dialogs) = imported();
+        let layer = session.document().layers[0].id.0;
+        let stock = |name: &str| {
+            json!({ "cut": { "material": name, "thickness": 4.0 },
+                    "plot": { "material": null, "thickness": 0.0 },
+                    "mill": { "material": null, "thickness": 6.0 } })
+        };
+        let values = |feed: f64| json!([{ "id": layer, "cut": { "enabled": true, "power_percent": 80.0, "feed": feed, "passes": 1, "own": false } }]);
+        let before = session.document().clone();
+
+        let args = json!({ "stock": stock("Plywood"), "layers": values(300.0) });
+        let view = run(&mut session, &dialogs, "doc.set_stock", args);
+
+        assert_eq!(view["stock"], stock("Plywood"));
+        assert_eq!(view["layers"][0]["cut"]["feed"], 300.0);
+        assert_eq!(view["layers"][0]["cut"]["own"], false);
+        run(&mut session, &dialogs, "doc.undo", Value::Null);
+        assert_eq!(session.document(), &before);
+
+        // What belongs to the last command goes away with it.
+        run(
+            &mut session,
+            &dialogs,
+            "doc.add_layer",
+            json!({ "name": "new" }),
+        );
+        let args = json!({ "layers": values(500.0), "amend": true });
+        run(&mut session, &dialogs, "doc.set_stock", args);
+        assert_eq!(session.document().layers[0].cut.feed, 500.0);
+        run(&mut session, &dialogs, "doc.undo", Value::Null);
+        assert_eq!(session.document(), &before);
     }
 }

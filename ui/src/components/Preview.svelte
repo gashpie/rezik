@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import {
-    addShape, document, fitRequests, grid, millJob, nesting, nestingOpen, pickAt, pickInside, selection, selectionBox, shownMillPreview, tool,
+    addShape, document, fitRequests, grid, nesting, nestingOpen, pickAt, pickInside, selection, selectionBox, shownMillPreview, tool,
     snapshot, transformSelection, weeding,
   } from "../lib/app";
   import { depthColor } from "../lib/layers";
@@ -195,7 +195,7 @@
       const cuts = [...$shownMillPreview.cuts].sort((a, b) => a.depth - b.depth);
       ctx.lineWidth = 2 / scale;
       for (const cut of cuts) {
-        ctx.strokeStyle = depthColor(cut.depth, $millJob.thickness, $dark);
+        ctx.strokeStyle = depthColor(cut.depth, ($document?.stock.mill.thickness ?? 0), $dark);
         ctx.beginPath();
         cut.points.forEach(([x, y], k) => (k === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
         ctx.stroke();

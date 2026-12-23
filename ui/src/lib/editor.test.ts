@@ -24,7 +24,7 @@ class EditorCore {
     this.revision++;
     return {
       reset, revision: this.revision, dirty: true, path: null, can_undo: true, can_redo: false,
-      layers: this.layers, order: this.objects.map((o) => o.id), changed: this.objects, removed, created,
+      layers: this.layers, stock: { cut: { material: null, thickness: 3 }, plot: { material: null, thickness: 0 }, mill: { material: null, thickness: 6 } }, order: this.objects.map((o) => o.id), changed: this.objects, removed, created,
     };
   }
 

@@ -19,6 +19,8 @@ export interface Cut {
   passes: number;
   /** A cut when it is not given. */
   kind?: Kind;
+  /** The values were set by hand: a choice of a material leaves them. */
+  own?: boolean;
 }
 
 /** What a plotter does with a layer, beside what the laser does with it. */
@@ -29,9 +31,9 @@ export interface Plot {
   passes: number;
   /** The lines that a pen fills the closed shapes with, or null. */
   fill: { /** Between two lines, in mm. */ gap: number; /** In degrees. */ angle: number } | null;
+  own?: boolean;
 }
 
-/** What a mill does with a layer: the operation, the number of its tool, the depth below the top of the material. */
 /** Of a mill: the feeds in mm/min, the speed of the spindle, and the depth of a pass in mm. */
 export interface Cutting {
   feed: number;
@@ -40,6 +42,7 @@ export interface Cutting {
   pass_depth: number;
 }
 
+/** What a mill does with a layer: the operation, the number of its tool, the depth below the top of the material. */
 export interface Mill {
   enabled: boolean;
   operation: "outside" | "inside" | "on" | "pocket" | "drill" | "engrave";
@@ -48,8 +51,11 @@ export interface Mill {
   cutting: Cutting | null;
   /** In mm. */
   depth: number;
+  /** The depth is the thickness of the material, and follows it. */
+  through?: boolean;
   /** Bridges that hold a part cut out along its outline; `height` in mm above the bottom of the cut. */
   tabs: { count: number; width: number; height: number };
+  own?: boolean;
 }
 
 export interface LayerView {
@@ -60,6 +66,18 @@ export interface LayerView {
   cut: Cut;
   plot: Plot;
   mill: Mill;
+}
+
+/** What a layer has for one kind of machine. */
+export type Part = "cut" | "plot" | "mill";
+
+/** Changes of a layer; what is left out stays. */
+export type LayerPatch = { id: number } & Partial<Omit<LayerView, "id">>;
+
+/** The material that lies on a machine: its name in the library, or null, and its thickness in mm. */
+export interface Stock {
+  material: string | null;
+  thickness: number;
 }
 
 export interface PathView {
@@ -98,6 +116,7 @@ export interface Change {
   can_undo: boolean;
   can_redo: boolean;
   layers: LayerView[];
+  stock: Record<Part, Stock>;
   /** The ids of all the objects, in their order. */
   order: number[];
   changed: ObjectView[];
@@ -118,6 +137,7 @@ export interface DocumentState {
   canUndo: boolean;
   canRedo: boolean;
   layers: LayerView[];
+  stock: Record<Part, Stock>;
   objects: Map<number, ObjectView>;
   order: number[];
 }
@@ -138,6 +158,7 @@ export function applyChange(state: DocumentState | null, change: Change): Docume
     canUndo: change.can_undo,
     canRedo: change.can_redo,
     layers: change.layers,
+    stock: change.stock,
     objects,
     order: change.order,
   };

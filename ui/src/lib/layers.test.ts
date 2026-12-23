@@ -32,7 +32,7 @@ function state(layers: LayerView[], objects: { layer: number; image?: boolean }[
     image: o.image === true ? { width: 2, height: 2, width_mm: 1, height_mm: 1 } : null,
   }));
   return applyChange(null, {
-    reset: true, revision: 1, dirty: false, path: null, can_undo: false, can_redo: false,
+    reset: true, stock: { cut: { material: null, thickness: 3 }, plot: { material: null, thickness: 0 }, mill: { material: null, thickness: 6 } }, revision: 1, dirty: false, path: null, can_undo: false, can_redo: false,
     layers, order: views.map((v) => v.id), changed: views, removed: [], created: [],
   });
 }

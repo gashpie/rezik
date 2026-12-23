@@ -28,7 +28,7 @@ function documentOfScene() {
     return { id: i + 1, layer: scene.layer[i] + 1, transform: IDENTITY, bounds: null, paths: [{ points, closed: false }] };
   });
   const state = applyChange(null, {
-    reset: true, revision: 1, dirty: false, path: null, can_undo: false, can_redo: false,
+    reset: true, stock: { cut: { material: null, thickness: 3 }, plot: { material: null, thickness: 0 }, mill: { material: null, thickness: 6 } }, revision: 1, dirty: false, path: null, can_undo: false, can_redo: false,
     layers, order: objects.map((o) => o.id), changed: objects, removed: [], created: [],
   });
   const selected = objects.filter((_, i) => i % (PATHS / SELECTED) === 0).map((o) => o.id);

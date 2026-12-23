@@ -1,11 +1,14 @@
 <!-- The layers in the order in which they are cut, each with a line about what it does, and the settings of the chosen one. -->
 <script lang="ts">
-  import { activeLayer, addLayer, document, moveLayer, snapshot, updateLayer } from "../lib/app";
+  import { activeLayer, addLayer, document, moveLayer, snapshot, stock, updateLayer } from "../lib/app";
   import type { LayerView } from "../lib/document";
   import { locale, t } from "../lib/i18n";
   import { enabledFor, summaryOf } from "../lib/layers";
   import Icon from "./Icon.svelte";
   import LayerSettings from "./LayerSettings.svelte";
+  import MaterialPicker from "./MaterialPicker.svelte";
+
+  const { onmaterials }: { onmaterials: () => void } = $props();
 
   const layers = $derived($document?.layers ?? []);
   const machine = $derived($snapshot.settings.kind);
@@ -24,6 +27,7 @@
   }
 </script>
 
+<MaterialPicker {onmaterials} />
 <section>
   <div class="head">
     <h2>{$t("Layers")}</h2>
@@ -34,6 +38,8 @@
   {/if}
   <ul>
     {#each layers as layer, index (layer.id)}
+      {@const source = $stock?.sources.get(layer.id)}
+      {@const missing = source === "missing" && enabledFor(layer, machine)}
       <li class:chosen={layer === chosen} data-test="layer-{layer.name}">
         <input
           type="checkbox" data-test="enabled" title={$t("Cut this layer")} aria-label="{$t('Cut this layer')}: {layer.name}"
@@ -45,8 +51,9 @@
         />
         <button class="what" data-test="choose" aria-pressed={layer === chosen} title={$t("Shows its settings; new shapes go on it")} onclick={() => activeLayer.set(layer.id)}>
           <strong>{layer.name || $t("(no layer)")}</strong>
-          <small>{summaryOf(layer, machine, $t, $locale)}</small>
+          <small class:problem={missing}>{missing ? $t("Its values are missing") : summaryOf(layer, machine, $t, $locale)}</small>
         </button>
+        {#if source === "own"}<span class="tag" title={$t("Has values of its own, not those of the material")}>{$t("own")}</span>{/if}
         {#if layer === chosen && layers.length > 1}
           <button class="quiet icon" title={$t("Cut earlier")} aria-label={$t("Cut earlier")} disabled={index === 0} onclick={() => moveLayer(layer.id, index - 1)}><Icon name="up" /></button>
           <button class="quiet icon" title={$t("Cut later")} aria-label={$t("Cut later")} disabled={index === layers.length - 1} onclick={() => moveLayer(layer.id, index + 1)}><Icon name="down" /></button>
@@ -56,7 +63,6 @@
   </ul>
 </section>
 {#if chosen !== undefined}
-  <!-- The half-typed name of a material belongs to one layer only. -->
   {#key chosen.id}<LayerSettings layer={chosen} />{/key}
 {/if}
 
@@ -116,6 +122,16 @@
     font-family: var(--label);
     font-size: 13px;
     font-weight: 400;
+  }
+  small.problem {
+    color: var(--bad);
+  }
+  .tag {
+    flex: none;
+    padding: 1px 7px;
+    border-radius: 9px;
+    background: var(--notice);
+    font-size: 12px;
   }
   input[type="color"] {
     flex: none;

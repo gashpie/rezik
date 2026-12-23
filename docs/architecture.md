@@ -211,8 +211,8 @@ Names are working names.
   with the zero of Z set in this connection.
 - **The preview of a job of the mill** is drawn from what the core says of it (`cam.mill_preview`):
   the cuts by depth, the time and the layers that cut nothing. It is a view from above, with no
-  simulation of the material that is taken away. The thickness of the material is only for the
-  warnings and the colours; it changes no toolpath. The calibration guide engraves its pattern with
+  simulation of the material that is taken away. The thickness of the material is for the
+  warnings, the colours and the depth of a layer that goes `through` it. The calibration guide engraves its pattern with
   a tool of the mill a few tenths of a millimetre deep, and computes the profile as for the laser.
 - **Every driver has one interface** (`machine::driver`): the commands it is given, the events it
   tells and its handle. The words are those of GRBL; a machine that knows less never tells some events
@@ -230,6 +230,12 @@ Names are working names.
   one `PU x,y;` or `PD x,y;` per move, absolute, in units of 0.025 mm. A job is moved so that nothing
   of it lies below the origin of the plotter, so an inverted axis mirrors the job within itself. A
   raster, a tool change and a move off the plane are refused.
+- **A material is chosen once for a job** (`stock` of the document, project format 6), and not for a layer: one sheet lies on
+  the machine. The values are still kept in every layer, so that a project cuts the same without the library and on
+  another computer, and CAM knows no materials. `own` of a layer says that they were set by hand. The library is kept by the server for each
+  machine as rows that it does not read; `ui/src/lib/materials.ts` finds the row for a layer. The layers are filled only when the
+  user does something (chooses, saves, adds a layer) and with it in one step of undo, never because the library
+  has changed: a project that is opened keeps its values and says that the material has others.
 - **A layer has settings for each kind of machine** (milestone 6, the project format 3): `cut` for the
   laser and `plot` for the plotter (on or off, a knife or a pen, the passes, a fill for the pen). The
   client makes the toolpath for the machine that is worked with (`cam::plan_document` or

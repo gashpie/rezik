@@ -3,7 +3,7 @@
 
 export const PROTOCOL_VERSION = 8;
 
-export type ClientMessage = { "type": "ListPorts" } | { "type": "Connect", port: string, } | { "type": "Disconnect" } | { "type": "Start" } | { "type": "Pause" } | { "type": "Resume" } | { "type": "Stop" } | { "type": "Unlock" } | { "type": "SetOrigin" } | { "type": "Continue" } | { "type": "SetZeroZ" } | { "type": "ProbeZ" } | { "type": "Jog", dx: number, dy: number, } | { "type": "JogZ", dz: number, } | { "type": "JogCancel" } | { "type": "Outline" } | { "type": "GoToOrigin" } | { "type": "Home" } | { "type": "SetSettings", settings: MachineSettings, } | { "type": "SelectMachine", index: number, } | { "type": "AddMachine", kind: Kind, } | { "type": "RemoveMachine", index: number, } | { "type": "SaveMaterial", material: Material, } | { "type": "RemoveMaterial", name: string, };
+export type ClientMessage = { "type": "ListPorts" } | { "type": "Connect", port: string, } | { "type": "Disconnect" } | { "type": "Start" } | { "type": "Pause" } | { "type": "Resume" } | { "type": "Stop" } | { "type": "Unlock" } | { "type": "SetOrigin" } | { "type": "Continue" } | { "type": "SetZeroZ" } | { "type": "ProbeZ" } | { "type": "Jog", dx: number, dy: number, } | { "type": "JogZ", dz: number, } | { "type": "JogCancel" } | { "type": "Outline" } | { "type": "GoToOrigin" } | { "type": "Home" } | { "type": "SetSettings", settings: MachineSettings, } | { "type": "SelectMachine", index: number, } | { "type": "AddMachine", kind: Kind, } | { "type": "RemoveMachine", index: number, } | { "type": "SetMaterials", materials: Array<Material>, };
 
 export type Kind = "grbl-laser" | "hpgl-plotter" | "grbl-mill";
 
@@ -106,7 +106,7 @@ pass_depth: number, };
 
 export type Material = { 
 /**
- * Such as "Plywood 3 mm, cut". Each name once on a machine.
+ * Such as "Plywood". Each name once on a machine.
  */
 name: string, 
 /**
@@ -114,10 +114,15 @@ name: string,
  */
 note: string, 
 /**
- * The settings of the layer as the application has them. The server only keeps them: a layer
- * that they are copied into is checked like any other when its job is made.
+ * For a mill: the thicknesses that are offered, in mm.
  */
-values: Record<string, unknown>, };
+thicknesses?: Array<number>, 
+/**
+ * The values for each operation (of a laser also for a thickness) or for each tool of a mill, as the application
+ * has them. The server only keeps them: a layer that they are copied into is checked like any other when
+ * its job is made.
+ */
+rows: Record<string, unknown>[], };
 
 export type Shape = "flat" | "ball" | "v";
 

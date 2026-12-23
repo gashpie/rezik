@@ -69,7 +69,7 @@ fn the_file_says_what_it_is_and_its_version_first() {
     let text = project::save(&drawing());
 
     assert!(
-        text.starts_with("{\n  \"format\": \"rezik-project\",\n  \"version\": 5,"),
+        text.starts_with("{\n  \"format\": \"rezik-project\",\n  \"version\": 6,"),
         "{text}"
     );
     assert!(text.ends_with('\n'));
@@ -83,9 +83,9 @@ fn with(change: impl Fn(&str) -> String) -> String {
 #[test]
 fn a_file_of_a_newer_version_is_refused_with_a_message_that_says_so() {
     let error =
-        project::load(&with(|t| t.replace("\"version\": 5,", "\"version\": 6,"))).unwrap_err();
+        project::load(&with(|t| t.replace("\"version\": 6,", "\"version\": 7,"))).unwrap_err();
 
-    assert_eq!(error, ProjectError::NewerVersion(6));
+    assert_eq!(error, ProjectError::NewerVersion(7));
     assert!(error.to_string().contains("newer"), "{error}");
 }
 
@@ -99,7 +99,7 @@ fn a_file_that_is_not_a_project_or_is_damaged_is_refused() {
             "not a project",
         ),
         (
-            with(|t| t.replace("\"version\": 5,", "\"version\": 0,")),
+            with(|t| t.replace("\"version\": 6,", "\"version\": 0,")),
             "version",
         ),
         (with(|t| t.replace("\"name\"", "\"nmae\"")), "not a project"),
@@ -157,7 +157,7 @@ fn a_project_of_version_1_still_opens_and_its_layers_cut() {
     assert_eq!(document.objects[0].image, None);
     assert_eq!(document.objects[0].paths.len(), 1);
     // Saved again, it is of the version of today.
-    assert!(project::save(&document).contains("\"version\": 5,"));
+    assert!(project::save(&document).contains("\"version\": 6,"));
 }
 
 #[test]
@@ -180,6 +180,7 @@ fn a_project_of_version_2_still_opens_and_its_layers_are_off_for_the_plotter() {
 fn what_the_plotter_does_with_a_layer_is_saved_and_read_back() {
     let mut document = project::load(VERSION_1).unwrap();
     document.layers[0].plot = doc::Plot {
+        own: false,
         enabled: true,
         tool: doc::Tool::Pen,
         passes: 3,
@@ -215,6 +216,8 @@ fn what_the_mill_does_with_a_layer_is_saved_and_read_back() {
     // An older project is off for the mill.
     assert_eq!(document.layers[0].mill, doc::Mill::default());
     document.layers[0].mill = doc::Mill {
+        own: true,
+        through: true,
         enabled: true,
         operation: doc::MillOperation::Pocket,
         tool: 3,
@@ -243,10 +246,34 @@ fn what_the_mill_does_with_a_layer_is_saved_and_read_back() {
 fn a_project_of_version_4_still_opens_and_its_layers_cut_as_the_tool_does() {
     let mut document = project::load(VERSION_1).unwrap();
     document.layers[0].mill.enabled = true;
-    let old = project::save(&document).replace("\"version\": 5,", "\"version\": 4,");
+    let old = project::save(&document).replace("\"version\": 6,", "\"version\": 4,");
     assert!(old.contains("\"version\": 4,") && !old.contains("cutting"));
 
     assert_eq!(project::load(&old).unwrap(), document);
+}
+
+#[test]
+fn the_materials_are_saved_and_read_back() {
+    let mut document = project::load(VERSION_1).unwrap();
+    assert_eq!(document.stock, doc::Stocks::default());
+    document.stock.cut = doc::Stock {
+        material: Some("Plywood".to_string()),
+        thickness: 4.0,
+    };
+    assert_eq!(project::load(&project::save(&document)).unwrap(), document);
+}
+
+#[test]
+fn values_of_an_older_project_are_its_own_unless_they_are_those_of_a_new_layer() {
+    let own = |text: &str| {
+        let layer = project::load(text).unwrap().layers.remove(0);
+        (layer.cut.own, layer.plot.own, layer.mill.own)
+    };
+    assert_eq!(own(VERSION_1), (true, false, false));
+    let new = VERSION_1
+        .replace("80.0", "10.0")
+        .replace("\"passes\": 2", "\"passes\": 1");
+    assert_eq!(own(&new), (false, false, false));
 }
 
 #[test]
@@ -272,6 +299,7 @@ fn with_image() -> Document {
         overscan: 1.5,
     };
     let cut = Cut {
+        own: false,
         enabled: true,
         power_percent: 30.0,
         feed: 3000.0,

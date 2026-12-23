@@ -3,13 +3,14 @@
 //! ```json
 //! {
 //!   "format": "rezik-project",
-//!   "version": 4,
+//!   "version": 6,
 //!   "layers": [{ "id": 1, "name": "cut", "color": "#1f77b4",
 //!                "cut": { "enabled": true, ..., "kind": { "type": "cut" } },
 //!                "plot": { "enabled": false, "tool": "knife", "passes": 1 },
 //!                "mill": { "enabled": false, "operation": "outside", "tool": 1, "depth": 1,
 //!                          "tabs": { "count": 0, "width": 4, "height": 1 } } }],
-//!   "objects": [{ "id": 2, "layer": 1, "transform": [1, 0, 0, 1, 0, 0], "paths": ["M0,0 L10,0 Z"] }]
+//!   "objects": [{ "id": 2, "layer": 1, "transform": [1, 0, 0, 1, 0, 0], "paths": ["M0,0 L10,0 Z"] }],
+//!   "stock": { "cut": { "material": "Plywood", "thickness": 3 }, "plot": ..., "mill": ... }
 //! }
 //! ```
 //!
@@ -21,12 +22,14 @@
 //! still read: its layers cut and it has no images. Version 3 added what the plotter does with a layer
 //! (`plot`); a layer of an older file is off for the plotter. Version 4 added what the mill does with a
 //! layer (`mill`); a layer of an older file is off for the mill. Version 5 added the cutting values of a
-//! layer of the mill (`cutting`); without them, as in an older file, those of the tool are used.
+//! layer of the mill (`cutting`); without them, as in an older file, those of the tool are used. Version 6 added the materials (`stock`),
+//! which values of a layer are its `own`, and `through` of the mill; in an older file those values are its
+//! own that are not the ones of a new layer.
 
 use crate::base64;
 use crate::model::{
     Cut, Cutting, Document, Engrave, Fill, Image, Kind, Layer, LayerId, Mill, MillOperation,
-    Object, ObjectId, Plot, Shading, Tabs, Tool,
+    Object, ObjectId, Plot, Shading, Stock, Stocks, Tabs, Tool,
 };
 use kurbo::{Affine, BezPath};
 use serde::{Deserialize, Serialize};
@@ -37,7 +40,7 @@ const FORMAT: &str = "rezik-project";
 /// The name the format had until the project was renamed (2026-11-26). Such files are still read.
 const OLD_FORMAT: &str = "vojeto-project";
 /// The version this program writes. A change that an older program could misread raises it.
-pub const VERSION: u32 = 5;
+pub const VERSION: u32 = 6;
 /// The oldest version that is still read.
 const OLDEST: u32 = 1;
 
@@ -108,6 +111,59 @@ struct ProjectFile {
     version: u32,
     layers: Vec<LayerFile>,
     objects: Vec<ObjectFile>,
+    /// Since version 6.
+    #[serde(default)]
+    stock: StocksFile,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StocksFile {
+    cut: StockFile,
+    plot: StockFile,
+    mill: StockFile,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StockFile {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    material: Option<String>,
+    thickness: f64,
+}
+
+impl From<&Stocks> for StocksFile {
+    fn from(stocks: &Stocks) -> Self {
+        let file = |stock: &Stock| StockFile {
+            material: stock.material.clone(),
+            thickness: stock.thickness,
+        };
+        StocksFile {
+            cut: file(&stocks.cut),
+            plot: file(&stocks.plot),
+            mill: file(&stocks.mill),
+        }
+    }
+}
+
+impl From<StocksFile> for Stocks {
+    fn from(file: StocksFile) -> Self {
+        let stock = |file: StockFile| Stock {
+            material: file.material,
+            thickness: file.thickness,
+        };
+        Stocks {
+            cut: stock(file.cut),
+            plot: stock(file.plot),
+            mill: stock(file.mill),
+        }
+    }
+}
+
+impl Default for StocksFile {
+    fn default() -> Self {
+        StocksFile::from(&Stocks::default())
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -136,7 +192,13 @@ struct MillFile {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     cutting: Option<CuttingFile>,
     depth: f64,
+    /// Since version 6.
+    #[serde(default)]
+    through: bool,
     tabs: TabsFile,
+    /// Since version 6.
+    #[serde(default)]
+    own: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -187,6 +249,8 @@ impl From<&Mill> for MillFile {
                 pass_depth: cutting.pass_depth,
             }),
             depth: mill.depth,
+            through: mill.through,
+            own: mill.own,
             tabs: TabsFile {
                 count: mill.tabs.count,
                 width: mill.tabs.width,
@@ -216,6 +280,8 @@ impl From<MillFile> for Mill {
                 pass_depth: cutting.pass_depth,
             }),
             depth: file.depth,
+            through: file.through,
+            own: file.own,
             tabs: Tabs {
                 count: file.tabs.count,
                 width: file.tabs.width,
@@ -241,6 +307,9 @@ struct PlotFile {
     /// The lines that the pen fills the closed shapes with, if it does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     fill: Option<FillFile>,
+    /// Since version 6.
+    #[serde(default)]
+    own: bool,
 }
 
 impl Default for PlotFile {
@@ -251,6 +320,7 @@ impl Default for PlotFile {
             tool: ToolFile::Knife,
             passes: plot.passes,
             fill: None,
+            own: plot.own,
         }
     }
 }
@@ -279,6 +349,9 @@ struct CutFile {
     /// Since version 2. A layer of version 1 cuts.
     #[serde(default)]
     kind: KindFile,
+    /// Since version 6.
+    #[serde(default)]
+    own: bool,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -394,6 +467,7 @@ pub fn save(document: &Document) -> String {
                     feed: layer.cut.feed,
                     passes: layer.cut.passes,
                     kind: kind_file(&layer.cut.kind),
+                    own: layer.cut.own,
                 },
                 plot: PlotFile {
                     enabled: layer.plot.enabled,
@@ -406,6 +480,7 @@ pub fn save(document: &Document) -> String {
                         gap: fill.gap,
                         angle: fill.angle,
                     }),
+                    own: layer.plot.own,
                 },
                 mill: MillFile::from(&layer.mill),
             })
@@ -427,6 +502,7 @@ pub fn save(document: &Document) -> String {
                 }),
             })
             .collect(),
+        stock: StocksFile::from(&document.stock),
     };
     let mut text = serde_json::to_string_pretty(&file).expect("a project can be written as JSON");
     text.push('\n');
@@ -491,7 +567,14 @@ pub fn load(text: &str) -> Result<Document, ProjectError> {
 
     let mut layer_ids = HashSet::new();
     let mut layers = Vec::with_capacity(file.layers.len());
-    for layer in file.layers {
+    for mut layer in file.layers {
+        if header.version < 6 {
+            let new = Cut::default();
+            layer.cut.own = (layer.cut.power_percent, layer.cut.feed, layer.cut.passes)
+                != (new.power_percent, new.feed, new.passes);
+            layer.plot.own = layer.plot.passes != Plot::default().passes;
+            layer.mill.own = layer.mill.cutting.is_some();
+        }
         if !layer_ids.insert(layer.id) {
             return Err(ProjectError::Twice(layer.id));
         }
@@ -507,6 +590,7 @@ pub fn load(text: &str) -> Result<Document, ProjectError> {
                     gap: fill.gap,
                     angle: fill.angle,
                 }),
+                own: layer.plot.own,
             },
             id: LayerId(layer.id),
             name: layer.name,
@@ -517,6 +601,7 @@ pub fn load(text: &str) -> Result<Document, ProjectError> {
                 feed: layer.cut.feed,
                 passes: layer.cut.passes,
                 kind: kind_of(layer.cut.kind),
+                own: layer.cut.own,
             },
             mill: Mill::from(layer.mill),
         });
@@ -555,5 +640,9 @@ pub fn load(text: &str) -> Result<Document, ProjectError> {
             transform: Affine::new(object.transform),
         });
     }
-    Ok(Document { layers, objects })
+    Ok(Document {
+        layers,
+        objects,
+        stock: file.stock.into(),
+    })
 }

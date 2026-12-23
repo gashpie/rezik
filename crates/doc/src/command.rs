@@ -1,4 +1,4 @@
-use crate::model::{Document, Layer, LayerId, Object, ObjectId};
+use crate::model::{Document, Layer, LayerId, Object, ObjectId, Stocks};
 use kurbo::Affine;
 use std::collections::HashSet;
 use std::fmt;
@@ -26,6 +26,8 @@ pub enum Command {
         id: LayerId,
         to: usize,
     },
+    /// The materials that the job is for.
+    SetStock(Stocks),
     /// Several changes as one step of undo.
     Batch(Vec<Command>),
 }
@@ -187,6 +189,9 @@ impl Document {
                 let layer = self.layers.remove(from);
                 self.layers.insert(to, layer);
                 Ok(Command::MoveLayer { id, to: from })
+            }
+            Command::SetStock(stock) => {
+                Ok(Command::SetStock(std::mem::replace(&mut self.stock, stock)))
             }
             Command::Batch(commands) => {
                 let mut inverses = Vec::with_capacity(commands.len());

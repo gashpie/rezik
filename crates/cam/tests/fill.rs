@@ -5,6 +5,7 @@ use toolpath::{Op, Point};
 
 fn layer(kind: Kind, passes: u32) -> Layer {
     let cut = Cut {
+        own: false,
         enabled: true,
         power_percent: 100.0,
         feed: 1500.0,
@@ -48,6 +49,7 @@ const SQUARE: &str = "M 0 0 H 10 V 10 H 0 Z";
 #[test]
 fn a_filled_square_is_a_rapid_and_a_cut_for_every_line() {
     let document = Document {
+        stock: Default::default(),
         layers: vec![layer(fill(5.0, 0.0), 1)],
         objects: vec![object(1, &[SQUARE], Affine::IDENTITY)],
     };
@@ -76,6 +78,7 @@ fn the_fill_follows_the_matrix_of_the_object() {
     // Twice as large and moved: the square is 20 mm from (100, 0), and the gap is still 5 mm.
     let placed = Affine::translate((100.0, 0.0)) * Affine::scale(2.0);
     let document = Document {
+        stock: Default::default(),
         layers: vec![layer(fill(5.0, 0.0), 1)],
         objects: vec![object(1, &[SQUARE], placed)],
     };
@@ -108,6 +111,7 @@ fn a_path_inside_another_is_a_hole_and_an_open_path_is_not_filled() {
     );
     let open = object(2, &["M 20 0 L 30 10"], Affine::IDENTITY);
     let document = Document {
+        stock: Default::default(),
         layers: vec![layer(fill(2.0, 0.0), 1)],
         objects: vec![ring, open],
     };
@@ -134,10 +138,12 @@ fn every_object_is_filled_on_its_own_and_the_passes_repeat_it() {
     let first = object(1, &[SQUARE], Affine::IDENTITY);
     let second = object(2, &[SQUARE], Affine::translate((5.0, 0.0)));
     let once = Document {
+        stock: Default::default(),
         layers: vec![layer(fill(5.0, 0.0), 1)],
         objects: vec![first.clone(), second.clone()],
     };
     let twice = Document {
+        stock: Default::default(),
         layers: vec![layer(fill(5.0, 0.0), 2)],
         objects: vec![first, second],
     };
@@ -159,6 +165,7 @@ fn every_object_is_filled_on_its_own_and_the_passes_repeat_it() {
 fn a_gap_that_is_not_a_length_is_an_error() {
     for gap in [0.0, -0.1, f64::NAN] {
         let document = Document {
+            stock: Default::default(),
             layers: vec![layer(fill(gap, 0.0), 1)],
             objects: vec![object(1, &[SQUARE], Affine::IDENTITY)],
         };
@@ -167,6 +174,7 @@ fn a_gap_that_is_not_a_length_is_an_error() {
     }
     // A gap far too small for the size.
     let tiny = Document {
+        stock: Default::default(),
         layers: vec![layer(fill(1e-7, 0.0), 1)],
         objects: vec![object(1, &[SQUARE], Affine::IDENTITY)],
     };
@@ -186,6 +194,7 @@ fn the_sample_text_gives_the_toolpath_that_is_expected() {
         editor.apply(command).unwrap();
         let mut text = editor.document().layers[0].clone();
         text.cut = Cut {
+            own: false,
             enabled: true,
             power_percent: 30.0,
             feed: 2000.0,

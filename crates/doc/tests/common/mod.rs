@@ -114,7 +114,7 @@ fn some_layer(random: &mut Random, document: &Document) -> LayerId {
 /// A command for the document as it is, sometimes one that cannot be done.
 pub fn command(random: &mut Random, editor: &mut Editor) -> Command {
     let document = editor.document().clone();
-    match random.below(10) {
+    match random.below(11) {
         0 | 1 => {
             let id = editor.new_object_id();
             let layer = some_layer(random, &document);
@@ -167,6 +167,7 @@ pub fn command(random: &mut Random, editor: &mut Editor) -> Command {
             if random.chance(70) {
                 let id = some_layer(random, &document);
                 let cut = Cut {
+                    own: random.chance(50),
                     enabled: random.chance(50),
                     power_percent: random.number(),
                     feed: random.number(),
@@ -189,6 +190,11 @@ pub fn command(random: &mut Random, editor: &mut Editor) -> Command {
             id: some_layer(random, &document),
             to: random.below(document.layers.len() + 1),
         },
+        9 => {
+            let mut stock = document.stock.clone();
+            stock.cut.thickness = random.number();
+            Command::SetStock(stock)
+        }
         _ => Command::Batch(
             (0..2 + random.below(3))
                 .map(|_| command(random, editor))

@@ -100,18 +100,27 @@ impl Tool {
     }
 }
 
-/// The values of a layer that work for a material on this machine, under a name of the user.
+/// A material and the values that work for it on this machine.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize, TS)]
 #[serde(default)]
 pub struct Material {
-    /// Such as "Plywood 3 mm, cut". Each name once on a machine.
+    /// Such as "Plywood". Each name once on a machine.
     pub name: String,
     /// What the program cannot set, such as the force on the panel of a plotter.
     pub note: String,
-    /// The settings of the layer as the application has them. The server only keeps them: a layer
-    /// that they are copied into is checked like any other when its job is made.
-    #[ts(type = "Record<string, unknown>")]
-    pub values: toml::Table,
+    /// For a mill: the thicknesses that are offered, in mm.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<f64>>", optional)]
+    pub thicknesses: Vec<f64>,
+    /// The values for each operation (of a laser also for a thickness) or for each tool of a mill, as the application
+    /// has them. The server only keeps them: a layer that they are copied into is checked like any other when
+    /// its job is made.
+    #[ts(type = "Record<string, unknown>[]")]
+    pub rows: Vec<toml::Table>,
+    /// Until version 0.6 a material had the values of one layer. They are read and never written.
+    #[serde(skip_serializing)]
+    #[ts(skip)]
+    values: toml::Table,
 }
 
 /// The whole library goes to every client with every state, so it has a size.
@@ -125,10 +134,37 @@ impl Material {
         if self.note.chars().count() > 500 {
             return Err("the note of a material has at most 500 characters".to_string());
         }
-        if self.values.to_string().len() > 2000 {
-            return Err("these are not the values of a layer".to_string());
+        let sizes = self.rows.iter().map(|row| row.to_string().len());
+        if self.rows.len() > 100 || self.thicknesses.len() > 100 || sizes.max() > Some(1000) {
+            return Err(format!("the material {} has too many values", self.name));
         }
         Ok(())
+    }
+
+    /// Makes a row of the values of an older file.
+    fn upgrade(&mut self) {
+        let mut row = std::mem::take(&mut self.values);
+        if row.is_empty() {
+            return;
+        }
+        // A laser had the kind of the layer in a table of its own, a plotter had its tool by name.
+        if let Some(toml::Value::Table(kind)) = row.remove("kind") {
+            for (from, to) in [
+                ("type", "operation"),
+                ("gap", "gap"),
+                ("lines_per_mm", "lines_per_mm"),
+            ] {
+                if let Some(value) = kind.get(from) {
+                    row.insert(to.to_string(), value.clone());
+                }
+            }
+        }
+        if row.get("tool").is_some_and(toml::Value::is_str)
+            && let Some(tool) = row.remove("tool")
+        {
+            row.insert("operation".to_string(), tool);
+        }
+        self.rows.push(row);
     }
 }
 
@@ -287,15 +323,19 @@ impl MachineConfig {
         }
     }
 
-    /// Puts a material into the library, in the place of one with the same name.
-    pub fn save_material(&mut self, material: Material) -> Result<(), String> {
-        material.check()?;
-        self.materials.retain(|m| m.name != material.name);
-        if self.materials.len() >= MATERIALS {
+    /// Takes a whole library of materials in the place of the one it has.
+    pub fn set_materials(&mut self, mut materials: Vec<Material>) -> Result<(), String> {
+        if materials.len() > MATERIALS {
             return Err(format!("there may be at most {MATERIALS} materials"));
         }
-        self.materials.push(material);
-        self.materials.sort_by_key(|m| m.name.to_lowercase());
+        for (at, material) in materials.iter().enumerate() {
+            material.check()?;
+            if materials[..at].iter().any(|m| m.name == material.name) {
+                return Err(format!("two materials have the name {}", material.name));
+            }
+        }
+        materials.sort_by_key(|m| m.name.to_lowercase());
+        self.materials = materials;
         Ok(())
     }
 
@@ -386,6 +426,9 @@ impl Config {
                 ));
             }
             config.machines = vec![old];
+        }
+        for machine in &mut config.machines {
+            machine.materials.iter_mut().for_each(Material::upgrade);
         }
         if config.machines.is_empty() {
             return Err(ConfigError(

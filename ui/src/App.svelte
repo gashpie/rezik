@@ -15,7 +15,7 @@
   import { locale, t } from "./lib/i18n";
 
   /** What is over the canvas, if anything. */
-  let view = $state<"settings" | "about" | "calibration" | null>(null);
+  let view = $state<"settings" | "about" | "materials" | "calibration" | null>(null);
 
   function keydown(event: KeyboardEvent) {
     // The drawing under a page is not changed by its keys.
@@ -45,7 +45,7 @@
           {#if $snapshot.job.type === "Running" || $snapshot.job.type === "ToolChange"}
             <p class="later">{$t("A job runs. Changes come into the next one.")}</p>
           {/if}
-          {#if $nestingOpen}<NestPanel />{:else}<LayersPanel />{/if}
+          {#if $nestingOpen}<NestPanel />{:else}<LayersPanel onmaterials={() => (view = "materials")} />{/if}
         </aside>
         <Toolbar />
         <div class="middle">
@@ -63,7 +63,7 @@
     {#if view === "calibration"}
       <Calibration onclose={() => (view = null)} />
     {:else if view !== null}
-      <Settings page={view === "about" ? "application" : "machine"} onclose={() => (view = null)} oncalibrate={() => (view = "calibration")} />
+      <Settings page={view === "about" ? "application" : view === "materials" ? "materials" : "machine"} onclose={() => (view = null)} oncalibrate={() => (view = "calibration")} />
     {/if}
   </div>
   <StatusBar />

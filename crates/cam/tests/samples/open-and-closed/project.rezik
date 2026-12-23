@@ -1,6 +1,6 @@
 {
   "format": "rezik-project",
-  "version": 5,
+  "version": 6,
   "layers": [
     {
       "id": 1,
@@ -13,23 +13,27 @@
         "passes": 1,
         "kind": {
           "type": "cut"
-        }
+        },
+        "own": false
       },
       "plot": {
         "enabled": false,
         "tool": "knife",
-        "passes": 1
+        "passes": 1,
+        "own": false
       },
       "mill": {
         "enabled": false,
         "operation": "outside",
         "tool": 1,
         "depth": 1.0,
+        "through": false,
         "tabs": {
           "count": 0,
           "width": 4.0,
           "height": 1.0
-        }
+        },
+        "own": false
       }
     }
   ],
@@ -79,5 +83,16 @@
         "M44.99999841302633,4.999999823669593 L49.99999823669592,4.999999823669593 M44.99999841302633,9.999999647339186 L49.99999823669592,9.999999647339186"
       ]
     }
-  ]
+  ],
+  "stock": {
+    "cut": {
+      "thickness": 3.0
+    },
+    "plot": {
+      "thickness": 0.0
+    },
+    "mill": {
+      "thickness": 6.0
+    }
+  }
 }

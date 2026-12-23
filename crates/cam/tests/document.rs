@@ -60,6 +60,7 @@ fn layer(id: u64, enabled: bool) -> Layer {
         name: format!("layer {id}"),
         color: [0, 0, 0],
         cut: Cut {
+            own: false,
             enabled,
             power_percent: 100.0,
             feed: 500.0,
@@ -96,6 +97,7 @@ fn points(ops: &[Op]) -> Vec<(f64, f64)> {
 fn an_object_is_cut_where_its_matrix_puts_it() {
     // Twice as large, then 5 mm to the right and 3 mm down.
     let document = Document {
+        stock: Default::default(),
         layers: vec![layer(1, true)],
         objects: vec![square(
             10,
@@ -123,6 +125,7 @@ fn an_object_is_cut_where_its_matrix_puts_it() {
 fn a_layer_that_is_off_is_not_cut_and_the_order_of_the_layers_is_the_order_of_cutting() {
     // The object of layer 2 comes first among the objects, but layer 2 comes after layer 1.
     let document = Document {
+        stock: Default::default(),
         layers: vec![layer(1, true), layer(2, true), layer(3, false)],
         objects: vec![
             square(20, 2, Affine::translate((100.0, 0.0))),
@@ -154,6 +157,7 @@ fn a_layer_that_is_off_is_not_cut_and_the_order_of_the_layers_is_the_order_of_cu
 #[test]
 fn a_layer_that_is_on_but_has_nothing_on_it_is_left_out() {
     let document = Document {
+        stock: Default::default(),
         layers: vec![layer(1, true), layer(2, true)],
         objects: vec![square(10, 1, Affine::IDENTITY)],
     };

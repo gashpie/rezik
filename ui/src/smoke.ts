@@ -192,16 +192,22 @@ export async function smoke(): Promise<void> {
   row.querySelector<HTMLInputElement>('[data-test="enabled"]')!.click();
   await until("the layer switched on", () => Number(find("title")?.getAttribute("data-revision")) > imported);
 
-  // The values of the layer are kept as a material at the server, for the layer that comes later.
+  // A material is made, and the values of the layer are kept in it at the server, for the layer that comes later.
   const type = (field: HTMLInputElement, value: string, event: string) => {
     field.value = value;
     field.dispatchEvent(new Event(event, { bubbles: true }));
   };
-  type((await settingsOf("outline")).querySelector<HTMLInputElement>('[data-test="power"]')!, "35", "change");
-  (await until("the button that saves a material", button("material-save"))).click();
+  type((await settingsOf("outline")).querySelector<HTMLInputElement>('[data-test="power_percent"]')!, "35", "change");
+  const source = (layer: string) => find(`kind-${layer}`)?.querySelector('[data-test="values"]')?.getAttribute("data-source");
+  await until("the power of the layer in the core", () => find("layer-outline")?.textContent?.includes("35 %"));
+  type(find<HTMLSelectElement>("material")! as unknown as HTMLInputElement, "add", "change");
   type((await until("the name of the material", () => find<HTMLInputElement>("material-name")))!, "Smoke board", "input");
-  (await until("the button that keeps the material", button("material-keep"))).click();
+  (await until("the button that adds the material", button("material-add"))).click();
   await until("the material in the list", () => find("material")?.textContent?.includes("Smoke board"));
+  // The power was typed, so it stays the layer's own until it is saved.
+  await until("the own values of the layer", () => source("outline") === "own");
+  (await until("the button that saves into the material", button("values-keep"))).click();
+  await until("the layer that follows the material", () => source("outline") === "material");
 
   // The project is saved (a test mode saves without a dialog, to a file of its own), a new one is
   // started, and the saved one is opened again with the layer still switched on.
@@ -218,10 +224,7 @@ export async function smoke(): Promise<void> {
   // and the move undone, and a rectangle drawn with the mouse.
   importFile("marks.svg", MARKS);
   const marks = await settingsOf("marks");
-  const material = marks.querySelector<HTMLSelectElement>('[data-test="material"]')!;
-  material.value = "0";
-  material.dispatchEvent(new Event("change", { bubbles: true }));
-  await until("the values of the material in the layer", () => marks.querySelector<HTMLInputElement>('[data-test="power"]')?.value === "35");
+  await until("the values of the material in the new layer", () => marks.querySelector('[data-test="has-power_percent"]')?.textContent?.includes("35"));
   window.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true }));
   // The import selected its own object, so the panel is there already: wait until it shows both.
   await until("both objects selected", () => find("selected-count")?.getAttribute("data-count") === "2");
@@ -336,6 +339,10 @@ export async function smoke(): Promise<void> {
   const off = revision();
   image.querySelector<HTMLInputElement>('[data-test="enabled"]')!.click();
   await until("the layer of the image switched on", () => revision() > off);
+  // The material has no values for an engraving, so nothing starts until they are typed.
+  await until("the values that are missing", () => source("image") === "missing" && button("start")() === null);
+  (await until("the button that types the values", button("values-own"))).click();
+  await until("the own values of the image", () => source("image") === "own");
   // Its shading is changed, and the core gives the new one back.
   const shading = await until("the shading", () => find("kind-image")?.querySelector<HTMLSelectElement>('[data-test="shading"]'));
   // A control shows what was typed at once, so the answer of the core is awaited by the revision.
@@ -370,6 +377,7 @@ export async function smoke(): Promise<void> {
   // The square is filled with lines 1 mm apart and not cut.
   await settingsOf("outline");
   await changed("the layer that fills", kindOf("outline")!, "fill");
+  (await until("the button that types the values of the fill", button("values-own"))).click();
   const gap = await until("the gap of the fill", () => find("kind-outline")?.querySelector<HTMLInputElement>('[data-test="gap"]'));
   await changed("the gap of the core", gap, "1");
   if (find("kind-outline")?.querySelector<HTMLInputElement>('[data-test="gap"]')?.value !== "1") {
@@ -502,7 +510,7 @@ async function mill(): Promise<void> {
   const millLayer = async (name: string, operation: string, tool: string) => {
     const row = find(`layer-${name}`)!;
     const settings = await settingsOf(name);
-    if (settings.querySelector('[data-test="power"]') !== null) throw new Error("smoke test: a mill is asked for the power of a laser");
+    if (settings.querySelector('[data-test="power_percent"]') !== null) throw new Error("smoke test: a mill is asked for the power of a laser");
     for (const [field, value] of [["operation", operation], ["mill-tool", tool]]) {
       const select = settings.querySelector<HTMLSelectElement>(`[data-test="${field}"]`)!;
       const before = revision();
@@ -520,7 +528,7 @@ async function mill(): Promise<void> {
   await millLayer("marks", "engrave", "2");
   // One layer has its own cutting values, which start as those of its tool.
   (await settingsOf("marks")).querySelector<HTMLInputElement>('[data-test="own-cutting"]')!.click();
-  await until("the cutting values of the layer", () => Number(find<HTMLInputElement>("cutting-rpm")?.value) > 0);
+  await until("the cutting values of the layer", () => Number(find<HTMLInputElement>("rpm")?.value) > 0);
   await until("the options of the job of the mill", () => find("safe-z"));
   await until("the estimate of the time", () => find("estimate"));
   // The outline comes first, so the job starts with tool 1; the change goes to tool 2.
@@ -608,7 +616,7 @@ async function plotter(revision: () => number): Promise<void> {
   if (button("start")() !== null) throw new Error("smoke test: a job for the plotter with no layer switched on");
   // The plotter has a tool in place of power and speed.
   const knife = await settingsOf("outline");
-  if (knife.querySelector('[data-test="power"]') !== null) throw new Error("smoke test: a plotter is asked for the power of a laser");
+  if (knife.querySelector('[data-test="power_percent"]') !== null) throw new Error("smoke test: a plotter is asked for the power of a laser");
   if (knife.querySelector<HTMLSelectElement>('[data-test="tool"]')?.value !== "knife") throw new Error("smoke test: the layer has no knife");
   const off = revision();
   enabled.click();

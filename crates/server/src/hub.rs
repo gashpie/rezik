@@ -49,8 +49,7 @@ pub enum Action {
     SelectMachine(usize),
     AddMachine(Kind),
     RemoveMachine(usize),
-    SaveMaterial(Material),
-    RemoveMaterial(String),
+    SetMaterials(Vec<Material>),
 }
 
 pub struct Request {
@@ -498,14 +497,9 @@ impl Hub {
                 };
                 self.keep(machines, selected).map(|()| None)
             }
-            Action::SaveMaterial(material) => {
+            Action::SetMaterials(materials) => {
                 let mut machines = self.machines.clone();
-                machines[self.selected].save_material(material)?;
-                self.write(machines, self.selected).map(|()| None)
-            }
-            Action::RemoveMaterial(name) => {
-                let mut machines = self.machines.clone();
-                machines[self.selected].materials.retain(|m| m.name != name);
+                machines[self.selected].set_materials(materials)?;
                 self.write(machines, self.selected).map(|()| None)
             }
             Action::Pause => self.send(Command::Pause).map(|()| None),

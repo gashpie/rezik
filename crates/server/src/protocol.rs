@@ -75,13 +75,10 @@ pub enum ClientMessage {
     RemoveMachine {
         index: u32,
     },
-    /// Puts a material into the library of the machine that is worked with, in the place of one
-    /// with the same name. A job stays as it is, also one that runs.
-    SaveMaterial {
-        material: Material,
-    },
-    RemoveMaterial {
-        name: String,
+    /// The whole library of materials of the machine that is worked with. A job stays as it is, also
+    /// one that runs.
+    SetMaterials {
+        materials: Vec<Material>,
     },
 }
 

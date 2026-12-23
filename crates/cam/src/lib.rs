@@ -522,6 +522,7 @@ pub fn document_from(svg: &str, operations: &[Operation]) -> Result<doc::Documen
             passes,
         } = operation.kind;
         layer.cut = doc::Cut {
+            own: false,
             enabled: true,
             power_percent,
             feed,

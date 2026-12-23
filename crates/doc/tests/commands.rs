@@ -30,6 +30,7 @@ fn object(id: u64, layer: u64) -> Object {
 /// Two layers, `cut` (1) and `mark` (2), and three objects: 10 and 11 on `cut`, 12 on `mark`.
 fn sample() -> Document {
     Document {
+        stock: Default::default(),
         layers: vec![layer(1, "cut"), layer(2, "mark")],
         objects: vec![object(10, 1), object(11, 1), object(12, 2)],
     }
@@ -68,6 +69,7 @@ fn a_new_layer_is_off_with_a_low_power() {
     assert_eq!(
         Cut::default(),
         Cut {
+            own: false,
             enabled: false,
             power_percent: 10.0,
             feed: 600.0,
@@ -136,6 +138,7 @@ fn layers_are_inserted_updated_and_moved() {
 
     let mut renamed = layer(2, "marks");
     renamed.cut = Cut {
+        own: false,
         enabled: true,
         power_percent: 80.0,
         feed: 300.0,

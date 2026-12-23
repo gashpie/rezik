@@ -35,6 +35,8 @@ fn layer(id: u64, operation: MillOperation, tool: u32, depth: f64) -> Layer {
         cut: Cut::default(),
         plot: Plot::default(),
         mill: doc::Mill {
+            own: false,
+            through: false,
             enabled: true,
             operation,
             tool,
@@ -144,6 +146,7 @@ fn safe_moves(toolpath: &Toolpath) {
 #[test]
 fn an_outline_outside_keeps_the_radius_from_the_part_and_its_hole() {
     let document = Document {
+        stock: Default::default(),
         layers: vec![layer(1, MillOperation::Outside, 1, 3.0)],
         objects: vec![object(2, 1, plate(), 0.0, 0.0)],
     };
@@ -191,10 +194,12 @@ fn turn(cuts: &[(Point, Point)], depth: f64) -> f64 {
 fn the_material_is_on_the_right_of_the_tool_outside_and_inside() {
     let square = || vec![geom::shapes::rectangle(20.0, 20.0)];
     let outside = Document {
+        stock: Default::default(),
         layers: vec![layer(1, MillOperation::Outside, 1, 1.0)],
         objects: vec![object(2, 1, square(), 0.0, 0.0)],
     };
     let inside = Document {
+        stock: Default::default(),
         layers: vec![layer(1, MillOperation::Inside, 1, 1.0)],
         objects: vec![object(2, 1, square(), 0.0, 0.0)],
     };
@@ -212,6 +217,7 @@ fn the_material_is_on_the_right_of_the_tool_outside_and_inside() {
 #[test]
 fn a_pocket_leaves_nothing_where_the_tool_fits_and_keeps_away_from_the_walls() {
     let document = Document {
+        stock: Default::default(),
         layers: vec![layer(1, MillOperation::Pocket, 1, 2.0)],
         objects: vec![object(2, 1, plate(), 0.0, 0.0)],
     };
@@ -254,6 +260,7 @@ fn a_pocket_leaves_nothing_where_the_tool_fits_and_keeps_away_from_the_walls() {
 #[test]
 fn a_drill_goes_down_in_the_middle_of_every_shape_a_pass_at_a_time() {
     let document = Document {
+        stock: Default::default(),
         layers: vec![layer(1, MillOperation::Drill, 1, 2.5)],
         objects: vec![
             object(2, 1, vec![geom::shapes::ellipse(5.0, 5.0)], 10.0, 10.0),
@@ -290,6 +297,7 @@ fn tabs_leave_bridges_in_the_deepest_passes_only() {
         height: 1.0,
     };
     let document = Document {
+        stock: Default::default(),
         layers: vec![cut],
         objects: vec![object(
             2,
@@ -332,6 +340,7 @@ fn tabs_leave_bridges_in_the_deepest_passes_only() {
 #[test]
 fn a_layer_with_another_tool_changes_the_tool_with_the_tool_up() {
     let document = Document {
+        stock: Default::default(),
         layers: vec![
             layer(1, MillOperation::Engrave, 1, 0.5),
             layer(2, MillOperation::Outside, 2, 1.0),
@@ -368,10 +377,12 @@ fn a_layer_with_another_tool_changes_the_tool_with_the_tool_up() {
 #[test]
 fn a_tool_that_the_mill_does_not_have_and_a_depth_of_nothing_are_refused() {
     let unknown = Document {
+        stock: Default::default(),
         layers: vec![layer(1, MillOperation::On, 7, 1.0)],
         objects: vec![object(2, 1, vec![geom::shapes::line(10.0, 0.0)], 0.0, 0.0)],
     };
     let shallow = Document {
+        stock: Default::default(),
         layers: vec![layer(1, MillOperation::On, 1, 0.0)],
         objects: vec![object(2, 1, vec![geom::shapes::line(10.0, 0.0)], 0.0, 0.0)],
     };
@@ -396,6 +407,7 @@ pub fn sample() -> Document {
         height: 1.5,
     };
     Document {
+        stock: Default::default(),
         layers: vec![engrave, pocket, drill, outline],
         objects: vec![
             object(5, 1, vec![geom::shapes::line(20.0, 0.0)], 10.0, 50.0),
@@ -469,6 +481,7 @@ fn a_layer_with_its_own_cutting_values_uses_them_and_the_next_one_those_of_the_t
         pass_depth: 0.5,
     });
     let document = Document {
+        stock: Default::default(),
         layers: vec![
             layer(1, MillOperation::On, 1, 1.0),
             own,

@@ -55,6 +55,23 @@ impl Editor {
         Ok(())
     }
 
+    /// Carries out a command as a part of the last step of the history: one undo takes both back.
+    pub fn amend(&mut self, command: Command) -> Result<(), Error> {
+        let last = self.undo.pop();
+        let done = self.apply(command);
+        if let Some(last) = last {
+            let step = match done {
+                Ok(()) => {
+                    let inverse = self.undo.pop().expect("the command that was just done");
+                    Command::Batch(vec![inverse, last])
+                }
+                Err(_) => last,
+            };
+            self.undo.push(step);
+        }
+        done
+    }
+
     pub fn undo(&mut self) -> bool {
         Self::step(
             &mut self.document,

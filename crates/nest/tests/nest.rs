@@ -47,6 +47,7 @@ fn drawing(curves: Vec<BezPath>) -> Document {
         })
         .collect();
     Document {
+        stock: Default::default(),
         layers: vec![layer],
         objects,
     }

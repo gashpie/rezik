@@ -368,6 +368,7 @@ fn an_image_squeezed_to_nothing_is_nothing() {
 
 fn layer(id: u64, kind: Kind, passes: u32) -> Layer {
     let cut = Cut {
+        own: false,
         enabled: true,
         power_percent: 100.0,
         feed: 3000.0,
@@ -408,6 +409,7 @@ fn square_on(id: u64, layer: u64) -> Object {
 fn a_layer_engraves_its_images_or_cuts_its_curves_and_leaves_the_other_kind_out() {
     let engraving = Kind::Engrave(settings(1.0, Shading::Threshold, 0.0));
     let document = Document {
+        stock: Default::default(),
         layers: vec![layer(1, engraving, 1), layer(2, Kind::Cut, 1)],
         // An image and a square on each of the two layers.
         objects: vec![
@@ -440,10 +442,12 @@ fn a_layer_engraves_its_images_or_cuts_its_curves_and_leaves_the_other_kind_out(
 fn passes_engrave_the_image_again() {
     let engraving = Kind::Engrave(settings(1.0, Shading::Threshold, 0.0));
     let once = Document {
+        stock: Default::default(),
         layers: vec![layer(1, engraving.clone(), 1)],
         objects: vec![picture_on(10, 1)],
     };
     let twice = Document {
+        stock: Default::default(),
         layers: vec![layer(1, engraving, 2)],
         objects: vec![picture_on(10, 1)],
     };
@@ -461,6 +465,7 @@ fn the_power_of_the_layer_is_the_power_of_black() {
     half.cut.power_percent = 50.0;
     half.cut.feed = 1234.0;
     let document = Document {
+        stock: Default::default(),
         layers: vec![half],
         objects: vec![picture_on(10, 1)],
     };
@@ -484,6 +489,7 @@ fn sample(shading: Shading) -> Document {
     let mut layer = editor.document().layers[0].clone();
     let kind = Kind::Engrave(settings(10.0, shading, 1.0));
     layer.cut = Cut {
+        own: false,
         enabled: true,
         power_percent: 40.0,
         feed: 3000.0,

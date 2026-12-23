@@ -1,23 +1,37 @@
 <!-- The settings of the machine that is worked with, and of the application. -->
 <script lang="ts">
-  import { about, addMachine, buttons, ports, refreshPorts, removeMachine, saveSettings, selectMachine, snapshot } from "../lib/app";
+  import { about, addMachine, buttons, ports, refreshPorts, removeMachine, saveMaterials, saveSettings, selectMachine, snapshot, stock } from "../lib/app";
   import { chooseLocale, locale, t, type Locale } from "../lib/i18n";
   import {
     BAUDS, KINDS, fromForm, invalidFields, invalidToolFields, kindName, newTool, number, toForm, type SettingsForm, type ToolField,
   } from "../lib/settings";
+  import { fromMaterialForm, invalidMaterial, toMaterialForm } from "../lib/materials";
+  import type { Tool } from "../lib/protocol";
   import { chooseLook, look, type Look } from "../lib/theme";
   import Field from "./Field.svelte";
   import Group from "./Group.svelte";
   import Icon from "./Icon.svelte";
-  import MaterialList from "./MaterialList.svelte";
+  import MaterialEditor from "./MaterialEditor.svelte";
   import Menu from "./Menu.svelte";
   import View from "./View.svelte";
 
-  type Page = "machine" | "application";
+  type Page = "machine" | "materials" | "application";
   let { page = "machine", onclose, oncalibrate }: { page?: Page; onclose: () => void; oncalibrate: () => void } = $props();
 
   let form = $state<SettingsForm>(toForm($snapshot.settings));
+  const materialForms = () => $snapshot.materials.map((material) => toMaterialForm(material, $snapshot.settings.kind));
+  let materials = $state(materialForms());
+  /** The material that is shown: at first the one that is chosen for the job. */
+  let material = $state(Math.max(0, $snapshot.materials.findIndex((each) => each.name === $stock?.material)));
+  // The tools as they are typed above, also before they are saved.
+  const tools = $derived(form.tools.map((tool) => ({
+    ...tool, number: number(tool.number), feed: number(tool.feed), plunge: number(tool.plunge), rpm: number(tool.rpm), pass_depth: number(tool.pass_depth),
+  }) as unknown as Tool));
+  const badMaterials = $derived(materials.some((each) => invalidMaterial(each, materials, form.kind).length > 0));
   const invalid = $derived(invalidFields(form));
+  // What was not changed is not sent, because other settings drop the job that is ready, and does not stand in the way of the materials.
+  const changed = $derived(JSON.stringify(form) !== JSON.stringify(toForm($snapshot.settings)));
+  const blocked = $derived((changed && invalid.length > 0) || badMaterials);
   const plotter = $derived(form.kind === "hpgl-plotter");
   const badTools = $derived(form.tools.map((tool) => invalidToolFields(tool, form.tools, number(form.power_max))));
   const TOOL_COLUMNS: { field: ToolField; name: string }[] = [
@@ -34,6 +48,8 @@
     if ($snapshot.selected !== shown.selected || $snapshot.machines.length !== shown.count) {
       shown = { selected: $snapshot.selected, count: $snapshot.machines.length };
       form = toForm(settings);
+      materials = materialForms();
+      material = 0;
     }
   });
   let shown = { selected: $snapshot.selected, count: $snapshot.machines.length };
@@ -43,9 +59,14 @@
   void refreshPorts();
 
   function save() {
-    const settings = fromForm(form);
-    if (settings === null) return;
-    saveSettings(settings);
+    if (blocked) return;
+    const settings = changed ? fromForm(form) : null;
+    if (settings !== null) saveSettings(settings);
+    if (JSON.stringify(materials) !== JSON.stringify(materialForms())) {
+      const chosen = $stock?.material;
+      const renamed = materials.find((each) => each.was !== null && each.was === chosen)?.name.trim();
+      void saveMaterials(materials.map((each) => fromMaterialForm($state.snapshot(each), form.kind)), renamed);
+    }
     onclose();
   }
 
@@ -80,6 +101,10 @@
       </Menu>
     </div>
     {#if !changeable}<p class="muted">{$t("Disconnect the machine to choose, add or remove another one.")}</p>{/if}
+    <h3>{$t("Materials")}</h3>
+    <button class="quiet item" class:on={page === "materials"} aria-current={page === "materials"} data-test="settings-materials" onclick={() => (page = "materials")}>
+      <strong>{form.name}</strong><small>{$t("Materials")}: {materials.length}</small>
+    </button>
     <h3>{$t("Application")}</h3>
     <button class="quiet item" class:on={page === "application"} aria-current={page === "application"} data-test="settings-application" onclick={() => (page = "application")}>
       <strong>{$t("Language, look and About")}</strong><small>{LANGUAGES.find(([code]) => code === $locale)?.[1]}</small>
@@ -110,6 +135,9 @@
       </Group>
     {/await}
   {:else}
+   {#if page === "materials"}
+    <MaterialEditor bind:materials bind:at={material} machine={form.kind} {tools} />
+   {:else}
     <Group title={$t("Connection")} hint={$t("The port that is offered first.")}>
       <span hidden data-test="settings-kind" data-kind={form.kind}></span>
       <Field label={$t("Name")}><input data-test="settings-name" class:bad={invalid.includes("name")} bind:value={form.name} /></Field>
@@ -203,17 +231,19 @@
       {@render text("scale_y", "Scale of y", $t("Scale = the size it should be / the size that was measured. 1.01 makes the machine go 1 % further."))}
     </Group>
 
-    <MaterialList />
+   {/if}
 
     <div class="foot">
-      <button class="remove" data-test="remove-machine" onclick={removeMachine} disabled={!changeable || $snapshot.machines.length < 2}>{$t("Remove this machine")}</button>
-      {#if invalid.length > 0}
+      {#if page === "machine"}
+        <button class="remove" data-test="remove-machine" onclick={removeMachine} disabled={!changeable || $snapshot.machines.length < 2}>{$t("Remove this machine")}</button>
+      {/if}
+      {#if blocked}
         <p class="problem">{$t("Correct the fields with a red frame.")}</p>
       {:else}
         {#if !$buttons.canSetSettings}<p class="muted">{$t("The settings cannot be changed while a job runs.")}</p>{/if}
       {/if}
       <button data-test="settings-cancel" onclick={onclose}>{$t("Cancel")}</button>
-      <button class="primary" data-test="settings-save" onclick={save} disabled={invalid.length > 0 || !$buttons.canSetSettings}>{$t("Save")}</button>
+      <button class="primary" data-test="settings-save" onclick={save} disabled={blocked || !$buttons.canSetSettings}>{$t("Save")}</button>
     </div>
   {/if}
 </View>

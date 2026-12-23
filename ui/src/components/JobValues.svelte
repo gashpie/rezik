@@ -29,20 +29,12 @@
       </label>
     {/if}
   {:else if kind === "grbl-mill"}
-    <div class="row">
-      <Field label={$t("Thickness mm")} title={$t("Of the material, for the warnings")}>
-        <input
-          type="number" min="0.1" step="0.5" data-test="thickness" class:bad={!($millJob.thickness > 0)} value={$millJob.thickness}
-          onchange={(e) => setMillJob({ thickness: e.currentTarget.valueAsNumber })}
-        />
-      </Field>
-      <Field label={$t("Safe height mm")} title={$t("Above the top of the material, at which the tool moves over it")}>
-        <input
-          type="number" min="1" step="1" data-test="safe-z" class:bad={!($millJob.safe_z > 0)} value={$millJob.safe_z}
-          onchange={(e) => setMillJob({ safe_z: e.currentTarget.valueAsNumber })}
-        />
-      </Field>
-    </div>
+    <Field label={$t("Safe height mm")} title={$t("Above the top of the material, at which the tool moves over it")}>
+      <input
+        type="number" min="1" step="1" data-test="safe-z" class:bad={!($millJob.safe_z > 0)} value={$millJob.safe_z}
+        onchange={(e) => setMillJob({ safe_z: e.currentTarget.valueAsNumber })}
+      />
+    </Field>
     <MillFacts />
   {/if}
 </section>

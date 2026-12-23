@@ -6,13 +6,13 @@ import { derived, get, writable } from "svelte/store";
 import { callBytes, call } from "./core";
 import { profileOf, type Pattern, type Profile, type Seen } from "./calibration";
 import { controls, type Controls } from "./controls";
-import { applyChange, isCancelled, type Cancelled, type Change, type Cut, type DocumentState, type LayerView, type Mill, type Plot } from "./document";
+import { applyChange, isCancelled, type Cancelled, type Change, type DocumentState, type LayerPatch, type LayerView, type Stock } from "./document";
 import { toBase64 } from "./images";
 import { jogVector, type Direction } from "./jog";
 import { t } from "./i18n";
 import type { Action } from "./keys";
-import { cutIsPossible, millWarnings, type MillPreview } from "./layers";
-import { changeBy } from "./materials";
+import { cutIsPossible, enabledFor, millWarnings, type MillPreview } from "./layers";
+import { chosenMaterial, filled, follow, kept, partOf, patchOf, sourceOf, thicknessesOf, valuesFor } from "./materials";
 import { scaleAbout, translate, union, type Box, type Matrix } from "./matrix";
 import { keepNesting, keptNesting, type Nesting } from "./nest";
 import { angleOf, reframe, turnTo, type Frame } from "./panel";
@@ -114,13 +114,21 @@ export const cutPossible = derived([document, snapshot], ([$document, $snapshot]
   cutIsPossible($document, $snapshot.settings.kind, $snapshot.settings.tools),
 );
 
-/** The options of a job of the mill, in mm: the height above the material at which the tool moves over it, and the thickness of the material. */
+/** The material that is chosen for the machine that is worked with, and where every layer has its values from. */
+export const stock = derived([document, snapshot], ([$document, $snapshot]) => {
+  const { settings: { kind }, materials } = $snapshot;
+  if ($document === null) return null;
+  const chosen = $document.stock[partOf(kind)];
+  const material = chosenMaterial($document, kind, materials);
+  return { ...chosen, found: material, sources: new Map($document.layers.map((layer) => [layer.id, sourceOf(layer, kind, chosen, material)])) };
+});
+
+/** The option of a job of the mill: the height in mm above the material at which the tool moves over it. */
 export interface MillJob {
   safe_z: number;
-  thickness: number;
 }
 
-export const millJob = writable<MillJob>({ safe_z: 5, thickness: 6 });
+export const millJob = writable<MillJob>({ safe_z: 5 });
 
 /** Changes the options of a job of the mill. */
 export function setMillJob(patch: Partial<MillJob>): void {
@@ -129,7 +137,7 @@ export function setMillJob(patch: Partial<MillJob>): void {
 
 /**
  * All that a job is made of: the document (any change of it, also an undo, makes a new revision), the settings
- * and the options of the job. The thickness is not in it: it is only for the warnings.
+ * and the options of the job.
  */
 const jobKey = derived([document, snapshot, weeding, millJob], ([$document, $snapshot, $weeding, $millJob]) =>
   JSON.stringify([$document?.revision, $snapshot.settings, $weeding, $millJob.safe_z]),
@@ -153,13 +161,14 @@ const millPreview = writable<{ key: string; preview: MillPreview } | null>(null)
 /** It is shown only while it is of what is on the screen. */
 export const shownMillPreview = derived([millPreview, jobKey], ([$made, $key]) => ($made?.key === $key ? $made.preview : null));
 /** What may be wrong with the job of the mill that is shown. */
-export const millWarningsShown = derived([shownMillPreview, document, millJob], ([$preview, $document, $job]) =>
-  $preview === null || $document === null ? [] : millWarnings($document, $job.thickness, $preview),
+export const millWarningsShown = derived([shownMillPreview, document], ([$preview, $document]) =>
+  $preview === null || $document === null ? [] : millWarnings($document, $document.stock.mill.thickness, $preview),
 );
 
-export const buttons = derived([snapshot, cutPossible, serverUp], ([$snapshot, $cut, $up]) =>
-  $up ? controls($snapshot, $cut) : NO_CONTROLS,
-);
+export const buttons = derived([snapshot, cutPossible, serverUp, document, stock], ([$snapshot, $cut, $up, $document, $stock]) => {
+  const missing = $document?.layers.some((layer) => enabledFor(layer, $snapshot.settings.kind) && $stock?.sources.get(layer.id) === "missing");
+  return $up ? controls($snapshot, $cut, missing) : NO_CONTROLS;
+});
 
 /** The application may still connect the machine on its own: once for a server and for a machine that was chosen. */
 let mayConnect = true;
@@ -308,51 +317,83 @@ async function editAndFit(command: string, args?: unknown): Promise<Change | nul
   return change;
 }
 
+/** Runs a command that makes layers, and gives them the values of the material as a part of the same step of undo. */
+async function withNewLayers(run: () => Promise<Change | null>): Promise<Change | null> {
+  const before = new Set(get(document)?.layers.map((layer) => layer.id));
+  const change = await run();
+  const chosen = get(stock);
+  if (change === null || chosen === null) return change;
+  const layers = follow(change.layers.filter((layer) => !before.has(layer.id)), get(snapshot).settings.kind, chosen, chosen.found);
+  if (layers.length > 0) await edit("doc.set_stock", { layers, amend: true });
+  return change;
+}
+
 /** Adds a drawing to the project, in the corner where the head starts, as one step of undo. */
-export const importSvg = (svg: string) => editAndFit("doc.import_svg", { svg, corner: startCorner(get(snapshot).settings) });
+export const importSvg = (svg: string) =>
+  withNewLayers(() => editAndFit("doc.import_svg", { svg, corner: startCorner(get(snapshot).settings) }));
 /** Adds an image (the bytes of a PNG or JPEG file) to the project, on a layer that engraves. */
 export const importImage = (bytes: Uint8Array) =>
-  editAndFit("doc.import_image", { data: toBase64(bytes), corner: startCorner(get(snapshot).settings) });
+  withNewLayers(() => editAndFit("doc.import_image", { data: toBase64(bytes), corner: startCorner(get(snapshot).settings) }));
 
 export const undo = () => edit("doc.undo");
 export const redo = () => edit("doc.redo");
 
-/** The name, the colour and the cut of a layer; what is left out stays. */
-export function updateLayer(id: number, patch: { name?: string; color?: string; cut?: Cut; plot?: Plot; mill?: Mill }) {
-  return edit("doc.update_layer", { id, ...patch });
+/** The name, the colour and the settings of a layer; what is left out stays. */
+export const updateLayer = (id: number, patch: Omit<LayerPatch, "id">) => edit("doc.update_layer", { ...patch, id });
+
+/** Changes what a layer is for the machine that is worked with. */
+export const setLayer = (layer: LayerView) => edit("doc.update_layer", patchOf(layer, get(snapshot).settings.kind));
+
+/** Gives a layer the values that the material has for it, also in the place of its own. Without a material it only takes the layer. */
+export function fillLayer(layer: LayerView): Promise<Change | null> {
+  const chosen = get(stock);
+  return setLayer(chosen?.found === undefined ? layer : filled(layer, get(snapshot).settings.kind, chosen, chosen.found));
 }
 
-/** Copies the values of a material into a layer, and shows its note, which says what is set by hand. */
-export async function applyMaterial(layer: LayerView, material: Material): Promise<void> {
-  const change = changeBy(material.values, layer, get(snapshot).settings.kind);
-  if (change === null) {
-    notice.set("The values of this material cannot be used for a layer.", material.name);
-    return;
-  }
-  await updateLayer(layer.id, change);
-  if (material.note !== "") notice.set("The material has a note:", material.note);
+/**
+ * Another material or thickness for the job, and with it the values of all the layers that have none of their own, as one
+ * step of undo. With nothing given the layers take what the material has now.
+ */
+export async function setStock(patch: Partial<Stock> = {}, materials = get(snapshot).materials): Promise<void> {
+  const state = get(document);
+  if (state === null) return;
+  const { kind } = get(snapshot).settings;
+  const part = partOf(kind);
+  const next = { ...state, stock: { ...state.stock, [part]: { ...state.stock[part], ...patch } } };
+  await edit("doc.set_stock", { stock: next.stock, layers: follow(state.layers, kind, next.stock[part], chosenMaterial(next, kind, materials)) });
 }
 
-/** Keeps a material at the server, in the place of one with the same name. */
-export function saveMaterial(material: Material): void {
+/** Chooses a material, and a thickness that it has when it has not the one that is set. */
+export function chooseMaterial(name: string | null): Promise<void> {
+  const { settings: { kind }, materials } = get(snapshot);
+  const material = materials.find((m) => m.name === name);
+  const known = material === undefined ? [] : thicknessesOf(material, kind);
+  const thickness = get(stock)?.thickness ?? 0;
+  const fits = known.length === 0 || known.includes(thickness) || (material !== undefined && valuesFor(material, kind, "cut", thickness) !== null);
+  return setStock({ material: name, ...(fits ? {} : { thickness: known[0] }) });
+}
+
+/** Keeps a library of materials at the server. The layers take the values of the chosen one, which may have another name now. */
+export async function saveMaterials(materials: Material[], chosen?: string): Promise<void> {
   if (server === null || !get(serverUp)) return;
-  notice.set(null);
-  server.send({ type: "SaveMaterial", material });
+  server.send({ type: "SetMaterials", materials });
+  await setStock(chosen === undefined ? {} : { material: chosen }, materials);
 }
 
-export function removeMaterial(name: string): void {
-  if (server === null || !get(serverUp)) return;
-  server.send({ type: "RemoveMaterial", name });
-}
+/** Starts a material with no values yet and chooses it. */
+export const addMaterial = (name: string) => saveMaterials([...get(snapshot).materials, { name, note: "", rows: [] }], name);
 
-/** Another name or note for a material. False when the name is empty or belongs to another one. */
-export function changeMaterial(material: Material, patch: { name?: string; note?: string }): boolean {
-  const next = { ...material, ...patch };
-  if (next.name === "" || (next.name !== material.name && get(snapshot).materials.some((m) => m.name === next.name))) return false;
-  // The new one first: a failure between the two leaves both and not none.
-  saveMaterial(next);
-  if (next.name !== material.name) removeMaterial(material.name);
-  return true;
+/** Keeps the own values of a layer in the material that is chosen. Other layers that do the same take them too. */
+export async function keepInMaterial(layer: LayerView): Promise<void> {
+  const chosen = get(stock);
+  if (chosen?.found === undefined || server === null || !get(serverUp)) return;
+  const { settings: { kind }, materials } = get(snapshot);
+  const next = kept(materials, chosen.found.name, layer, kind, chosen.thickness);
+  server.send({ type: "SetMaterials", materials: next });
+  const part = partOf(kind);
+  const following = { ...layer, [part]: { ...layer[part], own: false } };
+  const patches = follow(get(document)!.layers.filter((other) => other.id !== layer.id), kind, chosen, next.find((m) => m.name === chosen.found?.name));
+  await edit("doc.set_stock", { layers: [patchOf(following, kind), ...patches] });
 }
 
 /** What is set for the nesting with the kind of machine that is worked with. */
@@ -420,7 +461,7 @@ export const openProject = () => editAndFit("project.open");
 export const saveProject = () => edit("project.save");
 export const saveProjectAs = () => edit("project.save_as");
 
-/** What the core needs to know for a job of the mill. The thickness is only for the warnings. */
+/** What the core needs to know for a job of the mill. */
 function millArgs() {
   const { safe_z } = get(millJob);
   if (!(safe_z > 0)) throw new Error("The safe height must be above 0.");
@@ -936,7 +977,7 @@ export async function addShape(shape: Exclude<Tool, "select">, x: number, y: num
   tool.set("select");
 }
 
-export const addLayer = (name: string) => edit("doc.add_layer", { name });
+export const addLayer = (name: string) => withNewLayers(() => edit("doc.add_layer", { name }));
 export const moveLayer = (id: number, to: number) => edit("doc.move_layer", { id, to });
 export const removeLayer = (id: number) => edit("doc.remove_layer", { id });
 
