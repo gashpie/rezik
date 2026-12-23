@@ -3,7 +3,7 @@ import { get } from "svelte/store";
 import { attach, leave, notice, refreshPorts, serverDown } from "./app";
 import { call } from "./core";
 import { connectServer, Refusal, type Server } from "./server";
-import { chosen, servers, THIS_COMPUTER, urlOf } from "./servers";
+import { chosen, findNames, servers, THIS_COMPUTER, urlOf } from "./servers";
 
 export const CONNECTING = "Connecting to the server.";
 export const NONE_HERE = "No server answers on this computer. Is rezik-server installed and running?";
@@ -25,6 +25,8 @@ export async function connectToServer(open: (url: string) => Promise<Server> = c
   const mine = ++attempt;
   leave();
   serverDown.set({ text: CONNECTING, detail: null });
+  // It may take seconds, and nothing waits for it.
+  void findNames((ip) => call<string | null>("app.computer_name", { ip }));
   await tryToConnect(mine, open);
 }
 

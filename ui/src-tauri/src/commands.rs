@@ -59,6 +59,10 @@ pub fn dispatch(command: &str, args: Value, dialogs: &dyn Dialogs) -> Result<Val
             *TEXTS.lock().unwrap() = texts;
             Ok(Value::Null)
         }
+        "app.computer_name" => {
+            let ip = args.get("ip").and_then(Value::as_str).unwrap_or_default();
+            Ok(json!(computer_name(ip)))
+        }
         "app.mode" => Ok(json!(mode())),
         "app.about" => Ok(json!({
             "version": env!("CARGO_PKG_VERSION"),
@@ -97,6 +101,16 @@ pub fn dispatch_bytes(command: &str, args: Value) -> Result<Vec<u8>, String> {
         "calibration.feed_test" => crate::calibration::feed_test(args),
         other => Err(format!("unknown command {other}")),
     }
+}
+
+/// The name that the network has for the computer with this address, as the system finds it (DNS, `/etc/hosts`).
+/// It may take seconds when nothing answers.
+fn computer_name(ip: &str) -> Option<String> {
+    let ip: std::net::IpAddr = ip.trim_matches(['[', ']']).parse().ok()?;
+    let name = dns_lookup::lookup_addr(&ip).ok()?;
+    let name = name.trim_end_matches('.');
+    // The system gives the address back when it knows no name.
+    (!name.is_empty() && name.parse::<std::net::IpAddr>().is_err()).then(|| name.to_string())
 }
 
 /// The mode the shell runs in, from `REZIK_MODE`: `smoke` (the test of CI), `bench` or
@@ -302,6 +316,16 @@ mod tests {
         );
         // The commands of milestone 2 that read an SVG of the UI are gone: the core has the document.
         assert!(dispatch("svg.import", json!({ "svg": "<svg/>" }), &TestDialogs).is_err());
+    }
+
+    #[test]
+    fn a_computer_has_a_name_only_when_the_system_knows_one() {
+        assert_eq!(computer_name("mill.lan"), None);
+        assert_eq!(computer_name(""), None);
+        // An address for documentation, which no computer has.
+        assert_eq!(computer_name("192.0.2.1"), None);
+        // In /etc/hosts of nearly every computer. Which name, or none, is up to it.
+        assert_ne!(computer_name("127.0.0.1"), Some("127.0.0.1".to_string()));
     }
 
     #[test]

@@ -167,7 +167,7 @@ Names are working names.
   `pictures` they take real time and draw what they did (`scripts/dev.sh`). Fake machines (`fake:laser`, `fake:mill`, `fake:plotter`, with test options after a
   `?`) are offered and accepted only when the configuration says `fake = true`.
 - **Who may use the server** (milestone 8): a client on a loopback address, and one from the network that
-  gives the key of the server (`/ws?key=`), over plain HTTP in the home network only. A page in a
+  gives the key of the server (`/ws?key=`; the application keeps the address and the key, and for people the name of the user or the one from reverse DNS), over plain HTTP in the home network only. A page in a
   browser is refused by its `Origin`. `remote_motion = false` refuses all that moves the machine from
   another computer, but never Stop, Pause, the end of a jog or less feed and power. Only the connection that uploaded a job
   may start it.

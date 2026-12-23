@@ -19,6 +19,7 @@ What changed for the people who use Rezik, newest first.
   each with one row
 - A layer of the mill can go through the whole material, whatever its thickness
 - The laser can fill shapes with rings along their outline (offset fill), besides parallel lines
+- A computer with a machine is shown by its name in the network, and can be given a name of your own
 - A plotter that takes its speed from the program can be told it (off in its settings, as most have it on their panel), and the settings
   explain what the speed is for
 - The speed of a job and the power of the laser can be changed while it runs, from 10 to 200 % of what the layers say, and the time that is left

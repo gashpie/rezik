@@ -80,6 +80,8 @@ automated tests, never with a machine. Reports are welcome.
    `& "$env:ProgramFiles\Rezik server\rezik-server.exe" key`).
 2. In the application, in the panel **Connection** at the right, press **Another computer** and enter the address of that
    computer, for example `192.168.1.20`, and the key. It is asked for only once.
+3. The computer is shown by the name that the network has for its address, when it has one. **Rename** gives it a name of your own;
+   an empty one takes yours away again. The address is in the hint over the name.
 
 **Somebody must stand at the machine.** The application warns you before each start, because from
 another room you see neither a fire nor a hand in the way. **When the network fails, the job goes on and Stop does

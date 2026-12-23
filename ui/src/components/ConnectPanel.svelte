@@ -3,13 +3,14 @@
   import { buttons, ports, refreshPorts, selectedPort, selectMachine, serverDown, snapshot } from "../lib/app";
   import { faultText } from "../lib/faults";
   import { t } from "../lib/i18n";
-  import { add, choose, chosen, removeChosen, servers } from "../lib/servers";
+  import { add, choose, chosen, nameOf, removeChosen, renameChosen, servers } from "../lib/servers";
   import { kindName } from "../lib/settings";
   import { connectToServer } from "../lib/startup";
   import Field from "./Field.svelte";
   import Icon from "./Icon.svelte";
 
   let adding = $state(false);
+  let naming = $state(false);
   let address = $state("");
   let key = $state("");
   let wrong = $state(false);
@@ -22,6 +23,7 @@
 
   function open(known = "") {
     adding = true;
+    naming = false;
     wrong = false;
     address = known;
     key = "";
@@ -35,25 +37,36 @@
 
   function connect() {
     adding = false;
+    naming = false;
     void connectToServer();
   }
 </script>
 
 <section>
   <h2>{$t("Connection")}</h2>
-  <Field label={$t("Computer")} title={$t("The computer that the machine is connected to")}>
+  <Field label={$t("Computer")} title={$chosen === 0 ? $t("The computer that the machine is connected to") : $servers[$chosen].address}>
     <select data-test="server" value={$chosen} onchange={(e) => { choose(Number(e.currentTarget.value)); connect(); }}>
       {#each $servers as server, index (server.address)}
-        <option value={index}>{index === 0 ? $t("This computer") : server.address}</option>
+        <option value={index} title={server.address}>{index === 0 ? $t("This computer") : nameOf(server)}</option>
       {/each}
     </select>
   </Field>
   <div class="links">
     <button class="quiet" data-test="add-server" onclick={() => (adding ? (adding = false) : open())}><Icon name="plus" size={16} />{$t("Another computer")}</button>
     {#if $chosen > 0}
+      <button class="quiet" data-test="rename-server" aria-expanded={naming} onclick={() => { naming = !naming; adding = false; }}>{$t("Rename")}</button>
       <button class="quiet" data-test="remove-server" onclick={() => { removeChosen(); connect(); }}>{$t("Forget it")}</button>
     {/if}
   </div>
+  {#if naming && $chosen > 0}
+    {@const server = $servers[$chosen]}
+    <Field label={$t("Name of the computer")} title={$t("Empty: as the network calls it, or its address")}>
+      <input
+        data-test="server-name" maxlength="40" value={server.name ?? ""} placeholder={nameOf({ ...server, name: undefined })}
+        onchange={(e) => { renameChosen(e.currentTarget.value); naming = false; }}
+      />
+    </Field>
+  {/if}
   {#if adding}
     <form onsubmit={submit}>
       {#if refused}<p class="problem" data-test="refused">{$t("This key is wrong. Enter the right one.")}</p>{/if}

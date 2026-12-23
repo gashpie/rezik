@@ -6,6 +6,10 @@ export interface ServerEntry {
   address: string;
   /** What `rezik-server key` prints there. The server of this computer needs none. */
   key: string;
+  /** What the user calls the computer. */
+  name?: string;
+  /** What the network calls it, as it was found the last time. Only for an address of numbers. */
+  found?: string;
 }
 
 const PORT = 7878;
@@ -16,7 +20,8 @@ const STORED = "rezik.servers";
 export function read(text: string | null): { added: ServerEntry[]; chosen: number } {
   try {
     const { added, chosen } = JSON.parse(text ?? "");
-    const good = added.filter((s: ServerEntry) => typeof s.address === "string" && typeof s.key === "string");
+    const good = added.filter((s: ServerEntry) => typeof s.address === "string" && typeof s.key === "string"
+      && [s.name, s.found].every((name) => name === undefined || typeof name === "string"));
     return { added: good, chosen: good.length === added.length && chosen in [THIS_COMPUTER, ...good] ? chosen : 0 };
   } catch {
     return { added: [], chosen: 0 };
@@ -29,9 +34,12 @@ export const servers = writable<ServerEntry[]>([THIS_COMPUTER, ...kept.added]);
 /** The place in `servers` of the one that is worked with. */
 export const chosen = writable(kept.chosen);
 
+/** What a computer is called: by the user, by the network, or else by its address. */
+export const nameOf = ({ address, name, found }: ServerEntry) => name ?? found ?? address.replace(/:\d+$/, "");
+
 /** The computer of the machine when it is not this one, or null. */
 export const elsewhere = derived([servers, chosen], ([$servers, $chosen]) =>
-  $chosen === 0 ? null : $servers[$chosen].address.replace(/:\d+$/, ""),
+  $chosen === 0 ? null : nameOf($servers[$chosen]),
 );
 
 function keep(list: ServerEntry[], index: number): void {
@@ -57,10 +65,28 @@ export function add(address: string, key: string): boolean {
   if (full === null) return false;
   const list = get(servers);
   const known = list.findIndex((server, i) => i > 0 && server.address === full);
-  const entry = { address: full, key: key.trim() };
+  const entry = { ...(known > 0 ? list[known] : {}), address: full, key: key.trim() };
   if (known > 0) keep(list.map((server, i) => (i === known ? entry : server)), known);
   else keep([...list, entry], list.length);
   return true;
+}
+
+const change = (address: string, patch: Partial<ServerEntry>) =>
+  keep(get(servers).map((server, i) => (i > 0 && server.address === address ? { ...server, ...patch } : server)), get(chosen));
+
+/** Calls the computer that is worked with by another name. An empty one gives it back the name of the network. */
+export function renameChosen(name: string): void {
+  if (get(chosen) > 0) change(get(servers)[get(chosen)].address, { name: name.trim() || undefined });
+}
+
+/** Asks the network for the names of the computers that are known by numbers. One that is not found keeps the name it had. */
+export async function findNames(find: (ip: string) => Promise<string | null>): Promise<void> {
+  await Promise.all(get(servers).slice(1).map(async ({ address, found }) => {
+    const ip = /^([\d.]+|\[.+\]):\d+$/.exec(address)?.[1];
+    if (ip === undefined) return;
+    const name = await find(ip).catch(() => null);
+    if (name !== null && name !== found) change(address, { found: name });
+  }));
 }
 
 /** `freza.lan`, `freza.lan:9000` or `http://freza.lan/` as a computer and a port, or null. */
