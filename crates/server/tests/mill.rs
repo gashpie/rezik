@@ -132,6 +132,25 @@ async fn a_probe_that_touches_nothing_leaves_the_zero_of_z_unset() {
 }
 
 #[tokio::test]
+async fn a_mill_without_a_probe_refuses_to_probe_and_its_zero_is_set_by_hand() {
+    let mut client = mill().await;
+    let mut settings = client.state_until(|_| true).await.settings;
+    assert!(settings.probe, "a file that does not say it has the probe");
+    settings.probe = false;
+    client.send(ClientMessage::SetSettings { settings }).await;
+    client.state_until(|s| !s.settings.probe).await;
+    client.connect_machine("fake:mill").await;
+    client
+        .state_until(|s| s.status.as_ref().is_some_and(|s| s.work_position.is_some()))
+        .await;
+
+    client.send(ClientMessage::ProbeZ).await;
+    assert!(client.error().await.contains("no probe"));
+    client.send(ClientMessage::SetZeroZ).await;
+    client.state_until(|s| s.z_set).await;
+}
+
+#[tokio::test]
 async fn a_laser_has_no_z() {
     let mut client = Client::connect(start(true).await).await;
     client.connect_machine("fake:laser").await;

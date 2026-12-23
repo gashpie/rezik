@@ -70,6 +70,10 @@ feed_axis_y: boolean,
  */
 tool_time: number, 
 /**
+ * For a mill: it has a probe for the zero of Z. Without one `ProbeZ` is refused.
+ */
+probe: boolean, 
+/**
  * For a mill: the thickness of the plate of the probe, in mm.
  */
 probe_plate: number, 

@@ -358,7 +358,8 @@ it the tool goes.
    angle), its diameter, the feed along the material and when it goes down (plunge), the speed of
    the spindle and how deep one pass goes. A new mill has one flat cutter of 3.175 mm. Start with
    the values of the maker of the cutter and with shallow passes.
-4. **Thickness of the probe plate**, if you have a probe (see below). Measure it.
+4. **The mill has a probe for the zero of Z**: untick it if it has none or the probe does not work. All that belongs to
+   the probe is then hidden. Otherwise measure the **thickness of the probe plate** (see below).
 5. Connect. The TTC450 starts locked, and Rezik unlocks it.
 6. Run **Calibrate**: the test pattern is only engraved, a few tenths of a millimetre deep, with a
    tool that you choose. Clamp a flat piece of scrap, set the origin and the zero of Z on it first.

@@ -30,12 +30,14 @@
         title={$t("The tip of the tool just touches the material: a sheet of paper under it can only just be moved")}
       >{$t("Set Z zero")}</button>
     </li>
-    <li class="probe">
-      <small data-test="probe-pin" data-state={$snapshot.status?.probe ? "touch" : "open"} title={$t("Touch the plate with the clip before you probe: this must say so, or the probe will not stop the tool")}>
-        {$snapshot.status?.probe ? $t("The probe touches.") : $t("The probe does not touch.")}
-      </small>
-      <button class="quiet" data-test="probe-z" onclick={probeZ} disabled={!$buttons.canZ} title={$t("Put the plate under the tool and the clip on the tool first")}>{$t("Probe Z")}</button>
-    </li>
+    {#if $snapshot.settings.probe}
+      <li class="probe">
+        <small data-test="probe-pin" data-state={$snapshot.status?.probe ? "touch" : "open"} title={$t("Touch the plate with the clip before you probe: this must say so, or the probe will not stop the tool")}>
+          {$snapshot.status?.probe ? $t("The probe touches.") : $t("The probe does not touch.")}
+        </small>
+        <button class="quiet" data-test="probe-z" onclick={probeZ} disabled={!$buttons.canZ} title={$t("Put the plate under the tool and the clip on the tool first")}>{$t("Probe Z")}</button>
+      </li>
+    {/if}
   {/if}
   {#if !changing && !calibrating}
     <li>

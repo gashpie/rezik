@@ -167,6 +167,8 @@
   "Plotter (HPGL)": "Ploter (HPGL)",
   "Mill (GRBL)": "Fréza (GRBL)",
   "Measure it: too much leaves the tool above the material, too little drives it in": "Zmerajte ju: priveľa nechá nástroj nad materiálom, primálo ho zarazí do materiálu",
+  "The mill has a probe for the zero of Z": "Fréza má sondu na nulu Z",
+  "Without this all that belongs to the probe is hidden, and the zero of Z is set by hand": "Bez toho sa skryje všetko, čo patrí k sonde, a nula Z sa nastavuje ručne",
   "Thickness of the probe plate mm": "Hrúbka doštičky sondy mm",
   "Move the tool up by a step": "Posunúť nástroj o krok hore",
   "Move the tool down by a step": "Posunúť nástroj o krok dole",

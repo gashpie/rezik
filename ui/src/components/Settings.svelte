@@ -215,10 +215,15 @@
       <Group title={form.kind === "grbl-mill" ? $t("Spindle and movement") : $t("Laser and movement")} hint={$t("The value of S for the full power: the setting $30 of GRBL")}>
         {@render text("power_max", form.kind === "grbl-mill" ? "Highest speed of the spindle (S)" : "Full power (S)")}
         {@render text("jog_feed", "Speed of jogging mm/min")}
-        {#if form.kind === "grbl-mill"}{@render text("probe_plate", "Thickness of the probe plate mm", $t("Measure it: too much leaves the tool above the material, too little drives it in"))}{/if}
+        {#if form.kind === "grbl-mill" && form.probe}{@render text("probe_plate", "Thickness of the probe plate mm", $t("Measure it: too much leaves the tool above the material, too little drives it in"))}{/if}
         <label class="check wide" title={$t("Only for a machine with limit switches that work: without them homing runs it into its frame")}>
           <input type="checkbox" data-test="settings-homing" bind:checked={form.homing} /> {$t("The machine has limit switches and may home")}
         </label>
+        {#if form.kind === "grbl-mill"}
+          <label class="check wide" title={$t("Without this all that belongs to the probe is hidden, and the zero of Z is set by hand")}>
+            <input type="checkbox" data-test="settings-probe" bind:checked={form.probe} /> {$t("The mill has a probe for the zero of Z")}
+          </label>
+        {/if}
       </Group>
     {/if}
 

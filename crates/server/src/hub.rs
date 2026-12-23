@@ -381,6 +381,9 @@ impl Hub {
                 let command = if matches!(action, Action::SetZeroZ) {
                     Command::SetZ(0.0)
                 } else {
+                    if !self.machine().probe {
+                        return Err("the settings say that this mill has no probe".to_string());
+                    }
                     // ponytail: a fixed way and speed of the probe; settings if a plate needs others.
                     Command::Probe {
                         travel: PROBE_TRAVEL,

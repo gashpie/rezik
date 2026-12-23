@@ -7,7 +7,7 @@ export const DEFAULT_SETTINGS: MachineSettings = {
   name: "Laser", kind: "grbl-laser",
   port: null, auto_connect: true, baud: 115200, swap_xy: false, invert_x: false, invert_y: false,
   scale_x: 1, scale_y: 1, power_max: 1000, jog_feed: 3000, homing: false, speed: 100, knife_offset: 0, overcut: 0, panel: 0, feed_axis_y: false,
-  tool_time: 80, probe_plate: 20, tools: [],
+  tool_time: 80, probe: true, probe_plate: 20, tools: [],
 };
 
 /** What a state says of the machines when the server has no configuration file: one laser. */
@@ -55,6 +55,7 @@ export interface SettingsForm {
   panel: string;
   feed_axis_y: boolean;
   tool_time: string;
+  probe: boolean;
   probe_plate: string;
   tools: ToolForm[];
 }
@@ -164,10 +165,12 @@ export function invalidFields(form: SettingsForm): (NumberField | "name")[] {
   // 0 is no panels.
   if (!(number(form.panel) >= 0 && Number.isFinite(number(form.panel)))) bad.push("panel");
   if (!(number(form.tool_time) >= 0 && number(form.tool_time) <= 2000)) bad.push("tool_time");
-  if (!(number(form.probe_plate) >= 0 && number(form.probe_plate) <= 100)) bad.push("probe_plate");
+  if (form.probe && !isPlate(number(form.probe_plate))) bad.push("probe_plate");
   if (form.tools.some((tool) => invalidToolFields(tool, form.tools, number(form.power_max)).length > 0)) bad.push("tools");
   return bad;
 }
+
+const isPlate = (mm: number) => mm >= 0 && mm <= 100;
 
 /** The settings of a form, or null when a field is invalid. */
 export function fromForm(form: SettingsForm): MachineSettings | null {
@@ -177,7 +180,8 @@ export function fromForm(form: SettingsForm): MachineSettings | null {
     ...rest, name: name.trim(), port: port === "" ? null : port,
     scale_x: number(scale_x), scale_y: number(scale_y), power_max: number(power_max), jog_feed: number(jog_feed),
     speed: number(speed), knife_offset: number(knife_offset), overcut: number(overcut), panel: number(panel),
-    tool_time: number(tool_time), probe_plate: number(probe_plate),
+    tool_time: number(tool_time), // Without a probe the field is hidden, and what is wrong in it does not matter.
+    probe_plate: isPlate(number(probe_plate)) ? number(probe_plate) : DEFAULT_SETTINGS.probe_plate,
     tools: tools.map((tool) => {
       const read = { ...tool, name: tool.name.trim() } as unknown as Tool;
       for (const field of TOOL_NUMBERS) read[field] = number(tool[field]);

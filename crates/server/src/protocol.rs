@@ -120,6 +120,8 @@ pub struct MachineSettings {
     pub feed_axis_y: bool,
     /// For a plotter: how long it takes to lift or lower its tool, in ms.
     pub tool_time: f64,
+    /// For a mill: it has a probe for the zero of Z. Without one `ProbeZ` is refused.
+    pub probe: bool,
     /// For a mill: the thickness of the plate of the probe, in mm.
     pub probe_plate: f64,
     /// For a mill: its cutters.
@@ -148,6 +150,7 @@ impl From<&MachineConfig> for MachineSettings {
             panel: machine.panel,
             feed_axis_y: machine.feed_axis_y,
             tool_time: machine.tool_time,
+            probe: machine.probe,
             probe_plate: machine.probe_plate,
             tools: machine.tools.clone(),
         }
@@ -178,6 +181,7 @@ impl From<MachineSettings> for MachineConfig {
             panel: settings.panel,
             feed_axis_y: settings.feed_axis_y,
             tool_time: settings.tool_time,
+            probe: settings.probe,
             probe_plate: settings.probe_plate,
             tools: settings.tools,
             // They are not among the settings; the hub keeps those that the machine has.

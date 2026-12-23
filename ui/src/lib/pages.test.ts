@@ -1,6 +1,7 @@
 import { render } from "svelte/server";
 import { afterEach, describe, expect, it } from "vitest";
 import Calibration from "../components/Calibration.svelte";
+import Steps from "../components/Steps.svelte";
 import Settings from "../components/Settings.svelte";
 import { reset, serverUp, snapshot } from "./app";
 import type { Kind } from "./protocol";
@@ -23,7 +24,7 @@ describe("the settings", () => {
   it("have the fields of the kind of machine", () => {
     const own: Record<Kind, string[]> = {
       "grbl-laser": ["settings-power-max", "settings-jog-feed", "settings-homing"],
-      "grbl-mill": ["settings-power-max", "settings-jog-feed", "settings-homing", "settings-probe-plate", "settings-tools"],
+      "grbl-mill": ["settings-power-max", "settings-jog-feed", "settings-homing", "settings-probe", "settings-probe-plate", "settings-tools"],
       "hpgl-plotter": ["settings-speed", "settings-tool-time", "settings-knife-offset", "settings-overcut", "settings-panel", "settings-feed-axis-y"],
     };
     const all = new Set(Object.values(own).flat());
@@ -59,4 +60,15 @@ it("the calibration asks each machine for what its pattern needs", () => {
   expect([plotter.includes("calibration-power"), plotter.includes("jog"), plotter.includes("feed-test")]).toEqual([false, false, true]);
   const mill = shown("grbl-mill");
   expect([mill.includes("calibration-tool"), mill.includes("calibration-depth"), mill.includes("calibration-power")]).toEqual([true, true, false]);
+});
+
+it("a mill without a probe shows nothing of it, and its zero of Z is set by hand", () => {
+  const shown = (probe: boolean) => {
+    machine("grbl-mill");
+    snapshot.update((s) => ({ ...s, abilities: { ...s.abilities, z: true }, settings: { ...s.settings, probe } }));
+    return [names(render(Steps, { props: {} }).body), names(settings())].flat()
+      .filter((name) => ["set-zero-z", "probe-z", "probe-pin", "settings-probe", "settings-probe-plate"].includes(name)).sort();
+  };
+  expect(shown(true)).toEqual(["probe-pin", "probe-z", "set-zero-z", "settings-probe", "settings-probe-plate"]);
+  expect(shown(false)).toEqual(["set-zero-z", "settings-probe"]);
 });

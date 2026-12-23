@@ -183,7 +183,8 @@ Names are working names.
   the probe: `G90 G38.2` to an absolute target 25 mm under the tool at 60 mm/min, and on `[PRB:...:1]`
   and its `ok` the touch becomes the thickness of the plate above the zero. The driver waits for the
   answer in its loop and not in a blocking read, so that Stop still works while the tool goes down.
-  A probe that touches nothing ends in `ALARM:5`. A jog in Z sends `Z` only when it is not 0, so the
+  A probe that touches nothing ends in `ALARM:5`. A mill without one has `probe = false` in its settings:
+  the application hides the probe and the server refuses `ProbeZ`. A jog in Z sends `Z` only when it is not 0, so the
   way to the origin keeps the height of the tool. The state says whether the zero of Z was set in
   this connection (`z_set`), as for the origin.
 - **The cutters belong to the mill** (`tools` of its settings, `[[machines.tools]]` in the file): a

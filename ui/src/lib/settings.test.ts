@@ -35,6 +35,11 @@ describe("the form of the settings", () => {
     expect(invalidFields({ ...good, scale_x: "", jog_feed: "" })).toEqual(["scale_x", "jog_feed"]);
   });
 
+  it("does not mind the plate of a probe that the mill does not have", () => {
+    const form = { ...toForm(DEFAULT_SETTINGS), probe: false, probe_plate: "x" };
+    expect(fromForm(form)).toMatchObject({ probe: false, probe_plate: DEFAULT_SETTINGS.probe_plate });
+  });
+
   it("finds the axis of the drawing along which the material is fed", () => {
     // The plotter feeds along its x; with swapped axes that is y of the drawing.
     expect(feedAxis({ swap_xy: false, feed_axis_y: false })).toBe("x");
