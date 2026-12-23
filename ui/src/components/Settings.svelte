@@ -197,9 +197,14 @@
     {/if}
 
     {#if plotter}
-      <Group title={$t("Speed")} hint={$t("The speed that is set on the panel of the plotter: with a higher number here the cut is ruined.")}>
-        {@render text("speed", "Speed of the head mm/s")}
+      <Group title={$t("Speed")} hint={$t(form.speed_control
+        ? "The plotter is told this speed before every job, in whole cm/s."
+        : "This does not change the speed of the plotter. Copy it from its panel: the plotter cannot say that it is busy, so Rezik sends the job at this pace. With a higher number here the cut is ruined.")}>
+        {@render text("speed", form.speed_control ? "Speed of the head mm/s" : "Speed on the panel mm/s")}
         {@render text("tool_time", "Time to lift or lower the tool ms", $t("Lifting or lowering the tool takes time too, and the plotter stops and starts around it. Count it here, or a pause and a stop come late on a job of many short lines."))}
+        <label class="check wide" title={$t("Only for a plotter that knows the command VS of HPGL. Try it with two very different speeds: if it moves the same, leave this off")}>
+          <input type="checkbox" data-test="settings-speed-control" bind:checked={form.speed_control} /> {$t("The plotter takes its speed from the program")}
+        </label>
       </Group>
       <Group title={$t("Knife")} hint={$t("The tip of a drag knife is 0.25 to 0.5 mm behind the axis of its holder. The overcut cuts a closed shape past its start, so that it comes out of the foil.")}>
         {@render text("knife_offset", "Offset of the knife mm")}

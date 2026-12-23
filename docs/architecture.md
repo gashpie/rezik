@@ -234,7 +234,7 @@ Names are working names.
 - **The driver of the plotter** (`machine::hpgl`) only writes. The plotter (`docs/machines/plotter.md`)
   has no flow control and never answers, so the driver sends one command and waits the time that its
   move takes at the speed of the machine, which is a setting (`speed`, mm/s) that must match the panel
-  of the plotter, and the time to lift or lower the tool (`tool_time`, ms) when the command changes
+  of the plotter (or is sent as `VS` after `IN;`, for one that takes it: `speed_control`), and the time to lift or lower the tool (`tool_time`, ms) when the command changes
   that. Without that time the driver got 4 to 5 s ahead of a fill of short lines on the real
   plotter, and a pause came that late; its memory took it, and with many commands in it the plotter
   cut two corners of a square round (it likely smooths the moves that wait). The plotter tells no state and no position: the origin is set and the head is moved on the

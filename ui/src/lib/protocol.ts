@@ -49,6 +49,10 @@ homing: boolean,
  */
 speed: number, 
 /**
+ * For a plotter: it takes that speed from the program, so it is not set on its panel.
+ */
+speed_control: boolean, 
+/**
  * For a drag knife: from the axis of the holder to the tip of the blade, in mm. A client
  * that makes the job of a plotter compensates the way of the holder by it.
  */

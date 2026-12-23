@@ -143,7 +143,7 @@
             <ol data-test="calibration-plotter">
               <li>{$t("Load a piece of material larger than the pattern, and put a pen or the knife in the holder.")}</li>
               <li><strong>{$t("Set the origin on the panel of the plotter, with that much free material in both directions from it.")}</strong></li>
-              <li>{$t("Set the speed on the panel to the one in the settings of the machine.")}</li>
+              {#if !$snapshot.settings.speed_control}<li>{$t("Set the speed on the panel to the one in the settings of the machine.")}</li>{/if}
             </ol>
           {:else if mill}
             <ol data-test="calibration-mill">

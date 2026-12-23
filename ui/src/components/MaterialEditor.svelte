@@ -17,7 +17,7 @@
   const HINTS: Record<Kind, string> = {
     "grbl-laser": "A cut has a row for every thickness; without one it is for all that have no row. A fill and an engraving are for all thicknesses.",
     "grbl-mill": "One row for every tool that this material is cut with.",
-    "hpgl-plotter": "The force and the speed are set on the panel of the plotter: write them into the note.",
+    "hpgl-plotter": "What is set on the panel of the plotter, such as the force, goes into the note.",
   };
 
   function choose(index: number) {

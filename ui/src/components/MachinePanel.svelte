@@ -100,7 +100,11 @@
     {:else}
       <section data-test="panel-note">
         <h2>{$t("On the panel of the plotter")}</h2>
-        <p>{$t("Set the origin there, and the speed")} <strong>{settings.speed.toLocaleString($locale)} mm/s</strong>. {$t("Rezik cannot read them from the plotter, so check them yourself.")}</p>
+        {#if settings.speed_control}
+          <p>{$t("Set the origin there.")} {$t("Rezik cannot read it from the plotter, so check it yourself.")}</p>
+        {:else}
+          <p>{$t("Set the origin there, and the speed")} <strong>{settings.speed.toLocaleString($locale)} mm/s</strong>. {$t("Rezik cannot read them from the plotter, so check them yourself.")}</p>
+        {/if}
       </section>
     {/if}
     <section>

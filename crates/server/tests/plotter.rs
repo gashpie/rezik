@@ -82,6 +82,29 @@ async fn the_outline_runs_and_leaves_the_job_ready() {
 }
 
 #[tokio::test]
+async fn a_plotter_that_takes_its_speed_is_told_it_before_the_job() {
+    let mut client = plotter().await;
+    let settings = client.state_until(|_| true).await.settings;
+    assert!(!settings.speed_control);
+    client.upload(square().0).await;
+    assert_eq!(client.uploaded().await, 7);
+
+    let settings = MachineSettings {
+        speed: 105.0,
+        speed_control: true,
+        ..settings
+    };
+    client.send(ClientMessage::SetSettings { settings }).await;
+    client.state_until(|s| s.settings.speed_control).await;
+    // One command more: the speed.
+    client.upload(square().0).await;
+    assert_eq!(client.uploaded().await, 8);
+    client.connect_machine("fake:plotter").await;
+    client.send(ClientMessage::Start).await;
+    client.state_until(|s| s.job == Job::Finished).await;
+}
+
+#[tokio::test]
 async fn what_is_done_on_the_panel_is_refused_and_says_so() {
     let mut client = plotter().await;
     client.connect_machine("fake:plotter").await;

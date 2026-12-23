@@ -118,6 +118,8 @@ pub struct MachineSettings {
     pub homing: bool,
     /// For a plotter: the speed of its head in mm/s, as it is set on its panel.
     pub speed: f64,
+    /// For a plotter: it takes that speed from the program, so it is not set on its panel.
+    pub speed_control: bool,
     /// For a drag knife: from the axis of the holder to the tip of the blade, in mm. A client
     /// that makes the job of a plotter compensates the way of the holder by it.
     pub knife_offset: f64,
@@ -156,6 +158,7 @@ impl From<&MachineConfig> for MachineSettings {
             jog_feed: machine.jog_feed,
             homing: machine.homing,
             speed: machine.speed,
+            speed_control: machine.speed_control,
             knife_offset: machine.knife_offset,
             overcut: machine.overcut,
             panel: machine.panel,
@@ -188,6 +191,7 @@ impl From<MachineSettings> for MachineConfig {
             jog_feed: settings.jog_feed,
             homing: settings.homing,
             speed: settings.speed,
+            speed_control: settings.speed_control,
             knife_offset: settings.knife_offset,
             overcut: settings.overcut,
             panel: settings.panel,

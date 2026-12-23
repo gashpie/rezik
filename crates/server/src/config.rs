@@ -191,6 +191,9 @@ pub struct MachineConfig {
     /// For a plotter: the speed of its head in mm/s, as it is set on its panel. The plotter has
     /// no flow control, so the job is sent at this pace, and a number that is too high ruins the cut.
     pub speed: f64,
+    /// For a plotter: it takes its speed from the program (`VS` of HPGL), so `speed` is sent before every job. Off for one
+    /// whose speed is set only on its panel.
+    pub speed_control: bool,
     /// For a plotter with a drag knife: how far the tip of the blade is behind the axis of its
     /// holder, in mm. 0 cuts with no compensation.
     pub knife_offset: f64,
@@ -233,6 +236,7 @@ impl Default for MachineConfig {
             jog_feed: 3000.0,
             homing: false,
             speed: 100.0,
+            speed_control: false,
             knife_offset: 0.0,
             overcut: 0.0,
             panel: 0.0,
@@ -329,6 +333,12 @@ impl MachineConfig {
                 ..MachineConfig::default()
             },
         }
+    }
+
+    /// The speed that a plotter is told, in whole cm/s as `VS` has it, when it takes one.
+    pub fn told_speed(&self) -> Option<f64> {
+        self.speed_control
+            .then(|| (self.speed / 10.0).floor().clamp(1.0, 127.0))
     }
 
     /// Takes a whole library of materials in the place of the one it has.

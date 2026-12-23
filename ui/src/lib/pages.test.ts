@@ -25,7 +25,7 @@ describe("the settings", () => {
     const own: Record<Kind, string[]> = {
       "grbl-laser": ["settings-power-max", "settings-jog-feed", "settings-homing"],
       "grbl-mill": ["settings-power-max", "settings-jog-feed", "settings-homing", "settings-spindle-control", "settings-probe", "settings-probe-plate", "settings-tools"],
-      "hpgl-plotter": ["settings-speed", "settings-tool-time", "settings-knife-offset", "settings-overcut", "settings-panel", "settings-feed-axis-y"],
+      "hpgl-plotter": ["settings-speed", "settings-speed-control", "settings-tool-time", "settings-knife-offset", "settings-overcut", "settings-panel", "settings-feed-axis-y"],
     };
     const all = new Set(Object.values(own).flat());
     for (const kind of Object.keys(own) as Kind[]) {

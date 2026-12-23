@@ -36,6 +36,7 @@ fn changed() -> MachineSettings {
         jog_feed: 1500.0,
         homing: true,
         speed: 100.0,
+        speed_control: false,
         knife_offset: 0.0,
         overcut: 0.0,
         panel: 0.0,

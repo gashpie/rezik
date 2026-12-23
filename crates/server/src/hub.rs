@@ -282,6 +282,17 @@ impl Hub {
                         .map_err(|e| format!("cannot make G-code of the toolpath: {e}")),
                     Kind::HpglPlotter => post::hpgl(&toolpath, profile)
                         .and_then(|lines| Ok((lines, post::hpgl_outline(&toolpath, profile)?)))
+                        .map(|(mut lines, mut outline)| {
+                            if let Some(speed) = self.machine().told_speed() {
+                                // After `IN;`, which puts the speed back to that of the panel.
+                                for program in
+                                    [Some(&mut lines), outline.as_mut()].into_iter().flatten()
+                                {
+                                    program.insert(1, format!("VS{speed};"));
+                                }
+                            }
+                            (lines, outline)
+                        })
                         .map_err(|e| format!("cannot make HPGL of the toolpath: {e}")),
                     Kind::GrblMill => {
                         let spindles: Vec<post::Spindle> = self
@@ -655,8 +666,11 @@ impl Hub {
     }
 
     fn plotter_config(&self) -> hpgl::Config {
+        let speed = self.machine().speed;
+        let told = self.machine().told_speed();
         hpgl::Config {
-            speed: self.machine().speed,
+            // Never faster than what the plotter was told, which is rounded down.
+            speed: told.map_or(speed, |told| speed.min(told * 10.0)),
             tool_time: Duration::from_secs_f64(self.machine().tool_time / 1000.0),
             ..hpgl::Config::default()
         }

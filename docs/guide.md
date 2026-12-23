@@ -288,13 +288,15 @@ plotter**, and so are the speed and the force of the knife.
    worked with; the panel **Connection** and the menu at the top right change between the machines while
    none is connected.
 2. Choose the port and the speed of the line (9600 is the usual one).
-3. **Speed of the head**: type the speed that is set on the panel of the plotter, in mm/s (1 inch
+3. **Speed on the panel**: it does not change the speed of the plotter, type the speed that is set on the panel of the plotter, in mm/s (1 inch
    per second is 25.4 mm/s). The plotter has no way to say that it is busy, so the job is sent at
    this pace. **If the number here is higher than the speed on the panel, the cut is ruined.** A
    lower number only makes the job slower. **Time to lift or lower the tool** is counted into the
    pace too (80 ms to start with): if the plotter goes on drawing for seconds after a pause or the
    end of a job of many short lines, raise it; if it stands still between short lines, lower it.
    With too little time the plotter holds many commands, and it then cuts corners round.
+   **The plotter takes its speed from the program**: some plotters know the command `VS` of HPGL. With this on, Rezik sets the speed
+   before every job. Try it with a pen and two very different speeds; if the plotter moves the same, leave it off.
 4. Connect, load a piece of material, and run **Calibrate**: it works as for the laser, with the
    origin set on the panel. A plotter starts every job in its corner, so only the way the letter F
    lies counts.

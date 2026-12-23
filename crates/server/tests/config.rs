@@ -113,3 +113,17 @@ fn a_file_with_a_mistake_gives_the_defaults_and_is_never_written() {
     let first = Config::open(&file);
     assert_eq!((first.problem, first.file), (None, Some(file)));
 }
+
+#[test]
+fn a_plotter_is_told_a_speed_in_whole_centimetres_per_second_and_never_more_than_is_set() {
+    let plotter = |speed: f64, speed_control: bool| server::config::MachineConfig {
+        speed,
+        speed_control,
+        ..server::config::MachineConfig::default()
+    };
+    assert_eq!(plotter(100.0, false).told_speed(), None);
+    assert_eq!(plotter(100.0, true).told_speed(), Some(10.0));
+    assert_eq!(plotter(109.0, true).told_speed(), Some(10.0));
+    assert_eq!(plotter(4.0, true).told_speed(), Some(1.0));
+    assert_eq!(plotter(5000.0, true).told_speed(), Some(127.0));
+}

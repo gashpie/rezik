@@ -6,7 +6,7 @@ import type { Abilities, Kind, MachineSettings, MachineSummary, Material, Shape,
 export const DEFAULT_SETTINGS: MachineSettings = {
   name: "Laser", kind: "grbl-laser",
   port: null, auto_connect: true, baud: 115200, swap_xy: false, invert_x: false, invert_y: false,
-  scale_x: 1, scale_y: 1, power_max: 1000, jog_feed: 3000, homing: false, speed: 100, knife_offset: 0, overcut: 0, panel: 0, feed_axis_y: false,
+  scale_x: 1, scale_y: 1, power_max: 1000, jog_feed: 3000, homing: false, speed: 100, speed_control: false, knife_offset: 0, overcut: 0, panel: 0, feed_axis_y: false,
   tool_time: 80, spindle_control: false, probe: true, probe_plate: 20, tools: [],
 };
 
@@ -50,6 +50,7 @@ export interface SettingsForm {
   power_max: string;
   jog_feed: string;
   speed: string;
+  speed_control: boolean;
   knife_offset: string;
   overcut: string;
   panel: string;
