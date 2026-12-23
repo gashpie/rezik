@@ -184,6 +184,8 @@ struct MillArgs {
     through: bool,
     tabs: TabsArgs,
     #[serde(default)]
+    dogbones: bool,
+    #[serde(default)]
     own: bool,
 }
 
@@ -541,6 +543,7 @@ fn layer_view(layer: &Layer) -> Value {
             })),
             "depth": layer.mill.depth,
             "through": layer.mill.through,
+            "dogbones": layer.mill.dogbones,
             "own": layer.mill.own,
             "tabs": {
                 "count": layer.mill.tabs.count,
@@ -735,6 +738,7 @@ impl Session {
                 }),
                 depth: mill.depth,
                 through: mill.through,
+                dogbones: mill.dogbones,
                 own: mill.own,
                 tabs: Tabs {
                     count: mill.tabs.count,
@@ -1682,7 +1686,7 @@ mod tests {
         let nothing = toolpath::from_bytes(&session.plan(&job).unwrap()).unwrap();
         assert!(nothing.ops.is_empty());
 
-        let mill = json!({ "enabled": true, "operation": "pocket", "tool": 2, "depth": 1.5, "through": false, "own": true,
+        let mill = json!({ "enabled": true, "operation": "pocket", "tool": 2, "depth": 1.5, "through": false, "own": true, "dogbones": true,
                            "cutting": { "feed": 300.0, "plunge": 90.0, "rpm": 8000, "pass_depth": 0.5 },
                            "tabs": { "count": 0, "width": 4.0, "height": 1.0 } });
         let view = run(

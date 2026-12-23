@@ -4,7 +4,7 @@
   import type { Cut, Kind, LayerView, Mill, Plot, Shading } from "../lib/document";
   import { locale, t } from "../lib/i18n";
   import {
-    KINDS, OPERATIONS, PEN_FILL, PLOT_TOOLS, WITH_TABS, defaultKind, invalidFields, invalidMillFields, invalidPlotFields, kindOf, type Field as Name,
+    KINDS, OPERATIONS, PEN_FILL, PLOT_TOOLS, WITH_CORNERS, WITH_TABS, defaultKind, invalidFields, invalidMillFields, invalidPlotFields, kindOf, type Field as Name,
   } from "../lib/layers";
   import {
     byThickness, cuttingOf, FIELDS, fieldsOf, keyOf, keysOf, nearestThickness, valid, valuesFor, valuesOf, withValues, type Field as Value, type Values,
@@ -120,6 +120,12 @@
       <p class="muted">{$t("A hole at the centre of every shape, with the tool lifted to clear the chips.")}</p>
     {:else if mill.operation === "pocket"}
       <p class="muted">{$t("The inside of the closed shapes is cleared to the depth.")}</p>
+    {/if}
+    {#if WITH_CORNERS.includes(mill.operation)}
+      <label class="check" title={$t("The tool goes a little into every inside corner, so that a part with square corners fits in")}>
+        <input type="checkbox" data-test="dogbones" checked={mill.dogbones} onchange={(e) => setMill({ dogbones: e.currentTarget.checked })} />
+        {$t("Clear the inside corners (dogbones)")}
+      </label>
     {/if}
   {:else if machine === "hpgl-plotter"}
     {@render choice("tool", "Tool", PLOT_TOOLS, plot.tool, (tool) => fillLayer({ ...layer, plot: { ...plot, tool: tool as Plot["tool"] } }))}

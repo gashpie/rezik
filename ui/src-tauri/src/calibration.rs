@@ -138,6 +138,7 @@ pub fn mill_toolpath(args: Value) -> Result<Vec<u8>, String> {
         layer.mill = doc::Mill {
             own: false,
             through: false,
+            dogbones: false,
             cutting: None,
             enabled: true,
             operation: doc::MillOperation::Engrave,

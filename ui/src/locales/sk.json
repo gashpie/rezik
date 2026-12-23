@@ -462,6 +462,8 @@
   "Its values are missing": "Chýbajú hodnoty",
   "Has values of its own, not those of the material": "Má vlastné hodnoty, nie hodnoty materiálu",
   "own": "vlastné",
+  "Clear the inside corners (dogbones)": "Vyfrézovať vnútorné rohy (dogbones)",
+  "The tool goes a little into every inside corner, so that a part with square corners fits in": "Nástroj zájde kúsok do každého vnútorného rohu, aby doň zapadol diel s ostrými rohmi",
   "Through the whole material": "Cez celý materiál",
   "Save into the material": "Uložiť do materiálu",
   "Back to the values of the material": "Vrátiť hodnoty materiálu",

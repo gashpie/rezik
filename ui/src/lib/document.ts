@@ -55,6 +55,8 @@ export interface Mill {
   through?: boolean;
   /** Bridges that hold a part cut out along its outline; `height` in mm above the bottom of the cut. */
   tabs: { count: number; width: number; height: number };
+  /** The inside corners are cleared too, a little into the material. */
+  dogbones?: boolean;
   own?: boolean;
 }
 

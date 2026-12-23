@@ -180,6 +180,7 @@ fn the_samples_of_cam_milled_outside_give_the_g_code_that_is_expected() {
             layer.mill = doc::Mill {
                 own: false,
                 through: false,
+                dogbones: false,
                 cutting: None,
                 enabled: true,
                 operation: doc::MillOperation::Outside,
@@ -269,6 +270,7 @@ fn the_part_of_the_checklist_is_milled_with_two_tools_within_its_bounds() {
         layer.mill = Mill {
             own: false,
             through: false,
+            dogbones: false,
             cutting: None,
             enabled: true,
             operation,

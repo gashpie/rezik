@@ -33,6 +33,7 @@
           "width": 4.0,
           "height": 1.0
         },
+        "dogbones": false,
         "own": false
       }
     }

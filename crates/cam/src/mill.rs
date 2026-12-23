@@ -161,6 +161,8 @@ fn levels(depth: f64, pass: f64) -> Vec<f64> {
 /// - An outline (outside, inside) goes around the closed shapes of the layer at the radius of the
 ///   tool; a shape inside another is a hole of it. The direction is that of conventional milling
 ///   with a spindle that turns clockwise (`M3`): the material is on the right of the tool.
+/// - With dogbones the tool also goes from the outline or the wall of a pocket into every inside
+///   corner, until its edge is at the corner, and back.
 /// - On the line and engraving follow the curves as they are.
 /// - A pocket takes the closed shapes as areas with islands and cuts rings from the middle out.
 /// - Drilling goes down in the middle of every closed shape, a pass at a time, out of the hole
@@ -236,6 +238,9 @@ pub fn plan_mill(document: &doc::Document, mill: &Mill) -> Result<Toolpath, Plan
                     .chain(&offset.cw_plines)
                     .map(|p| {
                         let mut points = flatten(&p.polyline);
+                        if settings.dogbones {
+                            points = dogbones(&points, &shape, radius, outside);
+                        }
                         // The offset has the material on its left outside a part: turned, it
                         // is on the right, as conventional milling wants it.
                         if outside {
@@ -246,7 +251,9 @@ pub fn plan_mill(document: &doc::Document, mill: &Mill) -> Result<Toolpath, Plan
                     .collect();
                 contours(&mut moves, &around, tool, &levels, tabs, radius);
             }
-            MillOperation::Pocket => pocket(&mut moves, &paths, tool, &levels, radius),
+            MillOperation::Pocket => {
+                pocket(&mut moves, &paths, tool, &levels, radius, settings.dogbones);
+            }
             MillOperation::Drill => drill(&mut moves, &paths, tool, &levels),
         }
     }
@@ -322,6 +329,57 @@ fn flatten(pline: &Polyline) -> Vec<[f64; 2]> {
                 center.x + radius * angle.cos(),
                 center.y + radius * angle.sin(),
             ]);
+        }
+    }
+    points
+}
+
+/// The turns of an outline that are corners to clear, in degrees: a smaller one is a piece of a curve
+/// or leaves next to nothing, and in a sharper corner the tool would cut away more than the corner.
+const CORNERS: std::ops::RangeInclusive<f64> = 30.0..=135.0;
+
+/// The way of the tool around the areas (`outside`) or in them, with a way into every inside corner
+/// and back: along the middle of the corner until the edge of the tool is at its point. A corner
+/// that the way does not come to, because the tool does not fit there, is left.
+fn dogbones(way: &[[f64; 2]], shape: &Shape<f64>, radius: f64, outside: bool) -> Vec<[f64; 2]> {
+    // Where the way turns at a corner, and where the tool goes from there.
+    let mut corners: Vec<([f64; 2], [f64; 2])> = Vec::new();
+    for pline in shape.ccw_plines.iter().chain(&shape.cw_plines) {
+        let mut points: Vec<[f64; 2]> =
+            pline.polyline.iter_vertexes().map(|v| [v.x, v.y]).collect();
+        points.dedup_by(|a, b| distance(*a, *b) < 1e-9);
+        if points.len() > 1 && distance(points[0], points[points.len() - 1]) < 1e-9 {
+            points.pop();
+        }
+        for (k, &corner) in points.iter().enumerate() {
+            let before = points[(k + points.len() - 1) % points.len()];
+            let after = points[(k + 1) % points.len()];
+            let (a, b) = (distance(before, corner), distance(corner, after));
+            let from = [(corner[0] - before[0]) / a, (corner[1] - before[1]) / a];
+            let to = [(after[0] - corner[0]) / b, (after[1] - corner[1]) / b];
+            // The area is on the left of its outline, so the tool in it turns left in its corners.
+            let left = from[0] * to[1] - from[1] * to[0];
+            let turn =
+                (if outside { -left } else { left }).atan2(from[0] * to[0] + from[1] * to[1]);
+            if !CORNERS.contains(&turn.to_degrees()) {
+                continue;
+            }
+            let middle = [to[0] - from[0], to[1] - from[1]];
+            let length = middle[0].hypot(middle[1]);
+            let at = |far: f64| {
+                [
+                    corner[0] + middle[0] / length * far,
+                    corner[1] + middle[1] / length * far,
+                ]
+            };
+            corners.push((at(radius / (turn / 2.0).cos()), at(radius)));
+        }
+    }
+    let mut points = Vec::with_capacity(way.len());
+    for &p in way {
+        points.push(p);
+        if let Some((_, into)) = corners.iter().find(|(turn, _)| distance(*turn, p) < 1e-3) {
+            points.extend([*into, p]);
         }
     }
     points
@@ -436,7 +494,14 @@ fn follow(
 /// The rings of a pocket from the middle out, each pass deeper. From one ring the tool goes to the
 /// next one in the material when the straight way between them keeps the radius from every wall;
 /// otherwise it goes up and over.
-fn pocket(moves: &mut Moves, paths: &[Path], tool: &MillTool, levels: &[f64], radius: f64) {
+fn pocket(
+    moves: &mut Moves,
+    paths: &[Path],
+    tool: &MillTool,
+    levels: &[f64],
+    radius: f64,
+    corners: bool,
+) {
     let shape = areas(paths);
     let walls: Vec<&Polyline> = shape
         .ccw_plines
@@ -453,12 +518,16 @@ fn pocket(moves: &mut Moves, paths: &[Path], tool: &MillTool, levels: &[f64], ra
         if ring.ccw_plines.is_empty() && ring.cw_plines.is_empty() {
             break;
         }
-        rings.extend(
-            ring.ccw_plines
-                .iter()
-                .chain(&ring.cw_plines)
-                .map(|p| flatten(&p.polyline)),
-        );
+        // Only the ring at the wall comes to the corners.
+        let corners = corners && rings.is_empty();
+        rings.extend(ring.ccw_plines.iter().chain(&ring.cw_plines).map(|p| {
+            let points = flatten(&p.polyline);
+            if corners {
+                dogbones(&points, &shape, radius, false)
+            } else {
+                points
+            }
+        }));
         offset += STEP * 2.0 * radius;
     }
     rings.reverse();

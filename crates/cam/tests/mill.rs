@@ -37,6 +37,7 @@ fn layer(id: u64, operation: MillOperation, tool: u32, depth: f64) -> Layer {
         mill: doc::Mill {
             own: false,
             through: false,
+            dogbones: false,
             enabled: true,
             operation,
             tool,
@@ -530,4 +531,92 @@ fn a_layer_with_its_own_cutting_values_uses_them_and_the_next_one_those_of_the_t
         [50.0, 50.0, 300.0, 300.0]
     );
     assert_eq!(feeds(&toolpath.ops[speeds[1]..]), [200.0, 600.0]);
+}
+
+/// A shape on one layer, cut with the tool of 3 mm, with dogbones or without.
+fn cornered(points: &str, operation: MillOperation, dogbones: bool) -> Toolpath {
+    let mut layer = layer(1, operation, 1, 1.0);
+    layer.mill.dogbones = dogbones;
+    plan(&Document {
+        stock: Default::default(),
+        layers: vec![layer],
+        objects: vec![object(
+            2,
+            1,
+            vec![BezPath::from_svg(points).unwrap()],
+            0.0,
+            0.0,
+        )],
+    })
+}
+
+/// How near the middle of the tool comes to a point while it cuts.
+fn nearest(toolpath: &Toolpath, p: [f64; 2]) -> f64 {
+    cuts(toolpath)
+        .iter()
+        .filter(|(a, b)| a.z < 0.0 && b.z < 0.0)
+        .map(|(a, b)| segment_distance(p, [a.x, a.y], [b.x, b.y]))
+        .fold(f64::INFINITY, f64::min)
+}
+
+const ELL: &str = "M0,0 L30,0 L30,10 L10,10 L10,30 L0,30 Z";
+const ELL_CORNERS: [[f64; 2]; 6] = [
+    [0.0, 0.0],
+    [30.0, 0.0],
+    [30.0, 10.0],
+    [10.0, 10.0],
+    [10.0, 30.0],
+    [0.0, 30.0],
+];
+
+#[test]
+fn dogbones_clear_the_inside_corners_and_no_others() {
+    let radius = 1.5;
+    for operation in [
+        MillOperation::Outside,
+        MillOperation::Inside,
+        MillOperation::Pocket,
+    ] {
+        let with = cornered(ELL, operation, true);
+        let without = cornered(ELL, operation, false);
+        safe_moves(&with);
+        for corner in ELL_CORNERS {
+            // Around the part only the corner in the bend is an inside one; in a hole all but it.
+            let inside = (corner == [10.0, 10.0]) == (operation == MillOperation::Outside);
+            let (near, before) = (nearest(&with, corner), nearest(&without, corner));
+            let what = format!("{operation:?} {corner:?}: {near}, without {before}");
+            if inside {
+                // The edge of the tool is at the corner, and no further.
+                assert!((near - radius).abs() < 1e-6, "{what}");
+                assert!((before - radius * 2f64.sqrt()).abs() < 1e-6, "{what}");
+            } else {
+                assert!((near - before).abs() < 1e-9, "{what}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_curve_a_sharp_point_and_a_corner_where_the_tool_does_not_fit_get_no_dogbone() {
+    for shape in [
+        // A circle, and a hole narrower than the tool.
+        "M10,0 C10,5.523 5.523,10 0,10 C-5.523,10 -10,5.523 -10,0 C-10,-5.523 -5.523,-10 0,-10 C5.523,-10 10,-5.523 10,0 Z",
+        "M0,0 L2,0 L2,2 L0,2 Z",
+    ] {
+        for operation in [MillOperation::Inside, MillOperation::Pocket] {
+            assert_eq!(
+                cornered(shape, operation, true),
+                cornered(shape, operation, false)
+            );
+        }
+    }
+    // The base has its dogbones, the point of 28 degrees has none.
+    let sharp = "M0,0 L20,0 L10,40 Z";
+    let tip = [10.0, 40.0];
+    let (with, without) = (
+        cornered(sharp, MillOperation::Inside, true),
+        cornered(sharp, MillOperation::Inside, false),
+    );
+    assert_eq!(nearest(&with, tip), nearest(&without, tip));
+    assert!((nearest(&with, [0.0, 0.0]) - 1.5).abs() < 1e-6);
 }

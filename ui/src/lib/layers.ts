@@ -82,6 +82,9 @@ export function invalidCuttingFields(cutting: Cutting): Field[] {
   return bad;
 }
 
+/** The operations of a mill that can clear inside corners. */
+export const WITH_CORNERS: Mill["operation"][] = ["outside", "inside", "pocket"];
+
 /** The operations of a mill that go along a closed outline and can leave tabs. */
 export const WITH_TABS: Mill["operation"][] = ["outside", "inside", "on"];
 

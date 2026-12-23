@@ -218,6 +218,7 @@ fn what_the_mill_does_with_a_layer_is_saved_and_read_back() {
     document.layers[0].mill = doc::Mill {
         own: true,
         through: true,
+        dogbones: true,
         enabled: true,
         operation: doc::MillOperation::Pocket,
         tool: 3,

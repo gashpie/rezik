@@ -203,6 +203,9 @@ pub struct Mill {
     pub through: bool,
     /// For a cut outside, inside or on the curves of closed shapes.
     pub tabs: Tabs,
+    /// For a cut outside or inside and a pocket: the round tool also clears the inside corners, a
+    /// little into the material, so that a part with square corners fits in.
+    pub dogbones: bool,
     /// The values were set by hand, and a choice of a material leaves them.
     pub own: bool,
 }
@@ -218,6 +221,7 @@ impl Default for Mill {
             depth: 1.0,
             through: false,
             tabs: Tabs::default(),
+            dogbones: false,
             own: false,
         }
     }

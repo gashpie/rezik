@@ -382,6 +382,10 @@ With a mill chosen, the panel **Layers** shows, for every layer:
 - **Tool** of the settings, and the **depth**, or **Through the whole material**. A deep cut is made in passes.
 - How the tool cuts, from the [material](#materials). With no material chosen it cuts as the tool is set in the settings, or by
   **Own cutting values**.
+- **Clear the inside corners (dogbones)** for joints: a round tool leaves inside corners round, and a part with
+  square corners does not fit in. With this the tool goes into every inside corner until its edge is at the corner, which
+  leaves a small round notch there. It is for **Cut out**, **Cut a hole** and **Pocket**. Corners sharper than 45° and those that
+  the tool does not fit into stay as they are.
 - **Tabs** for a part that is cut out: bridges that hold it in the material until the end, so that
   it does not fly away. Cut them by hand afterwards.
 
