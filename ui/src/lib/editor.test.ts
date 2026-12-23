@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as app from "./app";
 import { setTransport } from "./core";
 import type { Change, LayerView, ObjectView } from "./document";
+import { t } from "./i18n";
 import { apply, type Matrix } from "./matrix";
 
 /** A core that keeps objects and layers well enough to see what the editor sends. */
@@ -210,7 +211,7 @@ describe("shapes", () => {
 
     await app.addShape("ellipse", 0, 0, 10, 10);
 
-    expect(core.sent("doc.add_layer")).toEqual([{ name: "Layer 1" }]);
+    expect(core.sent("doc.add_layer")).toEqual([{ name: `${get(t)("Layer")} 1` }]);
     expect(core.sent("doc.add_shape").at(-1).layer).toBe(100);
   });
 });
