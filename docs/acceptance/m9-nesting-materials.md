@@ -68,5 +68,5 @@ the cut around the other.
 
 | | |
 | --- | --- |
-| Everything passed, or the tasks made of what did not | |
-| Signed | |
+| Everything passed, or the tasks made of what did not | Everything passed, but the speed of the spindle did not follow the program: this mill sets it with a potentiometer |
+| Signed | 2026-12-23, gashpie |

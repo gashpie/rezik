@@ -2,7 +2,7 @@
 
 What changed for the people who use Rezik, newest first.
 
-## 0.5.0, not released yet
+## 0.5.0, 2026-12-23
 
 **Update the server and the application together**: one of 0.4.0 does not work with one of 0.5.0.
 
