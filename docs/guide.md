@@ -207,6 +207,10 @@ tick **Keep everything together as one part**. No part is laid into the hole of 
 When the parts do not fit on the sheet, nothing is moved, and Rezik says how long the sheet would have
 to be. Then **Prepare job** again: the drawing has changed.
 
+On a plotter with a roll, the direction of the feed on the canvas comes from its settings, and the free edge
+is not kept at the corner where it starts: a plotter moves every job into its corner. Set the origin on the
+panel that much inside the foil.
+
 ## Engraving and filling
 
 - **An image** (PNG or JPEG) comes on a layer of its own that engraves. "Dots (dithering)" gives
@@ -280,8 +284,8 @@ Over a long job the rollers let the material slip a little every time it is fed 
 - **Test the feed** in the calibration guide, with a pen: the plotter draws a mark, feeds the
   material by the length and back three times, and draws a mark after each run. The marks at the
   start should lie in one line; how far the last one is off is the slip after three runs. If the
-  test runs the head across instead of feeding the material, tick **The material is fed along the y
-  axis of the machine** in Settings.
+  test runs the head across instead of feeding the material, change the tick at **The feed test moves
+  the head and not the material** in Settings.
 
 ### What Rezik cannot notice
 

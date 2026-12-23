@@ -109,8 +109,8 @@
     <label>{$t("Length of a panel mm")}
       <input data-test="settings-panel" class:bad={invalid.includes("panel")} bind:value={form.panel} inputmode="decimal" />
     </label>
-    <label class="check" title={$t("Most plotters feed the material along their x axis. Tick this if the feed test runs the head across instead of feeding the material.")}>
-      <input type="checkbox" data-test="settings-feed-axis-y" bind:checked={form.feed_axis_y} /> {$t("The material is fed along the y axis of the machine")}
+    <label class="check" title={$t("The feed is along the x axis of the plotter itself, or with this along its y axis. It is not the y of the drawing: Swap x and y is counted in already.")}>
+      <input type="checkbox" data-test="settings-feed-axis-y" bind:checked={form.feed_axis_y} /> {$t("The feed test moves the head and not the material: turn the direction of the feed")}
     </label>
   {:else}
     {#if form.kind === "grbl-mill"}

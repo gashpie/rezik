@@ -197,16 +197,16 @@
       <button data-test="calibration-stop" class="stop" onclick={stop}>{$t("Stop")}</button>
     </p>
   {:else if step === "look" && pattern !== null}
-    <p>{$t("Stand where you stand when you work at the machine. Which picture shows the pattern as it lies on the table? The top of a picture is the far side of the table, and the dot is where the head started.")}</p>
-    {#if plotter}
-      <p class="muted">{$t("On a plotter look only at how the letter F lies: the plotter always starts in its corner, so the dot may be elsewhere.")}</p>
-    {/if}
+    <p>
+      {$t("Stand where you stand when you work at the machine. Which picture shows the pattern as it lies on the table? The top of a picture is the far side of the table.")}
+      {$t(plotter ? "Look only at how the letter F lies, not at where the plotter started: it starts every job in its own corner." : "The dot is where the head started.")}
+    </p>
     <div class="pictures">
       {#each pattern.pictures as picture, i (i)}
         <button data-test="calibration-picture-{i}" class="picture" class:chosen={chosen === i} onclick={() => (chosen = i)} aria-pressed={chosen === i}>
           <svg viewBox={pictureBox(pattern.long, pattern.short)} role="img" aria-label="{$t('Picture')} {i + 1}">
             <path d={pattern.path} transform={svgMatrix(picture.matrix)} fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" />
-            <circle cx="0" cy="0" r="5" />
+            {#if !plotter}<circle cx="0" cy="0" r="5" />{/if}
           </svg>
         </button>
       {/each}
