@@ -116,7 +116,7 @@ pub fn grbl(lines: &[String], limits: &Limits, from: [f64; 3], baud: u32, percen
                 ("G4" | "M3" | "M4" | "M5", _) => stop = true,
                 (_, b'P') => dwell = value().unwrap_or(0.0),
                 (_, b'F') => feed = value().unwrap_or(feed),
-                (_, axis @ (b'X' | b'Y' | b'Z')) => {
+                (_, axis @ b'X'..=b'Z') => {
                     if let Some(value) = value() {
                         let axis = usize::from(axis - b'X');
                         to[axis] = if relative {
