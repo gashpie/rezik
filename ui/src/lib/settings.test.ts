@@ -32,6 +32,9 @@ describe("the form of the settings", () => {
       expect(invalidFields(form), `${field} = "${text}"`).toEqual([field]);
       expect(fromForm(form)).toBeNull();
     }
+    expect(invalidFields({ ...good, speed: "9" })).toEqual([]);
+    expect(invalidFields({ ...good, speed: "9", speed_control: true })).toEqual(["speed"]);
+    expect(invalidFields({ ...good, speed: "10", speed_control: true })).toEqual([]);
     expect(invalidFields({ ...good, scale_x: "", jog_feed: "" })).toEqual(["scale_x", "jog_feed"]);
   });
 

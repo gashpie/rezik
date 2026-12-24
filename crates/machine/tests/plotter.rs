@@ -118,6 +118,26 @@ fn a_speed_that_is_higher_than_that_of_the_plotter_overflows_its_memory() {
 }
 
 #[test]
+fn a_new_pace_holds_from_the_next_job_on() {
+    let profile = PlotterProfile {
+        memory: 60,
+        speed: 200.0,
+        ..PlotterProfile::default()
+    };
+    let (driver, events, stats) = plotter(profile, 2000.0);
+    driver.send(Command::Pace {
+        speed: 200.0,
+        tool_time: Duration::ZERO,
+    });
+    let start = Instant::now();
+    driver.send(Command::Start(zigzag(20)));
+    until(&events, |e| matches!(e, Event::Finished));
+    // 20 moves of 10 mm.
+    assert!(start.elapsed() >= Duration::from_millis(950));
+    assert!(!stats.snapshot().overflowed);
+}
+
+#[test]
 fn the_wait_after_a_command_is_the_length_of_its_move_at_the_speed() {
     // The first move of the job in the log of the real plotter: 321 mm from the origin.
     let time = move_time((0, 0), (2002, 12698), 101.6);

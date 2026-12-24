@@ -338,7 +338,7 @@ impl MachineConfig {
     /// The speed that a plotter is told, in whole cm/s as `VS` has it, when it takes one.
     pub fn told_speed(&self) -> Option<f64> {
         self.speed_control
-            .then(|| (self.speed / 10.0).floor().clamp(1.0, 127.0))
+            .then(|| (self.speed / 10.0).floor().min(127.0))
     }
 
     /// Takes a whole library of materials in the place of the one it has.
@@ -376,6 +376,12 @@ impl MachineConfig {
         positive("scale_y", self.profile.scale_y)?;
         positive("jog_feed", self.jog_feed)?;
         positive("speed", self.speed)?;
+        if self.speed_control && self.speed < 10.0 {
+            return Err(ConfigError(format!(
+                "speed must be at least 10 mm/s with speed_control, it is {}",
+                self.speed
+            )));
+        }
         for (name, value) in [
             ("knife_offset", self.knife_offset),
             ("overcut", self.overcut),

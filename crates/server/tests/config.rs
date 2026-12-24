@@ -124,6 +124,10 @@ fn a_plotter_is_told_a_speed_in_whole_centimetres_per_second_and_never_more_than
     assert_eq!(plotter(100.0, false).told_speed(), None);
     assert_eq!(plotter(100.0, true).told_speed(), Some(10.0));
     assert_eq!(plotter(109.0, true).told_speed(), Some(10.0));
-    assert_eq!(plotter(4.0, true).told_speed(), Some(1.0));
+    // The slowest that can be told is 1 cm/s, and a slower one is refused and not made faster.
+    assert_eq!(plotter(10.0, true).told_speed(), Some(1.0));
+    assert!(plotter(10.0, true).check().is_ok());
+    assert!(plotter(9.0, true).check().is_err());
+    assert!(plotter(9.0, false).check().is_ok());
     assert_eq!(plotter(5000.0, true).told_speed(), Some(127.0));
 }

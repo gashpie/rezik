@@ -492,7 +492,15 @@ impl Hub {
                 }
                 let mut machines = self.machines.clone();
                 machines[self.selected] = machine;
-                self.keep(machines, self.selected).map(|()| None)
+                self.keep(machines, self.selected)?;
+                // The driver of a plotter that is connected would send at the speed that it was connected with.
+                if let (Kind::HpglPlotter, Some(driver)) = (self.machine().kind, &self.driver) {
+                    let hpgl::Config {
+                        speed, tool_time, ..
+                    } = self.plotter_config();
+                    driver.send(Command::Pace { speed, tool_time });
+                }
+                Ok(None)
             }
             Action::SelectMachine(index) => {
                 self.while_disconnected()?;

@@ -21,6 +21,8 @@
   let form = $state<SettingsForm>(toForm($snapshot.settings));
   const materialForms = () => $snapshot.materials.map((material) => toMaterialForm(material, $snapshot.settings.kind));
   let materials = $state(materialForms());
+  // As they were opened: what another computer changes meanwhile is no change of this one.
+  let opened = $state.raw({ form: JSON.stringify(toForm($snapshot.settings)), materials: JSON.stringify(materialForms()) });
   /** The material that is shown: at first the one that is chosen for the job. */
   let material = $state(Math.max(0, $snapshot.materials.findIndex((each) => each.name === $stock?.material)));
   // The tools as they are typed above, also before they are saved.
@@ -30,7 +32,7 @@
   const badMaterials = $derived(materials.some((each) => invalidMaterial(each, materials, form.kind).length > 0));
   const invalid = $derived(invalidFields(form));
   // What was not changed is not sent, because other settings drop the job that is ready, and does not stand in the way of the materials.
-  const changed = $derived(JSON.stringify(form) !== JSON.stringify(toForm($snapshot.settings)));
+  const changed = $derived(JSON.stringify(form) !== opened.form);
   const blocked = $derived((changed && invalid.length > 0) || badMaterials);
   const plotter = $derived(form.kind === "hpgl-plotter");
   const badTools = $derived(form.tools.map((tool) => invalidToolFields(tool, form.tools, number(form.power_max))));
@@ -50,6 +52,7 @@
       form = toForm(settings);
       materials = materialForms();
       material = 0;
+      opened = { form: JSON.stringify(form), materials: JSON.stringify(materials) };
     }
   });
   let shown = { selected: $snapshot.selected, count: $snapshot.machines.length };
@@ -62,7 +65,7 @@
     if (blocked) return;
     const settings = changed ? fromForm(form) : null;
     if (settings !== null) saveSettings(settings);
-    if (JSON.stringify(materials) !== JSON.stringify(materialForms())) {
+    if (JSON.stringify(materials) !== opened.materials) {
       const chosen = $stock?.material;
       const renamed = materials.find((each) => each.was !== null && each.was === chosen)?.name.trim();
       void saveMaterials(materials.map((each) => fromMaterialForm($state.snapshot(each), form.kind)), renamed);
@@ -198,7 +201,7 @@
 
     {#if plotter}
       <Group title={$t("Speed")} hint={$t(form.speed_control
-        ? "The plotter is told this speed before every job, in whole cm/s."
+        ? "The plotter is told this speed before every job, in whole cm/s, at least 10 mm/s."
         : "This does not change the speed of the plotter. Copy it from its panel: the plotter cannot say that it is busy, so Rezik sends the job at this pace. With a higher number here the cut is ruined.")}>
         {@render text("speed", form.speed_control ? "Speed of the head mm/s" : "Speed on the panel mm/s")}
         {@render text("tool_time", "Time to lift or lower the tool ms", $t("Lifting or lowering the tool takes time too, and the plotter stops and starts around it. Count it here, or a pause and a stop come late on a job of many short lines."))}

@@ -136,6 +136,8 @@ class FakeCore {
         }
         break;
       }
+      case "doc.add_layer":
+      case "doc.add_shape":
       case "doc.undo":
         break;
       case "project.new":
@@ -1114,6 +1116,18 @@ describe("the material of the job", () => {
     await app.importSvg("<svg>square</svg>");
 
     expect(last("doc.set_stock")?.args).toMatchObject({ amend: true, layers: [{ id: 1, cut: { power_percent: 80 } }] });
+  });
+
+  it("the first shape of an empty project gets a layer with the values", async () => {
+    await app.chooseMaterial("Plywood");
+    core.cut = { ...core.cut, power_percent: 10 };
+    app.document.update((state) => ({ ...state!, layers: [] }));
+
+    app.activeLayer.set(null);
+    await app.addShape("rectangle", 0, 0, 10, 10);
+
+    expect(last("doc.set_stock")?.args).toMatchObject({ amend: true, layers: [{ id: 1, cut: { power_percent: 80 } }] });
+    expect(core.calls.at(-1)?.command).toBe("doc.add_shape");
   });
 
   it("a material that was changed elsewhere, or is not here, leaves the values of the project", async () => {

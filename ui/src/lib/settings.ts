@@ -159,7 +159,8 @@ export function invalidFields(form: SettingsForm): (NumberField | "name")[] {
   }
   if (!positive(form.power_max) || !Number.isInteger(number(form.power_max))) bad.push("power_max");
   if (!positive(form.jog_feed)) bad.push("jog_feed");
-  if (!positive(form.speed)) bad.push("speed");
+  // `VS` of HPGL is in whole cm/s.
+  if (!positive(form.speed) || (form.speed_control && number(form.speed) < 10)) bad.push("speed");
   // A blade is a fraction of a millimetre behind its axis; 0 is no compensation.
   for (const field of ["knife_offset", "overcut"] as const) {
     if (!(number(form[field]) >= 0 && number(form[field]) <= 5)) bad.push(field);

@@ -9,6 +9,7 @@ use crate::status::Status;
 use crate::time::Limits;
 use std::sync::mpsc::Sender;
 use std::thread::JoinHandle;
+use std::time::Duration;
 
 /// What `$I` said, if the machine could be asked.
 #[derive(Debug, Clone, PartialEq)]
@@ -23,6 +24,11 @@ pub struct Version {
 pub enum Command {
     /// Cut these lines. Only when the machine is idle and nothing runs.
     Start(Vec<String>),
+    /// For a plotter: the speed of the head in mm/s and the time to lift or lower the tool, from the next job on.
+    Pace {
+        speed: f64,
+        tool_time: Duration,
+    },
     Pause,
     Resume,
     /// Feed hold, then a soft reset, which also switches the laser off. Always carried out.

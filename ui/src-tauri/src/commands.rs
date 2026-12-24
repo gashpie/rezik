@@ -250,13 +250,17 @@ pub async fn core_call(
     .map_err(|e| format!("the command failed: {e}"))?
 }
 
-/// The command the UI calls for an answer in bytes.
+/// The command the UI calls for an answer in bytes. In a thread of its own as well: a toolpath may take
+/// seconds, and Stop has to work meanwhile.
 #[tauri::command]
-pub fn core_call_bytes(command: String, args: Value) -> Result<tauri::ipc::Response, String> {
+pub async fn core_call_bytes(command: String, args: Value) -> Result<tauri::ipc::Response, String> {
     if mode().is_some() {
         eprintln!("smoke: the UI called {command}");
     }
-    dispatch_bytes(&command, args).map(tauri::ipc::Response::new)
+    tauri::async_runtime::spawn_blocking(move || dispatch_bytes(&command, args))
+        .await
+        .map_err(|e| format!("the command failed: {e}"))?
+        .map(tauri::ipc::Response::new)
 }
 
 #[cfg(test)]

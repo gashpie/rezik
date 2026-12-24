@@ -457,6 +457,8 @@ impl<P: Port> Runner<P> {
     fn command(&mut self, command: Command) -> Run<()> {
         match command {
             Command::Start(lines) => self.start(lines)?,
+            // GRBL answers every line, so nothing is paced.
+            Command::Pace { .. } => {}
             Command::Pause => {
                 if self.job.as_ref().is_some_and(|job| !job.paused) {
                     self.write(b"!")?;

@@ -19,6 +19,9 @@ What changed for the people who use Rezik, newest first.
   each with one row
 - A layer of the mill can go through the whole material, whatever its thickness
 - The laser can fill shapes with rings along their outline (offset fill), besides parallel lines
+- Fixed: a plotter whose speed was changed while it was connected got the job at the old pace
+- Fixed: saving the settings no longer takes away materials that another computer has added meanwhile
+- Fixed: the window does not stand still while a long toolpath is made, so Stop works then too
 - Parts are laid out on the smallest area, and no longer in a row across the whole material. The shortest length is still there,
   for a roll
 - A computer with a machine is shown by its name in the network, and can be given a name of your own

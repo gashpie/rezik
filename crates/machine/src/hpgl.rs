@@ -304,6 +304,10 @@ impl<P: Port> Runner<P> {
                     last_status: Instant::now(),
                 });
             }
+            Command::Pace { speed, tool_time } => {
+                self.config.speed = speed;
+                self.config.tool_time = tool_time;
+            }
             Command::Pause => {
                 if let Some(job) = &mut self.job
                     && !job.paused

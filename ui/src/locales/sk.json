@@ -444,7 +444,7 @@
   "The machine makes a test pattern": "Stroj urobí skúšobný vzor",
   "The port that is offered first.": "Port, ktorý sa ponúkne ako prvý.",
   "This does not change the speed of the plotter. Copy it from its panel: the plotter cannot say that it is busy, so Rezik sends the job at this pace. With a higher number here the cut is ruined.": "Rýchlosť plotra sa týmto nemení. Opíšte ju z jeho panela: ploter nevie povedať, že nestíha, preto Rezik posiela úlohu týmto tempom. S vyšším číslom sa rez pokazí.",
-  "The plotter is told this speed before every job, in whole cm/s.": "Túto rýchlosť Rezik nastaví plotru pred každou úlohou, v celých cm/s.",
+  "The plotter is told this speed before every job, in whole cm/s, at least 10 mm/s.": "Túto rýchlosť Rezik nastaví plotru pred každou úlohou, v celých cm/s, najmenej 10 mm/s.",
   "Speed on the panel mm/s": "Rýchlosť na paneli mm/s",
   "The plotter takes its speed from the program": "Ploter prijíma rýchlosť z programu",
   "Only for a plotter that knows the command VS of HPGL. Try it with two very different speeds: if it moves the same, leave this off": "Len pre ploter, ktorý pozná príkaz VS jazyka HPGL. Vyskúšajte dve veľmi rozdielne rýchlosti: ak ide rovnako, nechajte vypnuté",

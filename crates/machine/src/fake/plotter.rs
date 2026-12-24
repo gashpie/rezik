@@ -84,6 +84,7 @@ fn run(profile: PlotterProfile, incoming: Receiver<Vec<u8>>, stats: PlotterStats
     let mut memory: VecDeque<u8> = VecDeque::new();
     let mut at = (0i64, 0i64);
     let mut busy_until = Instant::now();
+    let mut speed = profile.speed;
     loop {
         // Carry out what is in the memory, one command when the move before it has ended.
         while Instant::now() >= busy_until {
@@ -93,7 +94,7 @@ fn run(profile: PlotterProfile, incoming: Receiver<Vec<u8>>, stats: PlotterStats
             let bytes: Vec<u8> = memory.drain(..=end).collect();
             let command = String::from_utf8_lossy(&bytes).trim().to_string();
             if let Some(to) = target(&command) {
-                busy_until = Instant::now() + move_time(at, to, profile.speed);
+                busy_until = Instant::now() + move_time(at, to, speed);
                 let mm = |(x, y): (i64, i64)| (x as f64 / UNITS_PER_MM, y as f64 / UNITS_PER_MM);
                 stats.work.push(Stroke {
                     from: mm(at),
@@ -101,6 +102,14 @@ fn run(profile: PlotterProfile, incoming: Receiver<Vec<u8>>, stats: PlotterStats
                     power: if command.starts_with("PD") { 1.0 } else { 0.0 },
                 });
                 at = to;
+            } else if let Some(told) = command.strip_prefix("VS") {
+                // In cm/s, until the next `IN;`.
+                speed = told
+                    .trim_end_matches(';')
+                    .parse()
+                    .map_or(speed, |cm: f64| cm * 10.0);
+            } else if command == "IN;" {
+                speed = profile.speed;
             }
             let mut seen = stats.seen.lock().unwrap();
             seen.commands.push(command);

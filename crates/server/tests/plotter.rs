@@ -105,6 +105,42 @@ async fn a_plotter_that_takes_its_speed_is_told_it_before_the_job() {
 }
 
 #[tokio::test]
+async fn a_speed_that_is_changed_while_connected_is_also_the_pace_of_the_sending() {
+    let mut client = plotter().await;
+    let settings = MachineSettings {
+        speed: 1000.0,
+        speed_control: true,
+        tool_time: 0.0,
+        ..client.state_until(|_| true).await.settings
+    };
+    let slow = MachineSettings {
+        speed: 20.0,
+        ..settings.clone()
+    };
+    client.send(ClientMessage::SetSettings { settings }).await;
+    client.state_until(|s| s.settings.speed == 1000.0).await;
+    client.connect_machine("fake:plotter").await;
+    client
+        .send(ClientMessage::SetSettings { settings: slow })
+        .await;
+    client.state_until(|s| s.settings.speed == 20.0).await;
+    client.upload(square().0).await;
+    client.uploaded().await;
+
+    let start = std::time::Instant::now();
+    client.send(ClientMessage::Start).await;
+    let state = client.state_until(|s| s.job == Job::Finished).await;
+
+    let counted = f64::from(state.time.unwrap().estimate);
+    let took = start.elapsed().as_secs_f64();
+    // It is counted in whole seconds, rounded up.
+    assert!(
+        counted >= 2.0 && took > counted - 1.1,
+        "{took} s, counted {counted} s"
+    );
+}
+
+#[tokio::test]
 async fn what_is_done_on_the_panel_is_refused_and_says_so() {
     let mut client = plotter().await;
     client.connect_machine("fake:plotter").await;

@@ -989,7 +989,7 @@ export async function distributeSelection(axis: "horizontal" | "vertical"): Prom
 
 /** A shape on the active layer, which is made first if the project has none. The new shape is selected. */
 export async function addShape(shape: Exclude<Tool, "select" | "tabs">, x: number, y: number, width: number, height: number): Promise<void> {
-  if (get(activeLayer) === null && (await edit("doc.add_layer", { name: `${get(t)("Layer")} 1` })) === null) return;
+  if (get(activeLayer) === null && (await addLayer(`${get(t)("Layer")} 1`)) === null) return;
   await edit("doc.add_shape", { shape, layer: get(activeLayer), x, y, width, height });
   tool.set("select");
 }
