@@ -33,7 +33,7 @@
   /** The material as it is for this layer. */
   const material = $derived(`${$stock?.material ?? ""}${byThickness(machine, key) ? ` ${plain(thickness)} mm` : ""}`);
   const nearest = $derived($stock?.found && nearestThickness($stock.found, machine, key, thickness));
-  const STEPS: Partial<Record<Value, number>> = { power_percent: 1, feed: 10, passes: 1, gap: 0.05, lines_per_mm: 1 };
+  const STEPS: Partial<Record<Value, number>> = { power_percent: 1, feed: 10, passes: 1, gap: 0.05, lines_per_mm: 1, kerf: 0.01 };
 
   // A field gives its value when the user leaves it, so that every edit is one step of undo.
   const setMill = (patch: Partial<Mill>) => void updateLayer(layer.id, { mill: { ...mill, ...patch } });
@@ -64,7 +64,7 @@
 {#snippet fieldsOfValues()}
   <div class="pairs">
     {#each fields as [field, label] (field)}
-      {@render number(field, label, field, values?.[field] ?? NaN, (value) => setOwn({ ...values, [field]: value }), STEPS[field] ?? "any", field === "passes" ? 1 : 0)}
+      {@render number(field, label, field, values?.[field] ?? NaN, (value) => setOwn({ ...values, [field]: value }), STEPS[field] ?? "any", field === "passes" ? 1 : 0, field === "kerf" ? $t("How wide the beam cuts. It goes half of that beside the shapes, so that they come out in their size; 0 is along the curves") : undefined)}
     {/each}
   </div>
 {/snippet}
@@ -164,6 +164,9 @@
   {:else}
     {@render choice("kind", "What it does", KINDS, kind.type, (type) => fillLayer({ ...layer, cut: { ...cut, kind: defaultKind(type as Kind["type"]) } }))}
     {#if kind.type === "cut"}
+      {#if cut.kerf}
+        {@render choice("inside", "The beam goes", [["outside", "Around parts (outside)"], ["inside", "In holes (inside)"]], cut.inside ? "inside" : "outside", (side) => setCut({ inside: side === "inside" }))}
+      {/if}
       <div class="row">
         {@render number("tabs-count", "Tabs", "tabs_count", laserTabs.count, (count) => setCut({ tabs: { ...laserTabs, count } }), 1, 0, $t("Places where the laser is off, so that the part stays in the material until you break it out"))}
         {@render number("tabs-width", "Width mm", "tabs_width", laserTabs.width, (width) => setCut({ tabs: { ...laserTabs, width } }), 0.1)}

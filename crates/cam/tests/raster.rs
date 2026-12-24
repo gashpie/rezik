@@ -368,6 +368,8 @@ fn an_image_squeezed_to_nothing_is_nothing() {
 
 fn layer(id: u64, kind: Kind, passes: u32) -> Layer {
     let cut = Cut {
+        kerf: 0.0,
+        inside: false,
         tabs: Default::default(),
         own: false,
         enabled: true,
@@ -492,6 +494,8 @@ fn sample(shading: Shading) -> Document {
     let mut layer = editor.document().layers[0].clone();
     let kind = Kind::Engrave(settings(10.0, shading, 1.0));
     layer.cut = Cut {
+        kerf: 0.0,
+        inside: false,
         tabs: Default::default(),
         own: false,
         enabled: true,

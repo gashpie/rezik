@@ -18,6 +18,8 @@
           "count": 0,
           "width": 0.5
         },
+        "kerf": 0.0,
+        "inside": false,
         "own": false
       },
       "plot": {

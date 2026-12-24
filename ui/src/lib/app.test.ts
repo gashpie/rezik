@@ -1102,7 +1102,7 @@ describe("the material of the job", () => {
 
     const sent = server.sent.at(-1) as { type: string; materials: (typeof plywood)[] };
     expect(sent.type).toBe("SetMaterials");
-    expect(sent.materials[0].rows).toEqual([cut(90, 4), { ...cut(55, 3), feed: 600, passes: 1 }]);
+    expect(sent.materials[0].rows).toEqual([cut(90, 4), { ...cut(55, 3), kerf: 0, feed: 600, passes: 1 }]);
     server.emit({ ...ready, materials: sent.materials });
     expect(source()).toBe("material");
   });

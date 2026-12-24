@@ -4,7 +4,7 @@ import type { Kind as MachineKind, Tool } from "./protocol";
 
 export type Field =
   | "power_percent" | "feed" | "passes" | "gap" | "angle" | "lines_per_mm" | "overscan"
-  | "plunge" | "rpm" | "pass_depth" | "tool" | "depth" | "tabs_count" | "tabs_width" | "tabs_height";
+  | "plunge" | "rpm" | "pass_depth" | "tool" | "depth" | "tabs_count" | "tabs_width" | "tabs_height" | "kerf";
 
 export const KINDS: [Kind["type"], string][] = [["cut", "Cut along the curves"], ["fill", "Fill the shapes"], ["engrave", "Engrave the images"]];
 export const PLOT_TOOLS: [Plot["tool"], string][] = [["knife", "Knife"], ["pen", "Pen"]];
@@ -40,7 +40,7 @@ export function kindOf(cut: Cut): Kind {
 /**
  * The fields that are not usable: power outside 0 to 100, feed that is not positive, passes that are
  * not a whole number of at least 1; a gap or lines per mm that are not above zero, an angle that is
- * not a number, an overscan below zero; of a cut, tabs that are not a whole number or have no width.
+ * not a number, an overscan below zero; of a cut, tabs that are not a whole number or have no width, and a beam narrower than 0.
  */
 export function invalidFields(cut: Cut): Field[] {
   const bad: Field[] = [];
@@ -50,6 +50,7 @@ export function invalidFields(cut: Cut): Field[] {
   if (!(Number.isFinite(cut.feed) && cut.feed > 0)) bad.push("feed");
   if (!(Number.isInteger(cut.passes) && cut.passes >= 1)) bad.push("passes");
   const kind = kindOf(cut);
+  if (kind.type === "cut" && !(Number.isFinite(cut.kerf ?? 0) && (cut.kerf ?? 0) >= 0)) bad.push("kerf");
   if (kind.type === "cut" && cut.tabs !== undefined) {
     if (!(Number.isInteger(cut.tabs.count) && cut.tabs.count >= 0)) bad.push("tabs_count");
     if (!(Number.isFinite(cut.tabs.width) && cut.tabs.width > 0)) bad.push("tabs_width");

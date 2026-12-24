@@ -42,6 +42,16 @@ it("values that cannot be used are as if they were not there", () => {
   for (const row of [{ power_percent: 101 }, { feed: 0 }, { passes: 1.5 }, { passes: undefined }]) expect(wrong(row), JSON.stringify(row)).toBeNull();
 });
 
+it("the width of the beam belongs to a cut, and a material from before it has 0", () => {
+  const cut = layer({ cut: { enabled: true, power_percent: 80, feed: 300, passes: 2, inside: true } });
+  const stock = { material: "Board", thickness: 3 };
+  expect(follow([cut], "grbl-laser", stock, board)).toEqual([]);
+  const wide = { ...board, rows: [{ ...board.rows[0], kerf: 0.2 }] };
+  expect(follow([cut], "grbl-laser", stock, wide)[0].cut).toMatchObject({ kerf: 0.2, inside: true });
+  expect(valuesFor({ ...board, rows: [{ ...board.rows[0], kerf: -0.1 }] }, "grbl-laser", "cut", 3)).toBeNull();
+  expect(valuesFor(wide, "grbl-laser", "cut", 3)?.kerf).toBe(0.2);
+});
+
 it("a layer takes the values and keeps what is its own business", () => {
   const taken = withValues(layer(), "grbl-laser", { power_percent: 25, feed: 3000, passes: 1, gap: 0.3 }, false);
   expect(taken.cut).toEqual({ enabled: true, power_percent: 25, feed: 3000, passes: 1, kind: { type: "fill", gap: 0.3, angle: 45 }, own: false });
@@ -65,17 +75,17 @@ it("only the layers that follow the material change with it, and the depth of a 
 });
 
 it("saved values take the place of the row for the same, and only of that", () => {
-  const cut = layer({ cut: { enabled: true, power_percent: 85, feed: 250, passes: 2 } });
+  const cut = layer({ cut: { enabled: true, power_percent: 85, feed: 250, passes: 2, kerf: 0.15 } });
   const [next] = kept([board], "Board", cut, "grbl-laser", 3);
   expect(next.rows).toHaveLength(4);
-  expect(valuesFor(next, "grbl-laser", "cut", 3)).toEqual({ power_percent: 85, feed: 250, passes: 2 });
+  expect(valuesFor(next, "grbl-laser", "cut", 3)).toEqual({ power_percent: 85, feed: 250, passes: 2, kerf: 0.15 });
   expect(valuesFor(next, "grbl-laser", "cut", 6)?.power_percent).toBe(100);
 });
 
 it("the editor gives back the material that it was given, and refuses what is there twice or is no value", () => {
   const good = { ...board, rows: board.rows.slice(0, 3) };
   const form = toMaterialForm(good, "grbl-laser");
-  expect(fromMaterialForm(form, "grbl-laser")).toEqual(good);
+  expect(fromMaterialForm(form, "grbl-laser")).toEqual({ ...good, rows: good.rows.map((row) => (row.operation === "cut" ? { ...row, kerf: 0 } : row)) });
   expect(invalidMaterial(form, [form], "grbl-laser")).toEqual([]);
 
   form.rows[1].thickness = "3,0";

@@ -264,10 +264,25 @@ and **Y** count from that corner onto the material: 0 and 0 is the part in the c
 ## Tabs of a laser
 
 A part that is cut through can fall or tip up into the way of the head. A layer that cuts can leave **tabs**: places
-on its closed shapes where the laser is off in every pass, so that the material stays whole there. The beam
+on its closed shapes where the laser is off in every pass, so that the material stays whole there. Unless the layer has the **Kerf** (see below), the beam
 takes a little from both sides, so try the width on an offcut; 0.5 mm is a start. They are placed and edited on the drawing
 as those of the mill (see **Tabs** there). Tabs that you placed by hand belong to the shape, so the laser and the mill
 both keep them; the number and the width are set for each.
+
+## The size of the parts (kerf)
+
+The beam burns away a strip of the material, so a part comes out a little smaller than it was drawn and a hole a little
+larger. Type the width of the strip as the **Kerf** of a layer that cuts, and the beam goes half of it beside the closed shapes.
+Open lines are cut as they are, and so is a hole that is smaller than the beam.
+
+1. Cut a square of 50 mm with the kerf 0 and measure it. What is missing to 50 mm is the kerf: 49.8 mm means 0.2.
+2. Type it into the layer and press **Save into the material**: it depends on the material, its thickness, the power and
+   the speed.
+3. **The beam goes** *around parts*: the outer shapes are parts, the shapes in them are holes. Choose *in holes* for a layer that
+   has only holes, for example when they are cut before the outline on another layer: a shape is looked at only among those of its
+   own layer.
+
+For a press fit type a little more than was measured, for a loose one a little less.
 
 ## Engraving and filling
 

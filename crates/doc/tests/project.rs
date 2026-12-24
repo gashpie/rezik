@@ -302,6 +302,8 @@ fn with_image() -> Document {
         overscan: 1.5,
     };
     let cut = Cut {
+        kerf: 0.15,
+        inside: true,
         tabs: Default::default(),
         own: false,
         enabled: true,

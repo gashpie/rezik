@@ -205,6 +205,8 @@ mod milestone_4 {
         editor.apply(command).unwrap();
         let mut layer = editor.document().layers[0].clone();
         layer.cut = Cut {
+            kerf: 0.0,
+            inside: false,
             tabs: Default::default(),
             own: false,
             enabled: true,

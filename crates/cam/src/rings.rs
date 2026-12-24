@@ -199,7 +199,7 @@ fn owner(areas: &[Area], among: &[usize], point: [f64; 2]) -> Option<usize> {
 
 /// The line without the points that it does not need within the tolerance. A small ring in a
 /// circle has as many points as the circle, and a machine cannot take so short moves at speed.
-fn thinned(points: &[[f64; 2]]) -> Vec<[f64; 2]> {
+pub(crate) fn thinned(points: &[[f64; 2]]) -> Vec<[f64; 2]> {
     let mut kept = vec![points[0]];
     let mut from = 0;
     for to in 2..points.len() {

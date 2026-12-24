@@ -21,6 +21,10 @@ export interface Cut {
   kind?: Kind;
   /** Places where the laser is dark on closed shapes of a layer that cuts; the width in mm. */
   tabs?: { count: number; width: number };
+  /** The width of the cut in mm, half of which the beam keeps from the closed shapes; 0 when it is not given. */
+  kerf?: number;
+  /** The shapes are holes, so the beam goes inside them. */
+  inside?: boolean;
   /** The values were set by hand: a choice of a material leaves them. */
   own?: boolean;
 }

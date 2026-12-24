@@ -60,6 +60,8 @@ fn layer(id: u64, enabled: bool) -> Layer {
         name: format!("layer {id}"),
         color: [0, 0, 0],
         cut: Cut {
+            kerf: 0.0,
+            inside: false,
             tabs: Default::default(),
             own: false,
             enabled,

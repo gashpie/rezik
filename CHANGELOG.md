@@ -36,6 +36,8 @@ What changed for the people who use Rezik, newest first.
   y is inverted, as usual; on one whose axes do not turn the drawing over the tool went climb instead, and is now right
 - The tabs of the mill are shown on the drawing, and can be added, moved and removed there by hand
 - The laser can leave tabs too: places on the outline where it is off, in every pass
+- The laser can make up for the width of its beam (kerf), so that parts and holes come out in the size that was drawn. The width
+  is a value of the material, and 0 as before until you type it
 - The mill can clear the inside corners (dogbones), so that parts with square corners fit together
 - A project saved by this version does not open in an older one
 

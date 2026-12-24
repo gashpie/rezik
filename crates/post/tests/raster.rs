@@ -19,6 +19,8 @@ fn lines(shading: Shading) -> Vec<String> {
         overscan: 1.0,
     });
     layer.cut = Cut {
+        kerf: 0.0,
+        inside: false,
         tabs: Default::default(),
         own: false,
         enabled: true,

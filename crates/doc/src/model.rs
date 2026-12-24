@@ -80,7 +80,8 @@ pub enum Kind {
 pub struct LaserTabs {
     /// As [`Tabs::count`].
     pub count: u32,
-    /// How far the laser is dark, in mm. The beam takes a little of it from both sides.
+    /// Of the material that stays, in mm. A beam whose width the layer does not say takes a little
+    /// of it from both sides.
     pub width: f64,
 }
 
@@ -106,6 +107,11 @@ pub struct Cut {
     pub kind: Kind,
     /// For a layer that cuts, on its closed shapes.
     pub tabs: LaserTabs,
+    /// The width of the cut, in mm: the beam goes half of it beside the closed shapes of a layer
+    /// that cuts, so that they come out in their size. 0 is along the curves.
+    pub kerf: f64,
+    /// The shapes are holes, so the beam goes inside them, and not outside as around parts.
+    pub inside: bool,
     /// The values were set by hand, and a choice of a material leaves them.
     pub own: bool,
 }
@@ -120,6 +126,8 @@ impl Default for Cut {
             passes: 1,
             kind: Kind::Cut,
             tabs: LaserTabs::default(),
+            kerf: 0.0,
+            inside: false,
             own: false,
         }
     }

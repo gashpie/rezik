@@ -83,6 +83,9 @@ struct CutArgs {
     kind: Option<KindArgs>,
     /// They stay as they are when they are not given.
     tabs: Option<LaserTabsArgs>,
+    /// As the tabs.
+    kerf: Option<f64>,
+    inside: Option<bool>,
     #[serde(default)]
     own: bool,
 }
@@ -553,6 +556,8 @@ fn layer_view(layer: &Layer) -> Value {
             "passes": layer.cut.passes,
             "kind": kind_view(&layer.cut.kind),
             "tabs": { "count": layer.cut.tabs.count, "width": layer.cut.tabs.width },
+            "kerf": layer.cut.kerf,
+            "inside": layer.cut.inside,
             "own": layer.cut.own,
         },
         "plot": {
@@ -751,6 +756,8 @@ impl Session {
                     count: tabs.count,
                     width: tabs.width,
                 }),
+                kerf: cut.kerf.unwrap_or(layer.cut.kerf),
+                inside: cut.inside.unwrap_or(layer.cut.inside),
                 own: cut.own,
             };
         }
@@ -1341,7 +1348,7 @@ mod tests {
 
         // The layer of the laser places its tabs with the change itself.
         let layer = session.document().objects[0].layer.0;
-        let cut = json!({ "enabled": true, "power_percent": 80.0, "feed": 300.0, "passes": 1, "tabs": { "count": 3, "width": 0.5 } });
+        let cut = json!({ "enabled": true, "power_percent": 80.0, "feed": 300.0, "passes": 1, "tabs": { "count": 3, "width": 0.5 }, "kerf": 0.15, "inside": true });
         run(&mut session, &dialogs, "doc.set_tabs", set(Value::Null));
         let change = run(
             &mut session,
@@ -1349,7 +1356,9 @@ mod tests {
             "doc.update_layer",
             json!({ "id": layer, "cut": cut }),
         );
-        assert_eq!(change["layers"][0]["cut"]["tabs"], cut["tabs"]);
+        for field in ["tabs", "kerf", "inside"] {
+            assert_eq!(change["layers"][0]["cut"][field], cut[field]);
+        }
         assert_eq!(change["laser_tabs"].as_array().unwrap().len(), 3);
     }
 

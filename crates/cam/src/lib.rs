@@ -2,6 +2,7 @@
 //! plotter and of the mill.
 
 pub mod frame;
+mod kerf;
 pub mod knife;
 pub mod mill;
 mod order;
@@ -203,40 +204,71 @@ pub fn plan_document(document: &doc::Document) -> Result<Toolpath, PlanError> {
     Ok(Toolpath { ops })
 }
 
-/// A curve that the laser cuts, with its tabs.
+/// A way of the beam around a curve, with its tabs.
 struct LaserWay {
     object: doc::ObjectId,
     path: Path,
-    /// The tabs were placed by hand.
-    own: bool,
     bridges: tabs::Bridges,
+    /// Where the layer placed tabs on its own, on the curve as it is drawn.
+    automatic: Vec<[f64; 2]>,
 }
 
-/// The curves of a layer that cuts, in the order of the drawing (see [`curves`]).
+/// The ways of the beam for a layer that cuts, in the order of the drawing: along the curves (see
+/// [`curves`]), or beside the closed ones by half the width of the beam (see [`kerf::sides`]).
 fn laser_ways(document: &doc::Document, layer: &doc::Layer) -> Vec<LaserWay> {
-    let settings = layer.cut.tabs;
+    let doc::Cut {
+        tabs: settings,
+        kerf,
+        inside,
+        ..
+    } = layer.cut;
+    let kerf = if kerf.is_finite() { kerf.max(0.0) } else { 0.0 };
+    let drawn: Vec<(&doc::Object, Vec<Path>)> = document
+        .objects
+        .iter()
+        .filter(|object| object.layer == layer.id)
+        .map(|object| {
+            let flat = |path| geom::flatten_transformed(path, object.transform, "");
+            (object, object.paths.iter().flat_map(flat).collect())
+        })
+        .collect();
+    // A hole may be another object than the shape around it.
+    let all: Vec<&Path> = drawn.iter().flat_map(|(_, paths)| paths).collect();
+    let mut sides = kerf::sides(&all, kerf, inside).into_iter();
     let mut ways = Vec::new();
-    for object in document.objects.iter().filter(|o| o.layer == layer.id) {
-        let paths: Vec<Path> = object
-            .paths
+    for (object, paths) in &drawn {
+        let moved: Vec<Path> = paths
             .iter()
-            .flat_map(|path| geom::flatten_transformed(path, object.transform, ""))
+            .zip(sides.by_ref())
+            .flat_map(|(path, side)| kerf::moved(path.clone(), side))
             .collect();
         let outlines: Vec<_> = paths
             .iter()
             .filter(|path| path.closed)
-            .map(|path| (object, path.clone()))
+            .map(|path| (*object, path.clone()))
             .collect();
-        let bridges = tabs::bridges(&paths, &outlines, settings.count, settings.width);
+        // The beam takes half its width from both ends of a tab.
+        let bridges = tabs::bridges(&moved, &outlines, settings.count, settings.width + kerf);
         ways.extend(
-            paths
+            moved
                 .into_iter()
                 .zip(bridges)
-                .map(|(path, (own, bridges))| LaserWay {
-                    object: object.id,
-                    path,
-                    own,
-                    bridges,
+                .map(|(path, (own, bridges))| {
+                    let place = |&(from, to): &(f64, f64)| {
+                        let at = tabs::along(&path.points, (from + to) / 2.0);
+                        tabs::nearest_path(paths.iter(), at).map_or(at, |(_, at)| at)
+                    };
+                    let automatic = if own {
+                        Vec::new()
+                    } else {
+                        bridges.iter().map(place).collect()
+                    };
+                    LaserWay {
+                        object: object.id,
+                        path,
+                        bridges,
+                        automatic,
+                    }
                 }),
         );
     }
@@ -253,13 +285,7 @@ pub fn automatic_tabs(document: &doc::Document) -> Vec<(doc::ObjectId, [f64; 2])
             layer.cut.enabled && layer.cut.kind == doc::Kind::Cut && layer.cut.tabs.count > 0
         })
         .flat_map(|layer| laser_ways(document, layer))
-        .filter(|way| !way.own)
-        .flat_map(|way| {
-            let place = |&(from, to): &(f64, f64)| {
-                (way.object, tabs::along(&way.path.points, (from + to) / 2.0))
-            };
-            way.bridges.iter().map(place).collect::<Vec<_>>()
-        })
+        .flat_map(|way| way.automatic.into_iter().map(move |at| (way.object, at)))
         .collect()
 }
 
@@ -617,6 +643,8 @@ pub fn document_from(svg: &str, operations: &[Operation]) -> Result<doc::Documen
         } = operation.kind;
         layer.cut = doc::Cut {
             tabs: Default::default(),
+            kerf: 0.0,
+            inside: false,
             own: false,
             enabled: true,
             power_percent,

@@ -6,19 +6,19 @@ import { KINDS, kindOf, PLOT_TOOLS } from "./layers";
 import type { Kind as MachineKind, Material, Tool } from "./protocol";
 import { number } from "./settings";
 
-export type Field = "power_percent" | "feed" | "passes" | "gap" | "lines_per_mm" | "plunge" | "rpm" | "pass_depth";
+export type Field = "power_percent" | "feed" | "passes" | "gap" | "lines_per_mm" | "kerf" | "plunge" | "rpm" | "pass_depth";
 export type Values = Partial<Record<Field, number>>;
 type Row = Material["rows"][number];
 
 /** The values that a machine takes from a material, with their names for the user. */
 export const FIELDS: Record<MachineKind, [Field, string][]> = {
-  "grbl-laser": [["power_percent", "Power %"], ["feed", "Speed mm/min"], ["passes", "Passes"], ["gap", "Gap mm"], ["lines_per_mm", "Lines per mm"]],
+  "grbl-laser": [["power_percent", "Power %"], ["feed", "Speed mm/min"], ["passes", "Passes"], ["kerf", "Kerf mm"], ["gap", "Gap mm"], ["lines_per_mm", "Lines per mm"]],
   "hpgl-plotter": [["passes", "Passes"]],
   "grbl-mill": [["feed", "Feed mm/min"], ["plunge", "Plunge mm/min"], ["rpm", "Spindle (S)"], ["pass_depth", "Pass mm"]],
 };
 
 /** What a new layer has: too little for most materials, and never too much. A mill has the values of its tool instead. */
-const CAUTIOUS: Values = { power_percent: 10, feed: 600, passes: 1, gap: 0.1, lines_per_mm: 10 };
+const CAUTIOUS: Values = { power_percent: 10, feed: 600, passes: 1, gap: 0.1, lines_per_mm: 10, kerf: 0 };
 
 /** Under what name a layer and the document keep what is for this kind of machine. */
 export const partOf = (machine: MachineKind): Part => (machine === "grbl-mill" ? "mill" : machine === "hpgl-plotter" ? "plot" : "cut");
@@ -38,13 +38,20 @@ export function keysOf(machine: MachineKind, tools: { number: number | string; n
 /** The values are for one thickness only: a laser fills and engraves at the top. */
 export const byThickness = (machine: MachineKind, key: string) => machine === "grbl-laser" && key === "cut";
 
+/** The values that only one operation has. */
+const ONLY: Partial<Record<Field, string>> = { gap: "fill", lines_per_mm: "engrave", kerf: "cut" };
+
 /** The values that a row of this key has. */
 export const fieldsOf = (machine: MachineKind, key: string) =>
-  FIELDS[machine].map(([field]) => field).filter((field) => (field === "gap" ? key === "fill" : field !== "lines_per_mm" || key === "engrave"));
+  FIELDS[machine].map(([field]) => field).filter((field) => (ONLY[field] ?? key) === key);
+
+/** What a row says for a field. A row from before the kerf cuts along the curves. */
+const said = (row: Row, field: Field) => row[field] ?? (field === "kerf" ? 0 : undefined);
 
 function usable(field: Field, value: unknown): value is number {
   if (typeof value !== "number" || !Number.isFinite(value)) return false;
   if (field === "power_percent") return value >= 0 && value <= 100;
+  if (field === "kerf") return value >= 0;
   return value > 0 && (Number.isInteger(value) || (field !== "passes" && field !== "rpm"));
 }
 
@@ -58,7 +65,7 @@ export function valuesFor(material: Material, machine: MachineKind, key: string,
     : rows[0];
   if (row === undefined) return null;
   const fields = fieldsOf(machine, key);
-  return fields.every((field) => usable(field, row[field])) ? Object.fromEntries(fields.map((field) => [field, row[field]])) : null;
+  return fields.every((field) => usable(field, said(row, field))) ? Object.fromEntries(fields.map((field) => [field, said(row, field)])) : null;
 }
 
 /** The thicknesses that the material has something for, from the thinnest. */
@@ -83,7 +90,7 @@ export function valuesOf(layer: LayerView, machine: MachineKind): Values | null 
   const kind = kindOf(layer.cut);
   return {
     power_percent, feed, passes,
-    ...(kind.type === "fill" ? { gap: kind.gap } : {}), ...(kind.type === "engrave" ? { lines_per_mm: kind.lines_per_mm } : {}),
+    ...(kind.type === "cut" ? { kerf: layer.cut.kerf ?? 0 } : {}), ...(kind.type === "fill" ? { gap: kind.gap } : {}), ...(kind.type === "engrave" ? { lines_per_mm: kind.lines_per_mm } : {}),
   };
 }
 
@@ -92,11 +99,11 @@ export const valid = (values: Values | null) => values !== null && Object.entrie
 /** The layer with other values; null are the cautious ones of a new layer. What else the layer has stays. */
 export function withValues(layer: LayerView, machine: MachineKind, values: Values | null, own: boolean): LayerView {
   if (machine === "grbl-mill") return { ...layer, mill: { ...layer.mill, cutting: values as Cutting | null, own } };
-  const { passes, power_percent, feed, gap, lines_per_mm } = { ...CAUTIOUS, ...values } as Required<Values>;
+  const { passes, power_percent, feed, gap, lines_per_mm, kerf } = { ...CAUTIOUS, ...values } as Required<Values>;
   if (machine === "hpgl-plotter") return { ...layer, plot: { ...layer.plot, passes, own } };
   const kind = kindOf(layer.cut);
   const lines: Kind = kind.type === "fill" ? { ...kind, gap } : kind.type === "engrave" ? { ...kind, lines_per_mm } : kind;
-  return { ...layer, cut: { ...layer.cut, power_percent, feed, passes, kind: lines, own } };
+  return { ...layer, cut: { ...layer.cut, power_percent, feed, passes, kind: lines, ...(kind.type === "cut" ? { kerf } : {}), own } };
 }
 
 export const patchOf = (layer: LayerView, machine: MachineKind): LayerPatch => ({ id: layer.id, [partOf(machine)]: layer[partOf(machine)] });
@@ -172,7 +179,7 @@ const text = (value: unknown) => (value === undefined ? "" : String(value));
 export function toMaterialForm(material: Material, machine: MachineKind): MaterialForm {
   const rows = material.rows.map((row) => ({
     key: keyOfRow(row, machine), thickness: text(row.thickness),
-    values: Object.fromEntries(FIELDS[machine].map(([field]) => [field, text(row[field])])),
+    values: Object.fromEntries(FIELDS[machine].map(([field]) => [field, text(said(row, field))])),
   }));
   return { was: material.name, name: material.name, note: material.note, thicknesses: (material.thicknesses ?? []).join("; "), rows };
 }

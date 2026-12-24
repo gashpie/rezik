@@ -70,6 +70,8 @@ fn a_new_layer_is_off_with_a_low_power() {
     assert_eq!(
         Cut::default(),
         Cut {
+            kerf: 0.0,
+            inside: false,
             tabs: Default::default(),
             own: false,
             enabled: false,
@@ -140,6 +142,8 @@ fn layers_are_inserted_updated_and_moved() {
 
     let mut renamed = layer(2, "marks");
     renamed.cut = Cut {
+        kerf: 0.0,
+        inside: false,
         tabs: Default::default(),
         own: false,
         enabled: true,
