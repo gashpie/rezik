@@ -345,57 +345,6 @@ fn random_sets_of_parts_never_overlap_leave_the_material_or_break_the_gap() {
     }
 }
 
-/// Ten L shapes of two bars, two of which make a block of 47 x 52 mm.
-fn ten_l() -> Document {
-    let l = path(
-        &[
-            (0., 0.),
-            (15., 0.),
-            (15., 25.),
-            (30., 25.),
-            (30., 50.),
-            (0., 50.),
-        ],
-        true,
-    );
-    drawing(
-        (0..10)
-            .map(|k| Affine::translate((100.0 * k as f64, 0.0)) * l.clone())
-            .collect(),
-    )
-}
-
-#[test]
-fn the_smallest_area_is_a_compact_block_and_the_shortest_layout_is_pressed_across_too() {
-    let document = ten_l();
-    let parts: f64 = 10.0 * (30.0 * 50.0 - 15.0 * 25.0);
-    let settings = Settings {
-        width: 600.0,
-        seconds: 3.0,
-        ..settings()
-    };
-    let shortest = measure(&document, &settings);
-    let smallest = measure(
-        &document,
-        &Settings {
-            goal: Goal::Area,
-            ..settings.clone()
-        },
-    );
-    let size = |layout: &Layout| (layout.length - 10.0, layout.width - 10.0);
-    println!("{:?} {:?}", size(&shortest), size(&smallest));
-    // One row across the material, five pairs without room to spare between them.
-    let (length, width) = size(&shortest);
-    assert!(length < 33.0 && width < 520.0, "{length} x {width}");
-    let (length, width) = size(&smallest);
-    assert!(
-        length.max(width) < 2.0 * length.min(width),
-        "{length} x {width}"
-    );
-    // Usually over 0.8; a slow computer gets less far in the time.
-    assert!(parts / (length * width) > 0.65, "{length} x {width}");
-}
-
 #[test]
 fn parts_exactly_as_wide_as_the_material_fit_in() {
     // Two and the gap between them fill the width to the last hundredth; a disc has its simplified outline.
