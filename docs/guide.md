@@ -212,6 +212,8 @@ Two choices under **Job** in the panel of the machine are the same for a laser, 
 - **Only the selected objects**: of the selected objects those are cut whose layer is on. The others are grey on the
   drawing, and the panel says how many of them are in the job. The choice stays on after the job, so that you can select the next part and start
   again. It goes off when you open another project.
+  Each is cut as in the job of the whole drawing: a hole alone is cut on the inside of its line, and a pocket leaves its
+  islands standing even when only its outline is selected.
 - **At the origin of the machine lies** *the origin of the drawing*: everything is cut in its place in the drawing, so one part can be
   cut again where it was in the whole sheet. Or *the corner of what is cut*: the part is cut from the origin that you
   have set, which is good for a leftover of the material. The bottom-left corner counts, on a plotter the corner that it counts from,

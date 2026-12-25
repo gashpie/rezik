@@ -24,6 +24,9 @@ pub struct Sent {
     /// How its places are turned back into those of the drawing: the profile, and how far a plotter had to move the job.
     pub profile: Profile,
     pub shift: (f64, f64),
+    /// The place of the drawing that lies at the origin of the machine, when the job was moved.
+    #[serde(default)]
+    pub laid: Option<(f64, f64)>,
 }
 
 /// How far the job has come, as the machine has said it.
@@ -157,7 +160,8 @@ impl Broken {
 
     /// Chooses the place that is nearest to a point of the drawing.
     pub fn choose_near(&mut self, x: f64, y: f64) {
-        let (x, y) = post::jog(x, y, &self.sent.profile);
+        let laid = self.sent.laid.unwrap_or_default();
+        let (x, y) = post::jog(x - laid.0, y - laid.1, &self.sent.profile);
         let (x, y) = (x + self.sent.shift.0, y + self.sent.shift.1);
         let mut before = 0.0;
         let mut best: Option<(f64, f64)> = None;
@@ -198,12 +202,13 @@ impl Broken {
             y - self.sent.shift.1,
             &self.sent.profile,
         );
+        let laid = self.sent.laid.unwrap_or_default();
         BrokenJob {
             at: self.at,
             ended: self.ended,
             length: self.length(),
-            x,
-            y,
+            x: x + laid.0,
+            y: y + laid.1,
             chosen: self.chosen,
             tool: self.sent.programs[program].0,
             same_tool: self.same_tool(),

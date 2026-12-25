@@ -141,7 +141,10 @@ Added on 2026-12-25 on the maintainer's wish, before the release.
 
 - [x] **Only the selected objects** are cut, of the layers that are on. The choice stays on after a job and goes off with another project.
 - [x] The origin of the machine is **the origin of the drawing** or **the corner of what is cut**, the same on all three machines. The core moves a copy of the document
-      before the toolpath is made (`job_document`), so nothing changes in `cam`, `post`, the server or the protocol. Around a print the marks say the place.
+      before the toolpath is made (`moved`). Around a print the marks say the place.
+- [x] The chosen objects are cut as in the job of the whole drawing (`plan_only` of `cam`): the others still say what is a hole, which islands
+      stay and what a lead-in keeps away from. On a plotter a part lies where the whole job has it, also with the knife offset.
+- [x] The server keeps where a moved job lies on the drawing (`Laid`, `Snapshot::laid`), so every client shows the head and the place to go on from.
 - [x] The ring of the head and the place to go on from hold while the selection changes, also after the application was started again.
 - Verified by: tests of the core for the three machines and of the logic of the UI, the fake machines in the real window.
 

@@ -520,6 +520,96 @@ async fn continue_that_comes_twice_or_too_early_skips_no_tool() {
 }
 
 #[tokio::test]
+async fn a_job_that_was_moved_says_its_places_in_the_drawing() {
+    let folder = Folder::new("laid");
+    let mut client = folder.server(LASER).await;
+    connect(&mut client, "fake:laser").await;
+    let places = async |client: &mut Client, laid: Option<(f64, f64)>| {
+        client.upload(circles(0.0, 0.0, false, 5_000.0).0).await;
+        client.uploaded().await;
+        if let Some((x, y)) = laid {
+            client.send(ClientMessage::Laid { x, y }).await;
+            client.state_until(|s| s.laid.is_some()).await;
+        }
+        client.set_origin().await;
+        client.send(ClientMessage::Start).await;
+        client
+            .state_until(|s| matches!(s.job, Job::Running { acked, .. } if acked >= 20))
+            .await;
+        client.send(ClientMessage::Stop).await;
+        broken(client).await;
+        client
+            .state_until(|s| s.status.as_ref().is_some_and(|s| s.state == "Idle"))
+            .await;
+        client
+            .send(ClientMessage::ChoosePlace { at: Some(30.0) })
+            .await;
+        let shown = client
+            .state_until(|s| s.broken.as_ref().is_some_and(|b| b.at == 30.0))
+            .await;
+        assert_eq!(shown.laid, laid);
+        shown.broken.unwrap()
+    };
+    let drawn = places(&mut client, None).await;
+    let moved = places(&mut client, Some((50.0, -30.0))).await;
+    assert!((moved.x - drawn.x - 50.0).abs() < 1e-6 && (moved.y - drawn.y + 30.0).abs() < 1e-6);
+
+    // A click beside the moved drawing chooses the place there, and the server knows it also after a new start.
+    let chosen = async |client: &mut Client| {
+        client
+            .send(ClientMessage::ChoosePlace { at: Some(5.0) })
+            .await;
+        client
+            .state_until(|s| s.broken.as_ref().is_some_and(|b| b.at == 5.0))
+            .await;
+        let (x, y) = (moved.x, moved.y);
+        client.send(ClientMessage::ChoosePlaceNear { x, y }).await;
+        let shown = client
+            .state_until(|s| s.broken.as_ref().is_some_and(|b| b.at != 5.0))
+            .await;
+        shown.broken.unwrap().at
+    };
+    assert!((chosen(&mut client).await - 30.0).abs() < 0.1);
+    let mut client = folder.server(LASER).await;
+    broken(&mut client).await;
+    assert!((chosen(&mut client).await - 30.0).abs() < 0.1);
+
+    // Only who has uploaded a job may say where it lies.
+    client.send(ClientMessage::Laid { x: 1.0, y: 1.0 }).await;
+    assert!(client.error().await.contains("prepare"));
+}
+
+#[tokio::test]
+async fn a_job_after_an_outline_that_ended_in_an_alarm_is_a_job() {
+    let folder = Folder::new("alarmed");
+    let mut client = folder.server(LASER).await;
+    connect(&mut client, "fake:laser?alarm_on=8:2").await;
+    client.upload(circles(0.0, 0.0, false, 5_000.0).0).await;
+    client.uploaded().await;
+    client.set_origin().await;
+    client.send(ClientMessage::Outline).await;
+    client
+        .state_until(|s| matches!(s.job, Job::Failed { .. }))
+        .await;
+    client.send(ClientMessage::Unlock).await;
+    client
+        .state_until(|s| s.status.as_ref().is_some_and(|s| s.state == "Idle"))
+        .await;
+    client.set_origin().await;
+    client.send(ClientMessage::Start).await;
+    // Of an outline it would be ready again and have no time.
+    let done = client
+        .state_until(|s| {
+            matches!(s.job, Job::Finished)
+                || matches!(s.job, Job::Loaded { .. })
+                    && s.status.as_ref().is_some_and(|s| s.state == "Run")
+        })
+        .await;
+    assert_eq!(done.job, Job::Finished);
+    assert!(done.time.is_some());
+}
+
+#[tokio::test]
 async fn an_outline_and_a_start_at_once_are_not_mixed_up() {
     let folder = Folder::new("mixed");
     let mut client = folder.server(&mill()).await;

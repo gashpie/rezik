@@ -9,7 +9,7 @@ import type { Server } from "./server";
 import { t } from "./i18n";
 import { chosen, servers, THIS_COMPUTER } from "./servers";
 
-const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, feed_percent: 100, power_percent: 100, time: null, broken: null, homing_allowed: false, ...DEFAULT_MACHINE };
+const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, feed_percent: 100, power_percent: 100, time: null, broken: null, laid: null, homing_allowed: false, ...DEFAULT_MACHINE };
 const ready: Snapshot = {
   feed_percent: 100, power_percent: 100,
   connection: { type: "Connected", port: "fake:laser", version: "1.5C" },
@@ -17,7 +17,7 @@ const ready: Snapshot = {
   job: { type: "None" },
   origin_set: true,
   z_set: false,
-  broken: null,
+  broken: null, laid: null,
   alarm: null,
   time: null,
   homing_allowed: false,
@@ -1115,6 +1115,9 @@ describe("what of the drawing is cut and where", () => {
     app.setJobScope({ only: true });
     app.selection.set([7]);
     expect(get(app.jobStart)).toEqual([60, 0]);
+    await app.askStart();
+    expect(last("cam.plan")?.args).toMatchObject({ only: [7], plotter: { as_whole: { right: true, bottom: true } } });
+    expect(last("cam.plan")?.args).not.toHaveProperty("at");
   });
 
   it("is laid by the marks when it is cut around a print", async () => {
@@ -1133,26 +1136,19 @@ describe("what of the drawing is cut and where", () => {
     app.setPrinting({ on: false, found: [] });
   });
 
-  it("holds the place of the head and of a broken-off job, whatever is selected meanwhile", async () => {
+  it("tells the server where the drawing lies, and shows the head of a job that runs by what the server says", async () => {
     server.emit(ready);
     await twoSquares();
     app.setJobScope({ only: true, corner: true });
     app.selection.set([8]);
     await app.askStart();
-    server.emit({ ...ready, job: { type: "Running", acked: 1, total: 9, paused: false } });
+    expect(server.sent).toEqual([{ type: "Laid", x: 50, y: -30 }]);
+    server.emit({ ...ready, job: { type: "Running", acked: 1, total: 9, paused: false }, laid: [50, -30] });
     app.selection.set([7]);
     expect(get(app.headOrigin)).toEqual([50, -30]);
 
-    const broken = { at: 5, ended: 6, length: 20, x: 1, y: -2, chosen: true, tool: null, same_tool: true };
-    server.emit({ ...ready, broken });
-    expect(get(app.headOrigin)).toEqual([20, -30]);
-    expect(get(app.brokenPlace)).toEqual([51, -32]);
-    app.choosePlaceNear(55, -35);
-    expect(server.sent.at(-1)).toEqual({ type: "ChoosePlaceNear", x: 5, y: -5 });
-
-    // Another job that is made but not started does not move the place of the one that was broken off.
-    await app.askStart();
-    expect(get(app.brokenPlace)).toEqual([51, -32]);
+    server.emit({ ...ready, job: { type: "Running", acked: 1, total: 9, paused: false }, laid: null });
+    expect(get(app.headOrigin)).toEqual([0, 0]);
   });
 
   it("is all of the drawing again in another project", async () => {

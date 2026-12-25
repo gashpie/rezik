@@ -25,11 +25,11 @@ import { cornerOf, drawingBounds, headAt, headStart } from "./preview";
 import { DEFAULT_MACHINE, feedAxis, isMirrored, startCorner } from "./settings";
 import { faultText } from "./faults";
 import type { Server } from "./server";
-import { chosen as chosenServer, elsewhere } from "./servers";
+import { elsewhere } from "./servers";
 import { allTabs } from "./tabs";
 import { firstFont, formOf, NEW_TEXT, type TextEdit, type TextOutline, type TextView } from "./text";
 
-const DISCONNECTED: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, feed_percent: 100, power_percent: 100, time: null, broken: null, homing_allowed: false, ...DEFAULT_MACHINE };
+const DISCONNECTED: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, feed_percent: 100, power_percent: 100, time: null, broken: null, laid: null, homing_allowed: false, ...DEFAULT_MACHINE };
 const NO_CONTROLS: Controls = {
   canConnect: false,
   canDisconnect: false,
@@ -244,44 +244,9 @@ const jobKey = derived([document, snapshot, weeding, millJob, printMarks, foundM
 /** What the job that the server holds was made of. */
 const sentKey = writable<string | null>(null);
 
-/** Where the drawing lies in a job: `start` at the origin of the machine, and moved by `at`. */
-interface Placement {
-  start: Place;
-  at: Place;
-}
-/** Of the job that was sent to the server last from here. */
-const sentPlacement = writable<Placement | null>(null);
-
-// ponytail: by the numbers of the server and of its machine; a job that another computer sent is drawn as if it was not moved.
-const placementKey = (selected: number) => `job-place-${get(chosenServer)}-${selected}`;
-function keptPlacement(selected: number): Placement | null {
-  try {
-    const kept = JSON.parse(globalThis.localStorage?.getItem(placementKey(selected)) ?? "null") as Placement | null;
-    return kept !== null && [kept.start, kept.at].every((p) => p.length === 2 && p.every(Number.isFinite)) ? kept : null;
-  } catch {
-    // As if nothing was kept.
-    return null;
-  }
-}
-/** Of the job that was started last. It is kept on the disk: a job that was broken off can go on after the application was started again. */
-const ranPlacement = writable<Placement | null>(null);
-// The one of the machine that is worked with, whenever that is another one.
-derived(snapshot, ({ selected }) => selected).subscribe((selected) => ranPlacement.set(keptPlacement(selected)));
-/** The server forgets the job that was broken off when it starts another one, and only then its place is forgotten too. */
-snapshot.subscribe(({ job, broken, selected }) => {
-  const sent = get(sentPlacement);
-  if (job.type !== "Running" || broken !== null || sent === null || get(ranPlacement) === sent) return;
-  ranPlacement.set(sent);
-  globalThis.localStorage?.setItem(placementKey(selected), JSON.stringify(sent));
-});
-
-/** The place of the drawing at the origin of the machine: of the job that runs, or of the next one. */
-export const headOrigin = derived([jobStart, sentPlacement, ranPlacement, snapshot], ([$start, $sent, $ran, { job }]) =>
-  job.type === "Running" || job.type === "ToolChange" ? ($sent ?? $ran)?.start ?? $start : $start,
-);
-/** The place on the drawing that a broken-off job goes on from, or null. */
-export const brokenPlace = derived([snapshot, ranPlacement], ([{ broken }, $ran]): Place | null =>
-  broken === null ? null : [broken.x + ($ran?.at[0] ?? 0), broken.y + ($ran?.at[1] ?? 0)],
+/** The place of the drawing at the origin of the machine: of the job that runs, as the server says it, or of the next one. */
+export const headOrigin = derived([jobStart, drawingStart, snapshot], ([$start, $drawing, { job, laid }]) =>
+  job.type === "Running" || job.type === "ToolChange" ? (laid ?? $drawing) : $start,
 );
 
 /** The job at the server is the one of what is on the screen. */
@@ -346,8 +311,6 @@ export function attach(next: Server): void {
   originHolds.set(false);
   // The server starts a job only for the connection that uploaded it.
   sentKey.set(null);
-  sentPlacement.set(null);
-  ranPlacement.set(keptPlacement(next.state.selected));
   serverUp.set(true);
   detach = [
     next.onState((state) => {
@@ -758,10 +721,14 @@ function planArgs() {
   const { on, margin, divide } = get(weeding);
   if (on && !(margin >= 0)) throw new Error("The margin of the frame must be 0 or more.");
   const marks = get(printMarks);
+  // A chosen part lies where the whole job has it, also with what the holder of the knife does around the corners: the core knows that.
+  const { only, corner } = get(jobScope);
+  const asWhole = only && !corner && marks === null;
   return {
-    ...scopeArgs(),
+    ...(asWhole ? { only: scopeArgs().only } : scopeArgs()),
     plotter: {
       knife_offset, overcut,
+      ...(asWhole ? { as_whole: startCorner(settings) } : {}),
       ...(on ? { frame: { margin, divide } } : {}),
       ...(marks !== null ? { sheet: { marks, found: inOrder(get(printFirst), get(foundMarks)) } } : {}),
       // A long job from a roll is done panel by panel along the feed.
@@ -819,9 +786,10 @@ async function prepareJob(): Promise<boolean> {
   const key = get(jobKey);
   preparing.set(turn);
   try {
-    const place = { start: get(jobStart), at: get(jobAt) ?? ([0, 0] as Place) };
+    const at = get(jobAt);
     await to.upload(await callBytes("cam.plan", planArgs()));
-    sentPlacement.set(place);
+    // The server says to everybody where the head is on the drawing, also when the job goes on later.
+    if (at !== null) to.send({ type: "Laid", x: at[0], y: at[1] });
     // The answer to the upload comes before the state.
     await to.waitFor((state) => state.job.type === "Loaded");
     // The question about the mill says how long the job takes and what may be wrong with it.
@@ -963,7 +931,6 @@ async function runPattern(command: string, args: Record<string, unknown>): Promi
     if (get(preparing) !== turn) return STOPPED;
     sentKey.set(null);
     await server!.upload(bytes);
-    sentPlacement.set({ start: get(drawingStart), at: [0, 0] });
     // The answer to the upload comes before the state: wait until the state shows this job, so that
     // nobody takes the end of an earlier job for the end of this one.
     await server!.waitFor((state) => state.job.type === "Loaded");
@@ -1062,7 +1029,6 @@ let goOnAt = 0;
 
 function goOn(): void {
   if (server === null || !get(buttons).canGoOn) return;
-  sentPlacement.set(null);
   server.send({ type: "GoOn", at: goOnAt, holds: true });
   // The server has another job now than the one that was prepared of the drawing.
   sentKey.set(null);
@@ -1071,10 +1037,7 @@ function goOn(): void {
 /** Where the job goes on from: after so many mm, or null for where it ended. */
 export const choosePlace = (at: number | null) => server?.send({ type: "ChoosePlace", at });
 /** The place on the drawing that was clicked. */
-export const choosePlaceNear = (x: number, y: number) => {
-  const [dx, dy] = get(ranPlacement)?.at ?? [0, 0];
-  server?.send({ type: "ChoosePlaceNear", x: x - dx, y: y - dy });
-};
+export const choosePlaceNear = (x: number, y: number) => server?.send({ type: "ChoosePlaceNear", x, y });
 export const forgetBroken = () => server?.send({ type: "ForgetBroken" });
 
 export function cancelStart(): void {

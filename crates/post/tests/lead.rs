@@ -145,7 +145,7 @@ fn it_begins_where_the_shape_does_when_there_is_room() {
     // The line on the drawing has it too.
     let mut shown = document.clone();
     shown.layers[0].cut.kerf = 0.001;
-    let burned = cam::burned(&shown);
+    let burned = cam::burned(&shown, None);
     assert!(far(burned[0].points[0], cut[0], cut[1]) < 0.01);
 }
 

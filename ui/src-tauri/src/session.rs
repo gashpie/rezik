@@ -339,16 +339,16 @@ struct PlanArgs {
     at: Option<[f64; 2]>,
 }
 
-/// The document that a job is made of: the objects that are in it, moved so that `at` lies at the origin.
-fn job_document(
-    document: &Document,
-    only: Option<&[u64]>,
-    at: Option<[f64; 2]>,
-) -> Result<Document, String> {
-    let mut job = document.clone();
-    if let Some(only) = only {
-        job.objects.retain(|object| only.contains(&object.id.0));
+impl PlanArgs {
+    fn only(&self) -> Option<Vec<ObjectId>> {
+        let ids = self.only.as_ref()?;
+        Some(ids.iter().map(|&id| ObjectId(id)).collect())
     }
+}
+
+/// The document moved so that `at` lies at the origin.
+fn moved(document: &Document, at: Option<[f64; 2]>) -> Result<Document, String> {
+    let mut job = document.clone();
     if let Some([x, y]) = at {
         if !x.is_finite() || !y.is_finite() {
             return Err("the start of the job is no place".to_string());
@@ -360,11 +360,31 @@ fn job_document(
     Ok(job)
 }
 
+/// The corner of all that the head of a plotter does in a job, on the side that it counts from, with the origin of the drawing:
+/// where the postprocessor lays the job of a whole drawing.
+fn start_of(toolpath: &toolpath::Toolpath, corner: Corner) -> [f64; 2] {
+    let mut start = [0.0_f64; 2];
+    for op in &toolpath.ops {
+        if let toolpath::Op::Rapid(to) | toolpath::Op::Feed { to, .. } = op {
+            for (k, (v, far)) in [(to.x, corner.right), (to.y, corner.bottom)]
+                .into_iter()
+                .enumerate()
+            {
+                start[k] = if far {
+                    start[k].max(v)
+                } else {
+                    start[k].min(v)
+                };
+            }
+        }
+    }
+    start
+}
+
 /// What the beam of a laser burns, in the place of the drawing.
 pub fn burned(document: &Document, args: &Value) -> Result<Value, String> {
     let args: PlanArgs = parse(args.clone())?;
-    let job = job_document(document, args.only.as_deref(), None)?;
-    Ok(cam::burned(&job)
+    Ok(cam::burned(document, args.only().as_deref())
         .into_iter()
         .map(|line| json!({ "kerf": line.kerf, "points": line.points }))
         .collect())
@@ -385,13 +405,13 @@ pub(crate) struct MillJobArgs {
 /// curves on them), those with a ramp where the tool goes straight down somewhere, and where the layers place tabs on their own. The arguments are those of `plan` with a mill.
 pub fn mill_preview(document: &Document, args: &Value) -> Result<Value, String> {
     let args: PlanArgs = parse(args.clone())?;
+    let only = args.only();
     let mill = mill_of(args.mill.ok_or("bad arguments: mill is missing")?);
     // The tabs are those of the whole drawing, also where only a part of it is cut.
     let tabs = tabs_view(&cam::mill::automatic_tabs(document, &mill));
-    let some = args.only.is_some();
-    let document = &job_document(document, args.only.as_deref(), None)?;
+    let only = only.as_deref();
     let (toolpath, straight) =
-        cam::mill::plan_noting(document, &mill).map_err(|e| e.to_string())?;
+        cam::mill::plan_only(document, &mill, only).map_err(|e| e.to_string())?;
     let straight: Vec<&str> = straight
         .iter()
         .filter_map(|&id| document.layer(id))
@@ -402,14 +422,17 @@ pub fn mill_preview(document: &Document, args: &Value) -> Result<Value, String> 
     let mut idle = Vec::new();
     for layer in document.layers.iter().filter(|layer| layer.mill.enabled) {
         // A layer of which nothing was chosen cuts nothing, as it should.
-        if some && !document.objects.iter().any(|o| o.layer == layer.id) {
+        if only.is_some_and(|only| {
+            let mut objects = document.objects.iter();
+            !objects.any(|o| o.layer == layer.id && only.contains(&o.id))
+        }) {
             continue;
         }
         let mut alone = document.clone();
         for other in &mut alone.layers {
             other.mill.enabled = other.id == layer.id;
         }
-        let cut = cam::mill::plan_mill(&alone, &mill).map_err(|e| e.to_string())?;
+        let (cut, _) = cam::mill::plan_only(&alone, &mill, only).map_err(|e| e.to_string())?;
         if !cut
             .ops
             .iter()
@@ -492,6 +515,9 @@ struct PlotterArgs {
     /// The printed sheet that is cut around, if it is one.
     #[serde(default)]
     sheet: Option<SheetArgs>,
+    /// Only some objects are cut, each where it would lie in the job of the whole drawing, from this corner of the plotter.
+    #[serde(default)]
+    as_whole: Option<Corner>,
 }
 
 /// The marks around a print: those of the drawing and those that were found, in the order of [`cam::sheet::Sheet`].
@@ -1071,11 +1097,13 @@ impl Session {
     /// for a plotter with its blade or a mill with its tools.
     pub fn plan(&self, args: &Value) -> Result<Vec<u8>, String> {
         let args: PlanArgs = parse(args.clone())?;
-        let document = &job_document(self.document(), args.only.as_deref(), args.at)?;
+        let only = args.only();
+        let document = moved(self.document(), args.at)?;
         let toolpath = match (args.plotter, args.mill) {
             (Some(_), Some(_)) => return Err("a job is for a plotter or for a mill".to_string()),
-            (None, Some(mill)) => cam::mill::plan_mill(document, &mill_of(mill)),
-            (None, None) => cam::plan_document(document),
+            (None, Some(mill)) => cam::mill::plan_only(&document, &mill_of(mill), only.as_deref())
+                .map(|(toolpath, _)| toolpath),
+            (None, None) => cam::plan_only(&document, only.as_deref()),
             (Some(plotter), None) => {
                 let positive = |v: f64| v.is_finite() && v >= 0.0;
                 if !positive(plotter.knife_offset) || !positive(plotter.overcut) {
@@ -1093,7 +1121,7 @@ impl Session {
                 {
                     return Err("the length of a panel must be more than 0".to_string());
                 }
-                let sheet = plotter.sheet;
+                let (sheet, as_whole) = (plotter.sheet, plotter.as_whole);
                 let plotter = cam::Plotter {
                     knife: cam::knife::Knife {
                         offset: plotter.knife_offset,
@@ -1109,7 +1137,16 @@ impl Session {
                         from_end: p.from_end,
                     }),
                 };
-                let toolpath = cam::plan_plot(document, &plotter);
+                let mut document = document;
+                if let Some(only) = &only {
+                    if let Some(corner) = as_whole {
+                        let whole =
+                            cam::plan_plot(&document, &plotter).map_err(|e| e.to_string())?;
+                        document = moved(&document, Some(start_of(&whole, corner)))?;
+                    }
+                    document.objects.retain(|object| only.contains(&object.id));
+                }
+                let toolpath = cam::plan_plot(&document, &plotter);
                 match sheet {
                     Some(SheetArgs { marks, found }) => toolpath.and_then(|toolpath| {
                         cam::sheet::lay(toolpath, &cam::sheet::Sheet { marks, found })
@@ -2413,13 +2450,12 @@ mod tests {
         document.layers[0].mill.depth = 1.0;
         let second = document.objects[1].id.0;
         // An image goes with the job as the curves do: the matrix of every object is moved.
-        let moved = job_document(&document, Some(&[second, 999]), Some([50.0, -30.0])).unwrap();
-        assert_eq!(moved.objects.len(), 1);
+        let there = moved(&document, Some([50.0, -30.0])).unwrap();
         assert_eq!(
-            moved.objects[0].transform,
+            there.objects[1].transform,
             Affine::translate((-50.0, 30.0)) * document.objects[1].transform
         );
-        assert!(job_document(&document, None, Some([f64::NAN, 0.0])).is_err());
+        assert!(moved(&document, Some([f64::NAN, 0.0])).is_err());
 
         let session = Session::of(document);
         let bounds = |args: &Value| {
@@ -2485,6 +2521,56 @@ mod tests {
             .iter()
             .flat_map(|cut| cut["points"].as_array().unwrap());
         assert!(xs.map(|p| p[0].as_f64().unwrap()).all(|x| x > 48.0));
+    }
+
+    #[test]
+    fn a_chosen_part_is_cut_by_a_knife_where_it_was_in_the_whole_job() {
+        let mut session = Session::default();
+        let dialogs = FakeDialogs::default();
+        run(
+            &mut session,
+            &dialogs,
+            "doc.add_layer",
+            json!({ "name": "a" }),
+        );
+        let layer = session.document().layers[0].id.0;
+        // The first one touches the corner, so the holder of the knife reaches past it.
+        for x in [0.0, 30.0] {
+            let shape = json!({ "shape": "rectangle", "layer": layer, "x": x, "y": -10.0 - x, "width": 10.0, "height": 10.0 });
+            run(&mut session, &dialogs, "doc.add_shape", shape);
+        }
+        let mut document = session.document().clone();
+        document.layers[0].plot.enabled = true;
+        let second = document.objects[1].id.0;
+        let session = Session::of(document);
+        let profile = |right, bottom| post::Profile {
+            invert_x: right,
+            invert_y: bottom,
+            ..post::Profile::default()
+        };
+        // The places that the machine cuts at, in units of the plotter.
+        let cuts = |args: &Value, profile: &post::Profile| {
+            let toolpath = toolpath::from_bytes(&session.plan(args).unwrap()).unwrap();
+            post::hpgl(&toolpath, profile)
+                .unwrap()
+                .into_iter()
+                .filter(|line| line.starts_with("PD"))
+                .collect::<Vec<_>>()
+        };
+        for (right, bottom) in [(false, true), (true, true), (true, false), (false, false)] {
+            let args = json!({ "plotter": { "knife_offset": 0.25, "overcut": 0.5 } });
+            let whole = cuts(&args, &profile(right, bottom));
+            let args = json!({ "only": [second], "plotter": { "knife_offset": 0.25, "overcut": 0.5,
+                "as_whole": { "right": right, "bottom": bottom } } });
+            let part = cuts(&args, &profile(right, bottom));
+            // But for the first turn of the blade, which another cut has turned before.
+            let same = part.iter().filter(|line| whole.contains(line)).count();
+            assert!(
+                !part.is_empty() && same + 1 >= part.len(),
+                "{right} {bottom}: {same} of {}",
+                part.len()
+            );
+        }
     }
 
     #[test]

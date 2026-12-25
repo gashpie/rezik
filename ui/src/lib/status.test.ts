@@ -5,7 +5,7 @@ import { duration, statusOf } from "./status";
 
 const able = { jog: true, origin: true, unlock: true, z: false, feed: true, power: true };
 const base: Snapshot = {
-  connection: { type: "Connected", port: "fake", version: null }, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, feed_percent: 100, power_percent: 100, time: null, broken: null, homing_allowed: false,
+  connection: { type: "Connected", port: "fake", version: null }, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, feed_percent: 100, power_percent: 100, time: null, broken: null, laid: null, homing_allowed: false,
   ...DEFAULT_MACHINE, abilities: able,
   status: { state: "Idle", position: [1, 2, 3], work_position: [10, 20, 30], probe: false },
 };

@@ -3,7 +3,7 @@
 
 export const PROTOCOL_VERSION = 8;
 
-export type ClientMessage = { "type": "ListPorts" } | { "type": "Connect", port: string, } | { "type": "Disconnect" } | { "type": "Start" } | { "type": "Pause" } | { "type": "Resume" } | { "type": "Stop" } | { "type": "Unlock" } | { "type": "SetOrigin" } | { "type": "Continue" } | { "type": "SetZeroZ" } | { "type": "ProbeZ" } | { "type": "Jog", dx: number, dy: number, } | { "type": "Aim", x: number, y: number, } | { "type": "JogZ", dz: number, } | { "type": "JogCancel" } | { "type": "GoOn", at: number, holds: boolean, } | { "type": "ChoosePlace", at: number | null, } | { "type": "ChoosePlaceNear", x: number, y: number, } | { "type": "ForgetBroken" } | { "type": "AdjustFeed", by: number, } | { "type": "AdjustPower", by: number, } | { "type": "Outline" } | { "type": "GoToOrigin" } | { "type": "Home" } | { "type": "SetSettings", settings: MachineSettings, } | { "type": "SelectMachine", index: number, } | { "type": "AddMachine", kind: Kind, } | { "type": "RemoveMachine", index: number, } | { "type": "SetMaterials", materials: Array<Material>, };
+export type ClientMessage = { "type": "ListPorts" } | { "type": "Connect", port: string, } | { "type": "Disconnect" } | { "type": "Laid", x: number, y: number, } | { "type": "Start" } | { "type": "Pause" } | { "type": "Resume" } | { "type": "Stop" } | { "type": "Unlock" } | { "type": "SetOrigin" } | { "type": "Continue" } | { "type": "SetZeroZ" } | { "type": "ProbeZ" } | { "type": "Jog", dx: number, dy: number, } | { "type": "Aim", x: number, y: number, } | { "type": "JogZ", dz: number, } | { "type": "JogCancel" } | { "type": "GoOn", at: number, holds: boolean, } | { "type": "ChoosePlace", at: number | null, } | { "type": "ChoosePlaceNear", x: number, y: number, } | { "type": "ForgetBroken" } | { "type": "AdjustFeed", by: number, } | { "type": "AdjustPower", by: number, } | { "type": "Outline" } | { "type": "GoToOrigin" } | { "type": "Home" } | { "type": "SetSettings", settings: MachineSettings, } | { "type": "SelectMachine", index: number, } | { "type": "AddMachine", kind: Kind, } | { "type": "RemoveMachine", index: number, } | { "type": "SetMaterials", materials: Array<Material>, };
 
 export type Kind = "grbl-laser" | "hpgl-plotter" | "grbl-mill";
 
@@ -244,6 +244,10 @@ time: JobTime | null,
  * The last job of this machine, when it was broken off. It is kept also over the end of the server.
  */
 broken: BrokenJob | null, 
+/**
+ * The place of the drawing that lies at the origin of the machine in the job that is uploaded or runs, if it was moved.
+ */
+laid: [number, number] | null, 
 /**
  * The origin was set in this connection to the machine, so a job may start.
  */

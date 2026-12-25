@@ -22,7 +22,7 @@ function machine(kind: Kind, state = "Idle", patch: Partial<Snapshot> = {}): Sna
   return {
     ...DEFAULT_MACHINE, settings: { ...DEFAULT_MACHINE.settings, kind }, abilities: ABILITIES[kind],
     connection: { type: "Connected", port: "fake", version: null }, status: { state, position: [1, 2, 3], work_position: [1, 2, 3], probe: false },
-    job: { type: "Loaded", lines: 9 }, origin_set: true, z_set: true, alarm: null, feed_percent: 100, power_percent: 100, time: null, broken: null, homing_allowed: false, ...patch,
+    job: { type: "Loaded", lines: 9 }, origin_set: true, z_set: true, alarm: null, feed_percent: 100, power_percent: 100, time: null, broken: null, laid: null, homing_allowed: false, ...patch,
   };
 }
 const next = (s: Snapshot, possible = true, port = "fake") => nextStep(s, controls(s, possible), port);

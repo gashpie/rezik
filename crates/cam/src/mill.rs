@@ -14,7 +14,7 @@ use cavalier_contours::polyline::{
     BooleanOp, BooleanResultInfo, PlineSource, PlineSourceMut, Polyline, seg_arc_radius_and_center,
 };
 use cavalier_contours::shape_algorithms::{IndexedPolyline, Shape, ShapeOffsetOptions};
-use doc::{Layer, LayerId, MillOperation, ObjectId, Tabs};
+use doc::{Layer, LayerId, MillOperation, Object, ObjectId, Tabs};
 use geom::Path;
 use geom::svg::FLATTEN_TOLERANCE_MM;
 use toolpath::{Op, Point, Toolpath};
@@ -274,10 +274,66 @@ pub fn plan_mill(document: &doc::Document, mill: &Mill) -> Result<Toolpath, Plan
     plan_noting(document, mill).map(|(toolpath, _)| toolpath)
 }
 
+/// The curves of a layer that are cut, when `only` some of its objects are.
+///
+/// An area is cut with the islands in it, also when only its outline was chosen, and an island alone is no area.
+fn chosen_paths(document: &doc::Document, layer: &Layer, only: Option<&[ObjectId]>) -> Vec<Path> {
+    let areas = matches!(
+        layer.mill.operation,
+        MillOperation::Pocket | MillOperation::VCarve
+    );
+    let of = |object: &&Object| object.layer == layer.id;
+    let (chosen, paths): (Vec<bool>, Vec<Path>) = document
+        .objects
+        .iter()
+        .filter(of)
+        .flat_map(|object| {
+            let chosen = crate::is_chosen(only, object.id);
+            let flat = |path| geom::flatten_transformed(path, object.transform, "");
+            object
+                .paths
+                .iter()
+                .flat_map(flat)
+                .map(move |path| (chosen, path))
+        })
+        .unzip();
+    if only.is_none() {
+        return paths;
+    }
+    let around = order::around(&paths.iter().collect::<Vec<_>>());
+    let taken: Vec<bool> = (0..paths.len())
+        .map(|k| {
+            if !areas {
+                return chosen[k];
+            }
+            // The area is the closest path around an island.
+            let outline = match around[k].len() % 2 {
+                0 => Some(k),
+                _ => around[k].iter().copied().max_by_key(|&j| around[j].len()),
+            };
+            outline.is_some_and(|k| chosen[k])
+        })
+        .collect();
+    let mut taken = taken.into_iter();
+    paths
+        .into_iter()
+        .filter(|_| taken.next() == Some(true))
+        .collect()
+}
+
 /// The toolpath, and the layers with a ramp where the tool has to go straight down somewhere.
 pub fn plan_noting(
     document: &doc::Document,
     mill: &Mill,
+) -> Result<(Toolpath, Vec<LayerId>), PlanError> {
+    plan_only(document, mill, None)
+}
+
+/// As [`plan_noting`], but only of these objects, each cut as it is in the job of the whole drawing.
+pub fn plan_only(
+    document: &doc::Document,
+    mill: &Mill,
+    only: Option<&[ObjectId]>,
 ) -> Result<(Toolpath, Vec<LayerId>), PlanError> {
     let bad = |why: String| PlanError::BadMill(why);
     if !(mill.safe_z.is_finite() && mill.safe_z > 0.0) {
@@ -295,7 +351,13 @@ pub fn plan_noting(
         straight: false,
     };
     let mut straight = Vec::new();
-    for layer in document.layers.iter().filter(|layer| layer.mill.enabled) {
+    let used = |layer: &&Layer| {
+        let mut objects = document.objects.iter();
+        layer.mill.enabled
+            && (only.is_none()
+                || objects.any(|o| o.layer == layer.id && crate::is_chosen(only, o.id)))
+    };
+    for layer in document.layers.iter().filter(used) {
         let settings = &layer.mill;
         let tool = mill
             .tools
@@ -340,7 +402,7 @@ pub fn plan_noting(
         }
         moves.slope = settings.ramp.to_radians().tan();
         moves.straight = false;
-        let paths = curves(document, layer.id);
+        let paths = chosen_paths(document, layer, only);
         moves.wanted = Some(tool.number);
         moves.speed = settings.cutting.map(|own| own.rpm);
         let levels = levels(settings.depth, tool.pass_depth);
@@ -356,15 +418,38 @@ pub fn plan_noting(
             }
             MillOperation::On | MillOperation::Outside | MillOperation::Inside => {
                 let gap = settings.tabs.width + 2.0 * radius;
-                let outlines = outlines(document, layer);
-                let with_bridges = |ways: Vec<Path>| Cuts {
-                    bridges: bridges(&ways, &outlines, settings.tabs.count, gap)
-                        .into_iter()
-                        .map(|(_, marks)| marks)
-                        .collect(),
-                    ways,
+                let on = settings.operation == MillOperation::On;
+                let mut outlines = outlines(document, layer);
+                // The sides of the shapes are those that they have in the whole drawing. On the line there are none.
+                let paths = if on {
+                    outlines.retain(|(object, _)| crate::is_chosen(only, object.id));
+                    paths
+                } else {
+                    curves(document, layer.id)
                 };
-                let walls = settings.finish > 0.0 && settings.operation != MillOperation::On;
+                let with_bridges = |ways: Vec<Path>| {
+                    let bridges = bridges(&ways, &outlines, settings.tabs.count, gap);
+                    // The way around a shape comes nearer to it than to any other one.
+                    let wanted = |way: &Path| {
+                        let to = |p: [f64; 2], only: Option<&[ObjectId]>| {
+                            let mine = outlines
+                                .iter()
+                                .filter(|(o, _)| crate::is_chosen(only, o.id));
+                            nearest_path(mine.map(|(_, path)| path), p)
+                                .map_or(f64::INFINITY, |(_, at)| distance(at, p))
+                        };
+                        let near = |&p: &[f64; 2]| to(p, only) <= to(p, None) + 1e-6;
+                        on || only.is_none() || way.points.iter().any(near)
+                    };
+                    let (ways, bridges) = ways
+                        .into_iter()
+                        .zip(bridges)
+                        .filter(|(way, _)| wanted(way))
+                        .map(|(way, (_, marks))| (way, marks))
+                        .unzip();
+                    Cuts { ways, bridges }
+                };
+                let walls = settings.finish > 0.0 && !on;
                 let finish = if walls { settings.finish } else { 0.0 };
                 let cuts = with_bridges(ways(layer, paths.clone(), radius + finish, right));
                 contours(&mut moves, &cuts, tool, &levels, Some(&settings.tabs));

@@ -163,6 +163,20 @@ pub fn plan(paths: &[Path], operations: &[Operation]) -> Result<Toolpath, PlanEr
 /// out. A layer that engraves does its images and leaves its curves out. A layer with nothing to
 /// do is left out.
 pub fn plan_document(document: &doc::Document) -> Result<Toolpath, PlanError> {
+    plan_only(document, None)
+}
+
+/// Whether an object is cut, when only some of a drawing are. The others are not cut but they are still there: they say what is
+/// a hole and what a part, and a lead-in keeps away from them.
+fn is_chosen(only: Option<&[doc::ObjectId]>, id: doc::ObjectId) -> bool {
+    only.is_none_or(|only| only.contains(&id))
+}
+
+/// As [`plan_document`], but only of these objects, each cut as it is in the job of the whole drawing.
+pub fn plan_only(
+    document: &doc::Document,
+    only: Option<&[doc::ObjectId]>,
+) -> Result<Toolpath, PlanError> {
     let mut ops = Vec::new();
     let mut air = false;
     for layer in document.layers.iter().filter(|layer| layer.cut.enabled) {
@@ -170,7 +184,7 @@ pub fn plan_document(document: &doc::Document) -> Result<Toolpath, PlanError> {
         let own = document
             .objects
             .iter()
-            .filter(|object| object.layer == layer.id);
+            .filter(|object| object.layer == layer.id && is_chosen(only, object.id));
         let doc::Cut {
             power_percent,
             feed,
@@ -179,7 +193,8 @@ pub fn plan_document(document: &doc::Document) -> Result<Toolpath, PlanError> {
         } = layer.cut;
         match &layer.cut.kind {
             doc::Kind::Cut => {
-                let ways = laser_ways(document, layer);
+                let mut ways = laser_ways(document, layer);
+                ways.retain(|way| is_chosen(only, way.object));
                 let paths: Vec<&Path> = ways.iter().map(|way| &way.path).collect();
                 let bridges: Vec<_> = ways.iter().map(|way| way.bridges.clone()).collect();
                 let leads: Vec<_> = ways.iter().map(|way| way.lead).collect();
@@ -359,8 +374,8 @@ pub struct Burned {
 }
 
 /// What the beam burns on the layers that say how wide it is or have a lead-in, to be shown on the drawing: the ways of
-/// the job, broken where the laser is dark over a tab.
-pub fn burned(document: &doc::Document) -> Vec<Burned> {
+/// the job, broken where the laser is dark over a tab. Of all the objects, or `only` of these.
+pub fn burned(document: &doc::Document, only: Option<&[doc::ObjectId]>) -> Vec<Burned> {
     let mut lines: Vec<Burned> = Vec::new();
     for layer in document.layers.iter().filter(|layer| {
         layer.cut.enabled
@@ -368,7 +383,8 @@ pub fn burned(document: &doc::Document) -> Vec<Burned> {
             && (layer.cut.kerf > 0.0 || layer.cut.lead > 0.0)
     }) {
         let kerf = layer.cut.kerf;
-        for way in laser_ways(document, layer) {
+        let ways = laser_ways(document, layer).into_iter();
+        for way in ways.filter(|way| is_chosen(only, way.object)) {
             let mut points = way.path.points;
             if way.path.closed {
                 points.push(points[0]);

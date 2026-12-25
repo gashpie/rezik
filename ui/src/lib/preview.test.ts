@@ -86,7 +86,7 @@ it("a plotter starts at the edge of a job that reaches past its corner, the othe
 
 describe("the head on the drawing", () => {
   const snapshot = (patch: Partial<Snapshot>, settings: Partial<Snapshot["settings"]> = {}): Snapshot => ({
-    connection: { type: "Connected", port: "fake", version: null }, job: { type: "None" }, origin_set: true, z_set: false, alarm: null, feed_percent: 100, power_percent: 100, time: null, broken: null,
+    connection: { type: "Connected", port: "fake", version: null }, job: { type: "None" }, origin_set: true, z_set: false, alarm: null, feed_percent: 100, power_percent: 100, time: null, broken: null, laid: null,
     homing_allowed: false, ...DEFAULT_MACHINE, status: { state: "Run", position: [50, 60, 0], work_position: [10, -20, 0], probe: false },
     ...patch, settings: { ...DEFAULT_MACHINE.settings, ...settings },
   });

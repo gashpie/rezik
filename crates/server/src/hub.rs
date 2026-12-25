@@ -28,6 +28,8 @@ pub enum Action {
     Disconnect,
     /// The bytes of a toolpath.
     Upload(Vec<u8>),
+    /// The place of the drawing at the origin of the machine in the job that was uploaded.
+    Laid(f64, f64),
     Start,
     /// Goes on with a job that was broken off; whether the origin and the zero of Z still hold.
     GoOn(f64, bool),
@@ -404,7 +406,20 @@ impl Hub {
                 self.lines = Some(lines);
                 self.outline = outline;
                 self.uploaded_by = client;
+                self.snapshot.laid = None;
                 Ok(Some(count))
+            }
+            Action::Laid(x, y) => {
+                if self.running() || self.lines.is_none() || self.uploaded_by != client {
+                    return Err(
+                        "this job was not prepared here: prepare your job again".to_string()
+                    );
+                }
+                if !x.is_finite() || !y.is_finite() {
+                    return Err("this is not a place of the drawing".to_string());
+                }
+                self.snapshot.laid = Some((x, y));
+                Ok(None)
             }
             Action::Start | Action::Outline => {
                 if self.running() {
@@ -816,6 +831,7 @@ impl Hub {
         self.send(Command::Start(lines))?;
         self.snapshot.origin_set |= self.snapshot.abilities.origin;
         self.snapshot.z_set |= self.snapshot.abilities.z;
+        self.snapshot.laid = sent.laid;
         self.starting = Some(Begin::Job(sent, program, from));
         Ok(None)
     }
@@ -834,6 +850,7 @@ impl Hub {
             programs,
             profile: self.machine().profile.clone(),
             shift: self.shift,
+            laid: self.snapshot.laid,
         }
     }
 
@@ -1155,6 +1172,7 @@ impl Hub {
             Event::JobStarted { lines } => {
                 match self.starting.take() {
                     Some(Begin::Job(sent, program, from)) => {
+                        self.outlining = false;
                         self.queue = self.later.clone();
                         self.follow(sent, program, from);
                     }
@@ -1243,6 +1261,8 @@ impl Hub {
                 self.tell_clock(Clock::end);
                 self.queue.clear();
                 self.break_off();
+                // An outline that failed is over too: what comes next is a job.
+                self.outlining = false;
                 self.snapshot.job = Job::Failed { reason };
                 self.draw_work();
             }

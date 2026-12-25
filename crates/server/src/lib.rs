@@ -246,6 +246,7 @@ async fn handle(message: Message, shared: &Shared, peer: Peer) -> Option<ServerM
             }
             Ok(ClientMessage::Connect { port }) => Action::Connect(port),
             Ok(ClientMessage::Disconnect) => Action::Disconnect,
+            Ok(ClientMessage::Laid { x, y }) => Action::Laid(x, y),
             Ok(ClientMessage::Start) => Action::Start,
             Ok(ClientMessage::GoOn { at, holds }) => Action::GoOn(at, holds),
             Ok(ClientMessage::ChoosePlace { at }) => Action::ChoosePlace(at),
@@ -322,6 +323,7 @@ fn moves(action: &Action) -> bool {
         Action::Connect(_)
         | Action::Disconnect
         | Action::Upload(_)
+        | Action::Laid(..)
         | Action::ChoosePlace(_)
         | Action::ChoosePlaceNear(..)
         | Action::ForgetBroken

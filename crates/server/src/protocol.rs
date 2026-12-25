@@ -19,6 +19,12 @@ pub enum ClientMessage {
         port: String,
     },
     Disconnect,
+    /// The job that this client has just uploaded was moved: this place of the drawing, in mm, lies at the origin of the
+    /// machine. The server says the places of the job in the drawing by it, to every client and also after its own end.
+    Laid {
+        x: f64,
+        y: f64,
+    },
     /// Starts the job that was uploaded as a binary frame. On a machine that has an origin of the
     /// application, only after `SetOrigin` in this connection to the machine.
     Start,
@@ -422,6 +428,8 @@ pub struct Snapshot {
     pub time: Option<JobTime>,
     /// The last job of this machine, when it was broken off. It is kept also over the end of the server.
     pub broken: Option<BrokenJob>,
+    /// The place of the drawing that lies at the origin of the machine in the job that is uploaded or runs, if it was moved.
+    pub laid: Option<(f64, f64)>,
     /// The origin was set in this connection to the machine, so a job may start.
     pub origin_set: bool,
     /// The zero of Z was set in this connection to the machine, by hand or with the probe.
@@ -472,6 +480,7 @@ impl Default for Snapshot {
             job: Job::None,
             time: None,
             broken: None,
+            laid: None,
             origin_set: false,
             z_set: false,
             alarm: None,

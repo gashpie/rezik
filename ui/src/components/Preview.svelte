@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import {
-    addShape, brokenPlace, changeText, choosePlaceNear, document, drawingStart, fitRequests, grid, headOrigin, jobScope, nesting, newText, nestingOpen, pickAt, pickInside, selection, selectionBox, shownBurned, shownMillPreview, tool,
+    addShape, changeText, choosePlaceNear, document, drawingStart, fitRequests, grid, headOrigin, jobScope, nesting, newText, nestingOpen, pickAt, pickInside, selection, selectionBox, shownBurned, shownMillPreview, tool,
     previewMill, printFirst, printMarks, setTabs, snapshot, tabs, textEdit, transformSelection,
   } from "../lib/app";
   import { depthColor } from "../lib/layers";
@@ -555,10 +555,10 @@
         style:transform="translate({head[0] * view.scale + view.x - RULER}px, {head[1] * view.scale + view.y - RULER}px)"></div>
     </div>
   {/if}
-  {#if $brokenPlace !== null}
+  {#if $snapshot.broken !== null}
     <div class="heads" style:top="{RULER}px" style:left="{RULER}px">
-      <div class="place" data-test="place-mark" data-x={$brokenPlace[0]} data-y={$brokenPlace[1]}
-        style:transform="translate({$brokenPlace[0] * view.scale + view.x - RULER}px, {$brokenPlace[1] * view.scale + view.y - RULER}px)"></div>
+      <div class="place" data-test="place-mark" data-x={$snapshot.broken.x} data-y={$snapshot.broken.y}
+        style:transform="translate({$snapshot.broken.x * view.scale + view.x - RULER}px, {$snapshot.broken.y * view.scale + view.y - RULER}px)"></div>
     </div>
   {/if}
   {#if $tool === "place"}
