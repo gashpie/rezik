@@ -1,0 +1,186 @@
+{
+  "format": "rezik-project",
+  "version": 6,
+  "layers": [
+    {
+      "id": 1,
+      "name": "picture",
+      "color": "#ff7f0e",
+      "cut": {
+        "enabled": false,
+        "power_percent": 10.0,
+        "feed": 600.0,
+        "passes": 1,
+        "kind": {
+          "type": "cut"
+        },
+        "tabs": {
+          "count": 0,
+          "width": 0.5
+        },
+        "kerf": 0.0,
+        "inside": false,
+        "lead": 0.0,
+        "air": false,
+        "own": false
+      },
+      "plot": {
+        "enabled": false,
+        "tool": "knife",
+        "passes": 1,
+        "own": false
+      },
+      "mill": {
+        "enabled": false,
+        "operation": "pocket",
+        "tool": 1,
+        "depth": 0.5,
+        "through": false,
+        "tabs": {
+          "count": 0,
+          "width": 4.0,
+          "height": 1.0
+        },
+        "dogbones": false,
+        "climb": false,
+        "ramp": 0.0,
+        "finish": 0.0,
+        "own": false
+      }
+    },
+    {
+      "id": 2,
+      "name": "cut",
+      "color": "#1f77b4",
+      "cut": {
+        "enabled": false,
+        "power_percent": 10.0,
+        "feed": 600.0,
+        "passes": 1,
+        "kind": {
+          "type": "cut"
+        },
+        "tabs": {
+          "count": 0,
+          "width": 0.5
+        },
+        "kerf": 0.0,
+        "inside": false,
+        "lead": 0.0,
+        "air": false,
+        "own": false
+      },
+      "plot": {
+        "enabled": true,
+        "tool": "knife",
+        "passes": 1,
+        "own": false
+      },
+      "mill": {
+        "enabled": false,
+        "operation": "pocket",
+        "tool": 1,
+        "depth": 0.5,
+        "through": false,
+        "tabs": {
+          "count": 0,
+          "width": 4.0,
+          "height": 1.0
+        },
+        "dogbones": false,
+        "climb": false,
+        "ramp": 0.0,
+        "finish": 0.0,
+        "own": false
+      }
+    }
+  ],
+  "objects": [
+    {
+      "id": 11,
+      "layer": 1,
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        30.0,
+        -30.0
+      ],
+      "paths": [
+        "M0.000,-20.000 L5.290,-7.281 L19.021,-6.180 L8.560,2.781 L11.756,16.180 L0.000,9.000 L-11.756,16.180 L-8.560,2.781 L-19.021,-6.180 L-5.290,-7.281 Z"
+      ]
+    },
+    {
+      "id": 12,
+      "layer": 1,
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        100.0,
+        -30.0
+      ],
+      "paths": [
+        "M20,0 A20,20 0 0 1 -20,0 A20,20 0 0 1 20,0 Z"
+      ]
+    },
+    {
+      "id": 13,
+      "layer": 2,
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        30.0,
+        -30.0
+      ],
+      "paths": [
+        "M24,0 A24,24 0 0 1 -24,0 A24,24 0 0 1 24,0 Z"
+      ]
+    },
+    {
+      "id": 14,
+      "layer": 2,
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        100.0,
+        -30.0
+      ],
+      "paths": [
+        "M24,0 A24,24 0 0 1 -24,0 A24,24 0 0 1 24,0 Z"
+      ]
+    },
+    {
+      "id": 15,
+      "layer": 1,
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        20.0,
+        -75.0
+      ],
+      "paths": [
+        "M0,0 L90,0 L90,15 L0,15 Z"
+      ]
+    }
+  ],
+  "stock": {
+    "cut": {
+      "thickness": 3.0
+    },
+    "plot": {
+      "thickness": 0.0
+    },
+    "mill": {
+      "thickness": 6.0
+    }
+  }
+}

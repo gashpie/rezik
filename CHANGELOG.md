@@ -2,7 +2,10 @@
 
 What changed for the people who use Rezik, newest first.
 
-## Not released yet
+## 0.7.0, not released yet
+
+**Update the server and the application together**: one of 0.6.0 does not work with one of 0.7.0. A project or settings
+saved by this version do not open in an older one.
 
 - Work that was not saved is offered again after a crash or a power cut, and the menu File has the last projects
 - A grid of copies of what is selected, in rows and columns with a gap
@@ -50,7 +53,6 @@ What changed for the people who use Rezik, newest first.
 - The laser can make up for the width of its beam (kerf), so that parts and holes come out in the size that was drawn. The width
   is a value of the material, and 0 as before until you type it. The strip that the beam burns is shown on the drawing
 - The mill can clear the inside corners (dogbones), so that parts with square corners fit together
-- A project saved by this version does not open in an older one
 
 ## 0.6.0, 2026-12-23
 

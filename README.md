@@ -5,7 +5,7 @@ import a drawing or an image, arrange it, say what each layer does, and cut.
 
 ![The window of Rezik with a job for the mill: the layers at the left, the drawing in the middle, the machine at the right](docs/design/window.png)
 
-**Status: 0.6.0.** It is for diode lasers with GRBL 1.1, for plotters with HPGL over a
+**Status: 0.7.0.** It is for diode lasers with GRBL 1.1, for plotters with HPGL over a
 serial line and for mills with GRBL 1.1, and was checked on one machine of each kind (Grbl_ESP32 1.5C,
 SeikiTech SK-870T, Two Trees TTC450 Ultra). The Windows installer is built and started by automated
 tests and was never tried on a real machine; reports are welcome.
@@ -16,21 +16,22 @@ A laser burns and blinds, a plotter moves on its own, and a mill throws chips an
 ## What it does
 
 - Imports SVG and DXF drawings and PNG or JPEG images, and writes texts in the fonts of the computer
-- An editor: select, move, resize, turn, mirror, align and distribute, with snapping, basic shapes,
+- An editor: select, move, resize, turn, mirror, copy in a grid, align and distribute, with snapping, basic shapes,
   undo and redo, and projects saved to a file
-- A layer cuts along its curves, fills its shapes with lines, or engraves its images in dots or in
-  shades of grey
+- A layer cuts along its curves, with the width of the beam made up for, lead-ins and tabs; fills its shapes with lines or
+  rings, or engraves its images in dots or in shades of grey
 - Controls the machine: jog, set the origin where the head stands, run the outline of the job with the
-  laser dark, start, pause and stop, with an explanation of every alarm
+  laser dark, start, pause and stop, change the speed while it runs, with an explanation of every alarm. A job that was
+  broken off goes on from where it ended
 - Sets up a machine from the application, with a guide that finds the directions of its axes and its
   scale from a test cut. Several machines are kept, each with its own settings
 - A plotter cuts with a drag knife, compensated for the offset of its blade, or draws with a pen; with
-  a weeding frame, and long jobs from a roll in panels
-- A mill cuts parts out with tabs, cuts holes and pockets, drills and engraves, with the zero of Z set
+  a weeding frame, and long jobs from a roll in panels. It cuts around a print by four marks on the sheet
+- A mill cuts parts out with tabs, cuts holes and pockets, drills, engraves and carves with a V bit, with the zero of Z set
   by hand or with a probe, and changes its tools by hand in the middle of a job
 - Lays parts out on a sheet or a roll so that little of it is wasted, as many pieces as you want, with the
   gap between them kept
-- Keeps a library of materials for each machine: values that work, chosen by their name
+- Keeps a library of materials for each machine: values that work, chosen by their name, and found by a test of the material
 - Drives a machine on another computer of the home network, for example on a Raspberry Pi
 - English and Slovak
 

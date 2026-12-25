@@ -1,0 +1,217 @@
+{
+  "format": "rezik-project",
+  "version": 6,
+  "layers": [
+    {
+      "id": 1,
+      "name": "pocket",
+      "color": "#2ca02c",
+      "cut": {
+        "enabled": false,
+        "power_percent": 10.0,
+        "feed": 600.0,
+        "passes": 1,
+        "kind": {
+          "type": "cut"
+        },
+        "tabs": {
+          "count": 0,
+          "width": 0.5
+        },
+        "kerf": 0.0,
+        "inside": false,
+        "lead": 0.0,
+        "air": false,
+        "own": false
+      },
+      "plot": {
+        "enabled": false,
+        "tool": "knife",
+        "passes": 1,
+        "own": false
+      },
+      "mill": {
+        "enabled": true,
+        "operation": "pocket",
+        "tool": 1,
+        "depth": 2.0,
+        "through": false,
+        "tabs": {
+          "count": 0,
+          "width": 4.0,
+          "height": 1.0
+        },
+        "dogbones": false,
+        "climb": false,
+        "ramp": 3.0,
+        "finish": 0.2,
+        "own": false
+      }
+    },
+    {
+      "id": 2,
+      "name": "hole",
+      "color": "#d62728",
+      "cut": {
+        "enabled": false,
+        "power_percent": 10.0,
+        "feed": 600.0,
+        "passes": 1,
+        "kind": {
+          "type": "cut"
+        },
+        "tabs": {
+          "count": 0,
+          "width": 0.5
+        },
+        "kerf": 0.0,
+        "inside": false,
+        "lead": 0.0,
+        "air": false,
+        "own": false
+      },
+      "plot": {
+        "enabled": false,
+        "tool": "knife",
+        "passes": 1,
+        "own": false
+      },
+      "mill": {
+        "enabled": true,
+        "operation": "inside",
+        "tool": 1,
+        "depth": 6.0,
+        "through": true,
+        "tabs": {
+          "count": 0,
+          "width": 4.0,
+          "height": 1.0
+        },
+        "dogbones": true,
+        "climb": false,
+        "ramp": 3.0,
+        "finish": 0.2,
+        "own": false
+      }
+    },
+    {
+      "id": 3,
+      "name": "parts",
+      "color": "#1f77b4",
+      "cut": {
+        "enabled": false,
+        "power_percent": 10.0,
+        "feed": 600.0,
+        "passes": 1,
+        "kind": {
+          "type": "cut"
+        },
+        "tabs": {
+          "count": 0,
+          "width": 0.5
+        },
+        "kerf": 0.0,
+        "inside": false,
+        "lead": 0.0,
+        "air": false,
+        "own": false
+      },
+      "plot": {
+        "enabled": false,
+        "tool": "knife",
+        "passes": 1,
+        "own": false
+      },
+      "mill": {
+        "enabled": true,
+        "operation": "outside",
+        "tool": 1,
+        "depth": 6.0,
+        "through": true,
+        "tabs": {
+          "count": 3,
+          "width": 4.0,
+          "height": 1.0
+        },
+        "dogbones": false,
+        "climb": false,
+        "ramp": 3.0,
+        "finish": 0.2,
+        "own": false
+      }
+    }
+  ],
+  "objects": [
+    {
+      "id": 14,
+      "layer": 1,
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        62.5,
+        -47.5
+      ],
+      "paths": [
+        "M0,0 L15,0 L15,15 L0,15 Z"
+      ]
+    },
+    {
+      "id": 11,
+      "layer": 2,
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        20.0,
+        -40.0
+      ],
+      "paths": [
+        "M0,0 L20,0 L20,20 L0,20 Z"
+      ]
+    },
+    {
+      "id": 12,
+      "layer": 3,
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        10.0,
+        -50.0
+      ],
+      "paths": [
+        "M0,0 L40,0 L40,40 L0,40 Z"
+      ]
+    },
+    {
+      "id": 13,
+      "layer": 3,
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        60.0,
+        -50.0
+      ],
+      "paths": [
+        "M0,0 L20,0 L20,20 L0,20 Z"
+      ]
+    }
+  ],
+  "stock": {
+    "cut": {
+      "thickness": 3.0
+    },
+    "plot": {
+      "thickness": 0.0
+    },
+    "mill": {
+      "thickness": 6.0
+    }
+  }
+}
