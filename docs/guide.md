@@ -491,7 +491,8 @@ shape is wide there: shallow in thin strokes, deep in wide ones, and up to the s
 corners sharp. The depth is the greatest one, and it is never deeper than the bit is wide. A shape that is wider than the bit reaches there has a flat floor, which the
 point of the bit cuts in lines very close to each other; for large floors that takes long, so clear most of them with a **Pocket** of a
 flat tool in another layer first. The angle of the bit in the settings and the zero of Z have to be right: with 0.1 mm too deep a
-60° bit makes every stroke 0.12 mm wider.
+60° bit makes every stroke 0.12 mm wider. The shapes of a layer that is carved, or cut as a pocket, must not overlap: join them in the drawing, or put
+them on layers of their own.
 
 Order the layers as they are to be milled: engravings and pockets first, holes, and the outline last.
 

@@ -1,6 +1,6 @@
 <!-- The guide of the calibration: the machine makes a pattern, and the user says how it lies and what it measures. -->
 <script lang="ts">
-  import { applyCalibration, awaitAnswer, calibrationNeeds, calibrationPattern, cutCalibrationPattern, runFeedTest, snapshot } from "../lib/app";
+  import { applyCalibration, awaitAnswer, calibrationNeeds, calibrationPattern, cutCalibrationPattern, runFeedTest, serverUp, snapshot } from "../lib/app";
   import { pictureBox, svgMatrix, type Pattern } from "../lib/calibration";
   import { t } from "../lib/i18n";
   import { number } from "../lib/settings";
@@ -64,7 +64,7 @@
     if (job.type === "Loaded" || job.type === "Running") seenGoing = true;
     if (!seenGoing) return;
     if (job.type === "Finished") step = step === "feeding" ? "fed" : "look";
-    else if (job.type === "Stopped" || job.type === "Failed") {
+    else if (job.type === "Stopped" || job.type === "Failed" || job.type === "None") {
       problem = job.type === "Failed" ? job.reason : "The cut was stopped.";
       step = "prepare";
     }
@@ -119,7 +119,7 @@
   <Field {label}><input data-test={test} class:bad {value} oninput={(e) => set(e.currentTarget.value)} inputmode="decimal" /></Field>
 {/snippet}
 
-<View title="{$t('Calibration of the machine')}, {$snapshot.settings.name}" back={$t("Close")} onback={going ? undefined : onclose} test="calibration" {step}>
+<View title="{$t('Calibration of the machine')}, {$snapshot.settings.name}" back={$t("Close")} onback={going && $serverUp && job.type === "Running" ? undefined : onclose} test="calibration" {step}>
   {#snippet nav()}
     <ol class="stages">
       {#each STAGES as [name], index (name)}

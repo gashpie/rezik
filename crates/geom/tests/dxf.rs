@@ -394,3 +394,12 @@ fn damaged_files_never_crash() {
     );
     assert!(started.elapsed().as_secs() < 5);
 }
+
+#[test]
+fn what_comes_after_the_end_of_a_file_is_not_read() {
+    let good = file(Some(4), "", "", "LINE 10=0 20=0 11=5 21=0");
+    for more in ["\n\n", "\n\n\n", "\u{1a}\n\n"] {
+        let text = format!("{}\n{more}", good.trim_end());
+        assert!(import(&text, None).is_ok(), "{more:?}");
+    }
+}

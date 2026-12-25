@@ -152,6 +152,13 @@ export function millWarnings(state: DocumentState, thickness: number, preview: M
   const warnings: Warning[] = [];
   const deep = state.layers.filter((layer) => layer.mill.enabled && layer.mill.depth > thickness).map((layer) => layer.name);
   if (deep.length > 0) warnings.push({ text: "Deeper than the material, into the board under it", layers: deep });
+  const loose = state.layers.filter(({ id, mill }) => {
+    // What is loose in a hole is waste, and its wall stays in the sheet.
+    const around = mill.enabled && mill.operation === "outside";
+    const held = mill.tabs.count > 0 || [...state.objects.values()].some((object) => object.layer === id && (object.tabs?.length ?? 0) > 0);
+    return around && (mill.finish ?? 0) > 0 && mill.depth >= thickness && !held;
+  });
+  if (loose.length > 0) warnings.push({ text: "The finishing pass goes around parts that are loose by then: add tabs", layers: loose.map((layer) => layer.name) });
   if (preview.idle.length > 0) {
     warnings.push({ text: "Cut nothing: the tool is too wide for the shapes, or there are no curves", layers: preview.idle });
   }

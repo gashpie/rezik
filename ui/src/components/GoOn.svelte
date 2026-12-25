@@ -1,6 +1,6 @@
 <!-- A job that was broken off: the place that it goes on from, which can be chosen here or on the drawing, and going on. -->
 <script lang="ts">
-  import { askGoOn, buttons, choosePlace, forgetBroken, snapshot, tool } from "../lib/app";
+  import { askGoOn, buttons, choosePlace, forgetBroken, originHolds, snapshot, tool } from "../lib/app";
   import { locale, t } from "../lib/i18n";
   import type { BrokenJob } from "../lib/protocol";
 
@@ -9,8 +9,6 @@
   const cutter = $derived($snapshot.settings.tools.find(({ number }) => number === broken.tool));
   const percent = (at: number) => Math.floor((100 * at) / broken.length);
   const mm = (value: number) => Math.round(value).toLocaleString($locale);
-  /** The user says that the origin is where it was. It is asked for every job that was broken off anew. */
-  let holds = $state(false);
 </script>
 
 <section class="note" data-test="broken" data-at={broken.at} data-length={broken.length} data-chosen={broken.chosen}>
@@ -32,12 +30,12 @@
     <p data-test="broken-tool">{$t("It needs the tool")} <strong>{broken.tool}{cutter === undefined ? "" : `, ${cutter.name}`}</strong>.{#if !broken.same_tool} {$t("Put it in and set its zero of Z.")}{/if}</p>
   {/if}
   <label class="check">
-    <input type="checkbox" data-test="origin-holds" bind:checked={holds} />
+    <input type="checkbox" data-test="origin-holds" bind:checked={$originHolds} />
     {$t(kind === "grbl-mill" ? "The material, the origin and the zero of Z are where they were" : "The material and the origin are where they were")}
   </label>
   <div class="row">
     <button data-test="forget-broken" onclick={forgetBroken}>{$t("Forget it")}</button>
-    <button data-test="go-on" class="go" onclick={askGoOn} disabled={!holds || !$buttons.canGoOn}>{$t("Go on")}</button>
+    <button data-test="go-on" class="go" onclick={askGoOn} disabled={!$originHolds || !$buttons.canGoOn}>{$t("Go on")}</button>
   </div>
 </section>
 

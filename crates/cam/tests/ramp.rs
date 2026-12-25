@@ -326,3 +326,46 @@ fn an_open_line_and_an_engraving_go_down_there_and_back() {
         assert_eq!(block.height([x, 15.0]), -DEPTH);
     }
 }
+
+/// The finishing way comes into the slot, where the tool does not fit with what is left for it, so the two ways are not
+/// equally long and their tabs would be in other places.
+#[test]
+fn tabs_hold_a_part_with_a_slot_that_only_the_finishing_pass_fits_into() {
+    let u = "M0,0 H40 V40 H21.65 V10 H18.35 V40 H0 Z";
+    for by_hand in [None, Some(vec![doc::Point::new(40.0, 12.0)])] {
+        for count in [2, 3, 4] {
+            let settings = doc::Mill {
+                operation: MillOperation::Outside,
+                finish: 0.3,
+                tabs: Tabs {
+                    count,
+                    width: 4.0,
+                    height: 1.2,
+                },
+                ..Default::default()
+            };
+            let mut document = drawing(settings, &[(40.0, [20.0, 20.0], false)]);
+            document.objects[0].paths = vec![doc::BezPath::from_svg(u).unwrap()];
+            document.objects[0].tabs = by_hand.clone();
+            let (toolpath, _) = plan_noting(&document, &mill(true)).unwrap();
+            let block = Block::cut(&toolpath);
+            // From the sheet over all that is not cut through.
+            let stays = |cell: usize| block.heights[cell] > -DEPTH + 0.1;
+            let mut seen = vec![false; SIDE * SIDE];
+            let mut next = vec![0];
+            while let Some(cell) = next.pop() {
+                if seen[cell] || !stays(cell) {
+                    continue;
+                }
+                seen[cell] = true;
+                let (x, y) = (cell % SIDE, cell / SIDE);
+                next.extend((x > 0).then(|| cell - 1));
+                next.extend((x + 1 < SIDE).then(|| cell + 1));
+                next.extend((y > 0).then(|| cell - SIDE));
+                next.extend((y + 1 < SIDE).then(|| cell + SIDE));
+            }
+            let held = seen[Block::cell([5.0, 5.0])];
+            assert!(held, "{count} tabs, by hand {by_hand:?}: the part is loose");
+        }
+    }
+}

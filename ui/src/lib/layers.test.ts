@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyChange, type Cut, type LayerView, type Mill, type ObjectView, type Plot } from "./document";
 import sk from "../locales/sk.json";
-import { cutIsPossible, defaultKind, invalidFields, invalidMillFields, invalidPlotFields, KINDS, OPERATIONS, PLOT_TOOLS, summaryOf } from "./layers";
+import { cutIsPossible, defaultKind, invalidFields, invalidMillFields, invalidPlotFields, KINDS, millWarnings, OPERATIONS, PLOT_TOOLS, summaryOf } from "./layers";
 import type { Tool } from "./protocol";
 
 const cut = (patch: Partial<Cut> = {}): Cut => ({ enabled: true, power_percent: 10, feed: 600, passes: 1, ...patch });
@@ -169,5 +169,21 @@ describe("the line about a layer", () => {
 
   it("has a translation of every choice", () => {
     for (const [, label] of [...KINDS, ...PLOT_TOOLS, ...OPERATIONS]) expect(sk).toHaveProperty([label]);
+  });
+});
+
+describe("millWarnings", () => {
+  it("says that a finishing pass goes around a part that nothing holds", () => {
+    const layer = (patch: Partial<Mill>) => ({
+      id: 1, name: "part", color: "#000000", cut: cut({ enabled: false }), plot: plot({ enabled: false }),
+      mill: { enabled: true, operation: "outside", tool: 1, cutting: null, depth: 6, tabs: { count: 0, width: 4, height: 1 }, finish: 0.2, ...patch },
+    }) as LayerView;
+    const warned = (patch: Partial<Mill>) =>
+      millWarnings(state([layer(patch)], [{ layer: 1 }]), 6, { idle: [], straight: [] } as unknown as Parameters<typeof millWarnings>[2]).map((w) => w.text);
+    expect(warned({})).toEqual(["The finishing pass goes around parts that are loose by then: add tabs"]);
+    expect(warned({ tabs: { count: 2, width: 4, height: 1 } })).toEqual([]);
+    expect(warned({ finish: 0 })).toEqual([]);
+    expect(warned({ depth: 3 })).toEqual([]);
+    expect(warned({ operation: "inside" })).toEqual([]);
   });
 });

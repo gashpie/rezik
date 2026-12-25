@@ -22,9 +22,13 @@
       shown = null;
       return;
     }
-    void textOutline(wanted).then((got) => {
-      if (wanted === text) shown = got;
-    });
+    // Not at every key: a long text whose letters overlap takes a while.
+    const wait = setTimeout(() => {
+      void textOutline(wanted).then((got) => {
+        if (wanted === text) shown = got;
+      });
+    }, 150);
+    return () => clearTimeout(wait);
   });
   const outline = $derived(typeof shown === "object" ? shown : null);
   const box = $derived.by(() => {

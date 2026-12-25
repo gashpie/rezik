@@ -315,3 +315,41 @@ fn a_page_of_text() {
         since.elapsed().as_secs_f64()
     );
 }
+
+#[test]
+fn shapes_that_overlap_and_a_floor_without_an_end_are_refused_and_do_not_hang() {
+    let path = |d: &str| BezPath::from_svg(d).unwrap();
+    let square = path("M0,0 H10 V10 H0 Z");
+    let refused = |paths: Vec<BezPath>, operation, angle, word: &str| {
+        let mut document = drawing(paths, 2.0);
+        document.layers[0].mill.operation = operation;
+        let error = plan_mill(&document, &mill(angle, 2.0)).unwrap_err();
+        assert!(error.to_string().contains(word), "{error}");
+    };
+    for operation in [MillOperation::VCarve, MillOperation::Pocket] {
+        for other in [
+            "M5,2 H16 V8 H5 Z",
+            "M5,2 V8 H16 V2 Z",
+            "M5,5 H15 V15 H5 Z",
+            "M5,0 H15 V10 H5 Z",
+        ] {
+            refused(
+                vec![square.clone(), path(other)],
+                operation,
+                60.0,
+                "overlap",
+            );
+        }
+    }
+    let bow = path("M0,0 L10,10 L10,0 L0,10 Z");
+    refused(vec![bow], MillOperation::VCarve, 60.0, "overlap");
+    let sheet = path("M0,0 H610 V360 H0 Z");
+    refused(vec![sheet], MillOperation::VCarve, 60.0, "too wide");
+    // Shapes that only touch are not in each other's way.
+    let beside = path("M10,0 H20 V10 H10 Z");
+    for operation in [MillOperation::VCarve, MillOperation::Pocket] {
+        let mut document = drawing(vec![square.clone(), beside.clone()], 2.0);
+        document.layers[0].mill.operation = operation;
+        plan_mill(&document, &mill(60.0, 2.0)).unwrap();
+    }
+}

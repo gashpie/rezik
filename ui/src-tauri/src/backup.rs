@@ -139,8 +139,10 @@ impl Backup {
         let document =
             doc::project::load(&copy.project).map_err(|e| format!("{}: {e}", path.display()))?;
         let change = session.lock().unwrap().restore(document, copy.path);
-        self.write(session)?;
-        self.remove(&path)?;
+        // The project is open now, whatever becomes of the copies; that the next one cannot be written is said then.
+        if self.write(session).is_ok() {
+            let _ = self.remove(&path);
+        }
         Ok(change)
     }
 
@@ -223,6 +225,23 @@ mod tests {
         // And it is safe again.
         drop(next);
         assert_ne!(Backup::start(&base).unwrap().last(), Value::Null);
+        fs::remove_dir_all(base).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_copy_is_opened_also_when_no_other_one_can_be_written() {
+        let base = base("full");
+        let left = Backup::start(&base).unwrap();
+        left.write(&changed("left")).unwrap();
+        drop(left);
+        let next = Backup::start(&base).unwrap();
+        // As on a full disk: something stands where the new copy is written.
+        fs::create_dir(next.own.with_extension("partial")).unwrap();
+        let session = Mutex::new(Session::default());
+        assert!(next.restore(&session).unwrap()["reset"].as_bool().unwrap());
+        assert_eq!(name(&session), "left");
+        assert_ne!(next.last(), Value::Null, "the only copy stays");
         fs::remove_dir_all(base).unwrap();
     }
 

@@ -1,6 +1,6 @@
 <!-- The test of a material on a laser: a grid of squares, of which the best one is clicked, and a square to measure the kerf. -->
 <script lang="ts">
-  import { awaitAnswer, calibrationNeeds, keepTested, materialGrid, runMaterialTest, snapshot, stock } from "../lib/app";
+  import { awaitAnswer, calibrationNeeds, keepTested, materialGrid, runMaterialTest, serverUp, snapshot, stock } from "../lib/app";
   import { locale, t } from "../lib/i18n";
   import { KINDS } from "../lib/layers";
   import { GRID_FORM, gridTest, kerfOf, valuesOfSquare, type GridForm, type GridView, type What } from "../lib/material-test";
@@ -61,7 +61,7 @@
   $effect(() => {
     if (step !== "cutting") return;
     if (job.type === "Finished") step = "look";
-    else if (job.type === "Stopped" || job.type === "Failed") {
+    else if (job.type === "Stopped" || job.type === "Failed" || job.type === "None") {
       problem = job.type === "Failed" ? job.reason : "The cut was stopped.";
       step = "prepare";
     }
@@ -115,7 +115,7 @@
   {#if material === undefined}<p class="problem">{$t("There is no material to save into yet. Add one above the layers first.")}</p>{/if}
 {/snippet}
 
-<View title={$t("Test of a material")} back={$t("Close")} onback={step === "cutting" ? undefined : onclose} test="material-test" {step}>
+<View title={$t("Test of a material")} back={$t("Close")} onback={step === "cutting" && $serverUp && job.type === "Running" ? undefined : onclose} test="material-test" {step}>
   {#snippet nav()}
     {#each [["grid", "Power and speed"], ["kerf", "Width of the cut"]] as const as [key, label] (key)}
       <button class="quiet item" class:on={test === key} aria-current={test === key} data-test="test-{key}" disabled={step === "cutting"} onclick={() => choose(key)}>{$t(label)}</button>

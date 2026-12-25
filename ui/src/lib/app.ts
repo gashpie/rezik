@@ -237,6 +237,9 @@ export function attach(next: Server): void {
   detach.forEach((stop) => stop());
   server = next;
   snapshot.set(next.state);
+  // What happened to the machine meanwhile, or to another one, is not known.
+  setPrinting({ found: [] });
+  originHolds.set(false);
   // The server starts a job only for the connection that uploaded it.
   sentKey.set(null);
   serverUp.set(true);
@@ -246,6 +249,7 @@ export function attach(next: Server): void {
       snapshot.set(state);
       // The next sheet lies elsewhere.
       if (get(printing).found.length > 0 && (state.connection.type !== "Connected" || (job.type === "Running" && state.job.type === "Finished"))) setPrinting({ found: [] });
+      if (state.broken === null || state.connection.type !== "Connected") originHolds.set(false);
       if (state.broken === null) tool.update((current) => (current === "place" ? "select" : current));
       // Another machine has a port of its own.
       if (state.selected !== before) {
@@ -405,6 +409,8 @@ export function reset(): void {
 
 /** Takes over a change that the core has made. */
 function show(change: Change): void {
+  // The text that is being changed was one of the project before.
+  if (change.reset) textEdit.set(null);
   document.update((state) => applyChange(state, change));
   // What a command made is selected, and what is gone is not.
   if (change.created.length > 0) selection.set(change.created);
@@ -821,23 +827,32 @@ export function calibrationNeeds(): string | null {
   return ready.startNeeds ?? "A job is running.";
 }
 
+const STOPPED = "The cut was stopped.";
+
 /** Makes a pattern in the core and starts it in the place of the job of the drawing. The answer is what went wrong, or null. */
 async function runPattern(command: string, args: Record<string, unknown>): Promise<string | null> {
   const needs = calibrationNeeds();
   if (needs !== null) return needs;
+  if (get(preparing) !== null) return "A job is running.";
+  const turn = {};
+  preparing.set(turn);
   try {
     const bytes = await callBytes(command, args);
+    if (get(preparing) !== turn) return STOPPED;
     sentKey.set(null);
     await server!.upload(bytes);
     // The answer to the upload comes before the state: wait until the state shows this job, so that
     // nobody takes the end of an earlier job for the end of this one.
     await server!.waitFor((state) => state.job.type === "Loaded");
+    if (get(preparing) !== turn) return STOPPED;
     // The state may have changed while the pattern was made.
     if (calibrationNeeds() !== null) return calibrationNeeds();
     server!.send({ type: "Start" });
     return null;
   } catch (failure) {
     return messageOf(failure);
+  } finally {
+    preparing.update((current) => (current === turn ? null : current));
   }
 }
 
@@ -911,6 +926,8 @@ export async function askStart(): Promise<void> {
   if (await prepareJob()) ask("Start");
 }
 
+/** The user says that the origin is where it was. It is asked for every job that was broken off anew, and when the origin may have moved. */
+export const originHolds = writable(false);
 /** The user has said that the origin holds and is asked as before every start. */
 export function askGoOn(): void {
   goOnAt = get(snapshot).broken?.at ?? 0;
@@ -995,10 +1012,13 @@ export function nudgeHead(direction: Direction): void {
   const { dx, dy } = jogVector(direction, get(jogStep));
   if (at !== null) aim([at[0] + dx, at[1] + dy]);
 }
+/** When a mark was found last. The button stays where it was, and a double click on it does not say that the next one is found too. */
+let foundAt = 0;
 /** The head is over the mark: that is where it lies on the sheet, and the next one is looked for. */
 export function markFound(): void {
   const at = get(headPlace);
-  if (at === null || get(foundMarks).length === 4) return;
+  if (at === null || get(foundMarks).length === 4 || Date.now() - foundAt < CONFIRM_AFTER_MS) return;
+  foundAt = Date.now();
   setPrinting({ found: [...get(foundMarks), at], of: get(printKey) });
   if (get(foundMarks).length < 4) aimAtMark();
 }
@@ -1073,6 +1093,7 @@ export function confirmHome(): void {
 
 /** The place of the head becomes the origin of the drawing. */
 export function setOrigin(): void {
+  originHolds.set(false);
   outlinedKey.set(null);
   command("SetOrigin", "canSetOrigin");
 }

@@ -1,7 +1,7 @@
 //! The commands of the desktop shell: they hand every call of the UI to the core.
 
 use crate::backup::Backup;
-use crate::session::{Dialogs, Session};
+use crate::session::{Answers, Dialogs, Session};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -72,7 +72,8 @@ pub fn text(english: &str) -> String {
 /// can be tested on its own; the dialogs are given.
 pub fn dispatch(command: &str, args: Value, dialogs: &dyn Dialogs) -> Result<Value, String> {
     if command.starts_with("doc.") || command.starts_with("project.") {
-        if let Some(result) = SESSION.lock().unwrap().handle(command, args, dialogs) {
+        let answers = Answers::ask(command, &args, &SESSION, dialogs);
+        if let Some(result) = SESSION.lock().unwrap().handle(command, args, &answers) {
             return result;
         }
         return Err(format!("unknown command {command}"));
@@ -142,7 +143,10 @@ pub fn dispatch_bytes(command: &str, args: Value) -> Result<Vec<u8>, String> {
         // The pixels of an image of the open project.
         "doc.image" => SESSION.lock().unwrap().image_pixels(&args),
         // The toolpath of the open project.
-        "cam.plan" => SESSION.lock().unwrap().plan(&args),
+        "cam.plan" => {
+            let document = SESSION.lock().unwrap().document().clone();
+            Session::of(document).plan(&args)
+        }
         // The test pattern of the calibration guide, which is not part of the project.
         "calibration.toolpath" => crate::calibration::toolpath(args),
         // The same pattern engraved by a mill.

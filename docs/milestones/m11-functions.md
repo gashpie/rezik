@@ -129,9 +129,9 @@ prepared for a short measurement.
 
 ### P12: The whole and the release prepared
 
-- [ ] A review of all changes since 0.6.0 and repairs. The speed of the editor still at least 30 fps. The guide, the architecture, CHANGELOG, a new picture of the window, the
+- [x] A review of all changes since 0.6.0 and repairs. The speed of the editor still at least 30 fps. The guide, the architecture, CHANGELOG, a new picture of the window, the
       version 0.7.0, a try of the packages in CI without a release.
-- [ ] `docs/acceptance/m11-functions.md`: a short list for each machine, the most important first, with the projects prepared. It also has what waits since 0.6.0: the estimate of time,
+- [x] `docs/acceptance/m11-functions.md`: a short list for each machine, the most important first, with the projects prepared. It also has what waits since 0.6.0: the estimate of time,
       dogbones, the offset fill, tabs, the direction, the kerf, changing the speed and the power of a running job.
 - Verified by: `scripts/check.sh sim`, CI, the tests of links and versions, the try of the packages.
 
@@ -142,6 +142,10 @@ prepared for a short measurement.
 
 ## Decided on the way
 
+- P12: shapes of one layer that overlap are refused for a pocket and for carving, with the advice to join them or to put them on layers of their own. What is inside is not clear there, and before that the
+  program hung or cut outside the drawing. Rezik does not join shapes by itself, only the letters of a text.
+- P12: a floor that needs more than 500 rings of a V bit (some 115 mm wide with 60 degrees) is refused with the advice to make a pocket of it on another layer.
+- P12: during a change of the tool neither the settings nor another job are taken: the job that waits would be lost.
 - P11: there are four marks, although three would do: the fourth shows a mark that was missed. The first one is also found with the arrows, so the origin may be set before it. That is needed when the sheet
   is turned so that another mark lies before the first one, as the head cannot go before the origin.
 - P11: whether the plotter takes a move to a place while no job runs, and how finely it moves, is only seen in P13.

@@ -15,6 +15,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 /// The questions to the user that the commands need. The application asks with native dialogs,
 /// a test mode answers without a window.
@@ -37,6 +38,75 @@ pub struct Session {
     /// Added to the revision of the editor, so that the revision the UI sees grows also across
     /// projects: a job made from one project is never taken for one of the next.
     offset: u64,
+}
+
+impl Session {
+    /// A project that is not the one on the screen, for work on a copy of its document.
+    pub fn of(document: Document) -> Session {
+        Session {
+            editor: Editor::new(document),
+            ..Session::default()
+        }
+    }
+}
+
+/// The answers of the user to the questions of a command, asked before the session is locked for it: the window must
+/// not wait for the lock while a dialog is open.
+#[derive(Default)]
+pub struct Answers {
+    open: Option<PathBuf>,
+    save: Option<PathBuf>,
+    print: Option<PathBuf>,
+    discard: bool,
+}
+
+impl Answers {
+    pub fn ask(
+        command: &str,
+        args: &Value,
+        session: &Mutex<Session>,
+        dialogs: &dyn Dialogs,
+    ) -> Self {
+        let args: FileArgs = parse(args.clone()).unwrap_or_default();
+        let (dirty, path) = {
+            let session = session.lock().unwrap();
+            (session.is_dirty(), session.path.clone())
+        };
+        let mut answers = Answers::default();
+        match command {
+            "project.new" | "project.open" => {
+                let asks = dirty && !args.discard;
+                answers.discard = asks && dialogs.discard_changes();
+                if command == "project.open" && args.path.is_none() && (!asks || answers.discard) {
+                    answers.open = dialogs.open_path();
+                }
+            }
+            "project.save" if args.path.is_none() && path.is_none() => {
+                answers.save = dialogs.save_path(None);
+            }
+            "project.save_as" if args.path.is_none() => {
+                answers.save = dialogs.save_path(path.as_deref());
+            }
+            "doc.print_sheet" => answers.print = dialogs.print_path(),
+            _ => {}
+        }
+        answers
+    }
+}
+
+impl Dialogs for Answers {
+    fn open_path(&self) -> Option<PathBuf> {
+        self.open.clone()
+    }
+    fn save_path(&self, _: Option<&Path>) -> Option<PathBuf> {
+        self.save.clone()
+    }
+    fn print_path(&self) -> Option<PathBuf> {
+        self.print.clone()
+    }
+    fn discard_changes(&self) -> bool {
+        self.discard
+    }
 }
 
 impl Default for Session {
@@ -1467,6 +1537,39 @@ mod tests {
 
     const SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100">
         <g id="cut"><path d="M 0 0 H 10 V 10 H 0 Z"/></g><g id="mark"><path d="M 0 20 H 30"/></g></svg>"#;
+
+    #[test]
+    fn the_user_is_asked_before_the_session_is_locked() {
+        struct Free<'a>(&'a Mutex<Session>);
+        impl Free<'_> {
+            fn path(&self) -> Option<PathBuf> {
+                assert!(self.0.try_lock().is_ok(), "the window would wait");
+                Some("a.rezik".into())
+            }
+        }
+        impl Dialogs for Free<'_> {
+            fn open_path(&self) -> Option<PathBuf> {
+                self.path()
+            }
+            fn save_path(&self, _: Option<&Path>) -> Option<PathBuf> {
+                self.path()
+            }
+            fn print_path(&self) -> Option<PathBuf> {
+                self.path()
+            }
+            fn discard_changes(&self) -> bool {
+                self.path().is_some()
+            }
+        }
+        let session = Mutex::new(Session::default());
+        let ask = |command| Answers::ask(command, &Value::Null, &session, &Free(&session));
+        assert!(ask("project.open").open.is_some() && !ask("project.new").discard);
+        assert!(ask("project.save").save.is_some() && ask("project.save_as").save.is_some());
+        assert!(ask("doc.print_sheet").print.is_some() && ask("doc.undo").save.is_none());
+        session.lock().unwrap().saved = u64::MAX;
+        let open = ask("project.open");
+        assert!(open.discard && open.open.is_some());
+    }
 
     fn run(session: &mut Session, dialogs: &FakeDialogs, command: &str, args: Value) -> Value {
         session

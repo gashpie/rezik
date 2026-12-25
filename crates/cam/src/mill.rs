@@ -11,7 +11,7 @@ use crate::vcarve::Area;
 use crate::{PlanError, curves, order};
 use cavalier_contours::core::math::Vector2;
 use cavalier_contours::polyline::{
-    PlineSource, PlineSourceMut, Polyline, seg_arc_radius_and_center,
+    BooleanOp, BooleanResultInfo, PlineSource, PlineSourceMut, Polyline, seg_arc_radius_and_center,
 };
 use cavalier_contours::shape_algorithms::{IndexedPolyline, Shape, ShapeOffsetOptions};
 use doc::{Layer, LayerId, MillOperation, ObjectId, Tabs};
@@ -383,6 +383,9 @@ pub fn plan_noting(
                 }
             }
             MillOperation::Pocket => {
+                if overlap(&paths) {
+                    return Err(crossed(layer));
+                }
                 let first = radius + settings.finish;
                 let rings = rings(&paths, first, STEP * 2.0 * radius, settings.dogbones, right);
                 pocket(&mut moves, &paths, &rings, tool, &levels, radius);
@@ -413,7 +416,15 @@ pub fn plan_noting(
                         layer.name
                     )));
                 };
-                carve(&mut moves, &paths, tool, angle, settings.depth, right);
+                if overlap(&paths) || paths.iter().any(crosses_itself) {
+                    return Err(crossed(layer));
+                }
+                carve(&mut moves, &paths, tool, angle, settings.depth, right).map_err(|()| {
+                    bad(format!(
+                        "the layer {:?} has a floor that is too wide for a V bit: clear it with a pocket on another layer",
+                        layer.name
+                    ))
+                })?;
             }
             MillOperation::Drill => drill(&mut moves, &paths, tool, &levels),
         }
@@ -547,6 +558,71 @@ pub(crate) fn areas(paths: &[Path]) -> Shape<f64> {
         })
         .collect();
     Shape::from_plines(plines)
+}
+
+fn crossed(layer: &Layer) -> PlanError {
+    PlanError::BadMill(format!(
+        "the shapes of the layer {:?} overlap, so what is inside is not clear: join them in the drawing, or put them on layers of their own",
+        layer.name
+    ))
+}
+
+/// Two of the closed paths overlap, and none of them is a hole in the other one.
+fn overlap(paths: &[Path]) -> bool {
+    let shapes: Vec<(Polyline, [f64; 4])> = paths
+        .iter()
+        .filter(|path| path.closed && path.points.len() > 2)
+        .map(|path| {
+            let mut pline = Polyline::new_closed();
+            for p in &path.points {
+                pline.add(p[0], p[1], 0.0);
+            }
+            let pline = pline.remove_repeat_pos(1e-5).unwrap_or(pline);
+            (pline, order::bounds(path))
+        })
+        .collect();
+    shapes.iter().enumerate().any(|(k, (one, a))| {
+        shapes[k + 1..].iter().any(|(other, b)| {
+            if a[0] >= b[2] || b[0] >= a[2] || a[1] >= b[3] || b[1] >= a[3] {
+                return false;
+            }
+            let both = one.boolean(other, BooleanOp::And);
+            // Not those that only touch.
+            matches!(both.result_info, BooleanResultInfo::Intersected)
+                && both
+                    .pos_plines
+                    .iter()
+                    .map(|p| p.pline.area().abs())
+                    .sum::<f64>()
+                    > 0.01
+        })
+    })
+}
+
+/// A piece of the closed path crosses another one, and does not only touch it.
+fn crosses_itself(path: &Path) -> bool {
+    let points = &path.points;
+    let mut pieces: Vec<[[f64; 2]; 2]> = (0..points.len())
+        .map(|k| [points[k], points[(k + 1) % points.len()]])
+        .collect();
+    let low = |piece: &[[f64; 2]; 2]| piece[0][0].min(piece[1][0]);
+    pieces.sort_by(|a, b| low(a).total_cmp(&low(b)));
+    // How far a point is on the left of a piece.
+    let left = |[a, b]: [[f64; 2]; 2], p: [f64; 2]| {
+        ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / distance(a, b).max(1e-12)
+    };
+    let apart = |piece, [a, b]: [[f64; 2]; 2]| {
+        let (a, b) = (left(piece, a), left(piece, b));
+        a.min(b) < -1e-3 && a.max(b) > 1e-3
+    };
+    path.closed
+        && pieces.iter().enumerate().any(|(k, &one)| {
+            let high = one[0][0].max(one[1][0]);
+            pieces[k + 1..]
+                .iter()
+                .take_while(|other| low(other) < high)
+                .any(|&other| apart(one, other) && apart(other, one))
+        })
 }
 
 /// The points of a closed polyline with its arcs divided into straight pieces, the first point
@@ -714,35 +790,36 @@ fn finishing(
                 to_cut([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]).is_some()
             })
         });
-        if !along_cuts {
-            let alone = Cuts {
-                ways: vec![way.clone()],
-                bridges: vec![last.bridges[index].clone()],
-            };
-            contours(moves, &alone, tool, levels, Some(tabs));
-            continue;
-        }
         // The middles of the bridges of the cuts, on this way.
         let place = |points: &[[f64; 2]], p: [f64; 2]| {
             let (k, at) = nearest(points, p);
             along_to(points, k) + distance(points[k], at)
         };
-        let middles: Vec<[f64; 2]> = beside
+        let middles_of = |way: &Path, bridges: &Bridges| -> Vec<[f64; 2]> {
+            let length = along_to(&way.points, way.points.len());
+            let middles = bridges.iter().map(|(from, to)| (from + to) / 2.0);
+            middles
+                .filter(|middle| (0.0..length).contains(middle))
+                .map(|middle| along(&way.points, middle))
+                .collect()
+        };
+        let mut middles: Vec<[f64; 2]> = beside
             .iter()
-            .flat_map(|&k| {
-                let points = &cuts.ways[k].points;
-                let length = along_to(points, points.len());
-                let middles = cuts.bridges[k].iter().map(|(from, to)| (from + to) / 2.0);
-                middles
-                    .filter(move |middle| (0.0..length).contains(middle))
-                    .map(|middle| along(points, middle))
-            })
+            .flat_map(|&k| middles_of(&cuts.ways[k], &cuts.bridges[k]))
             // Of another way that is near only somewhere.
             .filter_map(|p| {
                 let at = nearest(&way.points, p).1;
                 (distance(at, p) <= 1.5 * finish + 0.01).then_some(at)
             })
             .collect();
+        if !along_cuts {
+            // Where the cuts did not come it has its own too, but none in the place of one that stands there already.
+            for own in middles_of(way, &last.bridges[index]) {
+                if middles.iter().all(|&p| distance(p, own) > gap) {
+                    middles.push(own);
+                }
+            }
+        }
         let length = along_to(&way.points, count);
         let mut points = way.points.clone();
         if !middles.is_empty() {
@@ -763,6 +840,14 @@ fn finishing(
             .map(|&p| place(&points, p))
             .map(|middle| (middle - gap / 2.0, middle + gap / 2.0))
             .collect();
+        if !along_cuts {
+            let alone = Cuts {
+                ways: vec![closed(points)],
+                bridges: vec![marks],
+            };
+            contours(moves, &alone, tool, levels, Some(tabs));
+            continue;
+        }
         let start = points[0];
         points.push(start);
         let beside = to_cut(start).unwrap_or(start);
@@ -828,7 +913,8 @@ fn rings(
     loop {
         // From the shape as it is, not from the last ring, so that no error adds up.
         let ring = shape.parallel_offset(offset, &options);
-        if ring.ccw_plines.is_empty() && ring.cw_plines.is_empty() {
+        // A hole alone would grow without an end.
+        if ring.ccw_plines.is_empty() {
             break;
         }
         // Only the ring at the wall comes to the corners.
@@ -914,9 +1000,12 @@ fn pocket(
 
 /// The height of what may stay between two ways of a V bit on the floor of a shape that is wider than it may cut, in mm.
 const RIDGE: f64 = 0.1;
+/// The most rings of such a floor: more would take longer to make, and to cut, than anybody wants.
+const MOST_FLOOR_RINGS: f64 = 500.0;
 
 /// Carves the closed shapes with a V bit (see [`crate::vcarve`]), one area after another, the nearest next. Where an area is wider
 /// than the bit may cut, its floor is cut in rings, so close that hardly anything stays between them.
+/// An error is a floor that is too wide.
 fn carve(
     moves: &mut Moves,
     paths: &[Path],
@@ -924,7 +1013,7 @@ fn carve(
     angle: f64,
     depth: f64,
     material_right: bool,
-) {
+) -> Result<(), ()> {
     let slope = (angle.to_radians() / 2.0).tan();
     let depth = depth.min(tool.diameter / 2.0 / slope);
     let shape = areas(paths);
@@ -937,6 +1026,11 @@ fn carve(
         depth * slope,
     );
     let levels = levels(depth, tool.pass_depth);
+    let wide = depth * slope + MOST_FLOOR_RINGS * 2.0 * RIDGE * slope;
+    let floor = shape.parallel_offset(wide, &ShapeOffsetOptions::default());
+    if !floor.ccw_plines.is_empty() {
+        return Err(());
+    }
     while !areas.is_empty() {
         let here = [moves.at.x, moves.at.y];
         let far = |area: &Area| distance(here, area.outlines[0][0]);
@@ -980,6 +1074,7 @@ fn carve(
             done = radius;
         }
     }
+    Ok(())
 }
 
 /// Where on the closed ring the tool comes nearest to `to`: the piece and the point on it.

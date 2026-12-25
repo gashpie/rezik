@@ -53,6 +53,10 @@ saved by this version do not open in an older one.
 - The laser can make up for the width of its beam (kerf), so that parts and holes come out in the size that was drawn. The width
   is a value of the material, and 0 as before until you type it. The strip that the beam burns is shown on the drawing
 - The mill can clear the inside corners (dogbones), so that parts with square corners fit together
+- Fixed: **Continue** pressed twice after a change of the tool could end the server, or skip a tool
+- Fixed: Stop while the pattern of a calibration was being made did not keep it from starting
+- Fixed: a pocket of shapes that overlap made the program hang; now it says what is wrong
+- Fixed: the window could hang when it was closed while a dialog for a file was open
 
 ## 0.6.0, 2026-12-23
 

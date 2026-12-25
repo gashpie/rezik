@@ -215,12 +215,16 @@ pub fn import(file: &str, unit: Option<f64>) -> Result<Drawing, DxfError> {
     })
 }
 
-/// `None` when a code is not a number, so it is no DXF at all. A pair cut off at the end is left out.
+/// `None` when a code is not a number, so it is no DXF at all. A pair cut off at the end is left out, and what comes after the end.
 fn pairs_of(file: &str) -> Option<Vec<Pair<'_>>> {
     let mut lines = file.trim_start_matches('\u{feff}').lines();
     let mut pairs = Vec::new();
     while let (Some(code), Some(value)) = (lines.next(), lines.next()) {
-        pairs.push((code.trim().parse().ok()?, value.trim()));
+        let pair = (code.trim().parse().ok()?, value.trim());
+        pairs.push(pair);
+        if pair == (0, "EOF") {
+            break;
+        }
     }
     Some(pairs)
 }

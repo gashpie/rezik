@@ -180,6 +180,7 @@ class FakeCore {
       case "cam.burned":
         return [{ kerf: 0.2, points: [[0, 0], [10, 0]] }];
       case "calibration.toolpath":
+      case "material.kerf_toolpath":
         return new Uint8Array([5, 5]).buffer;
       case "calibration.mill_toolpath":
         return new Uint8Array([6, 6]).buffer;
@@ -723,6 +724,37 @@ describe("the machine", () => {
     expect(server.sent).toEqual([{ type: "Resume" }]);
   });
 
+  it("does not start a pattern after Stop, however long it takes to make", async () => {
+    server.emit(ready);
+    const started = app.runMaterialTest({ side: 30, power_percent: 80, feed: 400, passes: 1 });
+    app.stop();
+    expect(await started).toBe("The cut was stopped.");
+    expect(server.sent).toEqual([{ type: "Stop" }]);
+    expect(server.uploads).toEqual([]);
+    server.sent = [];
+    expect(await app.runMaterialTest({ side: 30, power_percent: 80, feed: 400, passes: 1 })).toBeNull();
+    expect(server.sent).toEqual([{ type: "Start" }]);
+  });
+
+  it("asks anew whether the origin holds when it may have moved", () => {
+    const broken = { at: 5, ended: 6, length: 20, x: 1, y: 2, chosen: true, tool: null, same_tool: true };
+    server.emit({ ...ready, broken });
+    app.originHolds.set(true);
+    server.emit({ ...ready, broken });
+    expect(get(app.originHolds)).toBe(true);
+    app.setOrigin();
+    expect(get(app.originHolds)).toBe(false);
+    app.originHolds.set(true);
+    server.emit({ ...ready, broken, connection: { type: "Disconnected" } });
+    expect(get(app.originHolds)).toBe(false);
+  });
+
+  it("forgets the marks of a sheet when it goes to another server", () => {
+    app.setPrinting({ found: [[1, 1]] });
+    app.attach(new FakeServer());
+    expect(get(app.printing).found).toEqual([]);
+  });
+
   it("goes on with a broken job after the question, and the drawing has to be prepared anew then", () => {
     const broken = { at: 5, ended: 6, length: 20, x: 1, y: 2, chosen: false, tool: null, same_tool: true };
     server.emit({ ...ready, broken });
@@ -920,22 +952,32 @@ describe("cutting around a print", () => {
     app.jogStep.set(1);
     app.nudgeHead("right");
     headAt(1, 0);
-    app.markFound();
+    const now = vi.spyOn(Date, "now");
+    let time = 1e6;
+    const found = () => {
+      now.mockReturnValue((time += 700));
+      app.markFound();
+    };
+    found();
     headAt(1 + width, 0);
+    // A double click is not a word about the next mark.
     app.markFound();
+    expect(get(app.foundMarks).length).toBe(1);
+    found();
     headAt(1, height);
-    app.markFound();
+    found();
     headAt(1 + width, height);
     expect(get(app.buttons).canStart).toBe(false);
-    app.markFound();
+    found();
+    now.mockRestore();
     expect(server.sent).toEqual([
       { type: "Aim", x: 0, y: 0 }, { type: "Aim", x: 1, y: 0 }, { type: "Aim", x: 1 + width, y: 0 }, { type: "Aim", x: 1, y: height },
       { type: "Aim", x: 1 + width, y: height },
     ]);
     expect(get(app.buttons).canStart).toBe(true);
     await app.askStart();
-    const found = [[1, 0], [1 + width, 0], [1, height], [1 + width, height]];
-    expect(last("cam.plan")?.args).toEqual({ plotter: { knife_offset: 0.25, overcut: 0.5, sheet: { marks, found } } });
+    const places = [[1, 0], [1 + width, 0], [1, height], [1 + width, height]];
+    expect(last("cam.plan")?.args).toEqual({ plotter: { knife_offset: 0.25, overcut: 0.5, sheet: { marks, found: places } } });
 
     // Other marks are not those of the sheet, and the next sheet lies elsewhere.
     app.setPrinting({ margin: 12 });
