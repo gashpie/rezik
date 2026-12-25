@@ -269,7 +269,9 @@ between them. The copies go from the origin onto the material.
 **Lay out on the material**, the last of the tools beside the drawing, puts the parts close to each other, from the origin to
 the right and up.
 
-1. Select the parts, or nothing for the whole drawing. What is not selected stays where it is, also when
+1. Select the parts, or nothing for the whole drawing. The outline of a part is enough: what lies wholly inside it goes with
+   it, on any layer. What only crosses the outline has to be selected too. An imported drawing may lie over one that is there
+   already: move it aside first, or what is under it goes along. The rest stays where it is, also when
    the layout comes to lie over it.
 2. Type the size of the material. It is drawn on the canvas. A size left empty is a roll.
 3. Set the **free edge**, the **gap between parts** and the **pieces of each part**. For a mill the gap

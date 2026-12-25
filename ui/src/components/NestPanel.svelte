@@ -78,7 +78,7 @@
     {$t("Keep everything together as one part")}
   </label>
   <p class="muted">
-    {$selection.length > 0 ? $t("The selected objects are laid out from the origin, the others stay where they are.") : $t("The whole drawing is laid out from the origin.")}
+    {$selection.length > 0 ? $t("The selected objects are laid out from the origin, with the holes and the engraving inside them. The others stay where they are.") : $t("The whole drawing is laid out from the origin.")}
   </p>
 </section>
 <div class="foot">

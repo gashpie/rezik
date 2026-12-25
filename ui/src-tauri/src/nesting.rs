@@ -122,6 +122,7 @@ pub fn lay_out(session: &Mutex<Session>, args: Value) -> Result<Value, String> {
         let session = session.lock().unwrap();
         (session.document().clone(), session.revision())
     };
+    let ids = nest::with_inside(&document, &ids);
     let parts = nest::parts(&document, &ids, args.together);
     let mut layout = match nest::nest(&parts, &settings, &cancelled) {
         Ok(layout) => layout,
@@ -267,6 +268,18 @@ mod tests {
             run(&mut session, "doc.undo", Value::Null);
             assert_eq!(session.document(), &before);
         }
+    }
+
+    #[test]
+    fn a_part_that_is_selected_takes_its_hole_with_it() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let session = plate();
+        let all = ids(&session);
+        let patch = json!({ "ids": [all[0]], "pieces": 1 });
+        let change = lay_out(&session, args(&session, patch)).unwrap();
+        // Both moved, and both are selected then.
+        assert_eq!(change["changed"].as_array().unwrap().len(), 2);
+        assert_eq!(change["created"], json!(all));
     }
 
     #[test]

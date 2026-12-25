@@ -349,7 +349,7 @@
   "For a text or a picture without an outline: otherwise every shape that lies in no other one is a part of its own": "Pre text alebo obrázok bez obrysu: inak je každý tvar, ktorý neleží v inom, samostatným dielom",
   "Keep everything together as one part": "Ponechať všetko spolu ako jeden diel",
   "The gap has to be at least the width of the widest tool that cuts around parts:": "Medzera musí byť aspoň taká ako priemer najširšieho nástroja, ktorý obrezáva diely:",
-  "The selected objects are laid out from the origin, the others stay where they are.": "Rozložia sa vybrané objekty od počiatku, ostatné zostanú, kde sú.",
+  "The selected objects are laid out from the origin, with the holes and the engraving inside them. The others stay where they are.": "Označené objekty sa rozložia od počiatku aj s otvormi a gravírovaním, ktoré ležia v nich. Ostatné zostanú, kde sú.",
   "The whole drawing is laid out from the origin.": "Rozloží sa celý výkres od počiatku.",
   "Lay out": "Rozložiť",
   "Material used": "Použitý materiál",

@@ -8,6 +8,7 @@ What changed for the people who use Rezik, newest first.
 saved by this version do not open in an older one.
 
 - A job can be made of only the selected objects, and it can start in the corner of what is cut instead of the origin of the drawing, on every machine
+- Laying out the selected parts takes their holes and engraving along, also when only the outline is selected
 - Work that was not saved is offered again after a crash or a power cut, and the menu File has the last projects
 - A grid of copies of what is selected, in rows and columns with a gap
 - The laser can begin a cut beside the shape (lead-in), and switch the air on and off by layers

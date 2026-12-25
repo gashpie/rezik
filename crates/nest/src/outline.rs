@@ -112,6 +112,25 @@ fn rings_cross(a: &Ring, b: &Ring) -> bool {
     a.bounds.overlaps(b.bounds) && a.sides().any(|s| b.sides().any(|t| cross(s, t, TOUCH)))
 }
 
+/// All of the line is in the closed shape or on its outline.
+fn lies_in(ring: &Ring, outer: &Ring) -> bool {
+    let within =
+        |p: &Point| outer.holds(*p) || outer.sides().any(|(a, b)| to_side(*p, a, b) <= TOUCH);
+    outer.closed && ring.points.iter().all(within) && !rings_cross(ring, outer)
+}
+
+/// The whole object lies in the closed shapes of the other, and is not only a copy of their outline.
+pub fn inside(object: &[Ring], outer: &[Ring]) -> bool {
+    !object.is_empty()
+        && object.iter().all(|ring| {
+            outer.iter().any(|o| {
+                o.bounds.overlaps(ring.bounds)
+                    && ring.points.iter().any(|p| o.holds_well(*p))
+                    && lies_in(ring, o)
+            })
+        })
+}
+
 /// One of the objects lies in a closed shape of the other, or they cross.
 pub fn joined(a: &[Ring], b: &[Ring]) -> bool {
     a.iter().any(|p| {
@@ -173,18 +192,12 @@ impl Outline {
             .filter(|ring| ring.closed)
             .max_by(|a, b| a.area().total_cmp(&b.area()));
         if let Some(outer) = largest {
-            let inside = |ring: &Ring| {
-                let within = |p: &Point| {
-                    outer.holds(*p) || outer.sides().any(|(a, b)| to_side(*p, a, b) <= TOUCH)
-                };
-                ring.points.iter().all(within) && !rings_cross(ring, outer)
-            };
             let (simple, error) = simplified(&outer.points);
             if simple.len() > 2
                 && is_simple(&simple)
                 && rings
                     .iter()
-                    .all(|ring| std::ptr::eq(*ring, *outer) || inside(ring))
+                    .all(|ring| std::ptr::eq(*ring, *outer) || lies_in(ring, outer))
             {
                 return Outline {
                     real: (*outer).clone(),

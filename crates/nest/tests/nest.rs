@@ -3,7 +3,7 @@
 use doc::{
     Affine, Axis, BezPath, Document, Editor, Image, Layer, LayerId, Object, ObjectId, Point, Rect,
 };
-use nest::{Error, Goal, Layout, Part, Settings, Turn, command, nest, parts};
+use nest::{Error, Goal, Layout, Part, Settings, Turn, command, nest, parts, with_inside};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
@@ -180,6 +180,32 @@ fn a_plate_with_its_holes_and_engraving_is_one_part() {
         path(&[(0.0, 50.0), (30.0, 60.0)], false),
     ];
     assert_eq!(grouped(curves), [vec![1, 2, 3, 4], vec![5], vec![6]]);
+}
+
+#[test]
+fn what_lies_inside_the_chosen_shapes_goes_with_them_and_nothing_else() {
+    let document = drawing(vec![
+        // A frame around all, two plates with a hole, an engraved line and one that crosses the edge of the first plate.
+        rectangle(0.0, 0.0, 200.0, 100.0),
+        rectangle(10.0, 10.0, 40.0, 40.0),
+        circle(20.0, 20.0, 5.0),
+        path(&[(30.0, 30.0), (45.0, 30.0)], false),
+        path(&[(40.0, 40.0), (60.0, 40.0)], false),
+        rectangle(100.0, 10.0, 40.0, 40.0),
+        circle(120.0, 20.0, 5.0),
+        // The same outline as the first plate, on it.
+        rectangle(10.0, 10.0, 40.0, 40.0),
+    ]);
+    let chosen = |ids: &[u64]| -> Vec<u64> {
+        let ids: Vec<ObjectId> = ids.iter().map(|&id| ObjectId(id)).collect();
+        with_inside(&document, &ids).iter().map(|id| id.0).collect()
+    };
+    assert_eq!(chosen(&[2]), [2, 3, 4]);
+    assert_eq!(chosen(&[2, 3]), [2, 3, 4]);
+    assert_eq!(chosen(&[3]), [3]);
+    assert_eq!(chosen(&[6, 2]), [6, 2, 3, 4, 7]);
+    assert_eq!(chosen(&[1]).len(), 8);
+    assert!(chosen(&[]).is_empty());
 }
 
 #[test]

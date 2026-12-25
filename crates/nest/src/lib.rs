@@ -114,6 +114,25 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+/// The objects with all that lies inside them, on any layer: the holes and the engraving of a part go with its outline.
+///
+/// What only crosses them is left out, and so is what is around them: it may be a frame of the whole drawing.
+pub fn with_inside(document: &Document, ids: &[ObjectId]) -> Vec<ObjectId> {
+    let (chosen, others): (Vec<_>, Vec<_>) = document
+        .objects
+        .iter()
+        .partition(|object| ids.contains(&object.id));
+    let outer: Vec<Vec<Ring>> = chosen.into_iter().map(outline::rings).collect();
+    let inside = others.into_iter().filter(|object| {
+        let rings = outline::rings(object);
+        outer.iter().any(|outer| outline::inside(&rings, outer))
+    });
+    ids.iter()
+        .copied()
+        .chain(inside.map(|object| object.id))
+        .collect()
+}
+
 /// The parts that the objects make, in the order of their first objects.
 ///
 /// Objects belong together when one lies inside a closed shape of the other or crosses it, also

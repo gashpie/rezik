@@ -49,8 +49,8 @@ const MARKS = `<svg xmlns="http://www.w3.org/2000/svg" width="40mm" height="20mm
   <g id="marks"><path d="M 20 2 H 35"/></g></svg>`;
 
 /** A plate of 30 by 20 mm with a hole, on a layer of its own. */
-const PLATE = `<svg xmlns="http://www.w3.org/2000/svg" width="40mm" height="30mm" viewBox="0 0 40 30">
-  <g id="plate"><path d="M 5 5 H 35 V 25 H 5 Z"/><path d="M 10 10 H 15 V 15 H 10 Z"/></g></svg>`;
+const PLATE = `<svg xmlns="http://www.w3.org/2000/svg" width="80mm" height="30mm" viewBox="0 0 80 30">
+  <g id="plate"><path d="M 45 5 H 75 V 25 H 45 Z"/><path d="M 50 10 H 55 V 15 H 50 Z"/></g></svg>`;
 
 /** An image of 12 by 8 pixels in shades of grey (`crates/cam/tests/images/shades-12x8.png`), as base64. */
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAAAAADoj0EtAAAAIElEQVR42mNgENdziy3pXrTz4ov/DERy/v/HzUEAFBkAjog7gDQis60AAAAASUVORK5CYII=";
