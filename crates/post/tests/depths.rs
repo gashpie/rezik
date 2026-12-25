@@ -47,7 +47,8 @@ fn piece() -> Document {
                 layer: LayerId(id),
                 paths: vec![geom::shapes::rectangle(POCKET, POCKET)],
                 image: None,
-                transform: Affine::translate((x, y)),
+                // y of a document goes down, and the piece lies above the origin.
+                transform: Affine::translate((x, -y - POCKET)),
                 tabs: None,
             });
         }
@@ -95,8 +96,9 @@ fn the_test_piece_is_as_deep_in_the_g_code_as_it_says() {
         let length = (0..3).map(|k| (at[k] - from[k]).abs()).fold(0.0, f64::max);
         let steps = (length / 0.2).ceil().max(1.0);
         for step in 0..=steps as usize {
-            let p: [f64; 3] =
+            let mut p: [f64; 3] =
                 std::array::from_fn(|k| from[k] + (at[k] - from[k]) * step as f64 / steps);
+            p[1] = -p[1];
             if p[2] >= 0.0 {
                 continue;
             }
