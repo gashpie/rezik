@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import {
-    addShape, changeText, document, fitRequests, grid, nesting, newText, nestingOpen, pickAt, pickInside, selection, selectionBox, shownBurned, shownMillPreview, tool,
+    addShape, changeText, choosePlaceNear, document, fitRequests, grid, nesting, newText, nestingOpen, pickAt, pickInside, selection, selectionBox, shownBurned, shownMillPreview, tool,
     previewMill, setTabs, snapshot, tabs, textEdit, transformSelection, weeding,
   } from "../lib/app";
   import { depthColor } from "../lib/layers";
@@ -390,6 +390,10 @@
       await downOnTabs(at);
       return;
     }
+    if ($tool === "place") {
+      choosePlaceNear(at[0], at[1]);
+      return;
+    }
     if ($tool === "text") {
       const [x, y] = $grid.snap ? snapPoint(at, others, $grid, NEAR_PX / view.scale) : at;
       newText(x, y);
@@ -508,7 +512,7 @@
       }
     } else if (done.kind === "tab") {
       await setTabs(done.tab.object, done.remove ? done.others : [...done.others, done.tab.at]);
-    } else if (done.kind === "draw" && $tool !== "select" && $tool !== "tabs" && $tool !== "text") {
+    } else if (done.kind === "draw" && $tool !== "select" && $tool !== "tabs" && $tool !== "text" && $tool !== "place") {
       const [ax, ay] = done.from;
       const [bx, by] = done.to;
       if ($tool === "line") {
@@ -542,6 +546,15 @@
       <div class="head" data-test="head" data-x={head[0]} data-y={head[1]}
         style:transform="translate({head[0] * view.scale + view.x - RULER}px, {head[1] * view.scale + view.y - RULER}px)"></div>
     </div>
+  {/if}
+  {#if $snapshot.broken !== null}
+    <div class="heads" style:top="{RULER}px" style:left="{RULER}px">
+      <div class="place" data-test="place-mark" data-x={$snapshot.broken.x} data-y={$snapshot.broken.y}
+        style:transform="translate({$snapshot.broken.x * view.scale + view.x - RULER}px, {$snapshot.broken.y * view.scale + view.y - RULER}px)"></div>
+    </div>
+  {/if}
+  {#if $tool === "place"}
+    <p class="how" data-test="place-how" style:top="{RULER + 8}px">{$t("Click where the job goes on.")}</p>
   {/if}
   {#if $tool === "tabs"}
     <p class="how" data-test="tabs-how" style:top="{RULER + 8}px">
@@ -597,6 +610,19 @@
     background: radial-gradient(circle, var(--bad) 2px, transparent 2.5px);
     box-shadow: 0 0 0 2px var(--field), inset 0 0 0 1px var(--field);
     transition: transform 0.25s linear;
+  }
+  /* Where a job that was broken off goes on. */
+  .place {
+    position: absolute;
+    top: -13px;
+    left: -13px;
+    width: 26px;
+    height: 26px;
+    background:
+      linear-gradient(var(--accent), var(--accent)) center / 3px 100% no-repeat,
+      linear-gradient(var(--accent), var(--accent)) center / 100% 3px no-repeat,
+      linear-gradient(var(--field), var(--field)) center / 7px 100% no-repeat,
+      linear-gradient(var(--field), var(--field)) center / 100% 7px no-repeat;
   }
   .empty {
     position: absolute;

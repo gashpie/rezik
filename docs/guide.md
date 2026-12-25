@@ -487,6 +487,28 @@ spindle off, and the panel at the right says which tool to put in.
 2. Set the zero of Z again, by paper or with the probe: the new tool is not as long as the old one.
 3. Press **Continue**. **Stop** ends the job here instead.
 
+## Going on with a job that was broken off
+
+After Stop, an alarm, a cable that was pulled out or a power cut the panel at the right offers to **go on with the broken-off
+job**, also when Rezik was closed in the meantime. Do not move the material.
+
+1. The blue cross on the drawing shows from where. It is a little before the place where the job ended (1 mm on the laser, 5 mm on
+   the mill), so that nothing is left out. To choose another place, move the slider, or press **Choose on the drawing** and click the
+   line. **Where it ended** takes you back. The job that goes on is the one that ran: a change of the drawing since then is not in it,
+   and if the drawing was moved, the cross does not lie on it.
+2. Make sure that the origin is where it was. After Stop it is. After the machine was switched off it is not, unless the
+   machine has found its place again by homing: move the head to the same corner as before and press **Set origin**.
+   On the mill the same goes for the zero of Z.
+3. Tick that the material and the origin are where they were and press **Go on**.
+
+The mill goes up to the safe height first, starts the spindle, moves over the place and goes down slowly. When the chosen place needs
+another tool than the one that was in, put it in and set its zero of Z first.
+
+**A plotter does not say where it is**, so you always choose the place: look where the cut ends, choose it on the drawing, and check that the
+origin on the panel is the same.
+
+Starting another job, or **Forget it**, ends the offer.
+
 ## When something goes wrong
 
 | What you see | What to do |

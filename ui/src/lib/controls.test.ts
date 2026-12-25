@@ -7,7 +7,7 @@ const connected: Connection = { type: "Connected", port: "fake:laser", version: 
 
 function snapshot(connection: Connection, state: string | null, job: Job = { type: "None" }, origin_set = true): Snapshot {
   const status = state === null ? null : { state, position: null, work_position: null, probe: false };
-  return { connection, status, job, origin_set, z_set: false, alarm: null, feed_percent: 100, power_percent: 100, time: null, homing_allowed: false, ...DEFAULT_MACHINE };
+  return { connection, status, job, origin_set, z_set: false, alarm: null, feed_percent: 100, power_percent: 100, time: null, broken: null, homing_allowed: false, ...DEFAULT_MACHINE };
 }
 
 const running = (paused = false): Job => ({ type: "Running", acked: 1, total: 10, paused });
@@ -46,6 +46,27 @@ describe("Start", () => {
     expect(controls(idle, true).canStart).toBe(true);
     expect(controls(idle, false).canStart).toBe(false);
     expect(controls(idle, false).startNeeds).toBe("Switch on a layer with valid values.");
+  });
+});
+
+describe("Going on with a job that was broken off", () => {
+  const broken = { at: 5, ended: 6, length: 20, x: 1, y: 2, chosen: true, tool: null, same_tool: true };
+  const can = (patch: Partial<Snapshot>, state = "Idle") => controls({ ...snapshot(connected, state), broken, ...patch }, false).canGoOn;
+
+  it("needs a place, a machine that is idle and nothing of the drawing", () => {
+    expect(can({})).toBe(true);
+    expect(can({ broken: null })).toBe(false);
+    expect(can({ broken: { ...broken, chosen: false } })).toBe(false);
+    expect(can({ connection: { type: "Disconnected" } })).toBe(false);
+    expect(can({ job: running() })).toBe(false);
+    expect(can({}, "Alarm")).toBe(false);
+  });
+
+  it("needs the zero of Z of another tool than the one that was in", () => {
+    const mill = { abilities: { ...DEFAULT_MACHINE.abilities, z: true } };
+    expect(can(mill)).toBe(true);
+    expect(can({ ...mill, broken: { ...broken, same_tool: false } })).toBe(false);
+    expect(can({ ...mill, broken: { ...broken, same_tool: false }, z_set: true })).toBe(true);
   });
 });
 

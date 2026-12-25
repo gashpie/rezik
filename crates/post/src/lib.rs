@@ -3,9 +3,11 @@
 pub mod calibrate;
 mod hpgl;
 mod mill;
+mod rest;
 
-pub use hpgl::{hpgl, hpgl_outline};
+pub use hpgl::{hpgl, hpgl_outline, hpgl_shift};
 pub use mill::{Spindle, mill, mill_outline};
+pub use rest::{Rest, Way};
 
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -286,6 +288,13 @@ pub fn outline(toolpath: &Toolpath, profile: &Profile) -> Result<Option<Vec<Stri
         lines.push(format!("G0 Y{}", mm(y0)));
         lines
     }))
+}
+
+/// The point of the drawing that is at a place of the machine, both in mm: the profile the other way.
+pub fn drawn(x: f64, y: f64, profile: &Profile) -> (f64, f64) {
+    let a = x / profile.scale_x * if profile.invert_x { -1.0 } else { 1.0 };
+    let b = y / profile.scale_y * if profile.invert_y { -1.0 } else { 1.0 };
+    if profile.swap_xy { (b, a) } else { (a, b) }
 }
 
 /// A move of the head by (dx, dy) mm of the drawing, as a move of the machine: the profile turns

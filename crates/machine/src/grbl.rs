@@ -156,6 +156,7 @@ impl<P: Port> Runner<P> {
             Err(exit) => exit,
         };
         if let Exit::Lost(why, reason) = exit {
+            self.progress(true);
             if self.job.take().is_some() {
                 self.emit(Event::Failed {
                     reason: reason.clone(),
@@ -368,6 +369,7 @@ impl<P: Port> Runner<P> {
             if self.probe.take().is_some() {
                 self.reject(format!("the probe touched nothing (alarm {code})"));
             }
+            self.progress(true);
             if self.job.take().is_some() {
                 self.halt()?;
                 self.emit(Event::Failed {
@@ -474,6 +476,8 @@ impl<P: Port> Runner<P> {
                 }
             }
             Command::Stop => {
+                // The answers that have come by now say how far the job is.
+                self.progress(true);
                 let had_job = self.job.take().is_some();
                 self.halt()?;
                 if had_job {

@@ -295,6 +295,12 @@ Names are working names.
   An answered line says where the machine is, less the moves that wait in the planner, and what is left is corrected by how
   fast the machine was so far (`server::clock`). A pause and a change of the tool are counted apart. The time of a job is
   not known to the application before it is made; only the preview of the mill guesses it, without the acceleration.
+- **A job that was broken off goes on from the lines that were sent** (`post::Way`, `server::broken`), and not from the drawing, which may be
+  another one by then. A place is so many mm of work into the job. It is found from the last place of the head, among the lines that the
+  planner may still hold and those just behind them; when more passes lie there it is the earliest, and when the head is on none of them the earliest line that the
+  machine held: something may be done twice, never left out. The rest is made of the state that the lines before the place have
+  set, a way there with the tool up or off, and the lines after it. The job is written beside the configuration when it starts
+  (`last-job.json`), and how far it is every 2 s (`last-job-place.json`), only what the machine said, from which the place is counted when it is needed.
 - **The application connects on its own, not the server** (`auto_connect` of the machine, protocol 8): once for a server and
   for a machine that was chosen in it, only to the remembered port, and never after the machine was connected or lost.
   Locked right after its own connection, GRBL is unlocked once; the origin and the zero of Z are unknown then in any

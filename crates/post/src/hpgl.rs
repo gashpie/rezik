@@ -43,6 +43,12 @@ fn shift(moves: &[Move]) -> (i64, i64) {
     (least(|to| to.0), least(|to| to.1))
 }
 
+/// The same in mm, for telling where a place of the plotter is in the drawing.
+pub fn hpgl_shift(toolpath: &Toolpath, profile: &Profile) -> Result<(f64, f64), Error> {
+    let (dx, dy) = shift(&moves(toolpath, profile)?);
+    Ok((dx as f64 / 1000.0, dy as f64 / 1000.0))
+}
+
 fn command(down: bool, (x, y): (i64, i64)) -> String {
     format!("{}{x},{y};", if down { "PD" } else { "PU" })
 }

@@ -9,7 +9,8 @@
     if (!withTabs && $tool === "tabs") tool.set("select");
   });
 
-  const drawing: [Tool, string][] = [
+  type Shown = Exclude<Tool, "place">;
+  const drawing: [Shown, string][] = [
     ["select", "Select"],
     ["rectangle", "Rectangle"],
     ["ellipse", "Ellipse"],
@@ -17,7 +18,7 @@
     ["text", "Text"],
   ];
   // A plotter leaves no tabs.
-  const tools = $derived(withTabs ? [...drawing, ["tabs", "Place the tabs"] as [Tool, string]] : drawing);
+  const tools = $derived(withTabs ? [...drawing, ["tabs", "Place the tabs"] as [Shown, string]] : drawing);
 </script>
 
 <div class="tools" role="toolbar" aria-label={$t("Tools for drawing")} aria-orientation="vertical">

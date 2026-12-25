@@ -50,6 +50,23 @@ pub enum ClientMessage {
     },
     /// Stops the jogs at once, as when the button is let go.
     JogCancel,
+    /// Goes on with the job that was broken off, from the place that is shown. `holds` is the word of the user that the
+    /// origin, and on a mill the zero of Z, are still where they were, so they need not be set again. After another tool
+    /// is needed than the one that was in, its zero of Z has to be set anyway.
+    GoOn {
+        holds: bool,
+    },
+    /// Chooses the place to go on from: after so many mm of the work of the job, or with `null` where it ended.
+    ChoosePlace {
+        at: Option<f64>,
+    },
+    /// Chooses the place that is nearest to a point of the drawing, in mm from its origin.
+    ChoosePlaceNear {
+        x: f64,
+        y: f64,
+    },
+    /// Does not offer that job any more.
+    ForgetBroken,
     /// Makes the feed of the job that runs more or less by 10 or 1 % of what is programmed, or with 0 goes back to it.
     /// The state says what it is then, from 10 to 200 %. Every job starts at 100 %.
     AdjustFeed {
@@ -331,6 +348,24 @@ pub struct JobTime {
     pub waited: u32,
 }
 
+/// A job that did not come to its end, and the place that it can go on from.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct BrokenJob {
+    /// The place: after so many mm of the `length` of what the job works.
+    pub at: f64,
+    /// Where the job ended. For a plotter only about there.
+    pub ended: f64,
+    pub length: f64,
+    /// The place in the drawing, in mm from its origin.
+    pub x: f64,
+    pub y: f64,
+    /// False until a place is chosen on a machine that does not say where it is. The job does not go on before.
+    pub chosen: bool,
+    /// The tool that a mill needs there, and whether it is the one that was in when the job ended.
+    pub tool: Option<u32>,
+    pub same_tool: bool,
+}
+
 /// One of the machines that are set up, for a list to choose from.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 pub struct MachineSummary {
@@ -378,6 +413,8 @@ pub struct Snapshot {
     pub job: Job,
     /// Known for as long as the job is, also after its end.
     pub time: Option<JobTime>,
+    /// The last job of this machine, when it was broken off. It is kept also over the end of the server.
+    pub broken: Option<BrokenJob>,
     /// The origin was set in this connection to the machine, so a job may start.
     pub origin_set: bool,
     /// The zero of Z was set in this connection to the machine, by hand or with the probe.
@@ -427,6 +464,7 @@ impl Default for Snapshot {
             status: None,
             job: Job::None,
             time: None,
+            broken: None,
             origin_set: false,
             z_set: false,
             alarm: None,
@@ -462,6 +500,7 @@ pub fn typescript() -> String {
         MachineStatus::decl(&cfg),
         Job::decl(&cfg),
         JobTime::decl(&cfg),
+        BrokenJob::decl(&cfg),
         Snapshot::decl(&cfg),
     ];
     let mut text = String::from(

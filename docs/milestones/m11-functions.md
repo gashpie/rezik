@@ -106,10 +106,10 @@ prepared for a short measurement.
 
 ### P9: Going on with a job that was broken off
 
-- [ ] After Stop, a fault or a lost connection the application offers to go on, from the place where the job ended or from another one chosen on the drawing. The start is moved
+- [x] After Stop, a fault or a lost connection the application offers to go on, from the place where the job ended or from another one chosen on the drawing. The start is moved
       back by a little. The user confirms that the origin still holds; for the mill the tool first goes up to the safe height and the spindle turns before it goes down.
       The place survives an end of the application.
-- [ ] The plotter does not say where it is, so there the place is always chosen by hand.
+- [x] The plotter does not say where it is, so there the place is always chosen by hand.
 - Verified by: jobs broken off at many places on the fake devices, where the two parts together must give the picture of the whole job; grbl-sim; the first move after a start is
   never in the material.
 
@@ -142,6 +142,9 @@ prepared for a short measurement.
 
 ## Decided on the way
 
+- P9: the job goes on from the G-code or HPGL that was sent, and not from the drawing. It is the same for all three machines, and it holds also when the drawing was changed.
+- P9: only the last job is kept, one for the whole computer. Starting another job ends the offer.
+- P9: the start is moved back by 1 mm on the laser and by 5 mm on the mill, but not over a move with the tool up. A plotter starts exactly at the chosen place.
 - P8: a small reader of our own (`geom::dxf`) and not the crate `dxf`. Its licences would do, but it silently throws away the entities that it does not
   know, and what was left out has to be listed. It would also bring over 20 crates for the few entities that can be cut. A binary DXF is refused
   with the advice to save it as a text, a spline given only by the points it goes through is left out and listed.

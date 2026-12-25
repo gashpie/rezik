@@ -27,7 +27,7 @@ import { elsewhere } from "./servers";
 import { allTabs } from "./tabs";
 import { firstFont, formOf, NEW_TEXT, type TextEdit, type TextOutline, type TextView } from "./text";
 
-const DISCONNECTED: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, feed_percent: 100, power_percent: 100, time: null, homing_allowed: false, ...DEFAULT_MACHINE };
+const DISCONNECTED: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, feed_percent: 100, power_percent: 100, time: null, broken: null, homing_allowed: false, ...DEFAULT_MACHINE };
 const NO_CONTROLS: Controls = {
   canConnect: false,
   canDisconnect: false,
@@ -48,12 +48,13 @@ const NO_CONTROLS: Controls = {
   canGoToOrigin: false,
   canZ: false,
   canContinue: false,
+  canGoOn: false,
 };
 
 /** The document as the core last showed it, or null before the first answer. */
 export const document = writable<DocumentState | null>(null);
 
-export type Tool = "select" | "rectangle" | "ellipse" | "line" | "text" | "tabs";
+export type Tool = "select" | "rectangle" | "ellipse" | "line" | "text" | "tabs" | "place";
 
 /** The ids of the selected objects, in the order they were selected. */
 export const selection = writable<number[]>([]);
@@ -91,7 +92,7 @@ export const serverUp = writable(false);
 /** Why there is no link to a server, while there is none. */
 export const serverDown = writable<{ text: string; detail: string | null }>({ text: "Connecting to the server.", detail: null });
 /** What sets the machine to work, and the control that allows it. */
-const RUNS = { Start: "canStart", Resume: "canResume", Continue: "canContinue" } as const;
+const RUNS = { Start: "canStart", Resume: "canResume", Continue: "canContinue", GoOn: "canGoOn" } as const;
 /** Which of them the user was asked about and has not answered yet. */
 export const confirming = writable<keyof typeof RUNS | null>(null);
 /** The question has been there long enough to be read. The answer stands where Start was, and a double click on Start is no answer. */
@@ -213,6 +214,7 @@ export function attach(next: Server): void {
     next.onState((state) => {
       const before = get(snapshot).selected;
       snapshot.set(state);
+      if (state.broken === null) tool.update((current) => (current === "place" ? "select" : current));
       // Another machine has a port of its own.
       if (state.selected !== before) {
         selectedPort.set("");
@@ -875,6 +877,22 @@ export async function askStart(): Promise<void> {
   if (await prepareJob()) ask("Start");
 }
 
+/** The user has said that the origin holds and is asked as before every start. */
+export const askGoOn = () => ask("GoOn");
+
+function goOn(): void {
+  if (server === null || !get(buttons).canGoOn) return;
+  server.send({ type: "GoOn", holds: true });
+  // The server has another job now than the one that was prepared of the drawing.
+  sentKey.set(null);
+}
+
+/** Where the job goes on from: after so many mm, or null for where it ended. */
+export const choosePlace = (at: number | null) => server?.send({ type: "ChoosePlace", at });
+/** The place on the drawing that was clicked. */
+export const choosePlaceNear = (x: number, y: number) => server?.send({ type: "ChoosePlaceNear", x, y });
+export const forgetBroken = () => server?.send({ type: "ForgetBroken" });
+
 export function cancelStart(): void {
   confirming.set(null);
 }
@@ -884,7 +902,8 @@ export function confirmStart(): void {
   if (!get(confirmReady)) return;
   const asked = get(confirming);
   confirming.set(null);
-  if (asked !== null) command(asked, RUNS[asked]);
+  if (asked === "GoOn") goOn();
+  else if (asked !== null) command(asked, RUNS[asked]);
 }
 
 function command(

@@ -4,6 +4,7 @@
 //! owns the machine, and a client only asks it to do things and watches its state, so a job goes
 //! on when a client leaves. A client on another computer has to know the key of the server.
 
+mod broken;
 mod clock;
 pub mod config;
 mod hub;
@@ -246,6 +247,10 @@ async fn handle(message: Message, shared: &Shared, peer: Peer) -> Option<ServerM
             Ok(ClientMessage::Connect { port }) => Action::Connect(port),
             Ok(ClientMessage::Disconnect) => Action::Disconnect,
             Ok(ClientMessage::Start) => Action::Start,
+            Ok(ClientMessage::GoOn { holds }) => Action::GoOn(holds),
+            Ok(ClientMessage::ChoosePlace { at }) => Action::ChoosePlace(at),
+            Ok(ClientMessage::ChoosePlaceNear { x, y }) => Action::ChoosePlaceNear(x, y),
+            Ok(ClientMessage::ForgetBroken) => Action::ForgetBroken,
             Ok(ClientMessage::Pause) => Action::Pause,
             Ok(ClientMessage::Resume) => Action::Resume,
             Ok(ClientMessage::Stop) => Action::Stop,
@@ -301,6 +306,7 @@ async fn handle(message: Message, shared: &Shared, peer: Peer) -> Option<ServerM
 fn moves(action: &Action) -> bool {
     match action {
         Action::Start
+        | Action::GoOn(_)
         | Action::Resume
         | Action::Continue
         | Action::Outline
@@ -314,6 +320,9 @@ fn moves(action: &Action) -> bool {
         Action::Connect(_)
         | Action::Disconnect
         | Action::Upload(_)
+        | Action::ChoosePlace(_)
+        | Action::ChoosePlaceNear(..)
+        | Action::ForgetBroken
         | Action::Pause
         | Action::Stop
         | Action::Unlock

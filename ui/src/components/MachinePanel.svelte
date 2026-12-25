@@ -8,6 +8,7 @@
   import { duration } from "../lib/status";
   import Adjust from "./Adjust.svelte";
   import ConnectPanel from "./ConnectPanel.svelte";
+  import GoOn from "./GoOn.svelte";
   import JobValues from "./JobValues.svelte";
   import JogPad from "./JogPad.svelte";
   import MainButton from "./MainButton.svelte";
@@ -54,7 +55,7 @@
   {#if job.type === "Failed" && connection.type !== "Lost"}
     <section class="wrong" role="alert"><h2>{$t("The job failed")}</h2><p>{job.reason}</p></section>
   {:else if job.type === "Stopped" && connected}
-    <section class="note"><h2>{$t("The job was stopped")}</h2><p>{$t("It cannot go on from there. Start does it again from its beginning.")}</p>{@render took("It ran for")}</section>
+    <section class="note"><h2>{$t("The job was stopped")}</h2><p>{$t("Start does it again from its beginning.")}</p>{@render took("It ran for")}</section>
   {:else if job.type === "Finished" && connected}
     <section class="done"><h2>{$t("The job is finished")}</h2>{@render took("It took")}</section>
   {:else if job.type === "ToolChange"}
@@ -64,6 +65,10 @@
       <p>{$t("Next is the part")} {job.next} / {job.parts}.</p>
       {#if time !== null}<p>{$t("The rest takes about")} {duration(time.left)}.</p>{/if}
     </section>
+  {/if}
+
+  {#if $snapshot.broken !== null && job.type !== "Running" && job.type !== "ToolChange"}
+    <GoOn broken={$snapshot.broken} />
   {/if}
 
   {#if !connected}

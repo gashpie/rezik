@@ -22,7 +22,7 @@ function machine(kind: Kind, state = "Idle", patch: Partial<Snapshot> = {}): Sna
   return {
     ...DEFAULT_MACHINE, settings: { ...DEFAULT_MACHINE.settings, kind }, abilities: ABILITIES[kind],
     connection: { type: "Connected", port: "fake", version: null }, status: { state, position: [1, 2, 3], work_position: [1, 2, 3], probe: false },
-    job: { type: "Loaded", lines: 9 }, origin_set: true, z_set: true, alarm: null, feed_percent: 100, power_percent: 100, time: null, homing_allowed: false, ...patch,
+    job: { type: "Loaded", lines: 9 }, origin_set: true, z_set: true, alarm: null, feed_percent: 100, power_percent: 100, time: null, broken: null, homing_allowed: false, ...patch,
   };
 }
 const next = (s: Snapshot, possible = true, port = "fake") => nextStep(s, controls(s, possible), port);
@@ -128,6 +128,20 @@ describe("the window", () => {
   it("asks for the zero of Z and never for the origin while the tool is changed", () => {
     const { has } = show(machine("grbl-mill", "Idle", { job: toolChange, z_set: false }));
     expect([has("tool-change"), has("zero-z"), has("jog"), has("origin"), has("outline")]).toEqual([true, true, true, false, false]);
+  });
+
+  it("offers to go on with a broken job, also before the machine is connected, but not while one runs", () => {
+    const broken = { at: 5, ended: 6, length: 20, x: 1, y: 2, chosen: true, tool: null, same_tool: true };
+    const { panel, has } = show(machine("grbl-laser", "Idle", { broken, job: { type: "Stopped" } }));
+    expect(panel).toContain("25 %");
+    // Only after the user has said that the origin holds.
+    expect(panel).toMatch(/data-test="go-on"[^>]*disabled/);
+    expect(has("place-ended")).toBe(true);
+    expect(show(machine("grbl-laser", "Idle", { broken, connection: { type: "Disconnected" }, status: null })).has("broken")).toBe(true);
+    expect(show(machine("grbl-laser", "Run", { broken, job: running(false) })).has("broken")).toBe(false);
+    const plotter = show(machine("hpgl-plotter", "Idle", { broken: { ...broken, chosen: false } }));
+    expect([plotter.has("place-needed"), plotter.has("place-ended")]).toEqual([true, false]);
+    expect(show(machine("grbl-mill", "Idle", { broken: { ...broken, tool: 2, same_tool: false } })).panel).toMatch(/needs the tool.*2.*set its zero of Z/s);
   });
 
   it("explains a lost machine, and warns of the spindle of a mill", () => {

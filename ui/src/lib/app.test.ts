@@ -9,7 +9,7 @@ import type { Server } from "./server";
 import { t } from "./i18n";
 import { chosen, servers, THIS_COMPUTER } from "./servers";
 
-const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, feed_percent: 100, power_percent: 100, time: null, homing_allowed: false, ...DEFAULT_MACHINE };
+const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, feed_percent: 100, power_percent: 100, time: null, broken: null, homing_allowed: false, ...DEFAULT_MACHINE };
 const ready: Snapshot = {
   feed_percent: 100, power_percent: 100,
   connection: { type: "Connected", port: "fake:laser", version: "1.5C" },
@@ -17,6 +17,7 @@ const ready: Snapshot = {
   job: { type: "None" },
   origin_set: true,
   z_set: false,
+  broken: null,
   alarm: null,
   time: null,
   homing_allowed: false,
@@ -720,6 +721,27 @@ describe("the machine", () => {
     app.pause();
     app.resume();
     expect(server.sent).toEqual([{ type: "Resume" }]);
+  });
+
+  it("goes on with a broken job after the question, and the drawing has to be prepared anew then", () => {
+    const broken = { at: 5, ended: 6, length: 20, x: 1, y: 2, chosen: false, tool: null, same_tool: true };
+    server.emit({ ...ready, broken });
+    app.askGoOn();
+    expect(get(app.confirming)).toBeNull();
+
+    app.tool.set("place");
+    app.choosePlaceNear(3, 4);
+    app.choosePlace(null);
+    server.emit({ ...ready, broken: { ...broken, chosen: true } });
+    app.askGoOn();
+    expect(get(app.confirming)).toBe("GoOn");
+    app.confirmReady.set(true);
+    app.confirmStart();
+    expect(server.sent).toEqual([{ type: "ChoosePlaceNear", x: 3, y: 4 }, { type: "ChoosePlace", at: null }, { type: "GoOn", holds: true }]);
+    expect(get(app.prepared)).toBe(false);
+    // It runs, so there is no place to choose any more.
+    server.emit({ ...ready, broken: null });
+    expect(get(app.tool)).toBe("select");
   });
 
   it("asks before a machine on another computer goes on, but never before it stops", () => {

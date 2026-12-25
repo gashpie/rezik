@@ -3,7 +3,7 @@
 
 export const PROTOCOL_VERSION = 8;
 
-export type ClientMessage = { "type": "ListPorts" } | { "type": "Connect", port: string, } | { "type": "Disconnect" } | { "type": "Start" } | { "type": "Pause" } | { "type": "Resume" } | { "type": "Stop" } | { "type": "Unlock" } | { "type": "SetOrigin" } | { "type": "Continue" } | { "type": "SetZeroZ" } | { "type": "ProbeZ" } | { "type": "Jog", dx: number, dy: number, } | { "type": "JogZ", dz: number, } | { "type": "JogCancel" } | { "type": "AdjustFeed", by: number, } | { "type": "AdjustPower", by: number, } | { "type": "Outline" } | { "type": "GoToOrigin" } | { "type": "Home" } | { "type": "SetSettings", settings: MachineSettings, } | { "type": "SelectMachine", index: number, } | { "type": "AddMachine", kind: Kind, } | { "type": "RemoveMachine", index: number, } | { "type": "SetMaterials", materials: Array<Material>, };
+export type ClientMessage = { "type": "ListPorts" } | { "type": "Connect", port: string, } | { "type": "Disconnect" } | { "type": "Start" } | { "type": "Pause" } | { "type": "Resume" } | { "type": "Stop" } | { "type": "Unlock" } | { "type": "SetOrigin" } | { "type": "Continue" } | { "type": "SetZeroZ" } | { "type": "ProbeZ" } | { "type": "Jog", dx: number, dy: number, } | { "type": "JogZ", dz: number, } | { "type": "JogCancel" } | { "type": "GoOn", holds: boolean, } | { "type": "ChoosePlace", at: number | null, } | { "type": "ChoosePlaceNear", x: number, y: number, } | { "type": "ForgetBroken" } | { "type": "AdjustFeed", by: number, } | { "type": "AdjustPower", by: number, } | { "type": "Outline" } | { "type": "GoToOrigin" } | { "type": "Home" } | { "type": "SetSettings", settings: MachineSettings, } | { "type": "SelectMachine", index: number, } | { "type": "AddMachine", kind: Kind, } | { "type": "RemoveMachine", index: number, } | { "type": "SetMaterials", materials: Array<Material>, };
 
 export type Kind = "grbl-laser" | "hpgl-plotter" | "grbl-mill";
 
@@ -213,11 +213,37 @@ left: number,
  */
 worked: number, waited: number, };
 
+export type BrokenJob = { 
+/**
+ * The place: after so many mm of the `length` of what the job works.
+ */
+at: number, 
+/**
+ * Where the job ended. For a plotter only about there.
+ */
+ended: number, length: number, 
+/**
+ * The place in the drawing, in mm from its origin.
+ */
+x: number, y: number, 
+/**
+ * False until a place is chosen on a machine that does not say where it is. The job does not go on before.
+ */
+chosen: boolean, 
+/**
+ * The tool that a mill needs there, and whether it is the one that was in when the job ended.
+ */
+tool: number | null, same_tool: boolean, };
+
 export type Snapshot = { connection: Connection, status: MachineStatus | null, job: Job, 
 /**
  * Known for as long as the job is, also after its end.
  */
 time: JobTime | null, 
+/**
+ * The last job of this machine, when it was broken off. It is kept also over the end of the server.
+ */
+broken: BrokenJob | null, 
 /**
  * The origin was set in this connection to the machine, so a job may start.
  */

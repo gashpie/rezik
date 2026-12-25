@@ -29,6 +29,8 @@ export interface Controls {
   canZ: boolean;
   /** Run the next program of a mill, after its tool was changed and its zero of Z set. */
   canContinue: boolean;
+  /** Go on with the job that was broken off, from the place that is chosen. */
+  canGoOn: boolean;
   /** Change the settings of the machine: not while a job runs. */
   canSetSettings: boolean;
   /** Work with another machine, add one or remove one: only while none is connected. */
@@ -51,6 +53,7 @@ export function controls(snapshot: Snapshot, cutPossible: boolean, missing = fal
   const zero = snapshot.z_set || !able.z;
   // A mill waits between two programs for its tool to be changed: that is no time to start anew.
   const changing = snapshot.job.type === "ToolChange";
+  const broken = snapshot.broken;
   let startNeeds: string | null = null;
   if (!running && !changing) {
     if (!connected) startNeeds = "Connect the machine to start.";
@@ -79,6 +82,8 @@ export function controls(snapshot: Snapshot, cutPossible: boolean, missing = fal
     canJog: able.jog && connected && !running && (state === "Idle" || state === "Jog"),
     canZ: able.z && connected && !running && state === "Idle",
     canContinue: changing && connected && state === "Idle" && snapshot.z_set,
+    // The tool that was in when the job ended has its zero of Z still, another one not.
+    canGoOn: broken !== null && broken.chosen && connected && state === "Idle" && !running && !changing && (!able.z || broken.same_tool || snapshot.z_set),
     canGoToOrigin: able.jog && connected && state === "Idle" && !running && snapshot.origin_set,
     canSetSettings: !running,
     canChangeMachines: !connected && !running,

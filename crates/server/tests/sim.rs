@@ -142,3 +142,56 @@ fn a_job_of_a_mill_with_two_tools_runs_on_grbl_sim_through_the_server() {
         });
     });
 }
+
+#[test]
+#[ignore = "needs socat and grbl-sim: run scripts/build-grbl-sim.sh and set GRBL_SIM"]
+fn a_job_that_was_stopped_goes_on_to_its_end_on_grbl_sim() {
+    use toolpath::{Op, Point, Toolpath};
+    twice(|| {
+        tokio::runtime::Runtime::new().unwrap().block_on(async {
+            let sim = testkit::sim::start("server-go-on");
+            let mut client = Client::connect(start_with(Config::default()).await).await;
+            client.connect_machine(sim.link.to_str().unwrap()).await;
+            client.set_origin().await;
+            // One line of 60 mm there and one back 1 mm beside it, at 10 mm/s.
+            let at = |x: f64, y: f64| Point { x, y, z: 0.0 };
+            let cut = |to: Point| Op::Feed {
+                to,
+                power: 255,
+                feed: 600.0,
+            };
+            let ops = vec![
+                Op::Rapid(at(0.0, 0.0)),
+                cut(at(60.0, 0.0)),
+                cut(at(60.0, 1.0)),
+                cut(at(0.0, 1.0)),
+            ];
+            let job = toolpath::to_bytes(&Toolpath { ops }).unwrap();
+            client.upload(job).await;
+            client.uploaded().await;
+            client.send(ClientMessage::Start).await;
+            // The planner has the whole job at once, so only the head says how far it is.
+            let place = |s: &Snapshot| s.status.as_ref().and_then(|s| s.work_position);
+            client
+                .state_until(|s| place(s).is_some_and(|(x, _, _)| x > 5.0))
+                .await;
+            client.send(ClientMessage::Stop).await;
+            let stopped = client
+                .state_until(|s| s.job == Job::Stopped && s.broken.is_some())
+                .await;
+            let (x, y, _) = place(&stopped).unwrap();
+            let broken = stopped.broken.unwrap();
+            let done = if y > 0.5 { 121.0 - x } else { x + y };
+            assert!((broken.ended - done).abs() < 0.1, "{broken:?} at {x} {y}");
+            assert!((broken.at - (done - 1.0).max(0.0)).abs() < 0.1);
+            client
+                .state_until(|s| s.status.as_ref().is_some_and(|s| s.state == "Idle"))
+                .await;
+            client.send(ClientMessage::GoOn { holds: false }).await;
+            client.state_until(|s| s.broken.is_none()).await;
+            let finished = client.state_until(|s| s.job == Job::Finished).await;
+            let (x, y, _) = place(&finished).unwrap();
+            assert!(x.abs() < 0.01 && (y - 1.0).abs() < 0.01, "{x} {y}");
+        });
+    });
+}
