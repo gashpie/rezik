@@ -252,6 +252,8 @@ Names are working names.
   one `PU x,y;` or `PD x,y;` per move, absolute, in units of 0.025 mm. A job is moved so that nothing
   of it lies below the origin of the plotter, so an inverted axis mirrors the job within itself. A
   raster, a tool change and a move off the plane are refused.
+- **A DXF is moved to its corner**: the drawing may lie anywhere (a map at millions of metres), so its page is the rectangle around its curves. Numbers over 10⁹
+  and more than 200,000 entities (blocks in blocks) are refused, so that a damaged file does not stop the window.
 - **A text is an object with curves** and, beside them, with what they were made of (`Object::text`). Everything that cuts knows only the
   curves, so a project does not need the font. x = 0 of the curves is where the lines are aligned to and y = 0 is the first line, so
   a changed text stays in its place. A change takes the scale of the matrix into the height: the user sees the height that will be cut.
@@ -428,7 +430,7 @@ connected as printers, a homing and limits wizard.
 ## Libraries the plan counts on
 
 - Geometry: cavalier_contours, i_overlay, kurbo, rstar (Clipper2 does not run in a browser, see E2)
-- Import: usvg, dxf
+- Import: usvg; DXF is read by `geom::dxf`, our own, because the crate `dxf` does not say what it leaves out
 - Texts: ttf-parser for the outlines, fontdb for the fonts of the computer (only in the desktop shell)
 - Nesting: sparrow (MIT), jagua-rs (MPL-2.0)
 - Server: axum. A serial port is read in a thread of its own with `serialport` (milestone 2), not with `tokio-serial`.

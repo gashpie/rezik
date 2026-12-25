@@ -9,6 +9,7 @@ use doc::{
 };
 
 use crate::fonts::{self, TextArgs, text_view};
+use geom::dxf::DxfError;
 
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -493,6 +494,14 @@ struct ShapeArgs {
     /// For a line, how far it goes in x and in y, which may be negative.
     width: f64,
     height: f64,
+}
+
+#[derive(Deserialize)]
+struct ImportDxfArgs {
+    dxf: String,
+    /// What the unit of the drawing is in mm, for a file that does not say it.
+    unit: Option<f64>,
+    corner: Corner,
 }
 
 /// A new text at a place, or another one in the place of a text that is there.
@@ -1017,6 +1026,7 @@ impl Session {
                 let created = created_by(&command);
                 self.apply(command, &created)
             })(),
+            "doc.import_dxf" => parse::<ImportDxfArgs>(args).and_then(|a| self.import_dxf(a)),
             "doc.import_image" => (|| {
                 let data = args
                     .get("data")
@@ -1224,6 +1234,24 @@ impl Session {
         };
         let len = self.document().objects.len();
         self.apply(Command::Insert(vec![(len, object)]), &[id])
+    }
+
+    /// The drawing, with what was left out of it; or its size in its units, when the user has to say what they are.
+    fn import_dxf(&mut self, args: ImportDxfArgs) -> Result<Value, String> {
+        let drawing = match geom::dxf::import(&args.dxf, args.unit) {
+            Ok(drawing) => drawing,
+            Err(DxfError::NoUnit { width, height }) => {
+                return Ok(json!({ "no_unit": [width, height] }));
+            }
+            Err(e) => return Err(e.to_string()),
+        };
+        let page = (drawing.width, drawing.height);
+        let command = doc::import_curves(&mut self.editor, drawing.curves);
+        let command = in_corner(command, Some(page), args.corner);
+        let created = created_by(&command);
+        let mut change = self.apply(command, &created)?;
+        change["left_out"] = json!(drawing.left_out);
+        Ok(change)
     }
 
     fn set_text(&mut self, args: SetTextArgs) -> Result<Value, String> {
@@ -2384,5 +2412,40 @@ mod tests {
                     .is_err()
             );
         }
+    }
+
+    #[test]
+    fn a_dxf_is_imported_and_a_missing_unit_asked_for() {
+        let dxf = |unit: u32| {
+            format!(
+                "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n{unit}\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n8\ncut\n10\n5\n20\n5\n11\n15\n21\n9\n0\nTEXT\n1\nHi\n0\nENDSEC\n0\nEOF\n"
+            )
+        };
+        let mut session = Session::default();
+        let dialogs = FakeDialogs::default();
+        let corner = json!({ "right": false, "bottom": true });
+
+        let args = json!({ "dxf": dxf(4), "corner": corner });
+        let view = run(&mut session, &dialogs, "doc.import_dxf", args);
+        assert_eq!(view["left_out"], json!([["TEXT", 1]]));
+        assert_eq!(view["layers"][0]["name"], "cut");
+        assert_eq!(view["created"].as_array().unwrap().len(), 1);
+        // Its corner is where the head starts, as of an SVG.
+        assert_eq!(view["changed"][0]["bounds"], json!([0.0, -4.0, 10.0, 0.0]));
+        run(&mut session, &dialogs, "doc.undo", Value::Null);
+        assert!(session.document().layers.is_empty());
+
+        let before = session.revision();
+        let args = json!({ "dxf": dxf(0), "corner": corner });
+        let asked = run(&mut session, &dialogs, "doc.import_dxf", args);
+        assert_eq!(asked, json!({ "no_unit": [10.0, 4.0] }));
+        assert_eq!(session.revision(), before);
+        let args = json!({ "dxf": dxf(0), "unit": 25.4, "corner": corner });
+        let view = run(&mut session, &dialogs, "doc.import_dxf", args);
+        assert_eq!(view["changed"][0]["bounds"][2], 254.0);
+
+        let args = json!({ "dxf": "nonsense", "corner": corner });
+        let answer = session.handle("doc.import_dxf", args, &dialogs).unwrap();
+        assert_eq!(answer.unwrap_err(), "this is not a DXF drawing");
     }
 }

@@ -179,8 +179,9 @@ the ruler then counts a few times less, and the scale is that much finer.
 
 ## The first cut
 
-1. **Import** an SVG drawing. Its layers (by the groups or the colours of the drawing) are listed in
-   the panel **Layers**.
+1. **Import** an SVG or a DXF drawing. Its layers (by the groups or the colours of an SVG) are listed in
+   the panel **Layers**. A DXF that does not say its unit asks for it and shows how large the drawing would be. Texts, hatches and other things that are
+   no lines are left out of a DXF, and Rezik says how many; save the DXF as a text (ASCII) one.
 2. Switch a layer on, leave it at "Cut along the curves", and set its power and speed. Start low.
 3. Move the head with the arrows to the bottom-left corner of the material (the near left one, as
    you stand at the machine) and press **Set origin**. The cross in the preview is the origin: the

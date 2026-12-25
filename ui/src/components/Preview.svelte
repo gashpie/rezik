@@ -522,7 +522,7 @@
 
 <section class="preview" bind:this={box}>
   {#if empty && $tool === "select"}
-    <p class="empty">{$t("Import an SVG file to start, or draw a shape.")}</p>
+    <p class="empty">{$t("Import a drawing (SVG, DXF) or an image to start, or draw a shape.")}</p>
   {/if}
   <canvas
     bind:this={canvas}

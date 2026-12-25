@@ -2,6 +2,7 @@
 //! hitting them, simple shapes and aligning.
 
 pub mod align;
+pub mod dxf;
 pub mod hatch;
 pub mod hit;
 pub mod shapes;

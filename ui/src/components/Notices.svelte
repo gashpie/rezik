@@ -1,8 +1,12 @@
 <!-- What went wrong with the last thing that the user did, over the canvas. -->
 <script lang="ts">
-  import { forgetCopy, leftCopy, notice, noticeDetail, restoreCopy } from "../lib/app";
+  import { forgetCopy, importDxf, leftCopy, notice, noticeDetail, restoreCopy, unitlessDxf } from "../lib/app";
+  import { UNITS } from "../lib/dxf";
   import { locale, t } from "../lib/i18n";
   import Icon from "./Icon.svelte";
+
+  let unit = $state(UNITS[0][1]);
+  const mm = (size: number) => (size * unit).toLocaleString($locale, { maximumFractionDigits: 2 });
 </script>
 
 <div class="notices">
@@ -13,6 +17,17 @@
         {name ?? $t("New project")}{time === null ? "" : `, ${new Date(time).toLocaleString($locale, { dateStyle: "medium", timeStyle: "short" })}`}</p>
       <button class="primary" data-test="copy-restore" onclick={() => void restoreCopy()}>{$t("Open it")}</button>
       <button data-test="copy-forget" onclick={() => void forgetCopy()}>{$t("Throw away")}</button>
+    </div>
+  {/if}
+  {#if $unitlessDxf !== null}
+    {@const { dxf, size } = $unitlessDxf}
+    <div class="notice left" role="alert" data-test="dxf-unit">
+      <p>{$t("The drawing does not say its unit. It would be this large:")} <strong data-test="dxf-size">{mm(size[0])} × {mm(size[1])} mm</strong></p>
+      <select aria-label={$t("Unit of the drawing")} data-test="dxf-units" bind:value={unit}>
+        {#each UNITS as [name, value] (name)}<option {value}>{name}</option>{/each}
+      </select>
+      <button class="primary" data-test="dxf-import" onclick={() => void importDxf(dxf, unit)}>{$t("Import")}</button>
+      <button data-test="dxf-cancel" onclick={() => unitlessDxf.set(null)}>{$t("Cancel")}</button>
     </div>
   {/if}
   {#if $notice !== null}

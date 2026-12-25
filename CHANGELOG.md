@@ -10,6 +10,7 @@ What changed for the people who use Rezik, newest first.
 - A test of a material on the laser: a grid of squares with other powers and speeds, of which a click saves the best, and a square to measure the kerf
 - The mill can go down into the material on a ramp, and take the last bit of the walls in a finishing pass
 - Texts: the font, the height, the spacing and the alignment; a double click changes the text later, and letters that overlap are joined
+- Import of DXF drawings: lines, arcs, ellipses, splines and blocks, with their layers and units; ends that meet are joined, and what was left out is said
 - A dark look: the moon at the top right, or as the system has it
 - The icon of the settings is a gear
 - The machine connects on its own to the port that it was on, and a machine that is locked then is unlocked (can be switched off

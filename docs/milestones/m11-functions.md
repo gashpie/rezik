@@ -100,7 +100,7 @@ prepared for a short measurement.
 
 ### P8: DXF
 
-- [ ] Import of lines, polylines with arcs, circles, arcs, ellipses, splines and blocks, with layers and units. Ends that meet are joined into closed
+- [x] Import of lines, polylines with arcs, circles, arcs, ellipses, splines and blocks, with layers and units. Ends that meet are joined into closed
       shapes. What was left out is listed; a file with no unit asks for one, with mm chosen.
 - Verified by: drawings made for the tests, one for each kind and unit, and damaged files; none may crash the application.
 
@@ -142,6 +142,10 @@ prepared for a short measurement.
 
 ## Decided on the way
 
+- P8: a small reader of our own (`geom::dxf`) and not the crate `dxf`. Its licences would do, but it silently throws away the entities that it does not
+  know, and what was left out has to be listed. It would also bring over 20 crates for the few entities that can be cut. A binary DXF is refused
+  with the advice to save it as a text, a spline given only by the points it goes through is left out and listed.
+- P8: ends are joined only where exactly two meet (within 0.01 mm). Where three lines meet, it is not known which belong together.
 - P7: the height of a text is that of a capital letter, which can be measured with a ruler, and not the size of the font in points.
 - P7: the letters are placed by their widths and by the `kern` table of the font. Newer fonts keep that in `GPOS`, which is not read:
   the letters then stand as wide as they are, and the spacing can be set.

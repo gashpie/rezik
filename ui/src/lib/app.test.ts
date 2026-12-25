@@ -83,6 +83,7 @@ class FakeCore {
   mill: Mill = { enabled: false, operation: "outside", tool: 1, cutting: null, depth: 1, tabs: { count: 0, width: 4, height: 1 } };
   stock: Change["stock"] = { cut: { material: null, thickness: 3 }, plot: { material: null, thickness: 0 }, mill: { material: null, thickness: 6 } };
   hasObject = false;
+  dxf: object = { left_out: [] };
   calls: { command: string; args: unknown; binary: boolean | undefined }[] = [];
   /** What the next project command answers: a dialog that the user cancels, or a failure. */
   cancel = false;
@@ -121,6 +122,10 @@ class FakeCore {
     switch (command) {
       case "doc.state":
         return this.change(true);
+      case "doc.import_dxf":
+        if ("no_unit" in this.dxf) return this.dxf;
+        this.revision++;
+        return { ...this.change(), ...this.dxf };
       case "text.fonts":
         return ["Abc", "Noto Sans"];
       case "doc.import_svg":
@@ -214,6 +219,35 @@ async function drawingWithOutlineOn() {
 }
 
 const last = (command: string) => core.calls.filter((c) => c.command === command).at(-1);
+
+describe("a DXF", () => {
+  it("is imported, and what was left out is said", async () => {
+    core.dxf = { left_out: [["TEXT", 2], ["hidden", 1]] };
+    await app.importDxf("dxf");
+    expect(last("doc.import_dxf")?.args).toEqual({ dxf: "dxf", unit: null, corner: { right: false, bottom: true } });
+    expect(get(app.notice)).toContain("left out");
+    expect(get(app.noticeDetail)).toBe("2× TEXT, 1× na skrytých vrstvách");
+    core.dxf = { left_out: [] };
+    await app.importDxf("dxf");
+    expect(get(app.notice)).toBeNull();
+  });
+
+  it("asks for a unit that the file does not say", async () => {
+    core.dxf = { no_unit: [10, 4] };
+    await app.importDxf("dxf");
+    expect(get(app.unitlessDxf)).toEqual({ dxf: "dxf", size: [10, 4] });
+    core.dxf = { left_out: [] };
+    await app.importDxf("dxf", 25.4);
+    expect(last("doc.import_dxf")?.args).toMatchObject({ unit: 25.4 });
+    expect(get(app.unitlessDxf)).toBeNull();
+  });
+
+  it("that cannot be read is said", async () => {
+    core.fail = "this is not a DXF drawing";
+    await app.importDxf("x");
+    expect(get(app.notice)).toBe("this is not a DXF drawing");
+  });
+});
 
 describe("a text", () => {
   const text = { content: "Hi", font: "Noto Sans", height: 10, spacing: 0, line_spacing: 100, align: "left" as const };

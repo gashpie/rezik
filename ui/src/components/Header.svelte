@@ -1,7 +1,8 @@
 <script lang="ts">
   import {
-    buttons, disconnectPort, document, importImage, importSvg, newProject, openProject, openRecent, recent, redo, saveProject, saveProjectAs, snapshot, undo,
+    buttons, disconnectPort, document, importDxf, importImage, importSvg, newProject, openProject, openRecent, recent, redo, saveProject, saveProjectAs, snapshot, undo,
   } from "../lib/app";
+  import { textOfDxf } from "../lib/dxf";
   import { t } from "../lib/i18n";
   import { choose, chosen as chosenServer, elsewhere, nameOf, servers } from "../lib/servers";
   import { connectToServer } from "../lib/startup";
@@ -18,6 +19,7 @@
       // A drawing by its name or type; anything else is tried as an image, and the core says if it is not one.
       const drawing = file.type === "image/svg+xml" || file.name.toLowerCase().endsWith(".svg");
       if (drawing) await importSvg(await file.text());
+      else if (file.name.toLowerCase().endsWith(".dxf")) await importDxf(textOfDxf(new Uint8Array(await file.arrayBuffer())));
       else await importImage(new Uint8Array(await file.arrayBuffer()));
     }
     input.value = "";
@@ -47,7 +49,7 @@
   </Menu>
   <button class="quiet" onclick={() => picker.click()}>{$t("Import")}</button>
   <input
-    bind:this={picker} hidden type="file" accept=".svg,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg" data-test="file" onchange={chosen}
+    bind:this={picker} hidden type="file" accept=".svg,.dxf,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg" data-test="file" onchange={chosen}
   />
   <button class="quiet icon" data-test="undo" title={$t("Undo")} aria-label={$t("Undo")} onclick={() => undo()} disabled={!$document?.canUndo}><Icon name="undo" /></button>
   <button class="quiet icon" data-test="redo" title={$t("Redo")} aria-label={$t("Redo")} onclick={() => redo()} disabled={!$document?.canRedo}><Icon name="redo" /></button>

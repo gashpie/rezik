@@ -15,7 +15,7 @@ A laser burns and blinds, a plotter moves on its own, and a mill throws chips an
 
 ## What it does
 
-- Imports SVG drawings and PNG or JPEG images
+- Imports SVG and DXF drawings and PNG or JPEG images, and writes texts in the fonts of the computer
 - An editor: select, move, resize, turn, mirror, align and distribute, with snapping, basic shapes,
   undo and redo, and projects saved to a file
 - A layer cuts along its curves, fills its shapes with lines, or engraves its images in dots or in

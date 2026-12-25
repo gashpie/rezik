@@ -5,7 +5,7 @@ use crate::command::{Command, Error};
 use crate::editor::Editor;
 use crate::model::{Cut, Document, Layer, Object, ObjectId};
 use geom::align::{Align, Axis};
-use geom::svg::SvgError;
+use geom::svg::{Curve, SvgError};
 use kurbo::{Affine, Point, Rect, Vec2};
 
 /// The colours of new layers, the same as the ones of the preview of the UI, in this order.
@@ -26,7 +26,11 @@ pub fn palette_colour(index: usize) -> [u8; 3] {
 /// path element, a new layer for every layer that the document does not have by that name (off, so
 /// that nothing is cut until the user switches it on), and the layers it has keep their settings.
 pub fn import_svg(editor: &mut Editor, text: &str) -> Result<Command, SvgError> {
-    let curves = geom::svg::import_curves(text)?;
+    Ok(import_curves(editor, geom::svg::import_curves(text)?))
+}
+
+/// As [`import_svg`], of the curves that were read already.
+pub fn import_curves(editor: &mut Editor, curves: Vec<Curve>) -> Command {
     let document = editor.document().clone();
     let mut layers: Vec<Layer> = Vec::new();
     let mut objects = Vec::new();
@@ -70,7 +74,7 @@ pub fn import_svg(editor: &mut Editor, text: &str) -> Result<Command, SvgError> 
         .map(|(k, layer)| Command::InsertLayer(document.layers.len() + k, layer))
         .collect();
     commands.push(Command::Insert(objects));
-    Ok(Command::Batch(commands))
+    Command::Batch(commands)
 }
 
 /// The smallest rectangle around an object after its matrix: around its curves, or around the

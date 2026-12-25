@@ -10,6 +10,7 @@ import { applyChange, isCancelled, type Cancelled, type Change, type DocumentSta
 import { toBase64 } from "./images";
 import { jogVector, type Direction } from "./jog";
 import { t } from "./i18n";
+import { LEFT_OUT } from "./dxf";
 import type { Action } from "./keys";
 import { beamShows, cutIsPossible, enabledFor, millWarnings, type Burned, type MillPreview } from "./layers";
 import { chosenMaterial, filled, follow, kept, keptRow, partOf, patchOf, sourceOf, thicknessesOf, valuesFor, type Values } from "./materials";
@@ -362,6 +363,7 @@ export function reset(): void {
   selection.set([]);
   tool.set("select");
   textEdit.set(null);
+  unitlessDxf.set(null);
   fonts.set(null);
   activeLayer.set(null);
   notice.set(null);
@@ -420,6 +422,37 @@ async function withNewLayers(run: () => Promise<Change | null>): Promise<Change 
 export const importSvg = (svg: string) =>
   withNewLayers(() => editAndFit("doc.import_svg", { svg, corner: startCorner(get(snapshot).settings) }));
 /** Adds an image (the bytes of a PNG or JPEG file) to the project, on a layer that engraves. */
+/** A DXF that does not say its unit, with its size in it: the user is asked. */
+export const unitlessDxf = writable<{ dxf: string; size: [number, number] } | null>(null);
+
+/** Adds a DXF as [`importSvg`] does, and says what of it was left out. */
+export async function importDxf(dxf: string, unit: number | null = null): Promise<void> {
+  unitlessDxf.set(null);
+  let leftOut: [string, number][] = [];
+  const read = async () => {
+    try {
+      const answer = await call<(Change & { left_out: [string, number][] }) | { no_unit: [number, number] }>("doc.import_dxf", { dxf, unit, corner: startCorner(get(snapshot).settings) });
+      if ("no_unit" in answer) {
+        unitlessDxf.set({ dxf, size: answer.no_unit });
+        return null;
+      }
+      show(answer);
+      leftOut = answer.left_out;
+      fitRequests.update((n) => n + 1);
+      return answer;
+    } catch (failure) {
+      notice.set(messageOf(failure));
+      return null;
+    }
+  };
+  notice.set(null);
+  await withNewLayers(read);
+  if (leftOut.length > 0) {
+    const name = (what: string) => (what in LEFT_OUT ? get(t)(LEFT_OUT[what]) : what);
+    notice.set("A part of the drawing was left out, because it is not a line to cut.", leftOut.map(([what, count]) => `${count}× ${name(what)}`).join(", "));
+  }
+}
+
 export const importImage = (bytes: Uint8Array) =>
   withNewLayers(() => editAndFit("doc.import_image", { data: toBase64(bytes), corner: startCorner(get(snapshot).settings) }));
 

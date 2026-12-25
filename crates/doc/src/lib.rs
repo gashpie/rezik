@@ -16,7 +16,7 @@ pub use command::{Command, Error};
 pub use editor::Editor;
 pub use geom::align::{Align, Axis};
 pub use geometry::{
-    align, distribute, import_svg, object_bounds, palette_colour, pick, pick_inside,
+    align, distribute, import_curves, import_svg, object_bounds, palette_colour, pick, pick_inside,
 };
 pub use image::{ImageError, import_image};
 pub use kurbo::{Affine, BezPath, PathEl, Point, Rect, Shape};
