@@ -516,9 +516,10 @@ export function reset(): void {
 
 /** Takes over a change that the core has made. */
 function show(change: Change): void {
-  // The text that is being changed was one of the project before.
+  // The text that is being changed and what is selected were of the project before.
   if (change.reset) {
     textEdit.set(null);
+    selection.set([]);
     setJobScope({ only: false });
   }
   document.update((state) => applyChange(state, change));

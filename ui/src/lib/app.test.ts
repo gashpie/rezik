@@ -1156,9 +1156,14 @@ describe("what of the drawing is cut and where", () => {
   });
 
   it("is all of the drawing again in another project", async () => {
+    await app.importSvg("<svg>square</svg>");
+    app.selection.set([7]);
     app.setJobScope({ only: true });
-    await app.newProject();
+    await app.openProject();
     expect(get(app.jobScope).only).toBe(false);
+    // The new project has an object of the same number.
+    expect(get(app.document)?.order).toEqual([7]);
+    expect(get(app.selection)).toEqual([]);
   });
 });
 

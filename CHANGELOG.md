@@ -34,6 +34,7 @@ saved by this version do not open in an older one.
   each with one row
 - A layer of the mill can go through the whole material, whatever its thickness
 - The laser can fill shapes with rings along their outline (offset fill), besides parallel lines
+- Fixed: after another project was opened, an object of it could be selected because one of the project before was
 - Fixed: a plotter whose speed was changed while it was connected got the job at the old pace
 - Fixed: saving the settings no longer takes away materials that another computer has added meanwhile
 - Fixed: the window does not stand still while a long toolpath is made, so Stop works then too
