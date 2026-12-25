@@ -43,6 +43,8 @@
         },
         "dogbones": false,
         "climb": false,
+        "ramp": 0.0,
+        "finish": 0.0,
         "own": false
       }
     }

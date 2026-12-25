@@ -69,6 +69,10 @@ export interface Mill {
   dogbones?: boolean;
   /** Climb milling instead of conventional. */
   climb?: boolean;
+  /** How steeply the tool goes down along its way, in degrees; 0 is straight down. */
+  ramp?: number;
+  /** What a last pass at the full depth takes from the walls, in mm; 0 is no such pass. */
+  finish?: number;
   own?: boolean;
 }
 

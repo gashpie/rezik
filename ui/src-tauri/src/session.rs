@@ -206,6 +206,10 @@ struct MillArgs {
     #[serde(default)]
     climb: bool,
     #[serde(default)]
+    ramp: f64,
+    #[serde(default)]
+    finish: f64,
+    #[serde(default)]
     own: bool,
 }
 
@@ -266,11 +270,17 @@ pub(crate) struct MillJobArgs {
 
 /// What a job of the mill does, for its preview: the cuts by their depth, the time, and the
 /// layers that are on for the mill and cut nothing (a tool too wide for their shapes, or no
-/// curves on them), and where the layers place tabs on their own. The arguments are those of `plan` with a mill.
+/// curves on them), those with a ramp where the tool goes straight down somewhere, and where the layers place tabs on their own. The arguments are those of `plan` with a mill.
 pub fn mill_preview(document: &Document, args: &Value) -> Result<Value, String> {
     let args: PlanArgs = parse(args.clone())?;
     let mill = mill_of(args.mill.ok_or("bad arguments: mill is missing")?);
-    let toolpath = cam::mill::plan_mill(document, &mill).map_err(|e| e.to_string())?;
+    let (toolpath, straight) =
+        cam::mill::plan_noting(document, &mill).map_err(|e| e.to_string())?;
+    let straight: Vec<&str> = straight
+        .iter()
+        .filter_map(|&id| document.layer(id))
+        .map(|layer| layer.name.as_str())
+        .collect();
     let preview = cam::mill::preview(&toolpath);
     // ponytail: a layer is planned alone for this; a shape too small among others that fit is not found.
     let mut idle = Vec::new();
@@ -300,7 +310,7 @@ pub fn mill_preview(document: &Document, args: &Value) -> Result<Value, String> 
         _ => None,
     });
     Ok(
-        json!({ "cuts": cuts, "seconds": preview.seconds, "idle": idle, "first_tool": first_tool, "tabs": tabs }),
+        json!({ "cuts": cuts, "seconds": preview.seconds, "idle": idle, "straight": straight, "first_tool": first_tool, "tabs": tabs }),
     )
 }
 
@@ -601,6 +611,8 @@ fn layer_view(layer: &Layer) -> Value {
             "through": layer.mill.through,
             "dogbones": layer.mill.dogbones,
             "climb": layer.mill.climb,
+            "ramp": layer.mill.ramp,
+            "finish": layer.mill.finish,
             "own": layer.mill.own,
             "tabs": {
                 "count": layer.mill.tabs.count,
@@ -827,6 +839,8 @@ impl Session {
                 through: mill.through,
                 dogbones: mill.dogbones,
                 climb: mill.climb,
+                ramp: mill.ramp,
+                finish: mill.finish,
                 own: mill.own,
                 tabs: Tabs {
                     count: mill.tabs.count,
@@ -1906,7 +1920,7 @@ mod tests {
         let nothing = toolpath::from_bytes(&session.plan(&job).unwrap()).unwrap();
         assert!(nothing.ops.is_empty());
 
-        let mill = json!({ "enabled": true, "operation": "pocket", "tool": 2, "depth": 1.5, "through": false, "own": true, "dogbones": true, "climb": true,
+        let mill = json!({ "enabled": true, "operation": "pocket", "tool": 2, "depth": 1.5, "through": false, "own": true, "dogbones": true, "climb": true, "ramp": 3.0, "finish": 0.2,
                            "cutting": { "feed": 300.0, "plunge": 90.0, "rpm": 8000, "pass_depth": 0.5 },
                            "tabs": { "count": 0, "width": 4.0, "height": 1.0 } });
         let view = run(

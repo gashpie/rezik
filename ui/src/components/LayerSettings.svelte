@@ -144,6 +144,12 @@
         {$t("Clear the inside corners (dogbones)")}
       </label>
     {/if}
+    {#if mill.operation !== "drill"}
+      <div class="row">
+        {@render number("ramp", "Ramp °", "ramp", mill.ramp ?? 0, (ramp) => setMill({ ramp }), 1, 0, $t("The tool goes down along its way at this angle and not straight; 0 is straight down. For wood and plastic 3 to 5 degrees"))}
+        {#if WITH_WALLS.includes(mill.operation)}{@render number("finish", "Finishing mm", "finish", mill.finish ?? 0, (finish) => setMill({ finish }), 0.1, 0, $t("This much is left at the walls and taken by a last pass at the full depth; 0 is no such pass"))}{/if}
+      </div>
+    {/if}
   {:else if machine === "hpgl-plotter"}
     {@render choice("tool", "Tool", PLOT_TOOLS, plot.tool, (tool) => fillLayer({ ...layer, plot: { ...plot, tool: tool as Plot["tool"] } }))}
     {#if plot.tool === "knife"}

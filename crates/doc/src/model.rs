@@ -250,6 +250,10 @@ pub struct Mill {
     /// For a cut outside or inside and a pocket: climb milling, where the teeth move
     /// against the feed, instead of conventional milling, where they move along with it.
     pub climb: bool,
+    /// How steeply the tool goes down along its way, in degrees; 0 is straight down.
+    pub ramp: f64,
+    /// What is left at the walls and taken by a last pass at the full depth, in mm; 0 is no such pass.
+    pub finish: f64,
     /// The values were set by hand, and a choice of a material leaves them.
     pub own: bool,
 }
@@ -267,6 +271,8 @@ impl Default for Mill {
             tabs: Tabs::default(),
             dogbones: false,
             climb: false,
+            ramp: 0.0,
+            finish: 0.0,
             own: false,
         }
     }

@@ -4,7 +4,7 @@ import type { Kind as MachineKind, Tool } from "./protocol";
 
 export type Field =
   | "power_percent" | "feed" | "passes" | "gap" | "angle" | "lines_per_mm" | "overscan"
-  | "plunge" | "rpm" | "pass_depth" | "tool" | "depth" | "tabs_count" | "tabs_width" | "tabs_height" | "kerf" | "lead";
+  | "plunge" | "rpm" | "pass_depth" | "tool" | "depth" | "tabs_count" | "tabs_width" | "tabs_height" | "kerf" | "lead" | "ramp" | "finish";
 
 export const KINDS: [Kind["type"], string][] = [["cut", "Cut along the curves"], ["fill", "Fill the shapes"], ["engrave", "Engrave the images"]];
 export const PLOT_TOOLS: [Plot["tool"], string][] = [["knife", "Knife"], ["pen", "Pen"]];
@@ -103,6 +103,10 @@ export function invalidMillFields(mill: Mill, tools: Tool[]): Field[] {
   if (!tools.some((tool) => tool.number === mill.tool)) bad.push("tool");
   if (!(Number.isFinite(mill.depth) && mill.depth > 0)) bad.push("depth");
   if (mill.cutting !== null) bad.push(...invalidCuttingFields(mill.cutting));
+  const { ramp = 0, finish = 0 } = mill;
+  if (!(ramp >= 0 && ramp <= 45)) bad.push("ramp");
+  // More than half of the tool would leave a strip that no pass takes.
+  if (!(finish >= 0 && finish <= (tools.find((tool) => tool.number === mill.tool)?.diameter ?? 0) / 2)) bad.push("finish");
   if (WITH_TABS.includes(mill.operation)) {
     const { count, width, height } = mill.tabs;
     if (!(Number.isInteger(count) && count >= 0)) bad.push("tabs_count");
@@ -120,6 +124,8 @@ export interface MillPreview {
   cuts: { depth: number; points: [number, number][] }[];
   seconds: number;
   idle: string[];
+  /** Those with a ramp where the tool goes straight down somewhere, because there is no room for it. */
+  straight: string[];
   first_tool: number | null;
   /** Where the layers place tabs on their own, for the objects that have none by hand. */
   tabs: { object: number; at: [number, number] }[];
@@ -147,6 +153,9 @@ export function millWarnings(state: DocumentState, thickness: number, preview: M
   if (deep.length > 0) warnings.push({ text: "Deeper than the material, into the board under it", layers: deep });
   if (preview.idle.length > 0) {
     warnings.push({ text: "Cut nothing: the tool is too wide for the shapes, or there are no curves", layers: preview.idle });
+  }
+  if (preview.straight.length > 0) {
+    warnings.push({ text: "The tool goes straight down somewhere: there is no room for the ramp", layers: preview.straight });
   }
   return warnings;
 }

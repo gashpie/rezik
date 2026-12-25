@@ -40,6 +40,8 @@ fn layer(id: u64, operation: MillOperation, tool: u32, depth: f64) -> Layer {
             through: false,
             dogbones: false,
             climb: false,
+            ramp: 0.0,
+            finish: 0.0,
             enabled: true,
             operation,
             tool,

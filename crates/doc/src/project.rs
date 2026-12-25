@@ -23,7 +23,7 @@
 //! (`plot`); a layer of an older file is off for the plotter. Version 4 added what the mill does with a
 //! layer (`mill`); a layer of an older file is off for the mill. Version 5 added the cutting values of a
 //! layer of the mill (`cutting`); without them, as in an older file, those of the tool are used. Version 6 added the materials (`stock`),
-//! which values of a layer are its `own`, and `through`, `dogbones` and `climb` of the mill, `rings` of a fill, `tabs` of an object and of the laser, `kerf`, `inside`, `lead` and `air` of the laser; in an older file those values are its
+//! which values of a layer are its `own`, and `through`, `dogbones`, `climb`, `ramp` and `finish` of the mill, `rings` of a fill, `tabs` of an object and of the laser, `kerf`, `inside`, `lead` and `air` of the laser; in an older file those values are its
 //! own that are not the ones of a new layer.
 
 use crate::base64;
@@ -204,6 +204,12 @@ struct MillFile {
     climb: bool,
     /// Since version 6.
     #[serde(default)]
+    ramp: f64,
+    /// Since version 6.
+    #[serde(default)]
+    finish: f64,
+    /// Since version 6.
+    #[serde(default)]
     own: bool,
 }
 
@@ -258,6 +264,8 @@ impl From<&Mill> for MillFile {
             through: mill.through,
             dogbones: mill.dogbones,
             climb: mill.climb,
+            ramp: mill.ramp,
+            finish: mill.finish,
             own: mill.own,
             tabs: TabsFile {
                 count: mill.tabs.count,
@@ -291,6 +299,8 @@ impl From<MillFile> for Mill {
             through: file.through,
             dogbones: file.dogbones,
             climb: file.climb,
+            ramp: file.ramp,
+            finish: file.finish,
             own: file.own,
             tabs: Tabs {
                 count: file.tabs.count,

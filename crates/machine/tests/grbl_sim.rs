@@ -503,48 +503,58 @@ fn the_outline_of_a_job_runs_on_grbl_sim_from_the_origin() {
 #[ignore = "needs socat and grbl-sim: run scripts/build-grbl-sim.sh and set GRBL_SIM"]
 fn the_g_code_of_a_mill_runs_on_grbl_sim_and_ends_with_the_tool_up() {
     twice("mill", || {
-        let sample = common::samples()
-            .into_iter()
-            .find(|sample| sample.ends_with("square"))
-            .unwrap();
-        let svg = std::fs::read_to_string(sample.join("input.svg")).unwrap();
-        let operations: Vec<cam::Operation> =
-            serde_json::from_str(&std::fs::read_to_string(sample.join("operations.json")).unwrap())
+        // Straight down in rings, and on a ramp with a finishing pass around the part.
+        for gentle in [false, true] {
+            let sample = common::samples()
+                .into_iter()
+                .find(|sample| sample.ends_with("square"))
                 .unwrap();
-        let mut document = cam::document_from(&svg, &operations).unwrap();
-        for layer in &mut document.layers {
-            layer.mill = doc::Mill {
-                enabled: true,
-                operation: doc::MillOperation::Pocket,
-                tool: 1,
-                depth: 2.0,
-                ..doc::Mill::default()
+            let svg = std::fs::read_to_string(sample.join("input.svg")).unwrap();
+            let operations: Vec<cam::Operation> = serde_json::from_str(
+                &std::fs::read_to_string(sample.join("operations.json")).unwrap(),
+            )
+            .unwrap();
+            let mut document = cam::document_from(&svg, &operations).unwrap();
+            for layer in &mut document.layers {
+                layer.mill = doc::Mill {
+                    enabled: true,
+                    operation: if gentle {
+                        doc::MillOperation::Outside
+                    } else {
+                        doc::MillOperation::Pocket
+                    },
+                    ramp: if gentle { 5.0 } else { 0.0 },
+                    finish: if gentle { 0.2 } else { 0.0 },
+                    tool: 1,
+                    depth: 2.0,
+                    ..doc::Mill::default()
+                };
+            }
+            let mill = cam::mill::Mill {
+                tools: vec![cam::mill::MillTool {
+                    number: 1,
+                    shape: cam::mill::ToolShape::Flat,
+                    diameter: 3.175,
+                    feed: 3000.0,
+                    plunge: 1000.0,
+                    pass_depth: 1.0,
+                }],
+                safe_z: 5.0,
+                mirrored: true,
             };
+            let toolpath = cam::mill::plan_mill(&document, &mill).unwrap();
+            let spindle = post::Spindle { tool: 1, rpm: 1000 };
+            let programs = post::mill(&toolpath, &post::Profile::default(), &[spindle]).unwrap();
+            assert_eq!(programs.len(), 1);
+            let lines = programs[0].clone();
+            let (mut conn, _socat) = start("grbl-sim-mill");
+
+            let report = stream(&mut conn.port, &lines, Window::Counting(RX_BUFFER)).unwrap();
+
+            assert_eq!(report.oks, lines.len());
+            let status = wait_until_idle(&mut conn);
+            assert!(status.contains(",5.000|"), "the tool is not up: {status}");
         }
-        let mill = cam::mill::Mill {
-            tools: vec![cam::mill::MillTool {
-                number: 1,
-                shape: cam::mill::ToolShape::Flat,
-                diameter: 3.175,
-                feed: 3000.0,
-                plunge: 1000.0,
-                pass_depth: 1.0,
-            }],
-            safe_z: 5.0,
-            mirrored: true,
-        };
-        let toolpath = cam::mill::plan_mill(&document, &mill).unwrap();
-        let spindle = post::Spindle { tool: 1, rpm: 1000 };
-        let programs = post::mill(&toolpath, &post::Profile::default(), &[spindle]).unwrap();
-        assert_eq!(programs.len(), 1);
-        let lines = programs[0].clone();
-        let (mut conn, _socat) = start("grbl-sim-mill");
-
-        let report = stream(&mut conn.port, &lines, Window::Counting(RX_BUFFER)).unwrap();
-
-        assert_eq!(report.oks, lines.len());
-        let status = wait_until_idle(&mut conn);
-        assert!(status.contains(",5.000|"), "the tool is not up: {status}");
     });
 }
 

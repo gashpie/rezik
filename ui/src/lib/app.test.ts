@@ -153,7 +153,7 @@ class FakeCore {
       case "cam.plan":
         return new Uint8Array([7, 7, 7]).buffer;
       case "cam.mill_preview":
-        return { cuts: [{ depth: 2, points: [[0, 0], [10, 0]] }], seconds: 150, idle: ["holes"], first_tool: 2, tabs: [{ object: 1, at: [5, 0] }] };
+        return { cuts: [{ depth: 2, points: [[0, 0], [10, 0]] }], seconds: 150, idle: ["holes"], straight: [], first_tool: 2, tabs: [{ object: 1, at: [5, 0] }] };
       case "backup.last":
         return this.left;
       case "backup.write":

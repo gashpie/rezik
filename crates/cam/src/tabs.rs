@@ -108,7 +108,7 @@ pub(crate) fn bridges(
 }
 
 /// The length of a closed way from its start to its point `k`; all of it for the number of points.
-fn along_to(way: &[[f64; 2]], k: usize) -> f64 {
+pub(crate) fn along_to(way: &[[f64; 2]], k: usize) -> f64 {
     (0..k)
         .map(|j| distance(way[j], way[(j + 1) % way.len()]))
         .sum()

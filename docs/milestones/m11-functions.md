@@ -74,9 +74,9 @@ the material, and a text, a DXF or a printed sheet can be cut without another pr
 
 ### P5: The mill: a gentle way in
 
-- [ ] **Ramp:** the tool goes down along its way at a given angle, or in a circle in a pocket, and straight down only where there is no room, which the window
+- [x] **Ramp:** the tool goes down along its way at a given angle, or in a circle in a pocket, and straight down only where there is no room, which the window
       says. Off for the layers that exist and for new ones, until it has been tried on the mill.
-- [ ] **Finishing pass:** a given amount is left at the walls and taken by a last pass at full depth.
+- [x] **Finishing pass:** a given amount is left at the walls and taken by a last pass at full depth.
 - Verified by: the grid of heights: nothing below the asked depth, nothing taken from the part, no slope steeper than the angle, tabs left whole;
   new snapshots; a run on grbl-sim.
 

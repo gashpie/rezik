@@ -140,6 +140,8 @@ pub fn mill_toolpath(args: Value) -> Result<Vec<u8>, String> {
             through: false,
             dogbones: false,
             climb: false,
+            ramp: 0.0,
+            finish: 0.0,
             cutting: None,
             enabled: true,
             operation: doc::MillOperation::Engrave,

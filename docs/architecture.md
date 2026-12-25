@@ -209,7 +209,10 @@ Names are working names.
   A lead-in (`cam::lead`) is looked for at the corners of a way: straight from the waste, and only where half the width of the beam stays free
   of every curve that is cut. Offsets come from cavalier_contours (experiment E4), each ring of
   a pocket from the shape itself so that no error adds up; arcs are divided within the tolerance of
-  the import. The direction is conventional milling unless a layer
+  the import. A ramp (`Moves::sink`) goes round and
+  round on a closed way and there and back everywhere else, always back to where it began, so nothing is left behind it. The finishing pass goes down beside the wall
+  in the cut that is there; a way that the cuts do not go along everywhere is cut in passes instead, never at the full depth at once.
+  The direction is conventional milling unless a layer
   says climb, because a light machine with play grabs less that way. With `M3` the material is on the left of
   the tool **on the table** for conventional milling. The axes of the profile can turn the drawing over
   (`invert_y`, because y of a drawing goes down), so CAM is told whether they do (`Mill::mirrored`). Passes are equal, at most the depth

@@ -6,14 +6,14 @@
 //! the safe height. The offsets are made by cavalier_contours (experiment E4) and then divided
 //! into straight pieces within [`FLATTEN_TOLERANCE_MM`].
 
-use crate::tabs::{Bridges, Piece, along, bridges, nearest_path, outlines, pieces};
+use crate::tabs::{Bridges, Piece, along, along_to, bridges, nearest_path, outlines, pieces};
 use crate::{PlanError, curves, order};
 use cavalier_contours::core::math::Vector2;
 use cavalier_contours::polyline::{
     PlineSource, PlineSourceMut, Polyline, seg_arc_radius_and_center,
 };
 use cavalier_contours::shape_algorithms::{Shape, ShapeOffsetOptions};
-use doc::{Layer, MillOperation, ObjectId, Tabs};
+use doc::{Layer, LayerId, MillOperation, ObjectId, Tabs};
 use geom::Path;
 use geom::svg::FLATTEN_TOLERANCE_MM;
 use toolpath::{Op, Point, Toolpath};
@@ -97,6 +97,10 @@ struct Moves {
     /// The same for the speed of the spindle; `None` is the one that the tool has in the settings.
     speed: Option<u32>,
     turning: Option<u32>,
+    /// How steeply the tool of this layer goes down along its way, as a tangent; 0 is straight down.
+    slope: f64,
+    /// It went straight down on this layer, because there was no room for a slope.
+    straight: bool,
 }
 
 impl Moves {
@@ -139,6 +143,60 @@ impl Moves {
         }
     }
 
+    /// With a ramp, down to just above what is cut already, where the way down begins.
+    fn lower(&mut self, at: [f64; 2], cut: f64, tool: &MillTool) {
+        if self.slope > 0.0 && self.at.z > cut + BACK {
+            self.feed(point(at, cut + BACK), tool.plunge);
+        }
+    }
+
+    /// Down to `z` along the way through the points, which starts where the tool is, and back at that place: round and
+    /// round when the way is closed (`round`), otherwise there and back. Nothing under `z` is cut.
+    ///
+    /// Algorithm: the way is as many whole rounds, or ways there and back, as the slope needs at least, so it is never
+    /// steeper than asked. It goes no faster down than the tool plunges.
+    fn sink(&mut self, points: &[[f64; 2]], round: bool, z: f64, tool: &MillTool) {
+        let start = self.at;
+        let drop = start.z - z;
+        let total: f64 = points.windows(2).map(|w| distance(w[0], w[1])).sum();
+        let room = total >= tool.diameter / 2.0;
+        self.straight |= self.slope > 0.0 && drop > 0.0 && !room;
+        if self.slope == 0.0 || drop <= 0.0 || !room {
+            self.feed(point(points[0], z), tool.plunge);
+            return;
+        }
+        let needed = drop / self.slope;
+        let there = if round {
+            points.to_vec()
+        } else {
+            first_part(points, needed / 2.0)
+        };
+        let mut way = there.clone();
+        if !round {
+            way.extend(there.iter().rev().skip(1));
+        }
+        let length: f64 = way.windows(2).map(|w| distance(w[0], w[1])).sum();
+        let times = (needed / length - 1e-9).ceil().max(1.0);
+        let slope = drop / (times * length);
+        let feed = tool
+            .feed
+            .min(tool.plunge * (1.0 + slope * slope).sqrt() / slope);
+        let mut gone = 0.0;
+        for _ in 0..times as usize {
+            for w in way.windows(2) {
+                gone += distance(w[0], w[1]);
+                self.feed(point(w[1], (start.z - gone * slope).max(z)), feed);
+            }
+        }
+        // The sum of the pieces is off by a rounding.
+        if self.at.z != z {
+            self.at.z = z;
+            if let Some(Op::Feed { to, .. }) = self.ops.last_mut() {
+                to.z = z;
+            }
+        }
+    }
+
     /// Up, over to `[x, y]` at the safe height, and fast down to just above the material.
     fn over(&mut self, to: [f64; 2]) {
         self.up();
@@ -158,6 +216,26 @@ fn point(p: [f64; 2], z: f64) -> Point {
         y: p[1],
         z,
     }
+}
+
+/// The beginning of a way, as long as this or all of it.
+fn first_part(points: &[[f64; 2]], length: f64) -> Vec<[f64; 2]> {
+    let mut part = vec![points[0]];
+    let mut left = length;
+    for w in points.windows(2) {
+        let piece = distance(w[0], w[1]);
+        if piece >= left {
+            let t = left / piece;
+            part.push([
+                w[0][0] + (w[1][0] - w[0][0]) * t,
+                w[0][1] + (w[1][1] - w[0][1]) * t,
+            ]);
+            break;
+        }
+        part.push(w[1]);
+        left -= piece;
+    }
+    part
 }
 
 /// The heights of the passes down to `depth`, each at most `pass` below the last, as Z.
@@ -186,7 +264,19 @@ fn levels(depth: f64, pass: f64) -> Vec<f64> {
 /// one after another, deeper each time. Tabs leave bridges on closed paths in the passes that are
 /// deeper than the depth less their height: as many as the layer says, evenly, or where an object
 /// has them by hand.
+///
+/// - With a ramp the tool goes down along its way and not straight ([`Moves::sink`]).
+/// - With a finishing pass the walls are first cut that much too far, and then once more at their place at the
+///   full depth.
 pub fn plan_mill(document: &doc::Document, mill: &Mill) -> Result<Toolpath, PlanError> {
+    plan_noting(document, mill).map(|(toolpath, _)| toolpath)
+}
+
+/// The toolpath, and the layers with a ramp where the tool has to go straight down somewhere.
+pub fn plan_noting(
+    document: &doc::Document,
+    mill: &Mill,
+) -> Result<(Toolpath, Vec<LayerId>), PlanError> {
     let bad = |why: String| PlanError::BadMill(why);
     if !(mill.safe_z.is_finite() && mill.safe_z > 0.0) {
         return Err(bad("the safe height must be above the material".to_string()));
@@ -199,7 +289,10 @@ pub fn plan_mill(document: &doc::Document, mill: &Mill) -> Result<Toolpath, Plan
         held: None,
         speed: None,
         turning: None,
+        slope: 0.0,
+        straight: false,
     };
+    let mut straight = Vec::new();
     for layer in document.layers.iter().filter(|layer| layer.mill.enabled) {
         let settings = &layer.mill;
         let tool = mill
@@ -231,6 +324,20 @@ pub fn plan_mill(document: &doc::Document, mill: &Mill) -> Result<Toolpath, Plan
         if !(tool.pass_depth > 0.0 && tool.diameter > 0.0 && tool.feed > 0.0 && tool.plunge > 0.0) {
             return Err(bad(format!("the tool {} cannot cut", tool.number)));
         }
+        if !(0.0..=45.0).contains(&settings.ramp) {
+            return Err(bad(format!(
+                "the ramp of the layer {:?} must be from 0 to 45 degrees",
+                layer.name
+            )));
+        }
+        if !(0.0..=tool.diameter / 2.0).contains(&settings.finish) {
+            return Err(bad(format!(
+                "the finishing pass of the layer {:?} must take from 0 to half of the tool",
+                layer.name
+            )));
+        }
+        moves.slope = settings.ramp.to_radians().tan();
+        moves.straight = false;
         let paths = curves(document, layer.id);
         moves.wanted = Some(tool.number);
         moves.speed = settings.cutting.map(|own| own.rpm);
@@ -238,32 +345,90 @@ pub fn plan_mill(document: &doc::Document, mill: &Mill) -> Result<Toolpath, Plan
         let radius = tool.radius(settings.depth);
         let right = mill.material_right(settings.climb);
         match settings.operation {
-            MillOperation::Engrave => contours(&mut moves, &paths, tool, &levels, None),
+            MillOperation::Engrave => {
+                let cuts = Cuts {
+                    bridges: vec![Vec::new(); paths.len()],
+                    ways: paths,
+                };
+                contours(&mut moves, &cuts, tool, &levels, None);
+            }
             MillOperation::On | MillOperation::Outside | MillOperation::Inside => {
-                let ways = ways(layer, paths, radius, right);
                 let gap = settings.tabs.width + 2.0 * radius;
-                let bridges = bridges(&ways, &outlines(document, layer), settings.tabs.count, gap);
-                let bridges: Vec<_> = bridges.into_iter().map(|(_, marks)| marks).collect();
-                let tabs = Some((&settings.tabs, &bridges[..]));
-                contours(&mut moves, &ways, tool, &levels, tabs);
+                let outlines = outlines(document, layer);
+                let with_bridges = |ways: Vec<Path>| Cuts {
+                    bridges: bridges(&ways, &outlines, settings.tabs.count, gap)
+                        .into_iter()
+                        .map(|(_, marks)| marks)
+                        .collect(),
+                    ways,
+                };
+                let walls = settings.finish > 0.0 && settings.operation != MillOperation::On;
+                let finish = if walls { settings.finish } else { 0.0 };
+                let cuts = with_bridges(ways(layer, paths.clone(), radius + finish, right));
+                contours(&mut moves, &cuts, tool, &levels, Some(&settings.tabs));
+                if walls {
+                    let last = with_bridges(ways(layer, paths, radius, right));
+                    finishing(
+                        &mut moves,
+                        &last,
+                        &cuts,
+                        tool,
+                        &levels,
+                        &settings.tabs,
+                        finish,
+                        gap,
+                    );
+                }
             }
             MillOperation::Pocket => {
-                let rings = rings(&paths, radius, settings.dogbones, right);
+                let first = radius + settings.finish;
+                let rings = rings(&paths, first, radius, settings.dogbones, right);
                 pocket(&mut moves, &paths, &rings, tool, &levels, radius);
+                if settings.finish > 0.0 {
+                    let none = |ways: Vec<Path>| Cuts {
+                        bridges: vec![Vec::new(); ways.len()],
+                        ways,
+                    };
+                    let last = none(ways(layer, paths, radius, right));
+                    let rings = none(rings.into_iter().map(closed).collect());
+                    let tabs = Tabs::default();
+                    finishing(
+                        &mut moves,
+                        &last,
+                        &rings,
+                        tool,
+                        &levels,
+                        &tabs,
+                        settings.finish,
+                        0.0,
+                    );
+                }
             }
             MillOperation::Drill => drill(&mut moves, &paths, tool, &levels),
         }
+        if moves.straight {
+            straight.push(layer.id);
+        }
     }
     moves.up();
-    Ok(Toolpath { ops: moves.ops })
+    Ok((Toolpath { ops: moves.ops }, straight))
+}
+
+/// Ways of the middle of the tool, and the bridges on each of them.
+struct Cuts {
+    ways: Vec<Path>,
+    bridges: Vec<Bridges>,
 }
 
 /// The ways of the middle of the tool for an operation along the curves of a layer: around their
-/// areas at the radius of the tool, outside or inside, or the curves as they are.
+/// areas at the radius of the tool, outside or inside as the wall of a pocket is, or the curves as they are.
 fn ways(layer: &Layer, paths: Vec<Path>, radius: f64, material_right: bool) -> Vec<Path> {
     let settings = &layer.mill;
     let outside = settings.operation == MillOperation::Outside;
-    if !outside && settings.operation != MillOperation::Inside {
+    if matches!(
+        settings.operation,
+        MillOperation::On | MillOperation::Engrave
+    ) {
         return paths;
     }
     let shape = areas(&paths);
@@ -306,7 +471,11 @@ pub fn automatic_tabs(document: &doc::Document, mill: &Mill) -> Vec<(ObjectId, [
         };
         let radius = tool.radius(settings.depth);
         let right = mill.material_right(settings.climb);
-        let ways = ways(layer, curves(document, layer.id), radius, right);
+        let finish = match settings.operation {
+            MillOperation::On => 0.0,
+            _ => settings.finish,
+        };
+        let ways = ways(layer, curves(document, layer.id), radius + finish, right);
         let gap = settings.tabs.width + 2.0 * radius;
         let outlines = outlines(document, layer);
         let bridges = bridges(&ways, &outlines, settings.tabs.count, gap);
@@ -452,14 +621,11 @@ fn dogbones(way: &[[f64; 2]], shape: &Shape<f64>, radius: f64, outside: bool) ->
 /// The cuts of paths that the middle of the tool follows: in the order of cutting, each in all its
 /// passes, with the bridges of each path when there are tabs. A closed path goes round and back to its start, and stays down for the next pass; an
 /// open one goes up and back to its start.
-fn contours(
-    moves: &mut Moves,
-    paths: &[Path],
-    tool: &MillTool,
-    levels: &[f64],
-    tabs: Option<(&Tabs, &[Bridges])>,
-) {
-    let refs: Vec<&Path> = paths.iter().collect();
+///
+/// With a ramp a closed path without bridges goes down all the time, one or more rounds for a pass, and is made
+/// flat by a round at the last depth. So no pass takes more than its depth.
+fn contours(moves: &mut Moves, cuts: &Cuts, tool: &MillTool, levels: &[f64], tabs: Option<&Tabs>) {
+    let refs: Vec<&Path> = cuts.ways.iter().collect();
     let from = [moves.at.x, moves.at.y];
     let depth = -levels.last().copied().unwrap_or(0.0);
     for (index, reversed) in order::order(&refs, from) {
@@ -471,17 +637,129 @@ fn contours(
         if path.closed {
             points.push(points[0]);
         }
-        let (marks, top) = match tabs {
-            Some((tabs, bridges)) => (&bridges[index][..], -(depth - tabs.height)),
-            None => (&[][..], f64::NEG_INFINITY),
-        };
+        let marks = &cuts.bridges[index][..];
+        let top = tabs.map_or(f64::NEG_INFINITY, |tabs| -(depth - tabs.height));
         let way = pieces(&points, marks);
+        let round =
+            |level: f64| moves.slope > 0.0 && path.closed && (marks.is_empty() || level >= top);
+        let round: Vec<bool> = levels.iter().map(|&level| round(level)).collect();
         for (k, &level) in levels.iter().enumerate() {
             if k == 0 || !path.closed {
                 moves.over(points[0]);
+                let cut = if k == 0 { 0.0 } else { levels[k - 1] };
+                moves.lower(points[0], cut, tool);
             }
-            follow(moves, points[0], &way, level, top, tool);
+            if round[k] {
+                moves.sink(&points, true, level, tool);
+            }
+            if !round[k] || round.get(k + 1) != Some(&true) {
+                follow(moves, points[0], &way, level, top, tool);
+            }
         }
+        moves.up();
+    }
+}
+
+/// The last pass along the walls at the full depth, which takes what the cuts left at them.
+///
+/// Algorithm: the tool goes down in the cut that is there, beside the middle of the longest piece without a
+/// bridge, and from there to the wall. The bridges are where the cuts have theirs. A way that the cuts do not go along
+/// everywhere, as in a neck that is as wide as the tool, is cut in passes as if there were no finishing.
+#[allow(clippy::too_many_arguments)]
+fn finishing(
+    moves: &mut Moves,
+    last: &Cuts,
+    cuts: &Cuts,
+    tool: &MillTool,
+    levels: &[f64],
+    tabs: &Tabs,
+    finish: f64,
+    gap: f64,
+) {
+    let depth = -levels.last().copied().unwrap_or(0.0);
+    let refs: Vec<&Path> = last.ways.iter().collect();
+    for (index, _) in order::order(&refs, [moves.at.x, moves.at.y]) {
+        let way = &last.ways[index];
+        let [x0, y0, x1, y1] = order::bounds(way);
+        let beside: Vec<usize> = (0..cuts.ways.len())
+            .filter(|&k| {
+                let [a0, b0, a1, b1] = order::bounds(&cuts.ways[k]);
+                let far = 2.0 * finish;
+                a0 <= x1 + far && a1 >= x0 - far && b0 <= y1 + far && b1 >= y0 - far
+            })
+            .collect();
+        let to_cut = |p: [f64; 2]| {
+            let ways = beside.iter().map(|&k| &cuts.ways[k]);
+            let (_, at) = nearest_path(ways, p)?;
+            // At a corner of 90 degrees the ways are 1.41 times as far from each other.
+            (distance(at, p) <= 1.5 * finish + 0.01).then_some(at)
+        };
+        let count = way.points.len();
+        let along_cuts = (0..count).all(|k| {
+            let (a, b) = (way.points[k], way.points[(k + 1) % count]);
+            let steps = (distance(a, b) / finish.max(0.2)).ceil().max(1.0) as usize;
+            (0..steps).all(|j| {
+                let t = j as f64 / steps as f64;
+                to_cut([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]).is_some()
+            })
+        });
+        if !along_cuts {
+            let alone = Cuts {
+                ways: vec![way.clone()],
+                bridges: vec![last.bridges[index].clone()],
+            };
+            contours(moves, &alone, tool, levels, Some(tabs));
+            continue;
+        }
+        // The middles of the bridges of the cuts, on this way.
+        let place = |points: &[[f64; 2]], p: [f64; 2]| {
+            let (k, at) = nearest(points, p);
+            along_to(points, k) + distance(points[k], at)
+        };
+        let middles: Vec<[f64; 2]> = beside
+            .iter()
+            .flat_map(|&k| {
+                let points = &cuts.ways[k].points;
+                let length = along_to(points, points.len());
+                let middles = cuts.bridges[k].iter().map(|(from, to)| (from + to) / 2.0);
+                middles
+                    .filter(move |middle| (0.0..length).contains(middle))
+                    .map(|middle| along(points, middle))
+            })
+            // Of another way that is near only somewhere.
+            .filter_map(|p| {
+                let at = nearest(&way.points, p).1;
+                (distance(at, p) <= 1.5 * finish + 0.01).then_some(at)
+            })
+            .collect();
+        let length = along_to(&way.points, count);
+        let mut points = way.points.clone();
+        if !middles.is_empty() {
+            let mut places: Vec<f64> = middles.iter().map(|&p| place(&points, p)).collect();
+            places.sort_by(f64::total_cmp);
+            let gaps = (0..places.len()).map(|k| {
+                let next = places.get(k + 1).copied().unwrap_or(places[0] + length);
+                (places[k], next)
+            });
+            let (from, to) = gaps
+                .max_by(|a, b| (a.1 - a.0).total_cmp(&(b.1 - b.0)))
+                .expect("there is a bridge");
+            let start = along(&points, ((from + to) / 2.0) % length);
+            points = rotated(&points, nearest(&points, start));
+        }
+        let marks: Bridges = middles
+            .iter()
+            .map(|&p| place(&points, p))
+            .map(|middle| (middle - gap / 2.0, middle + gap / 2.0))
+            .collect();
+        let start = points[0];
+        points.push(start);
+        let beside = to_cut(start).unwrap_or(start);
+        moves.over(beside);
+        moves.feed(point(beside, -depth), tool.plunge);
+        let top = -(depth - tabs.height);
+        follow(moves, start, &pieces(&points, &marks), -depth, top, tool);
+        moves.feed(point(beside, -depth), tool.feed);
         moves.up();
     }
 }
@@ -502,15 +780,20 @@ fn follow(
 ) {
     let mut at = start;
     let mut z = None;
-    for piece in way {
-        let height = if piece.over && level < top {
+    let height_of = |piece: &Piece| {
+        if piece.over && level < top {
             top
         } else {
             level
-        };
+        }
+    };
+    for (k, piece) in way.iter().enumerate() {
+        let height = height_of(piece);
         // Down to the first height of the pass, slowly, and up and down at the ends of a bridge.
         if z != Some(height) {
-            moves.feed(point(at, height), tool.plunge);
+            let level = way[k..].iter().take_while(|next| height_of(next) == height);
+            let points: Vec<_> = [at].into_iter().chain(level.map(|next| next.to)).collect();
+            moves.sink(&points, false, height, tool);
             z = Some(height);
         }
         moves.feed(point(piece.to, height), tool.feed);
@@ -518,13 +801,19 @@ fn follow(
     }
 }
 
-/// The rings of a pocket from the middle out, with the material that is still there on the right of
+/// The rings of a pocket from the middle out to the one that is `first` from the walls, with the material that is still there on the right of
 /// the tool or on its left, and with `corners` the ways into the inside corners of the walls.
-fn rings(paths: &[Path], radius: f64, corners: bool, material_right: bool) -> Vec<Vec<[f64; 2]>> {
+fn rings(
+    paths: &[Path],
+    first: f64,
+    radius: f64,
+    corners: bool,
+    material_right: bool,
+) -> Vec<Vec<[f64; 2]>> {
     let shape = areas(paths);
     let options = ShapeOffsetOptions::default();
     let mut rings: Vec<Vec<[f64; 2]>> = Vec::new();
-    let mut offset = radius;
+    let mut offset = first;
     loop {
         // From the shape as it is, not from the last ring, so that no error adds up.
         let ring = shape.parallel_offset(offset, &options);
@@ -536,7 +825,7 @@ fn rings(paths: &[Path], radius: f64, corners: bool, material_right: bool) -> Ve
         rings.extend(ring.ccw_plines.iter().chain(&ring.cw_plines).map(|p| {
             let mut points = flatten(&p.polyline);
             if corners {
-                points = dogbones(&points, &shape, radius, false);
+                points = dogbones(&points, &shape, first, false);
             }
             // The offset has the wall on its right.
             if !material_right {
@@ -568,9 +857,29 @@ fn pocket(
         .chain(&shape.cw_plines)
         .map(|p| &p.polyline)
         .collect();
+    // With a ramp the tool goes down in a ring that is long enough for it, and not in a tiny one in the middle, which
+    // comes right after.
+    let mut rings: Vec<&Vec<[f64; 2]>> = rings.iter().collect();
+    let tiny = |ring: &[[f64; 2]]| along_to(ring, ring.len()) < tool.diameter;
+    let mut k = 0;
+    while moves.slope > 0.0 && k < rings.len() {
+        k += 1;
+        if !tiny(rings[k - 1]) {
+            continue;
+        }
+        let from = rings[k - 1][0];
+        let around = (k..rings.len())
+            .find(|&j| !tiny(rings[j]) && clear(&walls, from, nearest(rings[j], from).1, radius));
+        if let Some(j) = around {
+            let ring = rings.remove(j);
+            rings.insert(k - 1, ring);
+            k += 1;
+        }
+    }
+    let mut cut = 0.0;
     for &level in levels {
         let mut first = true;
-        for ring in rings {
+        for ring in &rings {
             let here = [moves.at.x, moves.at.y];
             let start = nearest(ring, here);
             let mut points = rotated(ring, start);
@@ -578,7 +887,8 @@ fn pocket(
             let near = !first && clear(&walls, here, points[0], radius);
             if !near {
                 moves.over(points[0]);
-                moves.feed(point(points[0], level), tool.plunge);
+                moves.lower(points[0], cut, tool);
+                moves.sink(&points, true, level, tool);
             }
             // After a plunge the tool stands on the first point already.
             for &p in &points[usize::from(!near)..] {
@@ -587,6 +897,7 @@ fn pocket(
             first = false;
         }
         moves.up();
+        cut = level;
     }
 }
 

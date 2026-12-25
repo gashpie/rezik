@@ -446,6 +446,11 @@ With a mill chosen, the panel **Layers** shows, for every layer:
   square corners does not fit in. With this the tool goes into every inside corner until its edge is at the corner, which
   leaves a small round notch there. It is for **Cut out**, **Cut a hole** and **Pocket**. Corners sharper than 45° and those that
   the tool does not fit into stay as they are.
+- **Ramp**: the tool goes down along its way at this angle instead of straight, which most cutters like better: 3 to 5 degrees for wood and
+  plastic, 2 for aluminium. In a pocket it goes down round and round. Where there is no room, as in a hole hardly wider than the tool, it goes straight down and
+  Rezik says so. 0 is straight down.
+- **Finishing** leaves this much (0.1 to 0.3 mm) at the walls and takes it by one last pass at the full depth, so the walls are smooth and
+  the size is truer. It is for **Cut out**, **Cut a hole** and **Pocket**. With **Cut out** through the material hold the part with tabs.
 - **Tabs** for a part that is cut out: bridges that hold it in the material until the end, so that
   it does not fly away. Cut them by hand afterwards. The number places them evenly on every closed shape; the dots on
   the drawing show where. **Edit the tabs**, or the tool **Place the tabs** beside the drawing, changes them: click an

@@ -125,7 +125,7 @@ fn a_tool_that_is_not_known_a_move_before_a_tool_and_an_image_are_refused() {
 }
 
 /// The heights and the sideways rapids of a program: every `G0` that moves in X or Y is at a
-/// height of 1 mm or more, and every `G1` is at most at 0.
+/// height of 1 mm or more, and every `G1` is at most at 0, or 0.2 mm above it where a ramp begins.
 fn check_safe(lines: &[String]) {
     let mut z = f64::INFINITY;
     for line in lines {
@@ -144,7 +144,7 @@ fn check_safe(lines: &[String]) {
             assert!(z >= 1.0, "{line} at the height {z}");
         }
         if words.first() == Some(&"G1") {
-            assert!(z <= 0.0, "{line} cuts the air at {z}");
+            assert!(z <= 0.2, "{line} cuts the air at {z}");
         }
     }
 }
@@ -177,38 +177,51 @@ fn the_samples_of_cam_milled_outside_give_the_g_code_that_is_expected() {
             serde_json::from_str(&fs::read_to_string(dir.join("operations.json")).unwrap())
                 .unwrap();
         let mut document = cam::document_from(&svg, &operations).unwrap();
-        for layer in &mut document.layers {
-            layer.mill = doc::Mill {
-                own: false,
-                through: false,
-                dogbones: false,
-                climb: false,
-                cutting: None,
-                enabled: true,
-                operation: doc::MillOperation::Outside,
-                tool: 1,
-                depth: 2.0,
-                tabs: doc::Tabs {
-                    count: 2,
-                    width: 3.0,
-                    height: 0.5,
-                },
-            };
-        }
-        let toolpath = cam::mill::plan_mill(&document, &mill).unwrap();
-        let programs = post::mill(&toolpath, &Profile::default(), &SPINDLES).unwrap();
-        let mut text = String::new();
-        for program in &programs {
-            check_safe(program);
-            for line in program {
-                text.push_str(line);
-                text.push('\n');
+        // The square once more with a ramp and a finishing pass.
+        let gentle = [false, true]
+            .into_iter()
+            .filter(|gentle| !gentle || name == "square");
+        for gentle in gentle {
+            for layer in &mut document.layers {
+                layer.mill = doc::Mill {
+                    own: false,
+                    through: false,
+                    dogbones: false,
+                    climb: false,
+                    ramp: if gentle { 5.0 } else { 0.0 },
+                    finish: if gentle { 0.2 } else { 0.0 },
+                    cutting: None,
+                    enabled: true,
+                    operation: doc::MillOperation::Outside,
+                    tool: 1,
+                    depth: 2.0,
+                    tabs: doc::Tabs {
+                        count: 2,
+                        width: 3.0,
+                        height: 0.5,
+                    },
+                };
             }
+            let toolpath = cam::mill::plan_mill(&document, &mill).unwrap();
+            let programs = post::mill(&toolpath, &Profile::default(), &SPINDLES).unwrap();
+            let mut text = String::new();
+            for program in &programs {
+                check_safe(program);
+                for line in program {
+                    text.push_str(line);
+                    text.push('\n');
+                }
+            }
+            let name = if gentle {
+                format!("{name}-ramp")
+            } else {
+                name.clone()
+            };
+            let file = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/expected-mill")
+                .join(format!("{name}.gcode"));
+            snapshots.check(&name, &file, &text);
         }
-        let file = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/expected-mill")
-            .join(format!("{name}.gcode"));
-        snapshots.check(&name, &file, &text);
     }
     snapshots.finish("UPDATE_SNAPSHOTS=1 cargo test -p post --test mill");
 }
@@ -274,6 +287,8 @@ fn the_part_of_the_checklist_is_milled_with_two_tools_within_its_bounds() {
             through: false,
             dogbones: false,
             climb: false,
+            ramp: 0.0,
+            finish: 0.0,
             cutting: None,
             enabled: true,
             operation,
