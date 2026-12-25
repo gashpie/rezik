@@ -123,7 +123,8 @@ fn check(power: f64, feed: f64, passes: u32) -> Result<(), String> {
     Ok(())
 }
 
-/// Puts one thing with its own power and speed into the document.
+/// Puts one thing with its own power and speed into the document. It is made with y going up from the origin at the
+/// bottom left, and in a document y goes down.
 fn add(
     document: &mut Document,
     cut: Cut,
@@ -148,7 +149,7 @@ fn add(
         layer: LayerId(id),
         paths: path.into_iter().collect(),
         image,
-        transform: Affine::translate((at[0], at[1])),
+        transform: Affine::scale_non_uniform(1.0, -1.0) * Affine::translate((at[0], at[1])),
         tabs: None,
     });
 }
@@ -323,7 +324,8 @@ mod tests {
         })
     }
 
-    /// What burns: a point in the middle of every burned piece, its power and its speed.
+    /// What burns, as it is seen on the screen and on a table that is calibrated, with y going up: a point in the middle
+    /// of every burned piece, its power and its speed.
     fn burned(toolpath: &Toolpath) -> Vec<([f64; 2], u8, f64)> {
         let mut head = Point::default();
         let mut found = Vec::new();
@@ -356,6 +358,9 @@ mod tests {
             }
         }
         found
+            .into_iter()
+            .map(|([x, y], power, feed)| ([x, -y], power, feed))
+            .collect()
     }
 
     #[test]
@@ -399,7 +404,7 @@ mod tests {
                 };
                 for to in ends {
                     assert!(
-                        to.x > -1e-6 && to.x < 80.0 + 1e-6 && to.y > -1e-6 && to.y < 60.0 + 1e-6,
+                        to.x > -1e-6 && to.x < 80.0 + 1e-6 && to.y < 1e-6 && to.y > -60.0 - 1e-6,
                         "{what}: {to:?}"
                     );
                 }
