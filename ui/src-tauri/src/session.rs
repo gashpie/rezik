@@ -234,15 +234,17 @@ enum MillOperationArg {
     Pocket,
     Drill,
     Engrave,
+    VCarve,
 }
 
-const MILL_OPERATIONS: [(MillOperationArg, MillOperation, &str); 6] = [
+const MILL_OPERATIONS: [(MillOperationArg, MillOperation, &str); 7] = [
     (MillOperationArg::Outside, MillOperation::Outside, "outside"),
     (MillOperationArg::Inside, MillOperation::Inside, "inside"),
     (MillOperationArg::On, MillOperation::On, "on"),
     (MillOperationArg::Pocket, MillOperation::Pocket, "pocket"),
     (MillOperationArg::Drill, MillOperation::Drill, "drill"),
     (MillOperationArg::Engrave, MillOperation::Engrave, "engrave"),
+    (MillOperationArg::VCarve, MillOperation::VCarve, "vcarve"),
 ];
 
 #[derive(Deserialize)]

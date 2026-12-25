@@ -10,6 +10,7 @@ mod order;
 pub mod raster;
 mod rings;
 mod tabs;
+mod vcarve;
 
 use geom::Path;
 use serde::Deserialize;

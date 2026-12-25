@@ -110,13 +110,15 @@
 
   {#if machine === "grbl-mill"}
     <div class="row wide">
-      {@render choice("operation", "Operation", OPERATIONS, mill.operation, (operation) => setMill({ operation: operation as Mill["operation"] }))}
-      {#if !mill.through}{@render number("depth", "Depth mm", "depth", mill.depth, (depth) => setMill({ depth }), 0.5)}{/if}
+      {@render choice("operation", "Operation", OPERATIONS, mill.operation, (operation) => setMill({ operation: operation as Mill["operation"], ...(operation === "vcarve" ? { through: false } : {}) }))}
+      {#if !mill.through}{@render number("depth", mill.operation === "vcarve" ? "At most mm" : "Depth mm", "depth", mill.depth, (depth) => setMill({ depth }), 0.5)}{/if}
     </div>
-    <label class="check">
-      <input type="checkbox" data-test="through" checked={mill.through} onchange={(e) => setMill(e.currentTarget.checked ? { through: true, depth: thickness } : { through: false })} />
-      {$t("Through the whole material")} ({plain(thickness)} mm)
-    </label>
+    {#if mill.operation !== "vcarve"}
+      <label class="check">
+        <input type="checkbox" data-test="through" checked={mill.through} onchange={(e) => setMill(e.currentTarget.checked ? { through: true, depth: thickness } : { through: false })} />
+        {$t("Through the whole material")} ({plain(thickness)} mm)
+      </label>
+    {/if}
     <Field label={$t("Tool")}>
       <select data-test="mill-tool" class:bad={bad.includes("tool")} value={mill.tool} onchange={(e) => fillLayer({ ...layer, mill: { ...mill, tool: Number(e.currentTarget.value) } })}>
         {#if !tools.some((tool) => tool.number === mill.tool)}
@@ -136,6 +138,9 @@
       <p class="muted">{$t("A hole at the centre of every shape, with the tool lifted to clear the chips.")}</p>
     {:else if mill.operation === "pocket"}
       <p class="muted">{$t("The inside of the closed shapes is cleared to the depth.")}</p>
+    {:else if mill.operation === "vcarve"}
+      <p class="muted">{$t("The closed shapes are carved as deep as they are wide, with sharp corners, but not deeper than this.")}</p>
+      {#if bad.includes("tool")}<p data-test="needs-v">{$t("Choose a V bit.")}</p>{/if}
     {/if}
     {#if WITH_WALLS.includes(mill.operation)}
       {@render choice("direction", "Direction", [["conventional", "Conventional"], ["climb", "Climb"]], mill.climb ? "climb" : "conventional", (direction) => setMill({ climb: direction === "climb" }))}
@@ -144,7 +149,7 @@
         {$t("Clear the inside corners (dogbones)")}
       </label>
     {/if}
-    {#if mill.operation !== "drill"}
+    {#if mill.operation !== "drill" && mill.operation !== "vcarve"}
       <div class="row">
         {@render number("ramp", "Ramp °", "ramp", mill.ramp ?? 0, (ramp) => setMill({ ramp }), 1, 0, $t("The tool goes down along its way at this angle and not straight; 0 is straight down. For wood and plastic 3 to 5 degrees"))}
         {#if WITH_WALLS.includes(mill.operation)}{@render number("finish", "Finishing mm", "finish", mill.finish ?? 0, (finish) => setMill({ finish }), 0.1, 0, $t("This much is left at the walls and taken by a last pass at the full depth; 0 is no such pass"))}{/if}

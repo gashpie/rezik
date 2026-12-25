@@ -245,6 +245,10 @@ fn what_the_mill_does_with_a_layer_is_saved_and_read_back() {
     assert_eq!(project::load(&text).unwrap(), document);
     assert!(text.contains("\"operation\": \"pocket\""), "{text}");
     assert!(project::load(&text.replace("\"pocket\"", "\"lathe\"")).is_err());
+    document.layers[0].mill.operation = doc::MillOperation::VCarve;
+    let text = project::save(&document);
+    assert!(text.contains("\"operation\": \"vcarve\""), "{text}");
+    assert_eq!(project::load(&text).unwrap(), document);
 }
 
 #[test]

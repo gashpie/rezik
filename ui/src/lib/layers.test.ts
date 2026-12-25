@@ -63,6 +63,10 @@ describe("the layers of a mill", () => {
     ]);
     // A pocket has no tabs, so what is in them does not matter.
     expect(invalidMillFields(mill({ operation: "pocket", tabs: { count: -1, width: 0, height: 0 } }), [tool])).toEqual([]);
+    // Only a V bit carves.
+    const carving = mill({ operation: "vcarve" });
+    expect(invalidMillFields(carving, [tool])).toEqual(["tool"]);
+    expect(invalidMillFields(carving, [{ ...tool, shape: "v", angle: 60 }])).toEqual([]);
   });
 
   it("make a job only from the layers that are on for the mill, with curves", () => {

@@ -7,12 +7,13 @@
 //! into straight pieces within [`FLATTEN_TOLERANCE_MM`].
 
 use crate::tabs::{Bridges, Piece, along, along_to, bridges, nearest_path, outlines, pieces};
+use crate::vcarve::Area;
 use crate::{PlanError, curves, order};
 use cavalier_contours::core::math::Vector2;
 use cavalier_contours::polyline::{
     PlineSource, PlineSourceMut, Polyline, seg_arc_radius_and_center,
 };
-use cavalier_contours::shape_algorithms::{Shape, ShapeOffsetOptions};
+use cavalier_contours::shape_algorithms::{IndexedPolyline, Shape, ShapeOffsetOptions};
 use doc::{Layer, LayerId, MillOperation, ObjectId, Tabs};
 use geom::Path;
 use geom::svg::FLATTEN_TOLERANCE_MM;
@@ -257,6 +258,7 @@ fn levels(depth: f64, pass: f64) -> Vec<f64> {
 ///   corner, until its edge is at the corner, and back.
 /// - On the line and engraving follow the curves as they are.
 /// - A pocket takes the closed shapes as areas with islands and cuts rings from the middle out.
+/// - Carving goes with a V bit as deep as the shape is wide (see [`carve`]).
 /// - Drilling goes down in the middle of every closed shape, a pass at a time, out of the hole
 ///   after each to clear the chips.
 ///
@@ -382,7 +384,7 @@ pub fn plan_noting(
             }
             MillOperation::Pocket => {
                 let first = radius + settings.finish;
-                let rings = rings(&paths, first, radius, settings.dogbones, right);
+                let rings = rings(&paths, first, STEP * 2.0 * radius, settings.dogbones, right);
                 pocket(&mut moves, &paths, &rings, tool, &levels, radius);
                 if settings.finish > 0.0 {
                     let none = |ways: Vec<Path>| Cuts {
@@ -403,6 +405,15 @@ pub fn plan_noting(
                         0.0,
                     );
                 }
+            }
+            MillOperation::VCarve => {
+                let ToolShape::V(angle) = tool.shape else {
+                    return Err(bad(format!(
+                        "the layer {:?} is carved, and that needs a V bit",
+                        layer.name
+                    )));
+                };
+                carve(&mut moves, &paths, tool, angle, settings.depth, right);
             }
             MillOperation::Drill => drill(&mut moves, &paths, tool, &levels),
         }
@@ -802,11 +813,11 @@ fn follow(
 }
 
 /// The rings of a pocket from the middle out to the one that is `first` from the walls, with the material that is still there on the right of
-/// the tool or on its left, and with `corners` the ways into the inside corners of the walls.
+/// the tool or on its left, and with `corners` the ways into the inside corners of the walls. They are `step` apart.
 fn rings(
     paths: &[Path],
     first: f64,
-    radius: f64,
+    step: f64,
     corners: bool,
     material_right: bool,
 ) -> Vec<Vec<[f64; 2]>> {
@@ -833,7 +844,7 @@ fn rings(
             }
             points
         }));
-        offset += STEP * 2.0 * radius;
+        offset += step;
     }
     rings.reverse();
     rings
@@ -898,6 +909,76 @@ fn pocket(
         }
         moves.up();
         cut = level;
+    }
+}
+
+/// The height of what may stay between two ways of a V bit on the floor of a shape that is wider than it may cut, in mm.
+const RIDGE: f64 = 0.1;
+
+/// Carves the closed shapes with a V bit (see [`crate::vcarve`]), one area after another, the nearest next. Where an area is wider
+/// than the bit may cut, its floor is cut in rings, so close that hardly anything stays between them.
+fn carve(
+    moves: &mut Moves,
+    paths: &[Path],
+    tool: &MillTool,
+    angle: f64,
+    depth: f64,
+    material_right: bool,
+) {
+    let slope = (angle.to_radians() / 2.0).tan();
+    let depth = depth.min(tool.diameter / 2.0 / slope);
+    let shape = areas(paths);
+    let points = |plines: &[IndexedPolyline<f64>]| -> Vec<Vec<[f64; 2]>> {
+        plines.iter().map(|p| flatten(&p.polyline)).collect()
+    };
+    let mut areas = Area::of(
+        points(&shape.ccw_plines),
+        points(&shape.cw_plines),
+        depth * slope,
+    );
+    let levels = levels(depth, tool.pass_depth);
+    while !areas.is_empty() {
+        let here = [moves.at.x, moves.at.y];
+        let far = |area: &Area| distance(here, area.outlines[0][0]);
+        let nearest = (0..areas.len())
+            .min_by(|&a, &b| far(&areas[a]).total_cmp(&far(&areas[b])))
+            .expect("there is one");
+        let area = areas.swap_remove(nearest);
+        let outlines: Vec<Path> = area.outlines.iter().cloned().map(closed).collect();
+        let mut done = 0.0;
+        for (k, &level) in levels.iter().enumerate() {
+            let radius = -level * slope;
+            let ways = area.ways(radius, done);
+            if ways.is_empty() {
+                break;
+            }
+            // Only the last pass leaves the floor.
+            let step = if k + 1 == levels.len() {
+                (2.0 * RIDGE * slope).min(radius)
+            } else {
+                radius
+            };
+            let floor = rings(&outlines, radius + step, step, false, material_right);
+            pocket(moves, &outlines, &floor, tool, &[level], radius);
+            for way in ways {
+                let height = |p: &[f64; 3]| point([p[0], p[1]], -p[2] / slope);
+                moves.over([way[0][0], way[0][1]]);
+                moves.feed(height(&way[0]), tool.plunge);
+                for to in way[1..].iter().map(height) {
+                    let (from, down) = (moves.at, moves.at.z - to.z);
+                    let length = (to.x - from.x).hypot(to.y - from.y).hypot(down);
+                    // It goes no faster down than the tool plunges.
+                    let feed = if down > 0.0 {
+                        tool.feed.min(tool.plunge * length / down)
+                    } else {
+                        tool.feed
+                    };
+                    moves.feed(to, feed);
+                }
+                moves.up();
+            }
+            done = radius;
+        }
     }
 }
 

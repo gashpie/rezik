@@ -57,7 +57,7 @@ export interface Cutting {
 /** What a mill does with a layer: the operation, the number of its tool, the depth below the top of the material. */
 export interface Mill {
   enabled: boolean;
-  operation: "outside" | "inside" | "on" | "pocket" | "drill" | "engrave";
+  operation: "outside" | "inside" | "on" | "pocket" | "drill" | "engrave" | "vcarve";
   tool: number;
   /** How this layer is cut, or null for the values that the tool has in the settings. */
   cutting: Cutting | null;

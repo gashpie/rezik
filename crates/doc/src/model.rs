@@ -192,6 +192,8 @@ pub enum MillOperation {
     Drill,
     /// Follows the curves at a small depth, usually with a V bit.
     Engrave,
+    /// Carves the closed shapes with a V bit, as deep as they are wide there but not deeper than the depth.
+    VCarve,
 }
 
 /// Small bridges that hold a part that is cut out in the sheet, so that it does not come loose.

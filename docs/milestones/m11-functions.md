@@ -115,7 +115,7 @@ prepared for a short measurement.
 
 ### P10: The mill: V-carving
 
-- [ ] An operation where a V bit goes as deep as the shape is wide, up to a greatest depth. First an experiment (`docs/experiments/e6-vcarve.md`)
+- [x] An operation where a V bit goes as deep as the shape is wide, up to a greatest depth. First an experiment (`docs/experiments/e6-vcarve.md`)
       with our own code, no new dependency and nothing taken from GPL programs.
 - Verified by: the grid of heights: letters are within 0.1 mm of the drawn outline at the top, and corners are sharp; a page of text is made within 5 s. If the experiment
   does not reach it, the package is left out.
@@ -142,6 +142,8 @@ prepared for a short measurement.
 
 ## Decided on the way
 
+- P10: the experiment reached the goal (`docs/experiments/e6-vcarve.md`), so carving is in. The middle of a stroke is gone through twice, once for each wall.
+- P10: the floor of a shape that is wider than the bit reaches is cut with the V bit too, in lines for ridges of 0.1 mm. There is no second tool for it in one layer; a pocket in another layer does it.
 - P9: the job goes on from the G-code or HPGL that was sent, and not from the drawing. It is the same for all three machines, and it holds also when the drawing was changed.
 - P9: only the last job is kept, one for the whole computer. Starting another job ends the offer.
 - P9: the start is moved back by 1 mm on the laser and by 5 mm on the mill, but not over a move with the tool up. A plotter starts exactly at the chosen place.

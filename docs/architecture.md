@@ -295,6 +295,8 @@ Names are working names.
   An answered line says where the machine is, less the moves that wait in the planner, and what is left is corrected by how
   fast the machine was so far (`server::clock`). A pause and a change of the tool are counted apart. The time of a job is
   not known to the application before it is made; only the preview of the mill guesses it, without the acceleration.
+- **A V bit is led through the middles of the circles that touch the outline** (`cam::vcarve`, experiment `e6-vcarve.md`), each found straight from the
+  pieces of the outline, and not along a diagram of the whole shape (a medial axis). The way around an outline is then one closed line without lifts.
 - **A job that was broken off goes on from the lines that were sent** (`post::Way`, `server::broken`), and not from the drawing, which may be
   another one by then. A place is so many mm of work into the job. It is found from the last place of the head, among the lines that the
   planner may still hold and those just behind them; when more passes lie there it is the earliest, and when the head is on none of them the earliest line that the

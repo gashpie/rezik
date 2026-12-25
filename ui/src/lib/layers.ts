@@ -9,7 +9,7 @@ export type Field =
 export const KINDS: [Kind["type"], string][] = [["cut", "Cut along the curves"], ["fill", "Fill the shapes"], ["engrave", "Engrave the images"]];
 export const PLOT_TOOLS: [Plot["tool"], string][] = [["knife", "Knife"], ["pen", "Pen"]];
 export const OPERATIONS: [Mill["operation"], string][] = [
-  ["outside", "Cut out (outside)"], ["inside", "Cut a hole (inside)"], ["on", "Along the line"], ["pocket", "Pocket"], ["drill", "Drill"], ["engrave", "Engrave"],
+  ["outside", "Cut out (outside)"], ["inside", "Cut a hole (inside)"], ["on", "Along the line"], ["pocket", "Pocket"], ["drill", "Drill"], ["engrave", "Engrave"], ["vcarve", "Carve with a V bit"],
 ];
 
 /** Whether the layer is on for this kind of machine. */
@@ -100,13 +100,14 @@ export const WITH_TABS: Mill["operation"][] = ["outside", "inside", "on"];
  */
 export function invalidMillFields(mill: Mill, tools: Tool[]): Field[] {
   const bad: Field[] = [];
-  if (!tools.some((tool) => tool.number === mill.tool)) bad.push("tool");
+  const chosen = tools.find((tool) => tool.number === mill.tool);
+  if (chosen === undefined || (mill.operation === "vcarve" && chosen.shape !== "v")) bad.push("tool");
   if (!(Number.isFinite(mill.depth) && mill.depth > 0)) bad.push("depth");
   if (mill.cutting !== null) bad.push(...invalidCuttingFields(mill.cutting));
   const { ramp = 0, finish = 0 } = mill;
   if (!(ramp >= 0 && ramp <= 45)) bad.push("ramp");
   // More than half of the tool would leave a strip that no pass takes.
-  if (!(finish >= 0 && finish <= (tools.find((tool) => tool.number === mill.tool)?.diameter ?? 0) / 2)) bad.push("finish");
+  if (!(finish >= 0 && finish <= (chosen?.diameter ?? 0) / 2)) bad.push("finish");
   if (WITH_TABS.includes(mill.operation)) {
     const { count, width, height } = mill.tabs;
     if (!(Number.isInteger(count) && count >= 0)) bad.push("tabs_count");

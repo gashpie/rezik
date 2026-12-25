@@ -444,7 +444,7 @@ With a mill chosen, the panel **Layers** shows, for every layer:
   **Cut a hole (inside)** goes inside it; **Along the line** follows the line with the middle of the
   tool; **Pocket** clears the inside of the closed shapes; **Drill** makes a hole at the middle of
   every shape, lifting the tool to clear the chips; **Engrave** follows the lines, for text and
-  marks.
+  marks; **Carve with a V bit** makes signs, see below.
 - **Tool** of the settings, and the **depth**, or **Through the whole material**. A deep cut is made in passes.
 - How the tool cuts, from the [material](#materials). With no material chosen it cuts as the tool is set in the settings, or by
   **Own cutting values**.
@@ -467,6 +467,13 @@ With a mill chosen, the panel **Layers** shows, for every layer:
   outline to add a tab, drag a tab to move it, click it to remove it. The shape that you changed then keeps its tabs as
   they are, also when it is moved or turned, and the number is for the others. **Place them again** goes back to
   the even ones.
+
+**Carve with a V bit** cuts the inside of closed shapes, such as the letters of a [text](#texts), with a tool of the shape V. The bit goes as deep as the
+shape is wide there: shallow in thin strokes, deep in wide ones, and up to the surface in every corner, so the edges are as they are drawn and the
+corners sharp. The depth is the greatest one, and it is never deeper than the bit is wide. A shape that is wider than the bit reaches there has a flat floor, which the
+point of the bit cuts in lines very close to each other; for large floors that takes long, so clear most of them with a **Pocket** of a
+flat tool in another layer first. The angle of the bit in the settings and the zero of Z have to be right: with 0.1 mm too deep a
+60° bit makes every stroke 0.12 mm wider.
 
 Order the layers as they are to be milled: engravings and pockets first, holes, and the outline last.
 

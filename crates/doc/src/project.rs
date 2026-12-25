@@ -231,6 +231,7 @@ enum MillOperationFile {
     Pocket,
     Drill,
     Engrave,
+    VCarve,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -252,6 +253,7 @@ impl From<&Mill> for MillFile {
                 MillOperation::Pocket => MillOperationFile::Pocket,
                 MillOperation::Drill => MillOperationFile::Drill,
                 MillOperation::Engrave => MillOperationFile::Engrave,
+                MillOperation::VCarve => MillOperationFile::VCarve,
             },
             tool: mill.tool,
             cutting: mill.cutting.map(|cutting| CuttingFile {
@@ -287,6 +289,7 @@ impl From<MillFile> for Mill {
                 MillOperationFile::Pocket => MillOperation::Pocket,
                 MillOperationFile::Drill => MillOperation::Drill,
                 MillOperationFile::Engrave => MillOperation::Engrave,
+                MillOperationFile::VCarve => MillOperation::VCarve,
             },
             tool: file.tool,
             cutting: file.cutting.map(|cutting| Cutting {
