@@ -52,7 +52,7 @@ if [ "${1:-}" = sim ]; then
 	run sim-driver cargo test -p machine --test grbl_sim -- --ignored --skip corners_take
 	# It measures time, and beside the others the simulator does not get enough of the processor.
 	run sim-time cargo test -p machine --test grbl_sim -- --ignored corners_take
-	run sim-server cargo test -p server --test sim -- --ignored
+	run sim-server cargo test -p server --test sim -- --ignored --test-threads=1
 fi
 wait
 

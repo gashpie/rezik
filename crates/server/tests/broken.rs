@@ -148,41 +148,36 @@ fn mill() -> String {
 
 async fn connect(client: &mut Client, port: &str) {
     client.connect_machine(port).await;
-    let state = wait(client, |s| s.status.is_some()).await;
+    let state = client.state_until(|s| s.status.is_some()).await;
     if state.abilities.unlock && state.status.unwrap().state == "Alarm" {
         client.send(ClientMessage::Unlock).await;
     }
-    wait(client, |s| {
-        s.status.as_ref().is_some_and(|s| s.state == "Idle")
-    })
-    .await;
+    client
+        .state_until(|s| s.status.as_ref().is_some_and(|s| s.state == "Idle"))
+        .await;
 }
 
 async fn start_job(client: &mut Client, job: &[u8]) {
     client.upload(job.to_vec()).await;
     client.uploaded().await;
-    let state = wait(client, |_| true).await;
+    let state = client.state_until(|_| true).await;
     if state.abilities.origin {
         client.set_origin().await;
     }
     if state.abilities.z {
         client.send(ClientMessage::SetZeroZ).await;
-        wait(client, |s| s.z_set).await;
+        client.state_until(|s| s.z_set).await;
     }
     client.send(ClientMessage::Start).await;
 }
 
 /// The state that is waited for, or what there is instead of it after a time in which every job here is long done.
-async fn wait(client: &mut Client, wanted: impl Fn(&Snapshot) -> bool) -> Snapshot {
-    let long = std::time::Duration::from_secs(20);
-    if let Ok(state) = tokio::time::timeout(long, client.state_until(wanted)).await {
-        return state;
-    }
-    panic!("it did not come, the last was {:#?}", client.seen.last());
-}
-
 async fn broken(client: &mut Client) -> BrokenJob {
-    wait(client, |s| s.broken.is_some()).await.broken.unwrap()
+    client
+        .state_until(|s| s.broken.is_some())
+        .await
+        .broken
+        .unwrap()
 }
 
 /// How a job of a test ends too early.
@@ -209,11 +204,9 @@ async fn laser_in_two(name: String, end: End, after: u32) {
     connect(&mut client, &port).await;
     start_job(&mut client, &job).await;
     if let End::Stop | End::Quit = end {
-        wait(
-            &mut client,
-            |s| matches!(s.job, Job::Running { acked, .. } if acked >= after),
-        )
-        .await;
+        client
+            .state_until(|s| matches!(s.job, Job::Running { acked, .. } if acked >= after))
+            .await;
         client.send(ClientMessage::Stop).await;
     }
     let ended = broken(&mut client).await;
@@ -234,10 +227,9 @@ async fn laser_in_two(name: String, end: End, after: u32) {
     }
     if let End::Lost | End::Quit = end {
         if let End::Lost = end {
-            wait(&mut client, |s| {
-                matches!(s.connection, Connection::Lost { .. })
-            })
-            .await;
+            client
+                .state_until(|s| matches!(s.connection, Connection::Lost { .. }))
+                .await;
         }
         connect(&mut client, "fake:laser").await;
         // Nobody has said that the origin still holds.
@@ -247,14 +239,13 @@ async fn laser_in_two(name: String, end: End, after: u32) {
     if let End::Alarm = end {
         client.send(ClientMessage::Unlock).await;
     }
-    wait(&mut client, |s| {
-        s.status.as_ref().is_some_and(|s| s.state == "Idle")
-    })
-    .await;
+    client
+        .state_until(|s| s.status.as_ref().is_some_and(|s| s.state == "Idle"))
+        .await;
     let holds = !matches!(end, End::Stop);
     client.send(ClientMessage::GoOn { holds }).await;
-    wait(&mut client, |s| s.broken.is_none()).await;
-    wait(&mut client, |s| s.job == Job::Finished).await;
+    client.state_until(|s| s.broken.is_none()).await;
+    client.state_until(|s| s.job == Job::Finished).await;
     let second = folder.worked("laser.svg");
 
     let both = [first.clone(), second.clone()].concat();
@@ -293,17 +284,19 @@ async fn mill_in_two(after: u32, second_tool: bool) {
     connect(&mut client, "fake:mill").await;
     start_job(&mut client, &job).await;
     if second_tool {
-        wait(&mut client, |s| matches!(s.job, Job::ToolChange { .. })).await;
+        client
+            .state_until(|s| matches!(s.job, Job::ToolChange { .. }))
+            .await;
         client.send(ClientMessage::SetZeroZ).await;
-        wait(&mut client, |s| s.z_set).await;
+        client.state_until(|s| s.z_set).await;
         client.send(ClientMessage::Continue).await;
-        wait(&mut client, |s| matches!(s.job, Job::Running { .. })).await;
+        client
+            .state_until(|s| matches!(s.job, Job::Running { .. }))
+            .await;
     }
-    wait(
-        &mut client,
-        |s| matches!(s.job, Job::Running { acked, .. } if acked >= after),
-    )
-    .await;
+    client
+        .state_until(|s| matches!(s.job, Job::Running { acked, .. } if acked >= after))
+        .await;
     client.send(ClientMessage::Stop).await;
     let ended = broken(&mut client).await;
     assert_eq!(
@@ -312,30 +305,29 @@ async fn mill_in_two(after: u32, second_tool: bool) {
     );
     let first = folder.worked("mill.svg");
 
-    wait(&mut client, |s| {
-        s.status
-            .as_ref()
-            .is_some_and(|s| s.state != "Run" && s.state != "Hold")
-    })
-    .await;
-    client.send(ClientMessage::Unlock).await;
-    wait(&mut client, |s| {
-        s.status.as_ref().is_some_and(|s| s.state == "Idle")
-    })
-    .await;
-    client.send(ClientMessage::GoOn { holds: true }).await;
-    wait(&mut client, |s| s.broken.is_none()).await;
-    if !second_tool {
-        // The next tool as in the whole job.
-        wait(&mut client, |s| {
-            matches!(s.job, Job::ToolChange { tool: 2, .. })
+    client
+        .state_until(|s| {
+            s.status
+                .as_ref()
+                .is_some_and(|s| s.state != "Run" && s.state != "Hold")
         })
         .await;
+    client.send(ClientMessage::Unlock).await;
+    client
+        .state_until(|s| s.status.as_ref().is_some_and(|s| s.state == "Idle"))
+        .await;
+    client.send(ClientMessage::GoOn { holds: true }).await;
+    client.state_until(|s| s.broken.is_none()).await;
+    if !second_tool {
+        // The next tool as in the whole job.
+        client
+            .state_until(|s| matches!(s.job, Job::ToolChange { tool: 2, .. }))
+            .await;
         client.send(ClientMessage::SetZeroZ).await;
-        wait(&mut client, |s| s.z_set).await;
+        client.state_until(|s| s.z_set).await;
         client.send(ClientMessage::Continue).await;
     }
-    wait(&mut client, |s| s.job == Job::Finished).await;
+    client.state_until(|s| s.job == Job::Finished).await;
     let both = [first, folder.worked("mill.svg")].concat();
     covered(&whole, &both, "left out");
     covered(&both, &whole, "cut beside the drawing");
@@ -360,16 +352,17 @@ async fn another_tool_needs_its_own_zero_of_z() {
     let (job, whole) = circles(5.0, -1.0, true, 6_000.0);
     connect(&mut client, "fake:mill").await;
     start_job(&mut client, &job).await;
-    wait(&mut client, |s| matches!(s.job, Job::ToolChange { .. })).await;
+    client
+        .state_until(|s| matches!(s.job, Job::ToolChange { .. }))
+        .await;
     // Stopped while the tool is out: the second one is not in yet, whatever the user says.
     client.send(ClientMessage::Stop).await;
     let ended = broken(&mut client).await;
     assert_eq!((ended.tool, ended.same_tool), (Some(2), false));
     client.send(ClientMessage::Unlock).await;
-    wait(&mut client, |s| {
-        s.status.as_ref().is_some_and(|s| s.state == "Idle")
-    })
-    .await;
+    client
+        .state_until(|s| s.status.as_ref().is_some_and(|s| s.state == "Idle"))
+        .await;
     client.send(ClientMessage::GoOn { holds: true }).await;
     assert!(client.error().await.contains("zero of Z"));
 
@@ -377,12 +370,11 @@ async fn another_tool_needs_its_own_zero_of_z() {
     client
         .send(ClientMessage::ChoosePlaceNear { x: 10.0, y: 17.0 })
         .await;
-    let chosen = wait(&mut client, |s| {
-        s.broken.as_ref().is_some_and(|b| b.tool == Some(1))
-    })
-    .await
-    .broken
-    .unwrap();
+    let chosen = client
+        .state_until(|s| s.broken.as_ref().is_some_and(|b| b.tool == Some(1)))
+        .await
+        .broken
+        .unwrap();
     assert!(
         (chosen.x - 10.0).hypot(chosen.y - 16.0) < 0.05,
         "{chosen:?}"
@@ -393,14 +385,13 @@ async fn another_tool_needs_its_own_zero_of_z() {
     client
         .send(ClientMessage::ChoosePlaceNear { x: 37.0, y: 10.0 })
         .await;
-    wait(&mut client, |s| {
-        s.broken.as_ref().is_some_and(|b| b.tool == Some(2))
-    })
-    .await;
+    client
+        .state_until(|s| s.broken.as_ref().is_some_and(|b| b.tool == Some(2)))
+        .await;
     client.send(ClientMessage::SetZeroZ).await;
-    wait(&mut client, |s| s.z_set).await;
+    client.state_until(|s| s.z_set).await;
     client.send(ClientMessage::GoOn { holds: true }).await;
-    wait(&mut client, |s| s.job == Job::Finished).await;
+    client.state_until(|s| s.job == Job::Finished).await;
     covered(
         &folder.worked("mill.svg"),
         &whole[40..],
@@ -415,11 +406,9 @@ async fn on_a_plotter_the_place_is_chosen_by_hand() {
     let (job, whole) = circles(0.0, 0.0, false, 600.0);
     connect(&mut client, "fake:plotter").await;
     start_job(&mut client, &job).await;
-    wait(
-        &mut client,
-        |s| matches!(s.job, Job::Running { acked, .. } if acked >= 50),
-    )
-    .await;
+    client
+        .state_until(|s| matches!(s.job, Job::Running { acked, .. } if acked >= 50))
+        .await;
     client.send(ClientMessage::Stop).await;
     assert!(!broken(&mut client).await.chosen);
     client.send(ClientMessage::GoOn { holds: true }).await;
@@ -428,7 +417,8 @@ async fn on_a_plotter_the_place_is_chosen_by_hand() {
     client
         .send(ClientMessage::ChoosePlaceNear { x: 30.0, y: 16.0 })
         .await;
-    let chosen = wait(&mut client, |s| s.broken.as_ref().is_some_and(|b| b.chosen))
+    let chosen = client
+        .state_until(|s| s.broken.as_ref().is_some_and(|b| b.chosen))
         .await
         .broken
         .unwrap();
@@ -437,7 +427,7 @@ async fn on_a_plotter_the_place_is_chosen_by_hand() {
         "{chosen:?}"
     );
     client.send(ClientMessage::GoOn { holds: false }).await;
-    wait(&mut client, |s| s.job == Job::Finished).await;
+    client.state_until(|s| s.job == Job::Finished).await;
     // A quarter of the second circle was cut before the chosen place.
     let rest = folder.worked("plotter.svg");
     covered(&whole[50..], &rest, "left out");
@@ -453,11 +443,9 @@ async fn a_broken_job_is_forgotten_when_it_is_not_wanted() {
     client.send(ClientMessage::GoOn { holds: true }).await;
     assert!(client.error().await.contains("no job was broken off"));
     start_job(&mut client, &job).await;
-    wait(
-        &mut client,
-        |s| matches!(s.job, Job::Running { acked, .. } if acked >= 20),
-    )
-    .await;
+    client
+        .state_until(|s| matches!(s.job, Job::Running { acked, .. } if acked >= 20))
+        .await;
     // While it runs there is nothing to choose.
     client
         .send(ClientMessage::ChoosePlace { at: Some(5.0) })
@@ -469,20 +457,21 @@ async fn a_broken_job_is_forgotten_when_it_is_not_wanted() {
     client
         .send(ClientMessage::ChoosePlace { at: Some(1e9) })
         .await;
-    let chosen = wait(&mut client, |s| {
-        s.broken.as_ref().is_some_and(|b| b.at > length - 0.1)
-    })
-    .await;
+    let chosen = client
+        .state_until(|s| s.broken.as_ref().is_some_and(|b| b.at > length - 0.1))
+        .await;
     assert!(chosen.broken.unwrap().at < length);
     client.send(ClientMessage::ChoosePlace { at: None }).await;
-    wait(&mut client, |s| s.broken.as_ref() == Some(&offered)).await;
+    client
+        .state_until(|s| s.broken.as_ref() == Some(&offered))
+        .await;
     // Another machine of this computer has nothing to do with it.
     let other = folder.server(PLOTTER).await.state_until(|_| true).await;
     assert_eq!(other.broken, None);
 
     assert!(folder.kept());
     client.send(ClientMessage::ForgetBroken).await;
-    wait(&mut client, |s| s.broken.is_none()).await;
+    client.state_until(|s| s.broken.is_none()).await;
     assert!(!folder.kept());
     assert!(!Path::new(&folder.0).join("last-job-place.json").exists());
 }

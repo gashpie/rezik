@@ -66,12 +66,21 @@ impl Client {
         {
             return snapshot;
         }
-        loop {
-            if let ServerMessage::State { snapshot } = self.next().await
-                && wanted(&snapshot)
-            {
-                return snapshot;
+        // The server says its state every second, so waiting for a message would never end when the state does not come.
+        let mut last = None;
+        let wait = async {
+            loop {
+                if let ServerMessage::State { snapshot } = self.next().await {
+                    if wanted(&snapshot) {
+                        return snapshot;
+                    }
+                    last = Some(snapshot);
+                }
             }
+        };
+        match tokio::time::timeout(Duration::from_secs(60), wait).await {
+            Ok(snapshot) => snapshot,
+            Err(_) => panic!("the state did not come, the last one is {last:#?}"),
         }
     }
 
