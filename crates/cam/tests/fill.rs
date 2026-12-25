@@ -7,6 +7,8 @@ fn layer(kind: Kind, passes: u32) -> Layer {
     let cut = Cut {
         kerf: 0.0,
         inside: false,
+        lead: 0.0,
+        air: false,
         tabs: Default::default(),
         own: false,
         enabled: true,
@@ -213,6 +215,8 @@ fn the_sample_text_gives_the_toolpath_that_is_expected() {
         text.cut = Cut {
             kerf: 0.0,
             inside: false,
+            lead: 0.0,
+            air: false,
             tabs: Default::default(),
             own: false,
             enabled: true,

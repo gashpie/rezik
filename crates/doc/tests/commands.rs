@@ -72,6 +72,8 @@ fn a_new_layer_is_off_with_a_low_power() {
         Cut {
             kerf: 0.0,
             inside: false,
+            lead: 0.0,
+            air: false,
             tabs: Default::default(),
             own: false,
             enabled: false,
@@ -144,6 +146,8 @@ fn layers_are_inserted_updated_and_moved() {
     renamed.cut = Cut {
         kerf: 0.0,
         inside: false,
+        lead: 0.0,
+        air: false,
         tabs: Default::default(),
         own: false,
         enabled: true,

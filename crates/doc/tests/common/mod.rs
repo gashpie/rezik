@@ -171,6 +171,8 @@ pub fn command(random: &mut Random, editor: &mut Editor) -> Command {
                 let cut = Cut {
                     kerf: 0.0,
                     inside: false,
+                    lead: 0.0,
+                    air: false,
                     tabs: Default::default(),
                     own: random.chance(50),
                     enabled: random.chance(50),

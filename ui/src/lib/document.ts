@@ -25,6 +25,10 @@ export interface Cut {
   kerf?: number;
   /** The shapes are holes, so the beam goes inside them. */
   inside?: boolean;
+  /** How far beside a closed shape the cut begins, in mm; 0 is on its line. */
+  lead?: number;
+  /** The air blows while the layer is done. */
+  air?: boolean;
   /** The values were set by hand: a choice of a material leaves them. */
   own?: boolean;
 }

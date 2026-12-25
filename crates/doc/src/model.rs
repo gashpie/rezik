@@ -112,6 +112,10 @@ pub struct Cut {
     pub kerf: f64,
     /// The shapes are holes, so the beam goes inside them, and not outside as around parts.
     pub inside: bool,
+    /// How far beside a closed shape the cut begins, in the waste, in mm; 0 is on its line.
+    pub lead: f64,
+    /// The air blows while the layer is done.
+    pub air: bool,
     /// The values were set by hand, and a choice of a material leaves them.
     pub own: bool,
 }
@@ -128,6 +132,8 @@ impl Default for Cut {
             tabs: LaserTabs::default(),
             kerf: 0.0,
             inside: false,
+            lead: 0.0,
+            air: false,
             own: false,
         }
     }

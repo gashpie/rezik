@@ -721,7 +721,7 @@ pub fn preview(toolpath: &Toolpath) -> Preview {
                 }
                 at = to;
             }
-            Op::Raster(_) => {}
+            Op::Raster(_) | Op::Air(_) => {}
         }
     }
     preview

@@ -44,6 +44,7 @@ pub fn mill(
                 }
                 writer = Some(Writer::new(profile, spindle.rpm));
             }
+            Op::Air(_) => return Err(Error::Unsupported("air")),
             Op::Spindle(speed) => {
                 if let Some(rpm) = speed.filter(|&rpm| rpm == 0 || rpm > profile.power_max) {
                     let max = profile.power_max;
@@ -189,7 +190,7 @@ pub fn mill_outline(toolpath: &Toolpath, profile: &Profile) -> Option<Vec<String
                 let a = area.get_or_insert([x, y, x, y]);
                 *a = [a[0].min(x), a[1].min(y), a[2].max(x), a[3].max(y)];
             }
-            Op::Tool(_) | Op::Raster(_) | Op::Spindle(_) => {}
+            Op::Tool(_) | Op::Raster(_) | Op::Spindle(_) | Op::Air(_) => {}
         }
     }
     let [x0, y0, x1, y1] = area?;

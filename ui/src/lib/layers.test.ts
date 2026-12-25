@@ -49,6 +49,12 @@ const tool: Tool = {
 };
 
 describe("the layers of a mill", () => {
+  it("take a beam and a lead-in of 0 or more", () => {
+    const cut = { enabled: true, power_percent: 80, feed: 300, passes: 1 };
+    expect(invalidFields({ ...cut, kerf: -1, lead: NaN })).toEqual(["kerf", "lead"]);
+    expect(invalidFields({ ...cut, kerf: 0.2, lead: 2 })).toEqual([]);
+  });
+
   it("need a tool of the machine, a depth above zero and tabs that can be made", () => {
     expect(invalidMillFields(mill(), [tool])).toEqual([]);
     expect(invalidMillFields(mill({ tool: 2, depth: 0 }), [tool])).toEqual(["tool", "depth"]);

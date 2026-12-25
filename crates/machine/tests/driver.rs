@@ -315,6 +315,32 @@ fn stop_holds_resets_and_leaves_the_machine_idle_with_the_job_unfinished() {
 }
 
 #[test]
+fn stop_and_a_line_that_is_refused_end_the_air() {
+    for (refused, slow) in [(None, 20), (Some((15, 20)), 0)] {
+        let faults = Faults {
+            line_time: Duration::from_millis(slow),
+            error_on_line: refused,
+            ..Faults::default()
+        };
+        let mut session = Session::new(Profile::laser(), faults);
+        session.connected();
+        let mut lines = job(200);
+        lines.insert(0, "M8".to_string());
+        session.start(&lines);
+        if refused.is_none() {
+            session.until(|e| matches!(e, Event::Progress { acked, .. } if *acked >= 5));
+            assert!(session.stats.snapshot().air);
+            assert!(session.driver.send(Command::Stop));
+            session.until(|e| matches!(e, Event::Stopped));
+        } else {
+            session.until(|e| matches!(e, Event::Failed { .. }));
+        }
+        session.idle();
+        assert!(!session.stats.snapshot().air, "refused: {refused:?}");
+    }
+}
+
+#[test]
 fn a_machine_that_hangs_up_is_lost_and_its_job_has_failed() {
     let mut session = Session::new(
         Profile::laser(),

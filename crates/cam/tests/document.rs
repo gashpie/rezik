@@ -62,6 +62,8 @@ fn layer(id: u64, enabled: bool) -> Layer {
         cut: Cut {
             kerf: 0.0,
             inside: false,
+            lead: 0.0,
+            air: false,
             tabs: Default::default(),
             own: false,
             enabled,

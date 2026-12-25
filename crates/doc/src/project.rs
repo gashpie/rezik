@@ -23,7 +23,7 @@
 //! (`plot`); a layer of an older file is off for the plotter. Version 4 added what the mill does with a
 //! layer (`mill`); a layer of an older file is off for the mill. Version 5 added the cutting values of a
 //! layer of the mill (`cutting`); without them, as in an older file, those of the tool are used. Version 6 added the materials (`stock`),
-//! which values of a layer are its `own`, and `through`, `dogbones` and `climb` of the mill, `rings` of a fill, `tabs` of an object and of the laser, `kerf` and `inside` of the laser; in an older file those values are its
+//! which values of a layer are its `own`, and `through`, `dogbones` and `climb` of the mill, `rings` of a fill, `tabs` of an object and of the laser, `kerf`, `inside`, `lead` and `air` of the laser; in an older file those values are its
 //! own that are not the ones of a new layer.
 
 use crate::base64;
@@ -370,6 +370,12 @@ struct CutFile {
     inside: bool,
     /// Since version 6.
     #[serde(default)]
+    lead: f64,
+    /// Since version 6.
+    #[serde(default)]
+    air: bool,
+    /// Since version 6.
+    #[serde(default)]
     own: bool,
 }
 
@@ -513,6 +519,8 @@ pub fn save(document: &Document) -> String {
                     },
                     kerf: layer.cut.kerf,
                     inside: layer.cut.inside,
+                    lead: layer.cut.lead,
+                    air: layer.cut.air,
                     own: layer.cut.own,
                 },
                 plot: PlotFile {
@@ -658,6 +666,8 @@ pub fn load(text: &str) -> Result<Document, ProjectError> {
                 },
                 kerf: layer.cut.kerf,
                 inside: layer.cut.inside,
+                lead: layer.cut.lead,
+                air: layer.cut.air,
                 own: layer.cut.own,
             },
             mill: Mill::from(layer.mill),

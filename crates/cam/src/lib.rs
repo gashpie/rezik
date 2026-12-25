@@ -4,6 +4,7 @@
 pub mod frame;
 mod kerf;
 pub mod knife;
+mod lead;
 pub mod mill;
 mod order;
 pub mod raster;
@@ -81,7 +82,7 @@ fn head(ops: &[Op]) -> [f64; 2] {
         .find_map(|op| match op {
             Op::Rapid(to) | Op::Feed { to, .. } => Some([to.x, to.y]),
             Op::Raster(line) => Some([line.end.x, line.end.y]),
-            Op::Tool(_) | Op::Spindle(_) => None,
+            Op::Tool(_) | Op::Spindle(_) | Op::Air(_) => None,
         })
         .unwrap_or([0.0, 0.0])
 }
@@ -89,11 +90,12 @@ fn head(ops: &[Op]) -> [f64; 2] {
 /// Adds the cut of the paths of one layer, in the order of [`order::order`], from where the head
 /// is. A pass is a rapid move to the start of the path (laser off) and a cut through its other
 /// points, and back to the first one if the path is closed. Over the bridges of a path, if it has
-/// any, the laser is dark and the head goes on at the same speed.
+/// any, the laser is dark and the head goes on at the same speed. A path with a lead-in begins there.
 fn cut(
     ops: &mut Vec<Op>,
     paths: &[&Path],
     bridges: &[tabs::Bridges],
+    leads: &[Option<[f64; 2]>],
     power: u8,
     feed: f64,
     passes: u32,
@@ -109,7 +111,13 @@ fn cut(
         }
         let way = tabs::pieces(&points, bridges.get(index).map_or(&[], |b| b));
         for _ in 0..passes {
-            ops.push(Op::Rapid(at(points[0])));
+            let lead = leads.get(index).copied().flatten();
+            ops.push(Op::Rapid(at(lead.unwrap_or(points[0]))));
+            ops.extend(lead.map(|_| Op::Feed {
+                to: at(points[0]),
+                power,
+                feed,
+            }));
             ops.extend(way.iter().map(|piece| Op::Feed {
                 to: at(piece.to),
                 power: if piece.over { 0 } else { power },
@@ -139,7 +147,7 @@ pub fn plan(paths: &[Path], operations: &[Operation]) -> Result<Toolpath, PlanEr
             feed,
             passes,
         } = operation.kind;
-        cut(&mut ops, &own, &[], power(power_percent), feed, passes);
+        cut(&mut ops, &own, &[], &[], power(power_percent), feed, passes);
     }
     Ok(Toolpath { ops })
 }
@@ -151,7 +159,9 @@ pub fn plan(paths: &[Path], operations: &[Operation]) -> Result<Toolpath, PlanEr
 /// do is left out.
 pub fn plan_document(document: &doc::Document) -> Result<Toolpath, PlanError> {
     let mut ops = Vec::new();
+    let mut air = false;
     for layer in document.layers.iter().filter(|layer| layer.cut.enabled) {
+        let before = ops.len();
         let own = document
             .objects
             .iter()
@@ -167,10 +177,12 @@ pub fn plan_document(document: &doc::Document) -> Result<Toolpath, PlanError> {
                 let ways = laser_ways(document, layer);
                 let paths: Vec<&Path> = ways.iter().map(|way| &way.path).collect();
                 let bridges: Vec<_> = ways.iter().map(|way| way.bridges.clone()).collect();
+                let leads: Vec<_> = ways.iter().map(|way| way.lead).collect();
                 cut(
                     &mut ops,
                     &paths,
                     &bridges,
+                    &leads,
                     power(power_percent),
                     feed,
                     passes,
@@ -200,6 +212,11 @@ pub fn plan_document(document: &doc::Document) -> Result<Toolpath, PlanError> {
                 }
             }
         }
+        // It changes only for a layer that does something.
+        if layer.cut.air != air && ops.len() > before {
+            air = layer.cut.air;
+            ops.insert(before, Op::Air(air));
+        }
     }
     Ok(Toolpath { ops })
 }
@@ -208,6 +225,8 @@ pub fn plan_document(document: &doc::Document) -> Result<Toolpath, PlanError> {
 struct LaserWay {
     object: doc::ObjectId,
     path: Path,
+    /// Where its lead-in begins, if it has one.
+    lead: Option<[f64; 2]>,
     bridges: tabs::Bridges,
     /// Where the layer placed tabs on its own, on the curve as it is drawn.
     automatic: Vec<[f64; 2]>,
@@ -220,6 +239,7 @@ fn laser_ways(document: &doc::Document, layer: &doc::Layer) -> Vec<LaserWay> {
         tabs: settings,
         kerf,
         inside,
+        lead,
         ..
     } = layer.cut;
     let kerf = if kerf.is_finite() { kerf.max(0.0) } else { 0.0 };
@@ -234,45 +254,82 @@ fn laser_ways(document: &doc::Document, layer: &doc::Layer) -> Vec<LaserWay> {
         .collect();
     // A hole may be another object than the shape around it.
     let all: Vec<&Path> = drawn.iter().flat_map(|(_, paths)| paths).collect();
-    let mut sides = kerf::sides(&all, kerf, inside).into_iter();
+    let mut outwards = if kerf > 0.0 || lead > 0.0 {
+        kerf::outwards(&all, inside)
+    } else {
+        vec![None; all.len()]
+    }
+    .into_iter();
+    let kept = lead::Kept::new(if lead > 0.0 {
+        cut_curves(document)
+    } else {
+        Vec::new()
+    });
     let mut ways = Vec::new();
     for (object, paths) in &drawn {
-        let moved: Vec<Path> = paths
+        let gap = settings.width + kerf;
+        let by_hand = object.tabs.iter().flatten().map(|&tab| {
+            let tab = object.transform * tab;
+            [tab.x, tab.y]
+        });
+        let by_hand: Vec<[f64; 2]> = by_hand.collect();
+        let (moved, leads): (Vec<Path>, Vec<_>) = paths
             .iter()
-            .zip(sides.by_ref())
-            .flat_map(|(path, side)| kerf::moved(path.clone(), side))
-            .collect();
+            .zip(outwards.by_ref())
+            .flat_map(|(path, outward)| {
+                let side = outward.map_or(0.0, |outward| if outward { 0.5 } else { -0.5 });
+                kerf::moved(path.clone(), side * kerf)
+                    .into_iter()
+                    .map(move |way| (way, outward))
+            })
+            .map(|(way, outward)| {
+                let begun = outward.filter(|_| lead > 0.0).and_then(|outward| {
+                    lead::begin(&way, outward, lead, kerf, &kept, (&by_hand, gap))
+                });
+                match begun {
+                    Some((way, from)) => (way, Some(from)),
+                    None => (way, None),
+                }
+            })
+            .unzip();
         let outlines: Vec<_> = paths
             .iter()
             .filter(|path| path.closed)
             .map(|path| (*object, path.clone()))
             .collect();
         // The beam takes half its width from both ends of a tab.
-        let bridges = tabs::bridges(&moved, &outlines, settings.count, settings.width + kerf);
-        ways.extend(
-            moved
-                .into_iter()
-                .zip(bridges)
-                .map(|(path, (own, bridges))| {
-                    let place = |&(from, to): &(f64, f64)| {
-                        let at = tabs::along(&path.points, (from + to) / 2.0);
-                        tabs::nearest_path(paths.iter(), at).map_or(at, |(_, at)| at)
-                    };
-                    let automatic = if own {
-                        Vec::new()
-                    } else {
-                        bridges.iter().map(place).collect()
-                    };
-                    LaserWay {
-                        object: object.id,
-                        path,
-                        bridges,
-                        automatic,
-                    }
-                }),
-        );
+        let bridges = tabs::bridges(&moved, &outlines, settings.count, gap);
+        ways.extend(moved.into_iter().zip(leads).zip(bridges).map(
+            |((path, lead), (own, bridges))| {
+                let place = |&(from, to): &(f64, f64)| {
+                    let at = tabs::along(&path.points, (from + to) / 2.0);
+                    tabs::nearest_path(paths.iter(), at).map_or(at, |(_, at)| at)
+                };
+                let automatic = if own {
+                    Vec::new()
+                } else {
+                    bridges.iter().map(place).collect()
+                };
+                LaserWay {
+                    object: object.id,
+                    path,
+                    lead,
+                    bridges,
+                    automatic,
+                }
+            },
+        ));
     }
     ways
+}
+
+/// The curves of the layers that cut with the laser.
+fn cut_curves(document: &doc::Document) -> Vec<Path> {
+    let layers = document.layers.iter();
+    layers
+        .filter(|layer| layer.cut.enabled && layer.cut.kind == doc::Kind::Cut)
+        .flat_map(|layer| curves(document, layer.id))
+        .collect()
 }
 
 /// The tabs that the layers of the laser place on their own, as [`mill::automatic_tabs`] for the
@@ -296,12 +353,14 @@ pub struct Burned {
     pub points: Vec<[f64; 2]>,
 }
 
-/// What the beam burns on the layers that say how wide it is, to be shown on the drawing: the ways of
+/// What the beam burns on the layers that say how wide it is or have a lead-in, to be shown on the drawing: the ways of
 /// the job, broken where the laser is dark over a tab.
 pub fn burned(document: &doc::Document) -> Vec<Burned> {
     let mut lines: Vec<Burned> = Vec::new();
     for layer in document.layers.iter().filter(|layer| {
-        layer.cut.enabled && layer.cut.kind == doc::Kind::Cut && layer.cut.kerf > 0.0
+        layer.cut.enabled
+            && layer.cut.kind == doc::Kind::Cut
+            && (layer.cut.kerf > 0.0 || layer.cut.lead > 0.0)
     }) {
         let kerf = layer.cut.kerf;
         for way in laser_ways(document, layer) {
@@ -309,7 +368,7 @@ pub fn burned(document: &doc::Document) -> Vec<Burned> {
             if way.path.closed {
                 points.push(points[0]);
             }
-            let mut line = vec![points[0]];
+            let mut line: Vec<[f64; 2]> = way.lead.into_iter().chain([points[0]]).collect();
             for piece in tabs::pieces(&points, &way.bridges) {
                 if piece.over {
                     let points = std::mem::replace(&mut line, vec![piece.to]);
@@ -499,7 +558,7 @@ pub fn plan_plot(document: &doc::Document, plotter: &Plotter) -> Result<Toolpath
         match layer.plot.tool {
             doc::Tool::Pen => {
                 for panel in panels(&paths, plotter.panels.as_ref()) {
-                    cut(&mut ops, &panel, &[], DOWN, 0.0, layer.plot.passes);
+                    cut(&mut ops, &panel, &[], &[], DOWN, 0.0, layer.plot.passes);
                 }
                 let Some(fill) = &layer.plot.fill else {
                     continue;
@@ -681,6 +740,8 @@ pub fn document_from(svg: &str, operations: &[Operation]) -> Result<doc::Documen
             tabs: Default::default(),
             kerf: 0.0,
             inside: false,
+            lead: 0.0,
+            air: false,
             own: false,
             enabled: true,
             power_percent,

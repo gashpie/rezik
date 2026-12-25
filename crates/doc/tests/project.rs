@@ -304,6 +304,8 @@ fn with_image() -> Document {
     let cut = Cut {
         kerf: 0.15,
         inside: true,
+        lead: 1.5,
+        air: true,
         tabs: Default::default(),
         own: false,
         enabled: true,

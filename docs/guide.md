@@ -291,6 +291,15 @@ line it goes. It is there only while the layer is on and has a kerf.
 
 For a press fit type a little more than was measured, for a loose one a little less.
 
+## A lead-in and the air
+
+Where a cut begins, the beam leaves a small mark. With a **Lead-in** of a millimetre or two the cut begins beside the shape, in the
+waste, and comes to its line from there. The orange line on the drawing shows it. Where another part is too near, or a hole is too small, the cut
+begins on its line as without it. A shape is a part or a hole as for the kerf.
+
+**Air during this layer** switches the output for the air of the controller (`M8`) on and off (`M9`), for a pump or a valve that is
+connected to it. It is off after the job, after Stop and after an error.
+
 ## Engraving and filling
 
 - **An image** (PNG or JPEG) comes on a layer of its own that engraves. "Dots (dithering)" gives

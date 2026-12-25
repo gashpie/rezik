@@ -172,6 +172,9 @@
         {@render number("tabs-width", "Width mm", "tabs_width", laserTabs.width, (width) => setCut({ tabs: { ...laserTabs, width } }), 0.1)}
       </div>
       {@render editTabs()}
+      <div class="row">
+        {@render number("lead", "Lead-in mm", "lead", cut.lead ?? 0, (lead) => setCut({ lead }), 0.5, 0, $t("The cut begins beside the shape, in the waste, so that the mark of the start is not on the part. Where there is no room it begins on the line"))}
+      </div>
     {:else if kind.type === "fill"}
       <div class="row wide">
         {@render choice("pattern", "Pattern", [["lines", "Parallel lines"], ["rings", "Along the outline (offset)"]], kind.rings ? "rings" : "lines", (pattern) => setOfKind({ rings: pattern === "rings" }))}
@@ -183,6 +186,10 @@
         {@render number("overscan", "Overscan mm", "overscan", kind.overscan, (overscan) => setOfKind({ overscan }), 0.5, 0, $t("How far the head runs past both ends of a line, to be at speed over the image"))}
       </div>
     {/if}
+    <label class="check" title={$t("The output for the air of the controller (M8), when something is connected to it")}>
+      <input type="checkbox" data-test="air" checked={cut.air ?? false} onchange={(e) => setCut({ air: e.currentTarget.checked })} />
+      {$t("Air during this layer")}
+    </label>
   {/if}
 
   <div data-test="values" data-source={source} class:box={source !== "free"} class:warn={source === "missing" || source === "changed"}>

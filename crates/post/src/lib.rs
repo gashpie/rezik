@@ -215,8 +215,14 @@ pub fn gcode(toolpath: &Toolpath, profile: &Profile) -> Result<Vec<String>, Erro
         power: 0,
         speed: None,
     };
+    let mut air = false;
     for (index, op) in toolpath.ops.iter().enumerate() {
         let (to, cut) = match op {
+            Op::Air(on) => {
+                writer.lines.push(if *on { "M8" } else { "M9" }.to_string());
+                air = *on;
+                continue;
+            }
             Op::Raster(line) => {
                 writer.raster(line, index)?;
                 continue;
@@ -232,6 +238,9 @@ pub fn gcode(toolpath: &Toolpath, profile: &Profile) -> Result<Vec<String>, Erro
     }
     let mut lines = writer.lines;
     lines.push("M5".to_string());
+    if air {
+        lines.push("M9".to_string());
+    }
     Ok(lines)
 }
 
@@ -251,6 +260,7 @@ pub fn outline(toolpath: &Toolpath, profile: &Profile) -> Result<Option<Vec<Stri
     for op in &toolpath.ops {
         match op {
             Op::Tool(_) | Op::Spindle(_) => return Err(Error::Unsupported("tool change")),
+            Op::Air(_) => {}
             Op::Rapid(to) => head = Some(to),
             Op::Feed { to, power, .. } => {
                 if *power > 0 {

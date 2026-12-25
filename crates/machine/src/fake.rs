@@ -119,6 +119,8 @@ pub struct Stats {
     pub resets: usize,
     pub feed_holds: usize,
     pub resumes: usize,
+    /// The air blows.
+    pub air: bool,
 }
 
 #[derive(Clone)]
@@ -263,6 +265,8 @@ struct Motion {
     on: bool,
     power: f64,
     feed: f64,
+    /// The air blows.
+    air: bool,
 }
 
 impl Motion {
@@ -284,6 +288,8 @@ impl Motion {
                 "G91" => self.relative = true,
                 "M3" | "M4" => self.on = true,
                 "M5" => self.on = false,
+                "M8" => self.air = true,
+                "M9" => self.air = false,
                 _ => {}
             }
         }
@@ -494,7 +500,11 @@ impl Device {
                 true
             }
             0x18 => {
-                self.stats.lock().unwrap().resets += 1;
+                {
+                    let mut stats = self.stats.lock().unwrap();
+                    stats.resets += 1;
+                    stats.air = false;
+                }
                 self.motion.position = self.head();
                 self.held = false;
                 self.held_since = None;
@@ -751,6 +761,7 @@ impl Device {
         }
         let [x, y, _] = self.motion.position;
         self.motion.apply(line);
+        self.stats.lock().unwrap().air = self.motion.air;
         let [to_x, to_y, _] = self.motion.position;
         self.work.push(Stroke {
             from: (x, y),

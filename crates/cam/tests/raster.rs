@@ -370,6 +370,8 @@ fn layer(id: u64, kind: Kind, passes: u32) -> Layer {
     let cut = Cut {
         kerf: 0.0,
         inside: false,
+        lead: 0.0,
+        air: false,
         tabs: Default::default(),
         own: false,
         enabled: true,
@@ -496,6 +498,8 @@ fn sample(shading: Shading) -> Document {
     layer.cut = Cut {
         kerf: 0.0,
         inside: false,
+        lead: 0.0,
+        air: false,
         tabs: Default::default(),
         own: false,
         enabled: true,

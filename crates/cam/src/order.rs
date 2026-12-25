@@ -17,7 +17,7 @@ pub(crate) fn inside(polygon: &[[f64; 2]], point: [f64; 2]) -> bool {
 }
 
 /// The smallest and the largest x and y of a path.
-fn bounds(path: &Path) -> [f64; 4] {
+pub(crate) fn bounds(path: &Path) -> [f64; 4] {
     let mut b = [
         f64::INFINITY,
         f64::INFINITY,

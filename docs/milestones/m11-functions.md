@@ -58,9 +58,9 @@ the material, and a text, a DXF or a printed sheet can be cut without another pr
 
 ### P3: The laser: lead-in and air
 
-- [ ] **Lead-in:** a cut of a closed shape begins beside it, on the side of the waste, a given length from it. Where there is no room it begins on the
+- [x] **Lead-in:** a cut of a closed shape begins beside it, on the side of the waste, a given length from it. Where there is no room it begins on the
       line as today. It respects the kerf and the tabs.
-- [ ] **Air:** a layer can switch the air on (`M8`) and off (`M9`). It is always off at the end, after Stop and after a fault.
+- [x] **Air:** a layer can switch the air on (`M8`) and off (`M9`). It is always off at the end, after Stop and after a fault.
 - Verified by: tests that the lead-in never touches a part, also with a kerf and in narrow holes; new G-code snapshots; grbl-sim takes the
   commands; the fake device has the air off after Stop.
 

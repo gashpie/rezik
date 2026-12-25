@@ -113,7 +113,7 @@ pub fn grbl(lines: &[String], limits: &Limits, from: [f64; 3], baud: u32, percen
                 ("G90", _) => relative = false,
                 ("G91", _) => relative = true,
                 // They wait until the machine stands.
-                ("G4" | "M3" | "M4" | "M5", _) => stop = true,
+                ("G4" | "M3" | "M4" | "M5" | "M8" | "M9", _) => stop = true,
                 (_, b'P') => dwell = value().unwrap_or(0.0),
                 (_, b'F') => feed = value().unwrap_or(feed),
                 (_, axis @ b'X'..=b'Z') => {

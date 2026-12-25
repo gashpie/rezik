@@ -205,7 +205,9 @@ Names are working names.
   comes nearest to it. The laser has tabs too (`cam::tabs` is common to both): it goes dark over them at
   the same speed (`S0`), and its automatic ones come with every change of the document. The width of the beam (`Cut::kerf`, a value of the
   material) moves every closed path on its own by half of it (`cam::kerf`), so that nothing merges or is lost: a hole narrower than the
-  beam is cut as drawn. Parts and holes are told apart within a layer, as for the mill. Offsets come from cavalier_contours (experiment E4), each ring of
+  beam is cut as drawn. Parts and holes are told apart within a layer, as for the mill.
+  A lead-in (`cam::lead`) is looked for at the corners of a way: straight from the waste, and only where half the width of the beam stays free
+  of every curve that is cut. Offsets come from cavalier_contours (experiment E4), each ring of
   a pocket from the shape itself so that no error adds up; arcs are divided within the tolerance of
   the import. The direction is conventional milling unless a layer
   says climb, because a light machine with play grabs less that way. With `M3` the material is on the left of

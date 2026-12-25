@@ -6,21 +6,15 @@ use crate::rings::thinned;
 use cavalier_contours::polyline::{PlineOffsetOptions, PlineSource, PlineSourceMut, Polyline};
 use geom::Path;
 
-/// For every path of a layer, how far from its curve the beam goes: half of its width, away from
-/// what is to keep its size. That is the part, so the beam goes around a shape outside it and
-/// around a hole in the shape inside it, or with `inside` the material around, the other way. An
-/// open path has no side, and the beam stays on it.
-pub(crate) fn sides(paths: &[&Path], kerf: f64, inside: bool) -> Vec<f64> {
-    if kerf == 0.0 {
-        return vec![0.0; paths.len()];
-    }
-    let around = order::around(paths);
-    let side = |(path, around): (&&Path, Vec<usize>)| match path.closed {
-        false => 0.0,
-        true if (around.len() % 2 == 1) == inside => kerf / 2.0,
-        true => -kerf / 2.0,
+/// For every path of a layer whether its waste is outside it, where the beam goes. What is to keep its size is
+/// the part, so that is so for a shape and not for a hole in it, or with `inside` for the material around, the
+/// other way. An open path has no side.
+pub(crate) fn outwards(paths: &[&Path], inside: bool) -> Vec<Option<bool>> {
+    let outward = |(path, around): (&&Path, Vec<usize>)| {
+        path.closed.then_some((around.len() % 2 == 1) == inside)
     };
-    paths.iter().zip(around).map(side).collect()
+    let around = order::around(paths);
+    paths.iter().zip(around).map(outward).collect()
 }
 
 /// The closed path made larger by a distance, or smaller by a negative one. It may fall apart; a
