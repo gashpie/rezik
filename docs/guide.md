@@ -282,6 +282,9 @@ Open lines are cut as they are, and so is a hole that is smaller than the beam.
    has only holes, for example when they are cut before the outline on another layer: a shape is looked at only among those of its
    own layer.
 
+The strip that the beam burns is drawn over the shapes, in orange, as wide as it is and with gaps at the tabs. Zoom in to see on which side of a
+line it goes. It is there only while the layer is on and has a kerf.
+
 For a press fit type a little more than was measured, for a loose one a little less.
 
 ## Engraving and filling

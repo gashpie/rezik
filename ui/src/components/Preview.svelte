@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import {
-    addShape, document, fitRequests, grid, nesting, nestingOpen, pickAt, pickInside, selection, selectionBox, shownMillPreview, tool,
+    addShape, document, fitRequests, grid, nesting, nestingOpen, pickAt, pickInside, selection, selectionBox, shownBurned, shownMillPreview, tool,
     previewMill, setTabs, snapshot, tabs, transformSelection, weeding,
   } from "../lib/app";
   import { depthColor } from "../lib/layers";
@@ -210,6 +210,25 @@
         ctx.stroke();
       }
       ctx.lineWidth = 1 / scale;
+    }
+
+    // What the beam burns: a strip as wide as it is, and its middle. It waits for the end of a move of the shapes.
+    if ($shownBurned.length > 0 && live.every((v, i) => v === IDENTITY[i])) {
+      const strokeAll = (width: (kerf: number) => number) => {
+        for (const { kerf, points } of $shownBurned) {
+          ctx.lineWidth = width(kerf);
+          ctx.beginPath();
+          points.forEach(([x, y], k) => (k === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+          ctx.stroke();
+        }
+      };
+      ctx.save();
+      ctx.strokeStyle = themeColor("beam");
+      ctx.lineCap = ctx.lineJoin = "round";
+      strokeAll(() => 1 / scale);
+      ctx.globalAlpha = 0.35;
+      strokeAll((kerf) => kerf);
+      ctx.restore();
     }
 
     // Where the head stands when the job starts.

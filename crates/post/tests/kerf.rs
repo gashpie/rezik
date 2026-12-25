@@ -119,6 +119,20 @@ fn a_tab_keeps_its_width_and_is_shown_on_the_outline() {
     }
     assert!((dark - 4.0 * 0.7).abs() < 0.02, "{dark}");
 
+    // The drawing shows the same way, open over the tabs. It starts and ends at a corner.
+    let burned = cam::burned(&document);
+    assert_eq!(burned.len(), 5);
+    let length = |line: &cam::Burned| -> f64 {
+        let step = |w: &[[f64; 2]]| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]);
+        line.points.windows(2).map(step).sum()
+    };
+    let round = 160.0 + 0.2 * std::f64::consts::PI;
+    let all: f64 = burned.iter().map(length).sum();
+    assert!((all + dark - round).abs() < 0.03, "{all} and {dark}");
+    document.layers[0].cut.kerf = 0.0;
+    assert!(cam::burned(&document).is_empty());
+    document.layers[0].cut.kerf = 0.2;
+
     let tabs = cam::automatic_tabs(&document);
     assert_eq!(tabs.len(), 4);
     for (_, [x, y]) in tabs {

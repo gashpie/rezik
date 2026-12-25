@@ -289,6 +289,42 @@ pub fn automatic_tabs(document: &doc::Document) -> Vec<(doc::ObjectId, [f64; 2])
         .collect()
 }
 
+/// A line that the beam burns, in mm of the drawing, and how wide it is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Burned {
+    pub kerf: f64,
+    pub points: Vec<[f64; 2]>,
+}
+
+/// What the beam burns on the layers that say how wide it is, to be shown on the drawing: the ways of
+/// the job, broken where the laser is dark over a tab.
+pub fn burned(document: &doc::Document) -> Vec<Burned> {
+    let mut lines: Vec<Burned> = Vec::new();
+    for layer in document.layers.iter().filter(|layer| {
+        layer.cut.enabled && layer.cut.kind == doc::Kind::Cut && layer.cut.kerf > 0.0
+    }) {
+        let kerf = layer.cut.kerf;
+        for way in laser_ways(document, layer) {
+            let mut points = way.path.points;
+            if way.path.closed {
+                points.push(points[0]);
+            }
+            let mut line = vec![points[0]];
+            for piece in tabs::pieces(&points, &way.bridges) {
+                if piece.over {
+                    let points = std::mem::replace(&mut line, vec![piece.to]);
+                    lines.push(Burned { kerf, points });
+                } else {
+                    line.push(piece.to);
+                }
+            }
+            lines.push(Burned { kerf, points: line });
+        }
+    }
+    lines.retain(|line| line.points.len() > 1);
+    lines
+}
+
 /// What is particular to the plotter and to this job of it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Plotter {

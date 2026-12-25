@@ -325,7 +325,7 @@ Names are working names.
   `lib/app.ts` holds the stores and asks `controls` again before it sends anything, and Start is
   a two-step action with a confirmation in the application. The job is made and sent when Start or Outline is
   pressed, never before: the server holds one job, which another client may have replaced. A change of anything
-  that it is made of (`jobKey`) takes the question back. The preview of the mill is made after every change, in
+  that it is made of (`jobKey`) takes the question back. The preview of the mill, and of the strip that a beam with a kerf burns (`cam.burned`), is made after every change, in
   the application only. A layer is cut only when the user
   has switched it on, and the job starts from the origin that the user has set, which is the
   origin of the canvas, marked by a cross in the preview. An upload is answered with

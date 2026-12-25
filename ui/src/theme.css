@@ -47,6 +47,7 @@
   --material: #ebd9b8;
   --material-edge: #a98a55;
   --guide: #c2188b;
+  --beam: #d9480f;
   --band: rgb(15 92 116 / 10%);
 
   --radius: 5px;
@@ -80,6 +81,7 @@
   --material: #43361f;
   --material-edge: #b8955c;
   --guide: #ff6ac6;
+  --beam: #ff9a4d;
   --band: rgb(108 192 218 / 14%);
 }
 

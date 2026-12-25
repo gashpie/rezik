@@ -151,6 +151,8 @@ class FakeCore {
         return new Uint8Array([7, 7, 7]).buffer;
       case "cam.mill_preview":
         return { cuts: [{ depth: 2, points: [[0, 0], [10, 0]] }], seconds: 150, idle: ["holes"], first_tool: 2, tabs: [{ object: 1, at: [5, 0] }] };
+      case "cam.burned":
+        return [{ kerf: 0.2, points: [[0, 0], [10, 0]] }];
       case "calibration.toolpath":
         return new Uint8Array([5, 5]).buffer;
       case "calibration.mill_toolpath":
@@ -229,6 +231,14 @@ describe("the document", () => {
 
     expect(get(app.notice)).toContain("not an SVG");
     expect(get(app.document)).toBe(before);
+  });
+
+  it("shows what the beam burns when a layer says how wide it is, until something is changed", async () => {
+    await drawingWithOutlineOn();
+    await app.updateLayer(1, { cut: { ...outlineOn, kerf: 0.2 } });
+    await vi.waitFor(() => expect(get(app.shownBurned)).toHaveLength(1));
+    await app.updateLayer(1, { cut: outlineOn });
+    expect(get(app.shownBurned)).toEqual([]);
   });
 
   it("changes nothing when the user cancels a dialog", async () => {

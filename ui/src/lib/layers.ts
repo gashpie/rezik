@@ -125,6 +125,15 @@ export interface MillPreview {
   tabs: { object: number; at: [number, number] }[];
 }
 
+/** A line that the beam of a laser burns, and its width in mm. */
+export interface Burned {
+  kerf: number;
+  points: [number, number][];
+}
+
+/** The beam of a laser has a width on a layer that is cut, so it can be shown on the drawing. */
+export const beamShows = (state: DocumentState) => state.layers.some(({ cut }) => cut.enabled && kindOf(cut).type === "cut" && (cut.kerf ?? 0) > 0);
+
 /** A warning about a job of the mill: a text for the user, and the layers that it is about. */
 export interface Warning {
   text: string;

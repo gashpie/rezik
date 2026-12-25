@@ -11,7 +11,7 @@ import { toBase64 } from "./images";
 import { jogVector, type Direction } from "./jog";
 import { t } from "./i18n";
 import type { Action } from "./keys";
-import { cutIsPossible, enabledFor, millWarnings, type MillPreview } from "./layers";
+import { beamShows, cutIsPossible, enabledFor, millWarnings, type Burned, type MillPreview } from "./layers";
 import { chosenMaterial, filled, follow, kept, partOf, patchOf, sourceOf, thicknessesOf, valuesFor } from "./materials";
 import { scaleAbout, translate, union, type Box, type Matrix } from "./matrix";
 import { keepNesting, keptNesting, type Nesting } from "./nest";
@@ -164,6 +164,9 @@ export const outlined = derived([prepared, jobKey, outlinedKey, snapshot], ([$pr
 const millPreview = writable<{ key: string; preview: MillPreview } | null>(null);
 /** It is shown only while it is of what is on the screen. */
 export const shownMillPreview = derived([millPreview, jobKey], ([$made, $key]) => ($made?.key === $key ? $made.preview : null));
+/** What the beam of a laser burns, on the layers that say how wide it is; as the preview of the mill. */
+const burned = writable<{ key: string; lines: Burned[] } | null>(null);
+export const shownBurned = derived([burned, jobKey], ([$made, $key]) => ($made?.key === $key ? $made.lines : []));
 /** The tabs on the drawing for the machine; the automatic ones of a mill are known only with the preview. */
 export const tabs = derived([document, shownMillPreview, snapshot], ([$document, $preview, { settings }]) =>
   $document === null ? [] : allTabs($document, settings.kind, (settings.kind === "grbl-mill" ? $preview?.tabs : $document.laserTabs) ?? []),
@@ -497,7 +500,7 @@ function planArgs() {
   };
 }
 
-/** How long nothing changes before the preview of the mill is made anew, in ms. */
+/** How long nothing changes before the preview of the mill or of the beam is made anew, in ms. */
 const PREVIEW_AFTER_MS = 300;
 let previewTimer: ReturnType<typeof setTimeout> | undefined;
 let previewing: Promise<void> = Promise.resolve();
@@ -513,10 +516,23 @@ export function previewMill(): Promise<void> {
   return made;
 }
 
+/** Asks for what the beam burns, in the same row as the preview of the mill. */
+function previewBeam(): Promise<void> {
+  const made = previewing.then(async () => {
+    const state = get(document);
+    if (get(snapshot).settings.kind !== "grbl-laser" || state === null || !beamShows(state)) return;
+    const key = get(jobKey);
+    burned.set({ key, lines: await call<Burned[]>("cam.burned") });
+  });
+  previewing = made.catch(() => {});
+  return made;
+}
+
 jobKey.subscribe(() => {
   clearTimeout(previewTimer);
   // What goes wrong here is said when the job is started.
-  if (get(snapshot).settings.kind === "grbl-mill") previewTimer = setTimeout(() => void previewMill().catch(() => {}), PREVIEW_AFTER_MS);
+  const make = { "grbl-mill": previewMill, "grbl-laser": previewBeam, "hpgl-plotter": null }[get(snapshot).settings.kind];
+  if (make) previewTimer = setTimeout(() => void make().catch(() => {}), PREVIEW_AFTER_MS);
 });
 
 /**
