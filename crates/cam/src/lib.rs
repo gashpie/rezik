@@ -9,6 +9,7 @@ pub mod mill;
 mod order;
 pub mod raster;
 mod rings;
+pub mod sheet;
 mod tabs;
 mod vcarve;
 
@@ -48,6 +49,8 @@ pub enum PlanError {
     BadFill(String),
     /// The settings of a layer or of the mill cannot be used for a job of the mill, and why.
     BadMill(String),
+    /// The job cannot be laid on the printed sheet, and why.
+    BadSheet(String),
 }
 
 impl fmt::Display for PlanError {
@@ -57,6 +60,7 @@ impl fmt::Display for PlanError {
             PlanError::BadEngraving(why) => write!(f, "cannot engrave: {why}"),
             PlanError::BadFill(why) => write!(f, "cannot fill: {why}"),
             PlanError::BadMill(why) => write!(f, "cannot mill: {why}"),
+            PlanError::BadSheet(why) => write!(f, "cannot cut around the print: {why}"),
         }
     }
 }
@@ -83,7 +87,7 @@ fn head(ops: &[Op]) -> [f64; 2] {
         .find_map(|op| match op {
             Op::Rapid(to) | Op::Feed { to, .. } => Some([to.x, to.y]),
             Op::Raster(line) => Some([line.end.x, line.end.y]),
-            Op::Tool(_) | Op::Spindle(_) | Op::Air(_) => None,
+            Op::Tool(_) | Op::Spindle(_) | Op::Air(_) | Op::Origin(_) => None,
         })
         .unwrap_or([0.0, 0.0])
 }

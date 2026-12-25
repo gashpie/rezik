@@ -23,6 +23,8 @@ pub trait Dialogs {
     fn open_path(&self) -> Option<PathBuf>;
     /// Where to save, or `None` if the user cancels.
     fn save_path(&self, suggested: Option<&Path>) -> Option<PathBuf>;
+    /// Where to save the sheet for the printer, or `None` if the user cancels.
+    fn print_path(&self) -> Option<PathBuf>;
     /// Whether the work that is not saved may be thrown away.
     fn discard_changes(&self) -> bool;
 }
@@ -375,6 +377,25 @@ struct PlotterArgs {
     /// The panels of a long job, if it is done in panels.
     #[serde(default)]
     panels: Option<PanelsArgs>,
+    /// The printed sheet that is cut around, if it is one.
+    #[serde(default)]
+    sheet: Option<SheetArgs>,
+}
+
+/// The marks around a print: those of the drawing and those that were found, in the order of [`cam::sheet::Sheet`].
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SheetArgs {
+    marks: [[f64; 2]; 4],
+    found: [[f64; 2]; 4],
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PrintArgs {
+    marks: [[f64; 2]; 4],
+    /// The mark that the plotter starts from.
+    first: usize,
 }
 
 #[derive(Deserialize)]
@@ -959,6 +980,7 @@ impl Session {
                 {
                     return Err("the length of a panel must be more than 0".to_string());
                 }
+                let sheet = plotter.sheet;
                 let plotter = cam::Plotter {
                     knife: cam::knife::Knife {
                         offset: plotter.knife_offset,
@@ -974,7 +996,13 @@ impl Session {
                         from_end: p.from_end,
                     }),
                 };
-                cam::plan_plot(self.document(), &plotter)
+                let toolpath = cam::plan_plot(self.document(), &plotter);
+                match sheet {
+                    Some(SheetArgs { marks, found }) => toolpath.and_then(|toolpath| {
+                        cam::sheet::lay(toolpath, &cam::sheet::Sheet { marks, found })
+                    }),
+                    None => toolpath,
+                }
             }
         }
         .map_err(|e| e.to_string())?;
@@ -1098,6 +1126,14 @@ impl Session {
                 )
             }),
             "doc.add_shape" => parse::<ShapeArgs>(args).and_then(|a| self.add_shape(a)),
+            "doc.print_sheet" => parse::<PrintArgs>(args).and_then(|a| {
+                let Some(path) = dialogs.print_path() else {
+                    return Ok(json!({ CANCELLED: true }));
+                };
+                std::fs::write(&path, doc::print_svg(self.document(), &a.marks, a.first))
+                    .map_err(|e| format!("{}: {e}", path.display()))?;
+                Ok(Value::Null)
+            }),
             "doc.set_text" => parse::<SetTextArgs>(args).and_then(|a| self.set_text(a)),
             "doc.align" => parse::<AlignArgs>(args).and_then(|a| {
                 let how = match a.how {
@@ -1417,6 +1453,10 @@ mod tests {
         }
         fn save_path(&self, _: Option<&Path>) -> Option<PathBuf> {
             self.asked.borrow_mut().push("save");
+            self.save.borrow().clone()
+        }
+        fn print_path(&self) -> Option<PathBuf> {
+            self.asked.borrow_mut().push("print");
             self.save.borrow().clone()
         }
         fn discard_changes(&self) -> bool {
@@ -2067,6 +2107,57 @@ mod tests {
         let both = json!({ "mill": { "safe_z": 5.0, "mirrored": true, "tools": [] },
                            "plotter": { "knife_offset": 0.0, "overcut": 0.0 } });
         assert!(session.plan(&both).is_err());
+    }
+
+    #[test]
+    fn a_job_around_a_print_is_laid_on_the_sheet_and_the_sheet_is_saved_for_the_printer() {
+        let (mut session, dialogs) = (Session::default(), FakeDialogs::default());
+        run(
+            &mut session,
+            &dialogs,
+            "doc.add_layer",
+            json!({ "name": "cut" }),
+        );
+        let layer = session.document().layers[0].id.0;
+        let shape = json!({ "shape": "rectangle", "layer": layer, "x": 0.0, "y": 0.0, "width": 20.0, "height": 10.0 });
+        run(&mut session, &dialogs, "doc.add_shape", shape);
+        run(
+            &mut session,
+            &dialogs,
+            "doc.update_layer",
+            json!({ "id": layer, "plot": { "enabled": true, "tool": "pen", "passes": 1, "fill": null } }),
+        );
+        let marks = json!([[-10.0, -10.0], [30.0, -10.0], [-10.0, 20.0], [30.0, 20.0]]);
+        // As it was drawn, 1 mm from the origin.
+        let found = json!([[1.0, 1.0], [41.0, 1.0], [1.0, 31.0], [41.0, 31.0]]);
+        let args = |found: &Value| json!({ "plotter": { "knife_offset": 0.0, "overcut": 0.0, "sheet": { "marks": marks, "found": found } } });
+        let laid = toolpath::from_bytes(&session.plan(&args(&found)).unwrap()).unwrap();
+        let origin = toolpath::Point {
+            x: -11.0,
+            y: -11.0,
+            z: 0.0,
+        };
+        assert_eq!(laid.ops[0], toolpath::Op::Origin(origin));
+        assert_eq!(laid.ops.len(), 6);
+        let missed = json!([[1.0, 1.0], [41.0, 1.0], [1.0, 31.0], [1.0, 1.0]]);
+        assert!(
+            session
+                .plan(&args(&missed))
+                .unwrap_err()
+                .contains("find them again")
+        );
+
+        let print = json!({ "marks": marks, "first": 2 });
+        assert_eq!(
+            run(&mut session, &dialogs, "doc.print_sheet", print.clone()),
+            json!({ CANCELLED: true })
+        );
+        let path = std::env::temp_dir().join(format!("rezik-print-{}.svg", std::process::id()));
+        *dialogs.save.borrow_mut() = Some(path.clone());
+        run(&mut session, &dialogs, "doc.print_sheet", print);
+        let svg = std::fs::read_to_string(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert!(svg.contains("id=\"marks\""), "{svg}");
     }
 
     #[test]

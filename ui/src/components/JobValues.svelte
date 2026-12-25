@@ -4,6 +4,7 @@
   import { t } from "../lib/i18n";
   import Field from "./Field.svelte";
   import MillFacts from "./MillFacts.svelte";
+  import PrintMarks from "./PrintMarks.svelte";
 
   const kind = $derived($snapshot.settings.kind);
 </script>
@@ -28,6 +29,7 @@
         {$t("Dividing lines")}
       </label>
     {/if}
+    <PrintMarks />
   {:else if kind === "grbl-mill"}
     <Field label={$t("Safe height mm")} title={$t("Above the top of the material, at which the tool moves over it")}>
       <input

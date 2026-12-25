@@ -122,7 +122,7 @@ prepared for a short measurement.
 
 ### P11: The plotter: cutting around a print
 
-- [ ] Marks around the drawing and a file for the printer (SVG). The user sets the origin over the first mark on the panel. The application then sends the raised head to the other
+- [x] Marks around the drawing and a file for the printer (SVG). The user sets the origin over the first mark on the panel. The application then sends the raised head to the other
       marks, the user moves it by small steps until it fits, and the job is turned, scaled and skewed to the sheet.
 - Verified by: the fake plotter with a sheet that lies crooked and is stretched: the cut is within 0.1 mm of the print. If the plotter really moves as finely as this
   needs is seen only in P13.
@@ -142,6 +142,9 @@ prepared for a short measurement.
 
 ## Decided on the way
 
+- P11: there are four marks, although three would do: the fourth shows a mark that was missed. The first one is also found with the arrows, so the origin may be set before it. That is needed when the sheet
+  is turned so that another mark lies before the first one, as the head cannot go before the origin.
+- P11: whether the plotter takes a move to a place while no job runs, and how finely it moves, is only seen in P13.
 - P10: the experiment reached the goal (`docs/experiments/e6-vcarve.md`), so carving is in. The middle of a stroke is gone through twice, once for each wall.
 - P10: the floor of a shape that is wider than the bit reaches is cut with the V bit too, in lines for ridges of 0.1 mm. There is no second tool for it in one layer; a pocket in another layer does it.
 - P9: the job goes on from the G-code or HPGL that was sent, and not from the drawing. It is the same for all three machines, and it holds also when the drawing was changed.

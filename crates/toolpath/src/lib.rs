@@ -54,6 +54,9 @@ pub enum Op {
     Spindle(Option<u32>),
     /// The air at the head of a laser goes on or off.
     Air(bool),
+    /// The place of the drawing that lies at the origin of a plotter, before all the moves. Without it the job lies in the
+    /// corner that the plotter counts from.
+    Origin(Point),
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -140,6 +143,7 @@ pub fn to_text(toolpath: &Toolpath) -> String {
             Op::Spindle(Some(rpm)) => text.push_str(&format!("spindle {rpm}\n")),
             Op::Spindle(None) => text.push_str("spindle of the tool\n"),
             Op::Air(on) => text.push_str(if *on { "air on\n" } else { "air off\n" }),
+            Op::Origin(at) => text.push_str(&format!("origin {}\n", point(at))),
             Op::Rapid(to) => text.push_str(&format!("rapid {}\n", point(to))),
             Op::Feed { to, power, feed } => text.push_str(&format!(
                 "feed {} power {power} feed {}\n",

@@ -4,7 +4,8 @@ use crate::command::Command;
 use crate::editor::Editor;
 use crate::geometry::palette_colour;
 use crate::model::{Cut, Engrave, Image, Kind, Layer, Object};
-use image::{ImageReader, Limits};
+use image::codecs::png::PngEncoder;
+use image::{ExtendedColorType, ImageEncoder, ImageReader, Limits};
 use kurbo::Affine;
 use std::fmt;
 use std::io::Cursor;
@@ -53,6 +54,20 @@ fn decode(bytes: &[u8]) -> Result<Image, ImageError> {
         width_mm: f64::from(width) / PIXELS_PER_MM,
         height_mm: f64::from(height) / PIXELS_PER_MM,
     })
+}
+
+/// The image as a PNG file.
+pub(crate) fn png(image: &Image) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    PngEncoder::new(&mut bytes)
+        .write_image(
+            &image.pixels,
+            image.width,
+            image.height,
+            ExtendedColorType::L8,
+        )
+        .expect("an image has as many pixels as its size says");
+    bytes
 }
 
 /// The command that adds an image to the document, as one step of undo. It goes on the first

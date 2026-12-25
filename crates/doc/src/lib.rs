@@ -10,6 +10,7 @@ mod editor;
 mod geometry;
 mod image;
 mod model;
+mod print;
 pub mod project;
 
 pub use command::{Command, Error};
@@ -24,3 +25,4 @@ pub use model::{
     Cut, Cutting, Document, Engrave, Fill, Image, Kind, LaserTabs, Layer, LayerId, Mill,
     MillOperation, Object, ObjectId, Plot, Shading, Stock, Stocks, Tabs, Text, TextAlign, Tool,
 };
+pub use print::print_svg;

@@ -60,6 +60,8 @@ pub enum Error {
     SpindleSpeed { rpm: u32, max: u32 },
     /// A move of a mill before any tool was chosen. It is the number of the operation.
     NoTool { op: usize },
+    /// The job goes to the other side of the origin of the plotter, where the head cannot go.
+    BeforeOrigin,
 }
 
 impl fmt::Display for Error {
@@ -80,6 +82,10 @@ impl fmt::Display for Error {
                 "a layer wants the spindle at {rpm}, and this mill has speeds from 1 to {max}"
             ),
             Error::NoTool { op } => write!(f, "operation {op} moves before a tool was chosen"),
+            Error::BeforeOrigin => write!(
+                f,
+                "a part of the job lies before the origin of the plotter: set the origin further to the corner"
+            ),
         }
     }
 }
@@ -230,6 +236,7 @@ pub fn gcode(toolpath: &Toolpath, profile: &Profile) -> Result<Vec<String>, Erro
                 continue;
             }
             Op::Tool(_) | Op::Spindle(_) => return Err(Error::Unsupported("tool change")),
+            Op::Origin(_) => return Err(Error::Unsupported("the marks of a sheet")),
             Op::Rapid(to) => (to, None),
             Op::Feed { to, power, feed } => (to, Some((*power, *feed))),
         };
@@ -262,7 +269,7 @@ pub fn outline(toolpath: &Toolpath, profile: &Profile) -> Result<Option<Vec<Stri
     for op in &toolpath.ops {
         match op {
             Op::Tool(_) | Op::Spindle(_) => return Err(Error::Unsupported("tool change")),
-            Op::Air(_) => {}
+            Op::Air(_) | Op::Origin(_) => {}
             Op::Rapid(to) => head = Some(to),
             Op::Feed { to, power, .. } => {
                 if *power > 0 {

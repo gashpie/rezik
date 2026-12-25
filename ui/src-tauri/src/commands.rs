@@ -198,6 +198,9 @@ impl Dialogs for TestDialogs {
     fn save_path(&self, _: Option<&Path>) -> Option<PathBuf> {
         Some(test_project_path())
     }
+    fn print_path(&self) -> Option<PathBuf> {
+        Some(test_project_path().with_extension("svg"))
+    }
     fn discard_changes(&self) -> bool {
         true
     }
@@ -246,6 +249,24 @@ impl Dialogs for NativeDialogs {
             path
         } else {
             path.with_extension(EXTENSION)
+        })
+    }
+
+    fn print_path(&self) -> Option<PathBuf> {
+        let path = self
+            .0
+            .dialog()
+            .file()
+            .set_title(text("Save the sheet for the printer"))
+            .add_filter("SVG", &["svg"])
+            .set_file_name("print.svg")
+            .blocking_save_file()?
+            .into_path()
+            .ok()?;
+        Some(if path.extension().is_some() {
+            path
+        } else {
+            path.with_extension("svg")
         })
     }
 

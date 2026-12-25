@@ -1113,7 +1113,7 @@ pub fn preview(toolpath: &Toolpath) -> Preview {
                 }
                 at = to;
             }
-            Op::Raster(_) | Op::Air(_) => {}
+            Op::Raster(_) | Op::Air(_) | Op::Origin(_) => {}
         }
     }
     preview

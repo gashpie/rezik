@@ -45,6 +45,8 @@ pub enum Action {
     ProbeZ,
     /// By this many mm of the drawing.
     Jog(f64, f64),
+    /// Sends the raised head of a plotter to a place, in mm of the drawing from its origin.
+    Aim(f64, f64),
     /// Up by this many mm.
     JogZ(f64),
     JogCancel,
@@ -185,6 +187,8 @@ struct Hub {
 
 /// No jog is longer than this, in mm: a machine with no limit switches does not stop at its end.
 const LONGEST_JOG: f64 = 1000.0;
+/// No sheet of a plotter is longer, in mm.
+const LONGEST_AIM: f64 = 50_000.0;
 /// How far down a probe goes at most before it gives up, and how fast, in mm and mm/min. Slow,
 /// so that the touch stops the tool before it bends the plate or breaks.
 const PROBE_TRAVEL: f64 = 25.0;
@@ -521,6 +525,24 @@ impl Hub {
                 self.able(|a| a.jog, "its head is moved")?;
                 let (x, y) = post::jog(dx, dy, &self.machine().profile);
                 self.jog(x, y, true)
+            }
+            Action::Aim(x, y) => {
+                if self.running() {
+                    return Err("a job is running".to_string());
+                }
+                if self.machine().kind != Kind::HpglPlotter {
+                    return Err(
+                        "only the head of a plotter is sent to a place this way".to_string()
+                    );
+                }
+                let (x, y) = post::jog(x, y, &self.machine().profile);
+                if !x.is_finite() || !y.is_finite() || x.max(y) > LONGEST_AIM {
+                    return Err("this is not a place on the sheet".to_string());
+                }
+                if x < 0.0 || y < 0.0 {
+                    return Err("the head cannot go before the origin of the plotter: set the origin on the panel a few mm before the first mark, or turn the sheet".to_string());
+                }
+                self.jog(x, y, false)
             }
             Action::GoToOrigin => {
                 if self.running() {

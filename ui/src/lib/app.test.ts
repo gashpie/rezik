@@ -895,6 +895,60 @@ describe("a job of the mill", () => {
   });
 });
 
+describe("cutting around a print", () => {
+  const plotter = {
+    ...ready,
+    origin_set: false,
+    settings: { ...DEFAULT_SETTINGS, name: "Plotter", kind: "hpgl-plotter" as const, knife_offset: 0.25, overcut: 0.5 },
+    abilities: { jog: false, origin: false, unlock: false, z: false, feed: false, power: false },
+  };
+  const headAt = (x: number, y: number) => server.emit({ ...plotter, status: { ...plotter.status!, position: [x, y, 0] } });
+
+  it("starts only after the four marks were found, and lays the job on them", async () => {
+    server.emit(plotter);
+    await drawingWithOutlineOn();
+    await app.updateLayer(1, { plot: { enabled: true, tool: "knife", passes: 1, fill: null } });
+    expect(get(app.buttons).canStart).toBe(true);
+    app.setPrinting({ on: true, margin: 10 });
+    expect(get(app.buttons).startNeeds).toBe("Find the marks of the printed sheet to start.");
+    const marks = get(app.printMarks)!;
+    const [width, height] = [marks[1]![0] - marks[0]![0], marks[2]![1] - marks[0]![1]];
+
+    server.sent.length = 0;
+    app.aimAtMark();
+    headAt(0, 0);
+    app.jogStep.set(1);
+    app.nudgeHead("right");
+    headAt(1, 0);
+    app.markFound();
+    headAt(1 + width, 0);
+    app.markFound();
+    headAt(1, height);
+    app.markFound();
+    headAt(1 + width, height);
+    expect(get(app.buttons).canStart).toBe(false);
+    app.markFound();
+    expect(server.sent).toEqual([
+      { type: "Aim", x: 0, y: 0 }, { type: "Aim", x: 1, y: 0 }, { type: "Aim", x: 1 + width, y: 0 }, { type: "Aim", x: 1, y: height },
+      { type: "Aim", x: 1 + width, y: height },
+    ]);
+    expect(get(app.buttons).canStart).toBe(true);
+    await app.askStart();
+    const found = [[1, 0], [1 + width, 0], [1, height], [1 + width, height]];
+    expect(last("cam.plan")?.args).toEqual({ plotter: { knife_offset: 0.25, overcut: 0.5, sheet: { marks, found } } });
+
+    // Other marks are not those of the sheet, and the next sheet lies elsewhere.
+    app.setPrinting({ margin: 12 });
+    expect(get(app.foundMarks)).toEqual([]);
+    app.setPrinting({ margin: 10 });
+    expect(get(app.foundMarks).length).toBe(4);
+    server.emit({ ...plotter, job: { type: "Running", acked: 1, total: 2, paused: false } });
+    server.emit({ ...plotter, job: { type: "Finished" } });
+    expect(get(app.foundMarks)).toEqual([]);
+    app.setPrinting({ on: false });
+  });
+});
+
 describe("the weeding frame", () => {
   const plotter = {
     ...ready,

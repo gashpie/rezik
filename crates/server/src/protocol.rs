@@ -44,6 +44,12 @@ pub enum ClientMessage {
         dx: f64,
         dy: f64,
     },
+    /// Sends the raised head of a plotter to this place, in mm of the drawing from the origin that is set on its panel: x to
+    /// the right, y down. The state says then where the head is.
+    Aim {
+        x: f64,
+        y: f64,
+    },
     /// Moves the tool up (more than 0) or down by this many mm.
     JogZ {
         dz: f64,

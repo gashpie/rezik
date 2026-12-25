@@ -289,3 +289,115 @@ async fn what_a_fake_plotter_did_is_drawn_when_the_configuration_asks_for_it() {
     assert!(picture.contains("Cut: 40.00 × 1.00 mm"), "{picture}");
     assert!(picture.contains("40 mm long"), "{picture}");
 }
+
+/// Where the points of the cuts in the picture of a plotter are, in mm of the machine.
+fn drawn(picture: &str) -> Vec<[f64; 2]> {
+    picture
+        .lines()
+        .filter(|line| line.contains("stroke=\"hsl("))
+        .flat_map(|line| {
+            let d = line.split(" d=\"").nth(1).unwrap();
+            d[..d.find('"').unwrap()]
+                .split(['M', 'L'])
+                .skip(1)
+                .map(|point| {
+                    let (x, y) = point.split_once(' ').unwrap();
+                    [x.parse().unwrap(), -y.parse::<f64>().unwrap()]
+                })
+                .collect::<Vec<[f64; 2]>>()
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn a_cut_around_a_print_lies_on_a_sheet_that_is_crooked_and_stretched() {
+    let folder = std::env::temp_dir().join(format!("rezik-sheet-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    // As the plotter of the maintainer: the axes swapped and inverted, and a scale.
+    let mut config = Config::from_toml(
+        "fake = true\n[[machines]]\nname = \"Plotter\"\nkind = \"hpgl-plotter\"\nspeed = 20000.0\n[machines.profile]\nswap_xy = true\ninvert_x = true\ninvert_y = true\nscale_x = 0.98\nscale_y = 0.985",
+    )
+    .unwrap();
+    config.pictures = Some(folder.clone());
+    let mut client = Client::connect(start_with(config).await).await;
+    client.connect_machine("fake:plotter").await;
+
+    let marks = [
+        [-10.0, -10.0],
+        [290.0, -10.0],
+        [-10.0, 190.0],
+        [290.0, 190.0],
+    ];
+    // The sheet, in mm of the drawing from the origin of the plotter, which is a few mm before the mark at the bottom right:
+    // stretched, skewed by a fifth of a degree and turned by a degree and a half.
+    let on_the_sheet = |[x, y]: [f64; 2]| {
+        let (x, y) = ((x - 290.0) * 1.004, (y - 190.0) * 0.997);
+        let x = x + 0.0035 * y;
+        let (sin, cos) = 1.5_f64.to_radians().sin_cos();
+        [x * cos - y * sin - 8.0, x * sin + y * cos - 9.0]
+    };
+    // What the machine reports, turned back into the drawing.
+    let back = |[x, y]: [f64; 2]| [-y / 0.985, -x / 0.98];
+
+    // The user moves the head by tenths of a millimetre until it is as near as it gets.
+    let mut found = [[0.0; 2]; 4];
+    for (mark, found) in marks.iter().zip(&mut found) {
+        let [x, y] = on_the_sheet(*mark).map(|v| (v * 10.0).round() / 10.0);
+        client.send(ClientMessage::Aim { x, y }).await;
+        let near = |s: &Snapshot| {
+            let (px, py, _) = s.status.as_ref()?.position?;
+            let [px, py] = back([px, py]);
+            ((px - x).hypot(py - y) < 0.05).then_some([px, py])
+        };
+        let state = client.state_until(|s| near(s).is_some()).await;
+        assert_eq!(state.status.as_ref().unwrap().state, "Idle");
+        *found = near(&state).unwrap();
+    }
+
+    let shape: Vec<[f64; 2]> = (0..=60)
+        .map(|k| {
+            let (sin, cos) = (f64::from(k) * std::f64::consts::TAU / 60.0).sin_cos();
+            let far = if k % 2 == 0 { 1.0 } else { 0.8 };
+            [140.0 + 139.0 * far * cos, 90.0 + 89.0 * far * sin]
+        })
+        .collect();
+    let point = |[x, y]: [f64; 2]| Point { x, y, z: 0.0 };
+    let mut ops = vec![Op::Rapid(point(shape[0]))];
+    ops.extend(shape[1..].iter().map(|&p| Op::Feed {
+        to: point(p),
+        power: 255,
+        feed: 0.0,
+    }));
+    let job = cam::sheet::lay(Toolpath { ops }, &cam::sheet::Sheet { marks, found }).unwrap();
+    client.upload(toolpath::to_bytes(&job).unwrap()).await;
+    client.uploaded().await;
+    client.send(ClientMessage::Start).await;
+    client.state_until(|s| s.job == Job::Finished).await;
+
+    let picture = std::fs::read_to_string(folder.join("plotter.svg")).unwrap();
+    std::fs::remove_dir_all(&folder).unwrap();
+    let cut = drawn(&picture);
+    assert_eq!(cut.len(), shape.len(), "{picture}");
+    let off = cut.iter().zip(&shape).map(|(cut, drawn)| {
+        let (cut, print) = (back(*cut), on_the_sheet(*drawn));
+        (cut[0] - print[0]).hypot(cut[1] - print[1])
+    });
+    let off = off.fold(0.0, f64::max);
+    println!("the cut is at most {off:.3} mm from the print");
+    assert!(off < 0.1, "{off}");
+}
+
+#[tokio::test]
+async fn the_head_of_a_plotter_is_not_sent_before_its_origin() {
+    let mut client = plotter().await;
+    client.connect_machine("fake:plotter").await;
+    client.send(ClientMessage::Aim { x: -0.5, y: 3.0 }).await;
+    assert!(client.error().await.contains("before the origin"));
+    client
+        .send(ClientMessage::Aim {
+            x: f64::NAN,
+            y: 3.0,
+        })
+        .await;
+    client.error().await;
+}

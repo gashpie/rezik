@@ -295,6 +295,10 @@ Names are working names.
   An answered line says where the machine is, less the moves that wait in the planner, and what is left is corrected by how
   fast the machine was so far (`server::clock`). A pause and a change of the tool are counted apart. The time of a job is
   not known to the application before it is made; only the preview of the mill guesses it, without the acceleration.
+- **Cutting around a print** (`cam::sheet`, `doc::print_svg`) lays the finished toolpath on the sheet by the one linear map that fits the four
+  marks best; a mark that was missed shows as a rest that no such map takes away. The marks are the corners of what is drawn, computed in the UI, and go with every command, so the core keeps nothing about a
+  sheet. The laid toolpath begins with `Op::Origin`, the place of the drawing at the origin of the plotter: without it a job is moved into the corner of the plotter, with it a job that does not fit there is
+  refused. `Aim` of the protocol sends the raised head to a place; the plotter says nothing, so the place is known only because it was sent there.
 - **A V bit is led through the middles of the circles that touch the outline** (`cam::vcarve`, experiment `e6-vcarve.md`), each found straight from the
   pieces of the outline, and not along a diagram of the whole shape (a medial axis). The way around an outline is then one closed line without lifts.
 - **A job that was broken off goes on from the lines that were sent** (`post::Way`, `server::broken`), and not from the drawing, which may be

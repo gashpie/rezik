@@ -12,6 +12,8 @@ What changed for the people who use Rezik, newest first.
 - Texts: the font, the height, the spacing and the alignment; a double click changes the text later, and letters that overlap are joined
 - Import of DXF drawings: lines, arcs, ellipses, splines and blocks, with their layers and units; ends that meet are joined, and what was left out is said
 - A job that was broken off, by Stop, a fault, a pulled cable or a power cut, can go on from where it ended or from a place chosen on the drawing
+- The plotter can cut around a print: Rezik makes a sheet with marks for the printer, you show it the marks on the printed sheet, and the cut is
+  laid on it also when it is crooked or the printer stretched it
 - The mill can carve letters and other shapes with a V bit, with sharp corners
 - A dark look: the moon at the top right, or as the system has it
 - The icon of the settings is a gear

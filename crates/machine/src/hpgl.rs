@@ -116,6 +116,7 @@ pub fn connect<P: Port>(port: P, config: Config) -> (Driver, Receiver<Event>) {
             commands: command_rx,
             job: None,
             pace: Pace::default(),
+            aimed: None,
         }
         .run();
     });
@@ -143,6 +144,8 @@ struct Runner<P: Port> {
     job: Option<Job>,
     /// Where the commands that were sent have moved the head.
     pace: Pace,
+    /// The head was sent to a place since the last job, and this is when it gets there.
+    aimed: Option<Instant>,
 }
 
 fn idle() -> Status {
@@ -291,14 +294,17 @@ impl<P: Port> Runner<P> {
                     position: None,
                     probe: false,
                 }));
-                // The panel puts the head at the origin before a job.
-                self.pace = Pace::default();
+                // The panel puts the head at the origin before a job, or the head was sent somewhere and may still be on the way.
+                let aimed = self.aimed.take();
+                if aimed.is_none() {
+                    self.pace = Pace::default();
+                }
                 self.job = Some(Job {
                     lines,
                     sent: 0,
                     paused: false,
-                    free_at: Instant::now(),
-                    from: (0, 0),
+                    free_at: aimed.unwrap_or_else(Instant::now),
+                    from: self.pace.at,
                     began: Instant::now(),
                     last_progress: Instant::now(),
                     last_status: Instant::now(),
@@ -338,6 +344,26 @@ impl<P: Port> Runner<P> {
             Command::Unlock => self.reject("be unlocked"),
             Command::SetOrigin | Command::SetZ(_) => self.reject("set the origin"),
             Command::Probe { .. } => self.reject("probe"),
+            // The raised head goes to a place that is counted from the origin.
+            Command::Jog {
+                x,
+                y,
+                relative: false,
+                ..
+            } if self.job.is_none() => {
+                let units = |mm: f64| (mm * UNITS_PER_MM).round() as i64;
+                let to = (units(x), units(y));
+                let line = format!("PU{},{};", to.0, to.1);
+                self.write(&line)?;
+                let now = Instant::now();
+                let free = self.aimed.map_or(now, |at| at.max(now));
+                self.aimed = Some(free + self.pace.take(&line, &self.config));
+                let mm = |units: i64| units as f64 / UNITS_PER_MM;
+                self.emit(Event::Status(Status {
+                    position: Some((mm(to.0), mm(to.1), 0.0)),
+                    ..idle()
+                }));
+            }
             Command::Jog { .. } | Command::JogCancel => self.reject("move the head"),
             Command::Home => self.reject("home"),
             Command::AdjustFeed(_) | Command::AdjustPower(_) => self.reject("change its speed"),

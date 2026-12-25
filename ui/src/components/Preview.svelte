@@ -2,12 +2,12 @@
   import { untrack } from "svelte";
   import {
     addShape, changeText, choosePlaceNear, document, fitRequests, grid, nesting, newText, nestingOpen, pickAt, pickInside, selection, selectionBox, shownBurned, shownMillPreview, tool,
-    previewMill, setTabs, snapshot, tabs, textEdit, transformSelection, weeding,
+    previewMill, printFirst, printMarks, printOrigin, setTabs, snapshot, tabs, textEdit, transformSelection, weeding,
   } from "../lib/app";
   import { depthColor } from "../lib/layers";
   import { baseCache, buildScene, drawObjects, gridStep, rulerTicks } from "../lib/canvas";
   import { bitmaps, loadImages } from "../lib/images";
-  import { objectsInOrder } from "../lib/document";
+  import { objectsInOrder, type ObjectView } from "../lib/document";
   import { t } from "../lib/i18n";
   import { IDENTITY, apply, boundsAfter, translate, type Box, type Matrix } from "../lib/matrix";
   import { invalidNesting, materialBox } from "../lib/nest";
@@ -59,6 +59,7 @@
   const corner = $derived(startCorner($snapshot.settings));
   /** Where the head starts: for a plotter it follows what is cut, with the weeding frame around it. */
   const start = $derived.by(() => {
+    if ($printOrigin !== null) return $printOrigin;
     const layers = new Map($document?.layers.map(({ id, plot }) => [id, plot]));
     const job = drawingBounds(objects.flatMap((o) => {
       const plot = layers.get(o.layer);
@@ -110,7 +111,9 @@
       };
       return;
     }
-    const fitted = fit(drawingBounds(objects), { width: size.width - RULER, height: height - RULER });
+    const [low, , , high] = $printMarks ?? [];
+    const marks = low && high ? [{ bounds: [low[0] - 4, low[1] - 4, high[0] + 4, high[1] + 4] } as ObjectView] : [];
+    const fitted = fit(drawingBounds([...objects, ...marks]), { width: size.width - RULER, height: height - RULER });
     view = { ...fitted, x: fitted.x + RULER, y: fitted.y + RULER };
   }
 
@@ -240,6 +243,23 @@
     ctx.moveTo(start[0], start[1] - arm);
     ctx.lineTo(start[0], start[1] + arm);
     ctx.stroke();
+
+    // The marks of a sheet that is printed, as they are printed.
+    ctx.strokeStyle = themeColor("ink");
+    ctx.beginPath();
+    for (const [x, y] of $printMarks ?? []) {
+      ctx.moveTo(x - 4, y);
+      ctx.lineTo(x + 4, y);
+      ctx.moveTo(x, y - 4);
+      ctx.lineTo(x, y + 4);
+    }
+    ctx.stroke();
+    const first = $printMarks?.[$printFirst];
+    if (first !== undefined) {
+      ctx.beginPath();
+      ctx.arc(first[0], first[1], 3, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     ctx.strokeStyle = themeColor("guide");
     ctx.beginPath();

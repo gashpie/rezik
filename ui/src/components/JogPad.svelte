@@ -1,18 +1,21 @@
-<!-- Moves the head with arrows by the chosen step. -->
+<!-- Moves the head with arrows by the chosen step. With `aim` the raised head of a plotter, a step at a time. -->
 <script lang="ts">
-  import { buttons, goToOrigin, jogStep, jogZ, snapshot, startJog, stopJog } from "../lib/app";
+  import { buttons, goToOrigin, jogStep, jogZ, nudgeHead, snapshot, startJog, stopJog } from "../lib/app";
   import { locale, t } from "../lib/i18n";
   import { JOG_STEPS, type Direction } from "../lib/jog";
   import { jogNeeds } from "../lib/next";
   import Icon from "./Icon.svelte";
 
+  const { aim = false }: { aim?: boolean } = $props();
+  const press = (direction: Direction) => (aim ? nudgeHead(direction) : startJog(direction));
+
   const ARROWS: [Direction, string][] = [["up", "Up"], ["left", "Left"], ["right", "Right"], ["down", "Down"]];
-  const needs = $derived(jogNeeds($snapshot, $buttons));
+  const needs = $derived(aim ? null : jogNeeds($snapshot, $buttons));
 
   /** A press of a key is one step; the pointer is served by its own events and may hold. */
   function byKey(event: MouseEvent, direction: Direction) {
     if (event.detail !== 0) return;
-    startJog(direction);
+    press(direction);
     stopJog();
   }
 </script>
@@ -21,12 +24,12 @@
   <div class="pad">
     {#each ARROWS as [direction, label] (direction)}
       <button
-        data-test="jog-{direction}" style:grid-area={direction} title={$t("Move the head; hold to keep moving")} aria-label={$t(label)}
-        disabled={!$buttons.canJog} onclick={(e) => byKey(e, direction)}
-        onpointerdown={() => startJog(direction)} onpointerup={stopJog} onpointerleave={stopJog} onpointercancel={stopJog}
+        data-test="jog-{direction}" style:grid-area={direction} title={aim ? $t("Move the head") : $t("Move the head; hold to keep moving")} aria-label={$t(label)}
+        disabled={!(aim ? $buttons.canAim : $buttons.canJog)} onclick={(e) => byKey(e, direction)}
+        onpointerdown={() => press(direction)} onpointerup={stopJog} onpointerleave={stopJog} onpointercancel={stopJog}
       ><Icon name={direction} size={22} /></button>
     {/each}
-    <button data-test="go-to-origin" style:grid-area="middle" title={$t("Go to origin")} aria-label={$t("Go to origin")} disabled={!$buttons.canGoToOrigin} onclick={goToOrigin}><Icon name="origin" size={22} /></button>
+    {#if !aim}<button data-test="go-to-origin" style:grid-area="middle" title={$t("Go to origin")} aria-label={$t("Go to origin")} disabled={!$buttons.canGoToOrigin} onclick={goToOrigin}><Icon name="origin" size={22} /></button>{/if}
   </div>
   {#if $snapshot.abilities.z}
     <div class="z">

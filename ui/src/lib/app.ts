@@ -20,6 +20,8 @@ import { keepNesting, keptNesting, type Nesting } from "./nest";
 import { angleOf, reframe, turnTo, type Frame } from "./panel";
 import type { Grid } from "./snap";
 import type { Kind, MachineSettings, Material, Snapshot } from "./protocol";
+import { expected, firstMark, inOrder, marksOf, originOf, type Place } from "./print";
+import { headAt } from "./preview";
 import { DEFAULT_MACHINE, feedAxis, isMirrored, startCorner } from "./settings";
 import { faultText } from "./faults";
 import type { Server } from "./server";
@@ -46,6 +48,7 @@ const NO_CONTROLS: Controls = {
   canHome: false,
   canJog: false,
   canGoToOrigin: false,
+  canAim: false,
   canZ: false,
   canContinue: false,
   canGoOn: false,
@@ -117,6 +120,33 @@ export function setWeeding(patch: Partial<Weeding>): void {
   weeding.update((current) => ({ ...current, ...patch }));
 }
 
+/** Cutting around a print, for a plotter. */
+export interface Printing {
+  on: boolean;
+  /** Between the drawing and the marks, in mm. */
+  margin: number;
+  /** The marks that were found on the sheet, in the order of finding, and of which marks they are. */
+  found: Place[];
+  of: string;
+}
+
+export const printing = writable<Printing>({ on: false, margin: 10, found: [], of: "" });
+export const setPrinting = (patch: Partial<Printing>) => printing.update((current) => ({ ...current, ...patch }));
+
+/** The marks around the drawing, or null when nothing is cut around a print. */
+export const printMarks = derived([printing, document, snapshot], ([$printing, $document, { settings }]) =>
+  $printing.on && settings.kind === "hpgl-plotter" && $document !== null ? marksOf([...$document.objects.values()], $printing.margin) : null,
+);
+/** Which of them has the circle: the plotter starts from it. */
+export const printFirst = derived(snapshot, ({ settings }) => firstMark(startCorner(settings)));
+/** Marks that lie elsewhere now, after a change of the drawing, were not found on this sheet. */
+const printKey = derived([printMarks, printFirst], (marks) => JSON.stringify(marks));
+export const foundMarks = derived([printing, printKey], ([$printing, $key]) => ($printing.of === $key ? $printing.found : []));
+/** The place of the drawing that lies at the origin of the plotter, when a print is cut around. */
+export const printOrigin = derived([printMarks, printFirst, foundMarks], ([$marks, $first, $found]) => ($marks === null ? null : originOf($marks, $first, $found)));
+/** Where the raised head was sent, in mm of the drawing from the origin of the plotter, or null after a job. */
+export const headPlace = derived(snapshot, ($snapshot) => headAt($snapshot, [0, 0]));
+
 /** The layers make a job for the machine that is worked with. */
 export const cutPossible = derived([document, snapshot], ([$document, $snapshot]) =>
   cutIsPossible($document, $snapshot.settings.kind, $snapshot.settings.tools),
@@ -147,8 +177,8 @@ export function setMillJob(patch: Partial<MillJob>): void {
  * All that a job is made of: the document (any change of it, also an undo, makes a new revision), the settings
  * and the options of the job.
  */
-const jobKey = derived([document, snapshot, weeding, millJob], ([$document, $snapshot, $weeding, $millJob]) =>
-  JSON.stringify([$document?.revision, $snapshot.settings, $weeding, $millJob.safe_z]),
+const jobKey = derived([document, snapshot, weeding, millJob, printMarks, foundMarks], ([$document, $snapshot, $weeding, $millJob, $marks, $found]) =>
+  JSON.stringify([$document?.revision, $snapshot.settings, $weeding, $millJob.safe_z, $marks, $found]),
 );
 
 /** What the job that the server holds was made of. */
@@ -180,9 +210,9 @@ export const millWarningsShown = derived([shownMillPreview, document], ([$previe
   $preview === null || $document === null ? [] : millWarnings($document, $document.stock.mill.thickness, $preview),
 );
 
-export const buttons = derived([snapshot, cutPossible, serverUp, document, stock], ([$snapshot, $cut, $up, $document, $stock]) => {
+export const buttons = derived([snapshot, cutPossible, serverUp, document, stock, printing, foundMarks], ([$snapshot, $cut, $up, $document, $stock, $printing, $found]) => {
   const missing = $document?.layers.some((layer) => enabledFor(layer, $snapshot.settings.kind) && $stock?.sources.get(layer.id) === "missing");
-  return $up ? controls($snapshot, $cut, missing) : NO_CONTROLS;
+  return $up ? controls($snapshot, $cut, missing, $snapshot.settings.kind === "hpgl-plotter" && $printing.on && $found.length < 4) : NO_CONTROLS;
 });
 
 /** The application may still connect the machine on its own: once for a server and for a machine that was chosen. */
@@ -212,8 +242,10 @@ export function attach(next: Server): void {
   serverUp.set(true);
   detach = [
     next.onState((state) => {
-      const before = get(snapshot).selected;
+      const { selected: before, job } = get(snapshot);
       snapshot.set(state);
+      // The next sheet lies elsewhere.
+      if (get(printing).found.length > 0 && (state.connection.type !== "Connected" || (job.type === "Running" && state.job.type === "Finished"))) setPrinting({ found: [] });
       if (state.broken === null) tool.update((current) => (current === "place" ? "select" : current));
       // Another machine has a port of its own.
       if (state.selected !== before) {
@@ -602,10 +634,12 @@ function planArgs() {
   // A plotter gets the layers that are on for it, with the way of the knife made for its blade.
   const { on, margin, divide } = get(weeding);
   if (on && !(margin >= 0)) throw new Error("The margin of the frame must be 0 or more.");
+  const marks = get(printMarks);
   return {
     plotter: {
       knife_offset, overcut,
       ...(on ? { frame: { margin, divide } } : {}),
+      ...(marks !== null ? { sheet: { marks, found: inOrder(get(printFirst), get(foundMarks)) } } : {}),
       // A long job from a roll is done panel by panel along the feed.
       ...(panel > 0 ? { panels: { length: panel, along: feedAxis(settings), from_end: startCorner(settings)[feedAxis(settings) === "x" ? "right" : "bottom"] } } : {}),
     },
@@ -940,6 +974,36 @@ export async function outline(): Promise<void> {
   command("Outline", "canStart");
 }
 
+const aim = ([x, y]: Place) => {
+  notice.set(null);
+  if (server !== null && get(buttons).canAim) server.send({ type: "Aim", x, y });
+};
+/** Sends the raised head to where the next mark of the printed sheet should be. */
+export function aimAtMark(): void {
+  const marks = get(printMarks);
+  if (marks !== null) aim(expected(marks, get(printFirst), get(foundMarks)));
+}
+/** Moves the raised head by a step from where it was sent last. */
+export function nudgeHead(direction: Direction): void {
+  const at = get(headPlace);
+  const { dx, dy } = jogVector(direction, get(jogStep));
+  if (at !== null) aim([at[0] + dx, at[1] + dy]);
+}
+/** The head is over the mark: that is where it lies on the sheet, and the next one is looked for. */
+export function markFound(): void {
+  const at = get(headPlace);
+  if (at === null || get(foundMarks).length === 4) return;
+  setPrinting({ found: [...get(foundMarks), at], of: get(printKey) });
+  if (get(foundMarks).length < 4) aimAtMark();
+}
+export function findMarksAgain(): void {
+  setPrinting({ found: [] });
+  aimAtMark();
+}
+/** Saves the drawing with its marks as a file for the printer; the core asks where to. */
+export const savePrint = () =>
+  call("doc.print_sheet", { marks: get(printMarks), first: get(printFirst) }).then(() => notice.set(null), (failure) => notice.set(messageOf(failure)));
+
 /** The step of an arrow of the panel, in mm. */
 export const jogStep = writable(1);
 
@@ -1019,6 +1083,7 @@ export function jogZ(sign: 1 | -1): void {
 const DIALOG_TEXTS = [
   "Open project",
   "Save project",
+  "Save the sheet for the printer",
   "Rezik project",
   "The project has changes that are not saved. Throw them away?",
   "Changes that are not saved",

@@ -379,6 +379,24 @@ In the panel **Job**, **Weeding frame** cuts a rectangle around the shapes, afte
 that you choose. **Dividing lines** adds straight cuts across the frame wherever one crosses no
 shape, so that the waste comes off in pieces.
 
+### Cutting around a print
+
+For stickers and other pictures that are printed first and then cut out. The plotter has no camera, so you show it four marks on the printed sheet.
+
+1. Draw what is to be cut and switch its layer on for the plotter. Layers that are off are the picture: they are printed, closed shapes filled
+   with the colour of the layer. In the panel **Job** switch on **Cut around a print**. Marks appear around the drawing at the margin that
+   you choose; one of them has a circle.
+2. **Save the sheet for the printer** writes an SVG file with the marks and the picture. You can add a colour picture to it in a program such as Inkscape,
+   where the cut is there as a hidden layer to fit it to. Do not move the marks. Print it **at 100 %**, not fitted to the page.
+3. Put the sheet into the plotter so that the mark with the circle is at the origin of the plotter. A sheet that lies a little crooked is all right. Set the origin on the panel over
+   that mark, or better a few mm before it: the head cannot go before the origin, and with a crooked sheet another mark can lie there.
+4. **Go to the mark** moves the raised head. Move it with the arrows until the tip is exactly over the middle of the mark, at last by
+   steps of 0.1 mm, and press **The tip is over the mark**. The head goes to the next one by itself. After the fourth Rezik says how well they fit: up to 0.2 mm is
+   good, and with more it is worth finding them again.
+5. **Outline** and **Start** work as always. The job is turned, stretched and skewed as the sheet is.
+
+After the job the marks are forgotten, because the next sheet lies elsewhere. A change of the drawing that moves the marks needs a new print.
+
 ### Long jobs from a roll
 
 Over a long job the rollers let the material slip a little every time it is fed far back and forth.

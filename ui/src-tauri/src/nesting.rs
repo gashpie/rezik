@@ -182,6 +182,9 @@ mod tests {
         fn save_path(&self, _: Option<&Path>) -> Option<PathBuf> {
             None
         }
+        fn print_path(&self) -> Option<PathBuf> {
+            None
+        }
         fn discard_changes(&self) -> bool {
             true
         }
