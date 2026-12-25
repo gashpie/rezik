@@ -67,11 +67,16 @@ impl Backup {
             }
         }
         let (dir, lock) = free.ok_or_else(|| format!("{}: all are taken", base.display()))?;
-        let now = SystemTime::now()
+        let mut now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
             .as_millis();
-        let own = dir.join(format!("{now:020}.{NAME}"));
+        let named = |now: u128| dir.join(format!("{now:020}.{NAME}"));
+        // The copy of a program that began in the same millisecond is not this one.
+        while named(now).exists() {
+            now += 1;
+        }
+        let own = named(now);
         Ok(Backup {
             dir,
             _lock: lock,
