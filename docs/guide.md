@@ -235,6 +235,9 @@ and give the cuts their thickness in **Edit the materials**.
 
 ## Laying parts out
 
+For a simple grid of the same part select it and press **Grid of copies** in the bar above the drawing: columns, rows and the gap
+between them. The copies go from the origin onto the material.
+
 **Lay out on the material**, the last of the tools beside the drawing, puts the parts close to each other, from the origin to
 the right and up.
 

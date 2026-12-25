@@ -5,6 +5,7 @@ What changed for the people who use Rezik, newest first.
 ## Not released yet
 
 - Work that was not saved is offered again after a crash or a power cut, and the menu File has the last projects
+- A grid of copies of what is selected, in rows and columns with a gap
 - A dark look: the moon at the top right, or as the system has it
 - The icon of the settings is a gear
 - The machine connects on its own to the port that it was on, and a machine that is locked then is unlocked (can be switched off

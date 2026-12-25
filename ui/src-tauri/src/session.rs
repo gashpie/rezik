@@ -535,6 +535,19 @@ struct FileArgs {
     discard: bool,
 }
 
+#[derive(Deserialize)]
+struct RepeatArgs {
+    ids: Vec<u64>,
+    columns: u32,
+    rows: u32,
+    /// From one column to the next and from one row to the next, in mm.
+    dx: f64,
+    dy: f64,
+}
+
+/// More than any job has, so that a wrong number does not take all the memory.
+const MOST_OBJECTS: u64 = 20_000;
+
 fn parse<T: serde::de::DeserializeOwned>(args: Value) -> Result<T, String> {
     serde_json::from_value(if args.is_null() { json!({}) } else { args })
         .map_err(|e| format!("bad arguments: {e}"))
@@ -984,6 +997,7 @@ impl Session {
             "doc.remove" => {
                 parse::<Ids>(args).and_then(|a| self.apply(Command::Remove(object_ids(a.ids)), &[]))
             }
+            "doc.repeat" => parse::<RepeatArgs>(args).and_then(|a| self.repeat(a)),
             "doc.duplicate" => parse::<Ids>(args).and_then(|a| self.duplicate(a.ids)),
             "doc.move_to_layer" => parse::<MoveToLayerArgs>(args).and_then(|a| {
                 let moves = a
@@ -1076,6 +1090,46 @@ impl Session {
             _ => return None,
         };
         Some(result)
+    }
+
+    /// Copies in rows and columns, with the objects themselves in the corner. They are all selected then.
+    fn repeat(&mut self, a: RepeatArgs) -> Result<Value, String> {
+        let places = u64::from(a.columns) * u64::from(a.rows);
+        if places == 0 || !(a.dx.is_finite() && a.dy.is_finite()) {
+            return Err("bad arguments: the grid has no size".to_string());
+        }
+        if places * a.ids.len() as u64 > MOST_OBJECTS {
+            return Err(format!("that would be more than {MOST_OBJECTS} objects"));
+        }
+        let ids = object_ids(a.ids);
+        let originals = ids
+            .iter()
+            .map(|&id| self.document().object(id).cloned())
+            .collect::<Option<Vec<Object>>>()
+            .ok_or("bad arguments: there is no such object")?;
+        let mut all = ids;
+        let len = self.document().objects.len();
+        let mut items = Vec::new();
+        for (row, column) in (0..a.rows)
+            .flat_map(|row| (0..a.columns).map(move |column| (row, column)))
+            .skip(1)
+        {
+            let by = Affine::translate((a.dx * f64::from(column), a.dy * f64::from(row)));
+            for object in &originals {
+                let id = self.editor.new_object_id();
+                all.push(id);
+                let copy = Object {
+                    id,
+                    transform: by * object.transform,
+                    ..object.clone()
+                };
+                items.push((len + items.len(), copy));
+            }
+        }
+        if items.is_empty() {
+            return self.apply(Command::Batch(Vec::new()), &all);
+        }
+        self.apply(Command::Insert(items), &all)
     }
 
     fn duplicate(&mut self, ids: Vec<u64>) -> Result<Value, String> {
@@ -1333,6 +1387,31 @@ mod tests {
         assert_eq!(place(false, true), [0, -35, 80, 0]);
         assert_eq!(place(true, true), [-80, -35, 0, 0]);
         assert_eq!(place(true, false), [-80, 0, 0, 35]);
+    }
+
+    #[test]
+    fn a_grid_of_copies_is_one_step_and_takes_the_tabs_with_it() {
+        let (mut session, dialogs) = imported();
+        let id = session.document().objects[0].id.0;
+        let tabs = json!({ "items": [{ "id": id, "points": [[10.0, -90.0]] }] });
+        run(&mut session, &dialogs, "doc.set_tabs", tabs);
+        let count = session.document().objects.len();
+        let grid = json!({ "ids": [id], "columns": 3, "rows": 2, "dx": 30.0, "dy": -20.0 });
+        let change = run(&mut session, &dialogs, "doc.repeat", grid);
+        assert_eq!(ids(&change, "created").len(), 6);
+        let objects = &session.document().objects;
+        assert_eq!(objects.len(), count + 5);
+        let first = objects[0].transform.translation();
+        let last = &objects[count + 4];
+        assert_eq!(last.transform.translation() - first, (60.0, -20.0).into());
+        assert_eq!(last.tabs, objects[0].tabs);
+        run(&mut session, &dialogs, "doc.undo", Value::Null);
+        assert_eq!(session.document().objects.len(), count);
+
+        let huge =
+            json!({ "ids": [id], "columns": 100_000, "rows": 100_000, "dx": 1.0, "dy": 1.0 });
+        let answer = session.handle("doc.repeat", huge, &dialogs).unwrap();
+        assert!(answer.unwrap_err().contains("20000"));
     }
 
     #[test]

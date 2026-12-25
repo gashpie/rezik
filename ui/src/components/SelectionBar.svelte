@@ -1,12 +1,13 @@
 <!-- The place and the size of what is selected, and what can be done with it. -->
 <script lang="ts">
   import {
-    alignSelection, deleteSelection, distributeSelection, duplicateSelection, mirror, selection, selectionAngle, selectionBox, setAngle, setFrame,
+    alignSelection, deleteSelection, distributeSelection, duplicateSelection, mirror, repeatSelection, selection, selectionAngle, selectionBox, setAngle, setFrame,
     snapshot, type Alignment,
   } from "../lib/app";
   import { t } from "../lib/i18n";
   import { frameOf, type Frame } from "../lib/panel";
   import { startCorner } from "../lib/settings";
+  import Field from "./Field.svelte";
   import Icon, { type IconName } from "./Icon.svelte";
   import Menu from "./Menu.svelte";
 
@@ -14,6 +15,10 @@
   const frame = $derived($selectionBox === null ? null : frameOf($selectionBox, startCorner($snapshot.settings)));
   /** To 0.01 mm, which is finer than any of the machines cuts. */
   const round = (value: number) => Math.round(value * 100) / 100;
+
+  /** The grid of copies. */
+  let copies = $state({ columns: 2, rows: 1, gap: 2 });
+  const good = $derived([copies.columns, copies.rows].every((n) => Number.isInteger(n) && n > 0) && copies.columns * copies.rows > 1 && Number.isFinite(copies.gap));
 
   const alignments: [Alignment, string][] = [
     ["left", "Align left"],
@@ -59,12 +64,33 @@
         </Menu>
       {/if}
       {@render action("duplicate", $t("Duplicate"), "copy", () => duplicateSelection())}
+      <Menu end test="repeat">
+        {#snippet label()}<span class="grid" title={$t("Grid of copies")}><Icon name="grid" /></span><span class="hidden">{$t("Grid of copies")}</span>{/snippet}
+        <div class="copies">
+          <Field label={$t("Columns")}><input type="number" min="1" step="1" data-test="repeat-columns" bind:value={copies.columns} /></Field>
+          <Field label={$t("Rows")}><input type="number" min="1" step="1" data-test="repeat-rows" bind:value={copies.rows} /></Field>
+          <Field label={$t("Gap between parts mm")}><input type="number" step="1" data-test="repeat-gap" bind:value={copies.gap} /></Field>
+          <button class="primary" data-test="repeat-make" disabled={!good} onclick={() => repeatSelection(copies.columns, copies.rows, copies.gap)}>{$t("Make the copies")}</button>
+        </div>
+      </Menu>
       {@render action("delete", $t("Delete"), "delete", () => deleteSelection())}
     </span>
   {/if}
 </div>
 
 <style>
+  .copies {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 6px;
+  }
+  .copies :global(input) {
+    width: 100%;
+  }
+  .grid {
+    display: flex;
+  }
   .bar {
     display: flex;
     flex-wrap: wrap;

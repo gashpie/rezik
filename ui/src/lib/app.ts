@@ -1064,6 +1064,15 @@ export async function duplicateSelection(): Promise<void> {
   if (ids.length > 0) await edit("doc.duplicate", { ids });
 }
 
+/** The selection in rows and columns with a gap, from where it is away from the corner of the head. */
+export async function repeatSelection(columns: number, rows: number, gap: number): Promise<void> {
+  const [ids, box] = [get(selection), get(selectionBox)];
+  if (box === null) return;
+  const corner = startCorner(get(snapshot).settings);
+  const [dx, dy] = [(box[2] - box[0] + gap) * (corner.right ? -1 : 1), (box[3] - box[1] + gap) * (corner.bottom ? -1 : 1)];
+  await edit("doc.repeat", { ids, columns, rows, dx, dy });
+}
+
 export type Alignment = "left" | "centerx" | "right" | "top" | "centery" | "bottom";
 
 export async function alignSelection(how: Alignment): Promise<void> {

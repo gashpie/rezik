@@ -30,6 +30,7 @@
     check: "M5 12l5 5L19 7",
     plus: "M12 5v14M5 12h14",
     copy: "M8 8h12v12H8zM4 16V4h12",
+    grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
     delete: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
     fit: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
     close: "M6 6l12 12M18 6L6 18",

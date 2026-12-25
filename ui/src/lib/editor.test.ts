@@ -167,6 +167,12 @@ describe("changing the selection", () => {
     expect(Math.round((Math.atan2(m[1], m[0]) * 180) / Math.PI)).toBe(90);
   });
 
+  it("repeats it in a grid, away from the corner where the head starts", async () => {
+    const [x0, y0, x1, y1] = get(app.selectionBox)!;
+    await app.repeatSelection(3, 2, 5);
+    expect(core.sent("doc.repeat").at(-1)).toEqual({ ids: [10, 11], columns: 3, rows: 2, dx: x1 - x0 + 5, dy: -(y1 - y0 + 5) });
+  });
+
   it("duplicates it and selects the copies", async () => {
     await app.duplicateSelection();
 

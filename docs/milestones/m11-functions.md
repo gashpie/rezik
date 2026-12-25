@@ -53,7 +53,7 @@ the material, and a text, a DXF or a printed sheet can be cut without another pr
 
 ### P2: A grid of copies
 
-- [ ] The selection in rows and columns with a gap, as one step of undo. Tabs placed by hand go with the copies.
+- [x] The selection in rows and columns with a gap, as one step of undo. Tabs placed by hand go with the copies.
 - Verified by: tests of places and undo; a look at the window.
 
 ### P3: The laser: lead-in and air
