@@ -5,7 +5,7 @@
   import { thicknessesOf } from "../lib/materials";
   import Field from "./Field.svelte";
 
-  const { onmaterials }: { onmaterials: () => void } = $props();
+  const { onmaterials, ontest }: { onmaterials: () => void; ontest: () => void } = $props();
   let adding = $state(false);
   let name = $state("");
 
@@ -78,7 +78,10 @@
       <button data-test="material-take" onclick={() => setStock()}>{$t("Take the values of the material")}</button>
     </div>
   {/if}
-  <button class="link" data-test="materials-edit" onclick={onmaterials}>{$t("Edit the materials")}</button>
+  <div class="links">
+    <button class="link" data-test="materials-edit" onclick={onmaterials}>{$t("Edit the materials")}</button>
+    {#if machine === "grbl-laser"}<button class="link" data-test="material-test-open" onclick={ontest}>{$t("Test a material")}</button>{/if}
+  </div>
 </section>
 
 <style>
@@ -102,8 +105,12 @@
     margin: 0;
     overflow-wrap: anywhere;
   }
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+  }
   .link {
-    align-self: flex-start;
     min-height: 0;
     padding: 0;
     border: 0;

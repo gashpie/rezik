@@ -12,7 +12,8 @@ import { jogVector, type Direction } from "./jog";
 import { t } from "./i18n";
 import type { Action } from "./keys";
 import { beamShows, cutIsPossible, enabledFor, millWarnings, type Burned, type MillPreview } from "./layers";
-import { chosenMaterial, filled, follow, kept, partOf, patchOf, sourceOf, thicknessesOf, valuesFor } from "./materials";
+import { chosenMaterial, filled, follow, kept, keptRow, partOf, patchOf, sourceOf, thicknessesOf, valuesFor, type Values } from "./materials";
+import type { GridTest, GridView, KerfTest } from "./material-test";
 import { scaleAbout, translate, union, type Box, type Matrix } from "./matrix";
 import { keepNesting, keptNesting, type Nesting } from "./nest";
 import { angleOf, reframe, turnTo, type Frame } from "./panel";
@@ -748,26 +749,12 @@ export function calibrationNeeds(): string | null {
   return ready.startNeeds ?? "A job is running.";
 }
 
-/**
- * Cuts the test pattern of the calibration guide, with its long side `long` mm. It takes the place
- * of the job of the drawing. The answer is what went wrong, or null.
- */
-export async function cutCalibrationPattern(
-  power_percent: number,
-  feed: number,
-  long: number,
-  engraving: { tool: number; depth: number } | null = null,
-): Promise<string | null> {
+/** Makes a pattern in the core and starts it in the place of the job of the drawing. The answer is what went wrong, or null. */
+async function runPattern(command: string, args: Record<string, unknown>): Promise<string | null> {
   const needs = calibrationNeeds();
   if (needs !== null) return needs;
   try {
-    // A mill engraves it with one of its tools, shallow.
-    const tool = get(snapshot).settings.tools.find((tool) => tool.number === engraving?.tool);
-    if (engraving !== null && tool === undefined) return "Choose a tool of the mill.";
-    const bytes =
-      engraving === null
-        ? await callBytes("calibration.toolpath", { power_percent, feed, long })
-        : await callBytes("calibration.mill_toolpath", { long, depth: engraving.depth, safe_z: get(millJob).safe_z, tool });
+    const bytes = await callBytes(command, args);
     sentKey.set(null);
     await server!.upload(bytes);
     // The answer to the upload comes before the state: wait until the state shows this job, so that
@@ -783,23 +770,39 @@ export async function cutCalibrationPattern(
 }
 
 /**
+ * Cuts the test pattern of the calibration guide, with its long side `long` mm. It takes the place
+ * of the job of the drawing. The answer is what went wrong, or null.
+ */
+export async function cutCalibrationPattern(
+  power_percent: number,
+  feed: number,
+  long: number,
+  engraving: { tool: number; depth: number } | null = null,
+): Promise<string | null> {
+  if (engraving === null) return runPattern("calibration.toolpath", { power_percent, feed, long });
+  // A mill engraves it with one of its tools, shallow.
+  const tool = get(snapshot).settings.tools.find((tool) => tool.number === engraving.tool);
+  if (tool === undefined) return calibrationNeeds() ?? "Choose a tool of the mill.";
+  return runPattern("calibration.mill_toolpath", { long, depth: engraving.depth, safe_z: get(millJob).safe_z, tool });
+}
+
+/**
  * Runs the test of the feed of a plotter: marks at the start, the length there and back, and marks
  * again. It takes the place of the job of the drawing. The answer is what went wrong, or null.
  */
-export async function runFeedTest(length: number): Promise<string | null> {
-  const needs = calibrationNeeds();
-  if (needs !== null) return needs;
-  try {
-    const bytes = await callBytes("calibration.feed_test", { length, along: feedAxis(get(snapshot).settings) });
-    sentKey.set(null);
-    await server!.upload(bytes);
-    await server!.waitFor((state) => state.job.type === "Loaded");
-    if (calibrationNeeds() !== null) return calibrationNeeds();
-    server!.send({ type: "Start" });
-    return null;
-  } catch (failure) {
-    return messageOf(failure);
-  }
+export const runFeedTest = (length: number) => runPattern("calibration.feed_test", { length, along: feedAxis(get(snapshot).settings) });
+
+/** Cuts the grid of squares or the square of the kerf for the test of a material, as the other patterns. */
+export const runMaterialTest = (test: GridTest | KerfTest) => runPattern("what" in test ? "material.grid_toolpath" : "material.kerf_toolpath", { ...test });
+
+/** What the grid will look like, or why there is none. */
+export const materialGrid = (test: GridTest) => call<GridView>("material.grid", { ...test }).catch(messageOf);
+
+/** Puts the values of a test into a material. The layers of the drawing stay: the panel offers them the new values. */
+export function keepTested(name: string, key: string, thickness: number, values: Values): string | null {
+  if (server === null || !get(serverUp)) return "The server is not connected.";
+  server.send({ type: "SetMaterials", materials: keptRow(get(snapshot).materials, name, key, values, "grbl-laser", thickness) });
+  return null;
 }
 
 /**

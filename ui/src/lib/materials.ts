@@ -151,9 +151,13 @@ export const chosenMaterial = (state: DocumentState | null, machine: MachineKind
 
 /** The library with the values of a layer as the row for it. */
 export function kept(materials: Material[], name: string, layer: LayerView, machine: MachineKind, thickness: number): Material[] {
-  const key = keyOf(layer, machine);
+  return keptRow(materials, name, keyOf(layer, machine), valuesOf(layer, machine) ?? {}, machine, thickness);
+}
+
+/** The library with these values as the row for a key. */
+export function keptRow(materials: Material[], name: string, key: string, values: Values, machine: MachineKind, thickness: number): Material[] {
   const cut = byThickness(machine, key);
-  const row: Row = { ...(machine === "grbl-mill" ? { tool: Number(key) } : { operation: key }), ...(cut ? { thickness } : {}), ...valuesOf(layer, machine) };
+  const row: Row = { ...(machine === "grbl-mill" ? { tool: Number(key) } : { operation: key }), ...(cut ? { thickness } : {}), ...values };
   const other = (old: Row) => keyOfRow(old, machine) !== key || (cut && old.thickness !== thickness);
   return materials.map((material) => (material.name === name ? { ...material, rows: [...material.rows.filter(other), row] } : material));
 }

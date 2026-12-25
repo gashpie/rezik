@@ -1,10 +1,10 @@
-<!-- What is done before a job may start, with a tick at what is done. While a tool is changed, only its zero of Z; for the calibration all but the outline. -->
+<!-- What is done before a job may start, with a tick at what is done. While a tool is changed, only its zero of Z; for the calibration and other patterns all but the outline. -->
 <script lang="ts">
   import { buttons, outline, outlined, preparing, probeZ, setOrigin, setZeroZ, snapshot } from "../lib/app";
   import { t } from "../lib/i18n";
   import Icon from "./Icon.svelte";
 
-  const { changing = false, calibrating = false }: { changing?: boolean; calibrating?: boolean } = $props();
+  const { changing = false, calibrating = false, pattern = calibrating }: { changing?: boolean; calibrating?: boolean; pattern?: boolean } = $props();
   const able = $derived($snapshot.abilities);
   const kind = $derived($snapshot.settings.kind);
 </script>
@@ -39,7 +39,7 @@
       </li>
     {/if}
   {/if}
-  {#if !changing && !calibrating}
+  {#if !changing && !pattern}
     <li>
       {@render tick($outlined)}
       <div>

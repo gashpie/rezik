@@ -138,6 +138,25 @@ async function nestThree(revision: () => number): Promise<void> {
   await undone("the plate undone", () => find("layer-plate") === null);
 }
 
+/** The test of a material: a small grid is cut, a square is clicked, and the material has its values. The drawing stays. */
+async function testMaterial(): Promise<void> {
+  const revision = () => find("preview")?.getAttribute("data-revision");
+  const before = revision();
+  (await until("the link to the test of a material", button("material-test-open"))).click();
+  for (const [name, value] of [["powers", "2"], ["feeds", "2"], ["width", "30"], ["height", "30"], ["feedFrom", "3000"], ["feedTo", "6000"]]) {
+    const field = await until(`the field ${name}`, () => find<HTMLInputElement>(`test-${name}`));
+    field.value = value;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  await until("the size of the small grid", () => find("test-size")?.textContent?.includes("30 ×"));
+  (await until("the button that cuts the test", button("test-cut"))).click();
+  (await until("the confirmation of the test", button("test-confirm"))).click();
+  (await until("the square of the grid", button("square-100-3000"), 30_000)).click();
+  (await until("the button that saves the values of the square", button("test-save"))).click();
+  (await until("the end of the test", button("test-finish"))).click();
+  if (revision() !== before) throw new Error("smoke test: the test of a material changed the drawing");
+}
+
 /** One run of the calibration guide on the fake machine: the pattern is cut, and the answer is that it lies upside down. */
 async function calibrateUpsideDown(size: number | null = null): Promise<void> {
   const step = () => find("calibration")?.getAttribute("data-step");
@@ -329,6 +348,11 @@ export async function smoke(): Promise<void> {
   await settingShown("y inverted by the calibration", "invert-y", (field) => field.checked);
   await calibrateUpsideDown();
   await settingShown("y as before after the second calibration", "invert-y", (field) => !field.checked);
+
+  await testMaterial();
+  await until("the new values offered to the layers", () => find("material-changed"));
+  (await until("the button that takes them", button("material-take"))).click();
+  await until("the values of the square in the layer", () => find("material-changed") === null);
 
   // An image is imported: it comes on a layer of its own that engraves, and is off.
   importFile("shades.png", Uint8Array.from(atob(PNG), (c) => c.charCodeAt(0)), "image/png");

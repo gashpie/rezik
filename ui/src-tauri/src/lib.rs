@@ -2,6 +2,7 @@ mod backup;
 mod calibration;
 mod commands;
 mod graphics;
+mod material_test;
 mod nesting;
 mod session;
 

@@ -1,14 +1,13 @@
 <!-- The guide of the calibration: the machine makes a pattern, and the user says how it lies and what it measures. -->
 <script lang="ts">
-  import { applyCalibration, awaitAnswer, calibrationNeeds, calibrationPattern, confirmReady, cutCalibrationPattern, runFeedTest, snapshot } from "../lib/app";
+  import { applyCalibration, awaitAnswer, calibrationNeeds, calibrationPattern, cutCalibrationPattern, runFeedTest, snapshot } from "../lib/app";
   import { pictureBox, svgMatrix, type Pattern } from "../lib/calibration";
   import { t } from "../lib/i18n";
-  import { DANGERS } from "../lib/next";
   import { number } from "../lib/settings";
-  import Elsewhere from "./Elsewhere.svelte";
   import Field from "./Field.svelte";
   import Icon from "./Icon.svelte";
   import JogPad from "./JogPad.svelte";
+  import StartQuestion from "./StartQuestion.svelte";
   import Steps from "./Steps.svelte";
   import View from "./View.svelte";
 
@@ -180,16 +179,7 @@
             <p data-test="calibration-room">{$t("Free room needed from the origin, mm")}: <strong>{room}</strong></p>
           {/if}
           {#if step === "confirm"}
-            <div class="confirm" role="alertdialog" aria-labelledby="pattern-question">
-              <h2 id="pattern-question">{$t(mill ? "Start milling?" : "Start cutting?")}</h2>
-              <p>{$t(DANGERS[$snapshot.settings.kind])}</p>
-              <Elsewhere />
-              <div class="buttons">
-                <!-- svelte-ignore a11y_autofocus -->
-                <button autofocus onclick={() => (step = "prepare")}>{$t("Cancel")}</button>
-                <button data-test="calibration-confirm" class="go" onclick={cut} disabled={!$confirmReady || needs !== null || !cutValid}>{$t(mill ? "Start milling" : "Start cutting")}</button>
-              </div>
-            </div>
+            <StartQuestion test="calibration-confirm" disabled={needs !== null || !cutValid} onstart={cut} oncancel={() => (step = "prepare")} />
           {:else}
             <div class="buttons">
               {#if needs !== null}<p class="muted" data-test="calibration-needs">{$t(needs)}</p>{/if}
@@ -374,14 +364,6 @@
     padding: 10px 12px;
     border-radius: 6px;
     background: var(--error);
-  }
-  .confirm {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 14px 16px;
-    border-radius: 6px;
-    background: var(--notice);
   }
   .feed {
     margin-top: 10px;

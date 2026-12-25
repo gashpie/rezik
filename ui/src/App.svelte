@@ -3,6 +3,7 @@
   import Header from "./components/Header.svelte";
   import LayersPanel from "./components/LayersPanel.svelte";
   import MachinePanel from "./components/MachinePanel.svelte";
+  import MaterialTest from "./components/MaterialTest.svelte";
   import NestPanel from "./components/NestPanel.svelte";
   import Notices from "./components/Notices.svelte";
   import Preview from "./components/Preview.svelte";
@@ -15,7 +16,7 @@
   import { locale, t } from "./lib/i18n";
 
   /** What is over the canvas, if anything. */
-  let view = $state<"settings" | "about" | "materials" | "calibration" | null>(null);
+  let view = $state<"settings" | "about" | "materials" | "material-test" | "calibration" | null>(null);
 
   function keydown(event: KeyboardEvent) {
     // The drawing under a page is not changed by its keys.
@@ -45,7 +46,7 @@
           {#if $snapshot.job.type === "Running" || $snapshot.job.type === "ToolChange"}
             <p class="later">{$t("A job runs. Changes come into the next one.")}</p>
           {/if}
-          {#if $nestingOpen}<NestPanel />{:else}<LayersPanel onmaterials={() => (view = "materials")} />{/if}
+          {#if $nestingOpen}<NestPanel />{:else}<LayersPanel onmaterials={() => (view = "materials")} ontest={() => (view = "material-test")} />{/if}
         </aside>
         <Toolbar />
         <div class="middle">
@@ -62,6 +63,8 @@
     </div>
     {#if view === "calibration"}
       <Calibration onclose={() => (view = null)} />
+    {:else if view === "material-test"}
+      <MaterialTest onclose={() => (view = null)} />
     {:else if view !== null}
       <Settings page={view === "about" ? "application" : view === "materials" ? "materials" : "machine"} onclose={() => (view = null)} oncalibrate={() => (view = "calibration")} />
     {/if}

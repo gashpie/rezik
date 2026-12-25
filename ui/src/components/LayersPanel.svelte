@@ -8,7 +8,7 @@
   import LayerSettings from "./LayerSettings.svelte";
   import MaterialPicker from "./MaterialPicker.svelte";
 
-  const { onmaterials }: { onmaterials: () => void } = $props();
+  const { onmaterials, ontest }: { onmaterials: () => void; ontest: () => void } = $props();
 
   const layers = $derived($document?.layers ?? []);
   const machine = $derived($snapshot.settings.kind);
@@ -27,7 +27,7 @@
   }
 </script>
 
-<MaterialPicker {onmaterials} />
+<MaterialPicker {onmaterials} {ontest} />
 <section>
   <div class="head">
     <h2>{$t("Layers")}</h2>

@@ -221,6 +221,9 @@ you have tried, and press **Save into the material**.
   own. A fill and an engraving are for all thicknesses. **The mill** has values for every tool, and the thickness is the depth of
   the layers that go **Through the whole material**. **The plotter** has the passes; the force and the speed are
   set on its panel, so write them into the note.
+- **Test a material** (a laser) finds the values: squares with the power growing to the right and the speed growing up, with their numbers engraved
+  beside them. Set the origin at the bottom left of a scrap, cut the test, click the best square, and its values are in the material. **Width of the cut**
+  cuts a square that you measure, and saves the kerf. The open drawing is not touched.
 - **Edit the materials** opens the library in the **Settings**: names, notes, all the values, a copy and removal. The
   changes are kept with **Save**, and the layers that have their values from the material take them.
 - The library belongs to the machine and is kept by its server, so it is the same from every

@@ -66,9 +66,9 @@ the material, and a text, a DXF or a printed sheet can be cut without another pr
 
 ### P4: The laser: a test of a material
 
-- [ ] A job of squares with the power along one side and the speed along the other, with their numbers engraved, for a cut, a fill or an engraving. A click on
+- [x] A job of squares with the power along one side and the speed along the other, with their numbers engraved, for a cut, a fill or an engraving. A click on
       the best one puts its values into the material. The open drawing is not touched.
-- [ ] A square to measure the kerf: the user types its measured side, and the kerf goes to the material.
+- [x] A square to measure the kerf: the user types its measured side, and the kerf goes to the material.
 - Verified by: tests that each square has the power and the speed that its place says, and that the whole fits the given size; the smoke test goes from the pattern to
   the saved value.
 

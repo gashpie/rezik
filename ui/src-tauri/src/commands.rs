@@ -117,6 +117,8 @@ pub fn dispatch(command: &str, args: Value, dialogs: &dyn Dialogs) -> Result<Val
         })),
         "calibration.pattern" => Ok(crate::calibration::pattern()),
         "calibration.solve" => crate::calibration::solve(args),
+        // The grid of squares for the test of a material.
+        "material.grid" => crate::material_test::grid(args),
         "app.report" => {
             if mode().is_none() {
                 return Err("app.report is only available in a test mode".to_string());
@@ -146,6 +148,8 @@ pub fn dispatch_bytes(command: &str, args: Value) -> Result<Vec<u8>, String> {
         "calibration.mill_toolpath" => crate::calibration::mill_toolpath(args),
         // The test of the feed of a plotter.
         "calibration.feed_test" => crate::calibration::feed_test(args),
+        "material.grid_toolpath" => crate::material_test::grid_toolpath(args),
+        "material.kerf_toolpath" => crate::material_test::kerf_toolpath(args),
         other => Err(format!("unknown command {other}")),
     }
 }
