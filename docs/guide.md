@@ -205,6 +205,21 @@ what you see; with a large drawing it takes a moment.
 
 Inner shapes are cut before the ones around them, so that a part is cut while the sheet still holds it.
 
+### Only a part of the drawing, and where it starts
+
+Two choices under **Job** in the panel of the machine are the same for a laser, a mill and a plotter:
+
+- **Only the selected objects**: of the selected objects those are cut whose layer is on. The others are grey on the
+  drawing, and the panel says how many of them are in the job. The choice stays on after the job, so that you can select the next part and start
+  again. It goes off when you open another project.
+- **At the origin of the machine lies** *the origin of the drawing*: everything is cut in its place in the drawing, so one part can be
+  cut again where it was in the whole sheet. Or *the corner of what is cut*: the part is cut from the origin that you
+  have set, which is good for a leftover of the material. The bottom-left corner counts, on a plotter the corner that it counts from,
+  and with the weeding frame that of the frame. A mill and a lead-in of the laser reach a little past the corner, so leave them room.
+
+The cross on the drawing shows the place that lies at the origin of the machine, and the question before the start says both choices. Run
+the **Outline** first. When a print is cut around, its marks say where the job lies, and only the first choice is there.
+
 ## Materials
 
 Above the layers choose the **Material** and its **Thickness**, once for the whole job. A layer says only what is

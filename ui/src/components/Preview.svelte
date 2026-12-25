@@ -1,8 +1,8 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import {
-    addShape, changeText, choosePlaceNear, document, fitRequests, grid, nesting, newText, nestingOpen, pickAt, pickInside, selection, selectionBox, shownBurned, shownMillPreview, tool,
-    previewMill, printFirst, printMarks, printOrigin, setTabs, snapshot, tabs, textEdit, transformSelection, weeding,
+    addShape, brokenPlace, changeText, choosePlaceNear, document, drawingStart, fitRequests, grid, headOrigin, jobScope, nesting, newText, nestingOpen, pickAt, pickInside, selection, selectionBox, shownBurned, shownMillPreview, tool,
+    previewMill, printFirst, printMarks, setTabs, snapshot, tabs, textEdit, transformSelection,
   } from "../lib/app";
   import { depthColor } from "../lib/layers";
   import { baseCache, buildScene, drawObjects, gridStep, rulerTicks } from "../lib/canvas";
@@ -11,7 +11,7 @@
   import { t } from "../lib/i18n";
   import { IDENTITY, apply, boundsAfter, translate, type Box, type Matrix } from "../lib/matrix";
   import { invalidNesting, materialBox } from "../lib/nest";
-  import { drawingBounds, fit, headAt, headStart, pan, zoomAt, type View } from "../lib/preview";
+  import { drawingBounds, fit, headAt, pan, zoomAt, type View } from "../lib/preview";
   import { feedAxis, startCorner } from "../lib/settings";
   import Icon from "./Icon.svelte";
   import { handleAt, handlePoints, resize, rotate, type Handle } from "../lib/selection";
@@ -57,22 +57,9 @@
   /** All the tabs are known, also those that a mill places on its own, which come with its preview. */
   const tabsKnown = $derived($snapshot.settings.kind !== "grbl-mill" || $shownMillPreview !== null);
   const corner = $derived(startCorner($snapshot.settings));
-  /** Where the head starts: for a plotter it follows what is cut, with the weeding frame around it. */
-  const start = $derived.by(() => {
-    if ($printOrigin !== null) return $printOrigin;
-    const layers = new Map($document?.layers.map(({ id, plot }) => [id, plot]));
-    const job = drawingBounds(objects.flatMap((o) => {
-      const plot = layers.get(o.layer);
-      if (!plot?.enabled || o.bounds === null) return [];
-      const m = $weeding.on && plot.tool === "knife" ? $weeding.margin : 0;
-      const [x0, y0, x1, y1] = o.bounds;
-      return [{ ...o, bounds: [x0 - m, y0 - m, x1 + m, y1 + m] as Box }];
-    }));
-    return headStart(job, corner, $snapshot.settings.kind === "hpgl-plotter");
-  });
-  const head = $derived(headAt($snapshot, start));
+  const head = $derived(headAt($snapshot, $headOrigin));
   /** The paths, made again only when the document or the selection changes, not while dragging. */
-  const scene = $derived($document === null ? null : buildScene($document, $selection, () => new Path2D(), $snapshot.settings.kind, $dark));
+  const scene = $derived($document === null ? null : buildScene($document, $selection, () => new Path2D(), $snapshot.settings.kind, $dark, $jobScope.only));
 
   /** The pixels of an image as a small canvas, which is drawn with the matrix of its object. */
   function bitmapOf(pixels: Uint8ClampedArray, width: number, height: number): CanvasImageSource {
@@ -188,7 +175,7 @@
 
     // The material of the nesting, and dashed what is left of it inside the free edge.
     if ($nestingOpen && invalidNesting($nesting).length === 0) {
-      const [mx0, my0, mx1, my1] = materialBox($nesting, feedAxis($snapshot.settings), corner, start);
+      const [mx0, my0, mx1, my1] = materialBox($nesting, feedAxis($snapshot.settings), corner, $drawingStart);
       const { edge } = $nesting;
       ctx.fillStyle = themeColor("material");
       ctx.strokeStyle = themeColor("material-edge");
@@ -238,10 +225,11 @@
     const arm = 8 / scale;
     ctx.strokeStyle = themeColor("bad");
     ctx.beginPath();
-    ctx.moveTo(start[0] - arm, start[1]);
-    ctx.lineTo(start[0] + arm, start[1]);
-    ctx.moveTo(start[0], start[1] - arm);
-    ctx.lineTo(start[0], start[1] + arm);
+    const [sx, sy] = $headOrigin;
+    ctx.moveTo(sx - arm, sy);
+    ctx.lineTo(sx + arm, sy);
+    ctx.moveTo(sx, sy - arm);
+    ctx.lineTo(sx, sy + arm);
     ctx.stroke();
 
     // The marks of a sheet that is printed, as they are printed.
@@ -567,10 +555,10 @@
         style:transform="translate({head[0] * view.scale + view.x - RULER}px, {head[1] * view.scale + view.y - RULER}px)"></div>
     </div>
   {/if}
-  {#if $snapshot.broken !== null}
+  {#if $brokenPlace !== null}
     <div class="heads" style:top="{RULER}px" style:left="{RULER}px">
-      <div class="place" data-test="place-mark" data-x={$snapshot.broken.x} data-y={$snapshot.broken.y}
-        style:transform="translate({$snapshot.broken.x * view.scale + view.x - RULER}px, {$snapshot.broken.y * view.scale + view.y - RULER}px)"></div>
+      <div class="place" data-test="place-mark" data-x={$brokenPlace[0]} data-y={$brokenPlace[1]}
+        style:transform="translate({$brokenPlace[0] * view.scale + view.x - RULER}px, {$brokenPlace[1] * view.scale + view.y - RULER}px)"></div>
     </div>
   {/if}
   {#if $tool === "place"}

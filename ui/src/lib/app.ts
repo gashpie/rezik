@@ -12,7 +12,7 @@ import { jogVector, type Direction } from "./jog";
 import { t } from "./i18n";
 import { LEFT_OUT } from "./dxf";
 import type { Action } from "./keys";
-import { beamShows, cutIsPossible, enabledFor, millWarnings, type Burned, type MillPreview } from "./layers";
+import { beamShows, cutIsPossible, enabledFor, millWarnings, workedObjects, type Burned, type MillPreview } from "./layers";
 import { chosenMaterial, filled, follow, kept, keptRow, partOf, patchOf, sourceOf, thicknessesOf, valuesFor, type Values } from "./materials";
 import type { GridTest, GridView, KerfTest } from "./material-test";
 import { scaleAbout, translate, union, type Box, type Matrix } from "./matrix";
@@ -21,11 +21,11 @@ import { angleOf, reframe, turnTo, type Frame } from "./panel";
 import type { Grid } from "./snap";
 import type { Kind, MachineSettings, Material, Snapshot } from "./protocol";
 import { expected, firstMark, inOrder, marksOf, originOf, type Place } from "./print";
-import { headAt } from "./preview";
+import { cornerOf, drawingBounds, headAt, headStart } from "./preview";
 import { DEFAULT_MACHINE, feedAxis, isMirrored, startCorner } from "./settings";
 import { faultText } from "./faults";
 import type { Server } from "./server";
-import { elsewhere } from "./servers";
+import { chosen as chosenServer, elsewhere } from "./servers";
 import { allTabs } from "./tabs";
 import { firstFont, formOf, NEW_TEXT, type TextEdit, type TextOutline, type TextView } from "./text";
 
@@ -147,10 +147,70 @@ export const printOrigin = derived([printMarks, printFirst, foundMarks], ([$mark
 /** Where the raised head was sent, in mm of the drawing from the origin of the plotter, or null after a job. */
 export const headPlace = derived(snapshot, ($snapshot) => headAt($snapshot, [0, 0]));
 
+/** What of the drawing is cut, and where it lies on the material. */
+export interface JobScope {
+  /** Only the selected objects. */
+  only: boolean;
+  /** The corner of what is cut lies at the origin of the machine, not the origin of the drawing. */
+  corner: boolean;
+}
+
+export const jobScope = writable<JobScope>({ only: false, corner: false });
+export const setJobScope = (patch: Partial<JobScope>) => jobScope.update((current) => ({ ...current, ...patch }));
+
+/** The ids that the job is made of, in the order of the drawing, or null for all of them. */
+const onlyIds = derived([jobScope, selection, document], ([$scope, $selection, $document]) => {
+  const chosen = new Set($selection);
+  return $scope.only ? ($document?.order ?? []).filter((id) => chosen.has(id)) : null;
+});
+/** The drawing with only the objects that the job is made of. */
+const jobDrawing = derived([document, onlyIds], ([$document, $only]) => {
+  if ($document === null || $only === null) return $document;
+  const chosen = new Set($only);
+  return { ...$document, objects: new Map([...$document.objects].filter(([id]) => chosen.has(id))) };
+});
+/** How many objects are cut, and how many would be without the choice. */
+export const jobCount = derived([document, jobDrawing, snapshot], ([$document, $job, { settings: { kind } }]) => ({
+  cut: $job === null ? 0 : workedObjects($job, kind).length,
+  all: $document === null ? 0 : workedObjects($document, kind).length,
+}));
+
 /** The layers make a job for the machine that is worked with. */
-export const cutPossible = derived([document, snapshot], ([$document, $snapshot]) =>
-  cutIsPossible($document, $snapshot.settings.kind, $snapshot.settings.tools),
+export const cutPossible = derived([jobDrawing, snapshot], ([$drawing, $snapshot]) =>
+  cutIsPossible($drawing, $snapshot.settings.kind, $snapshot.settings.tools),
 );
+
+/** What is cut, with the weeding frame around what the knife cuts. */
+function cutBoxes(state: DocumentState, kind: Kind, frame: Weeding): Box[] {
+  const layers = new Map(state.layers.map((layer) => [layer.id, layer]));
+  return workedObjects(state, kind).flatMap(({ bounds, layer }) => {
+    if (bounds === null) return [];
+    const m = kind === "hpgl-plotter" && frame.on && layers.get(layer)?.plot.tool === "knife" ? frame.margin : 0;
+    const [x0, y0, x1, y1] = bounds;
+    return [[x0 - m, y0 - m, x1 + m, y1 + m] as Box];
+  });
+}
+
+/**
+ * The place of the whole drawing where the head starts: the origin, but a plotter cannot go to the other side of its
+ * corner. The material of the nesting lies there.
+ */
+export const drawingStart = derived([document, snapshot, weeding, printOrigin], ([$document, { settings }, $weeding, $print]): Place => {
+  if ($print !== null) return $print;
+  const boxes = $document === null ? [] : cutBoxes($document, settings.kind, $weeding);
+  return headStart(drawingBounds(boxes.map((bounds) => ({ bounds }))), startCorner(settings), settings.kind === "hpgl-plotter");
+});
+/** The place of the drawing that lies at the origin of the machine in the next job. */
+export const jobStart = derived(
+  [drawingStart, jobDrawing, jobScope, snapshot, weeding, printOrigin],
+  ([$start, $drawing, $scope, { settings }, $weeding, $print]): Place => {
+    if (!$scope.corner || $print !== null || $drawing === null) return $start;
+    const box = union(cutBoxes($drawing, settings.kind, $weeding));
+    return box === null ? $start : cornerOf(box, startCorner(settings));
+  },
+);
+/** How far the job is moved, or null when it stays as it is drawn. A print has its marks for that. */
+const jobAt = derived([jobScope, jobStart, printMarks], ([$scope, $start, $marks]) => (($scope.only || $scope.corner) && $marks === null ? $start : null));
 
 /** The material that is chosen for the machine that is worked with, and where every layer has its values from. */
 export const stock = derived([document, snapshot], ([$document, $snapshot]) => {
@@ -177,12 +237,53 @@ export function setMillJob(patch: Partial<MillJob>): void {
  * All that a job is made of: the document (any change of it, also an undo, makes a new revision), the settings
  * and the options of the job.
  */
-const jobKey = derived([document, snapshot, weeding, millJob, printMarks, foundMarks], ([$document, $snapshot, $weeding, $millJob, $marks, $found]) =>
-  JSON.stringify([$document?.revision, $snapshot.settings, $weeding, $millJob.safe_z, $marks, $found]),
+const jobKey = derived([document, snapshot, weeding, millJob, printMarks, foundMarks, onlyIds, jobAt], ([$document, $snapshot, $weeding, $millJob, $marks, $found, $only, $at]) =>
+  JSON.stringify([$document?.revision, $snapshot.settings, $weeding, $millJob.safe_z, $marks, $found, $only, $at]),
 );
 
 /** What the job that the server holds was made of. */
 const sentKey = writable<string | null>(null);
+
+/** Where the drawing lies in a job: `start` at the origin of the machine, and moved by `at`. */
+interface Placement {
+  start: Place;
+  at: Place;
+}
+/** Of the job that was sent to the server last from here. */
+const sentPlacement = writable<Placement | null>(null);
+
+// ponytail: by the numbers of the server and of its machine; a job that another computer sent is drawn as if it was not moved.
+const placementKey = (selected: number) => `job-place-${get(chosenServer)}-${selected}`;
+function keptPlacement(selected: number): Placement | null {
+  try {
+    const kept = JSON.parse(globalThis.localStorage?.getItem(placementKey(selected)) ?? "null") as Placement | null;
+    return kept !== null && [kept.start, kept.at].every((p) => p.length === 2 && p.every(Number.isFinite)) ? kept : null;
+  } catch {
+    // As if nothing was kept.
+    return null;
+  }
+}
+/** Of the job that was started last. It is kept on the disk: a job that was broken off can go on after the application was started again. */
+const ranPlacement = writable<Placement | null>(null);
+// The one of the machine that is worked with, whenever that is another one.
+derived(snapshot, ({ selected }) => selected).subscribe((selected) => ranPlacement.set(keptPlacement(selected)));
+/** The server forgets the job that was broken off when it starts another one, and only then its place is forgotten too. */
+snapshot.subscribe(({ job, broken, selected }) => {
+  const sent = get(sentPlacement);
+  if (job.type !== "Running" || broken !== null || sent === null || get(ranPlacement) === sent) return;
+  ranPlacement.set(sent);
+  globalThis.localStorage?.setItem(placementKey(selected), JSON.stringify(sent));
+});
+
+/** The place of the drawing at the origin of the machine: of the job that runs, or of the next one. */
+export const headOrigin = derived([jobStart, sentPlacement, ranPlacement, snapshot], ([$start, $sent, $ran, { job }]) =>
+  job.type === "Running" || job.type === "ToolChange" ? ($sent ?? $ran)?.start ?? $start : $start,
+);
+/** The place on the drawing that a broken-off job goes on from, or null. */
+export const brokenPlace = derived([snapshot, ranPlacement], ([{ broken }, $ran]): Place | null =>
+  broken === null ? null : [broken.x + ($ran?.at[0] ?? 0), broken.y + ($ran?.at[1] ?? 0)],
+);
+
 /** The job at the server is the one of what is on the screen. */
 export const prepared = derived([jobKey, sentKey, snapshot], ([$key, $sent, $snapshot]) => $sent === $key && $snapshot.job.type !== "None");
 /** A job is being made for Start or for the outline. Stop gives it up: then it is another one, or null. */
@@ -210,9 +311,12 @@ export const millWarningsShown = derived([shownMillPreview, document], ([$previe
   $preview === null || $document === null ? [] : millWarnings($document, $document.stock.mill.thickness, $preview),
 );
 
-export const buttons = derived([snapshot, cutPossible, serverUp, document, stock, printing, foundMarks], ([$snapshot, $cut, $up, $document, $stock, $printing, $found]) => {
-  const missing = $document?.layers.some((layer) => enabledFor(layer, $snapshot.settings.kind) && $stock?.sources.get(layer.id) === "missing");
-  return $up ? controls($snapshot, $cut, missing, $snapshot.settings.kind === "hpgl-plotter" && $printing.on && $found.length < 4) : NO_CONTROLS;
+export const buttons = derived([snapshot, cutPossible, serverUp, jobDrawing, stock, printing, foundMarks, onlyIds, jobCount], ([$snapshot, $cut, $up, $drawing, $stock, $printing, $found, $only, $count]) => {
+  const { kind } = $snapshot.settings;
+  // Of the layers that nothing was selected of, no values are needed.
+  const used = $only === null || $drawing === null ? null : new Set(workedObjects($drawing, kind).map((object) => object.layer));
+  const missing = $drawing?.layers.some((layer) => enabledFor(layer, kind) && (used?.has(layer.id) ?? true) && $stock?.sources.get(layer.id) === "missing");
+  return $up ? controls($snapshot, $cut, missing, kind === "hpgl-plotter" && $printing.on && $found.length < 4, $only !== null && $count.cut === 0 && $count.all > 0) : NO_CONTROLS;
 });
 
 /** The application may still connect the machine on its own: once for a server and for a machine that was chosen. */
@@ -242,6 +346,8 @@ export function attach(next: Server): void {
   originHolds.set(false);
   // The server starts a job only for the connection that uploaded it.
   sentKey.set(null);
+  sentPlacement.set(null);
+  ranPlacement.set(keptPlacement(next.state.selected));
   serverUp.set(true);
   detach = [
     next.onState((state) => {
@@ -399,6 +505,7 @@ export function reset(): void {
   leave();
   document.set(null);
   selection.set([]);
+  jobScope.set({ only: false, corner: false });
   tool.set("select");
   textEdit.set(null);
   unitlessDxf.set(null);
@@ -410,7 +517,10 @@ export function reset(): void {
 /** Takes over a change that the core has made. */
 function show(change: Change): void {
   // The text that is being changed was one of the project before.
-  if (change.reset) textEdit.set(null);
+  if (change.reset) {
+    textEdit.set(null);
+    setJobScope({ only: false });
+  }
   document.update((state) => applyChange(state, change));
   // What a command made is selected, and what is gone is not.
   if (change.created.length > 0) selection.set(change.created);
@@ -628,7 +738,13 @@ function millArgs() {
   const { safe_z } = get(millJob);
   if (!(safe_z > 0)) throw new Error("The safe height must be above 0.");
   const { settings } = get(snapshot);
-  return { mill: { safe_z, mirrored: isMirrored(settings), tools: settings.tools } };
+  return { ...scopeArgs(), mill: { safe_z, mirrored: isMirrored(settings), tools: settings.tools } };
+}
+
+/** What of the drawing is in the job and where it lies, when that was chosen. */
+function scopeArgs(): { only?: number[]; at?: Place } {
+  const [only, at] = [get(onlyIds), get(jobAt)];
+  return { ...(only !== null ? { only } : {}), ...(at !== null ? { at } : {}) };
 }
 
 /** The arguments of the plan for the machine that is worked with. */
@@ -636,12 +752,13 @@ function planArgs() {
   const settings = get(snapshot).settings;
   const { kind, knife_offset, overcut, panel } = settings;
   if (kind === "grbl-mill") return millArgs();
-  if (kind === "grbl-laser") return undefined;
+  if (kind === "grbl-laser") return scopeArgs();
   // A plotter gets the layers that are on for it, with the way of the knife made for its blade.
   const { on, margin, divide } = get(weeding);
   if (on && !(margin >= 0)) throw new Error("The margin of the frame must be 0 or more.");
   const marks = get(printMarks);
   return {
+    ...scopeArgs(),
     plotter: {
       knife_offset, overcut,
       ...(on ? { frame: { margin, divide } } : {}),
@@ -660,7 +777,9 @@ let previewing: Promise<void> = Promise.resolve();
 /** Makes the preview of the job of the mill, if there is none of what is on the screen. One at a time: each may take a while. */
 export function previewMill(): Promise<void> {
   const made = previewing.then(async () => {
-    if (get(snapshot).settings.kind !== "grbl-mill" || !get(cutPossible) || get(shownMillPreview) !== null) return;
+    if (get(snapshot).settings.kind !== "grbl-mill" || get(shownMillPreview) !== null) return;
+    // Also when nothing is selected of a drawing that could be cut: the preview says where the tabs are.
+    if (!cutIsPossible(get(document), "grbl-mill", get(snapshot).settings.tools)) return;
     const key = get(jobKey);
     millPreview.set({ key, preview: await call<MillPreview>("cam.mill_preview", millArgs()) });
   });
@@ -674,7 +793,7 @@ function previewBeam(): Promise<void> {
     const state = get(document);
     if (get(snapshot).settings.kind !== "grbl-laser" || state === null || !beamShows(state)) return;
     const key = get(jobKey);
-    burned.set({ key, lines: await call<Burned[]>("cam.burned") });
+    burned.set({ key, lines: await call<Burned[]>("cam.burned", scopeArgs()) });
   });
   previewing = made.catch(() => {});
   return made;
@@ -699,7 +818,9 @@ async function prepareJob(): Promise<boolean> {
   const key = get(jobKey);
   preparing.set(turn);
   try {
+    const place = { start: get(jobStart), at: get(jobAt) ?? ([0, 0] as Place) };
     await to.upload(await callBytes("cam.plan", planArgs()));
+    sentPlacement.set(place);
     // The answer to the upload comes before the state.
     await to.waitFor((state) => state.job.type === "Loaded");
     // The question about the mill says how long the job takes and what may be wrong with it.
@@ -841,6 +962,7 @@ async function runPattern(command: string, args: Record<string, unknown>): Promi
     if (get(preparing) !== turn) return STOPPED;
     sentKey.set(null);
     await server!.upload(bytes);
+    sentPlacement.set({ start: get(drawingStart), at: [0, 0] });
     // The answer to the upload comes before the state: wait until the state shows this job, so that
     // nobody takes the end of an earlier job for the end of this one.
     await server!.waitFor((state) => state.job.type === "Loaded");
@@ -939,6 +1061,7 @@ let goOnAt = 0;
 
 function goOn(): void {
   if (server === null || !get(buttons).canGoOn) return;
+  sentPlacement.set(null);
   server.send({ type: "GoOn", at: goOnAt, holds: true });
   // The server has another job now than the one that was prepared of the drawing.
   sentKey.set(null);
@@ -947,7 +1070,10 @@ function goOn(): void {
 /** Where the job goes on from: after so many mm, or null for where it ended. */
 export const choosePlace = (at: number | null) => server?.send({ type: "ChoosePlace", at });
 /** The place on the drawing that was clicked. */
-export const choosePlaceNear = (x: number, y: number) => server?.send({ type: "ChoosePlaceNear", x, y });
+export const choosePlaceNear = (x: number, y: number) => {
+  const [dx, dy] = get(ranPlacement)?.at ?? [0, 0];
+  server?.send({ type: "ChoosePlaceNear", x: x - dx, y: y - dy });
+};
 export const forgetBroken = () => server?.send({ type: "ForgetBroken" });
 
 export function cancelStart(): void {

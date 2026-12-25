@@ -419,7 +419,7 @@ describe("making the job", () => {
 
     await app.askStart();
 
-    expect(last("cam.plan")).toEqual({ command: "cam.plan", args: undefined, binary: true });
+    expect(last("cam.plan")).toEqual({ command: "cam.plan", args: {}, binary: true });
     expect(server.uploads).toEqual([new Uint8Array([7, 7, 7])]);
     expect(get(app.confirming)).toBe("Start");
     expect(server.sent).toEqual([]);
@@ -1035,8 +1035,130 @@ describe("the weeding frame", () => {
     server.emit(ready);
     await drawingWithOutlineOn();
     await app.askStart();
-    expect(last("cam.plan")?.args).toBeUndefined();
+    expect(last("cam.plan")?.args).toEqual({});
     app.setWeeding({ on: false, margin: 5, divide: false });
+  });
+});
+
+describe("what of the drawing is cut and where", () => {
+  const plotter: Snapshot = {
+    ...ready,
+    origin_set: false,
+    settings: { ...DEFAULT_SETTINGS, name: "Plotter", kind: "hpgl-plotter" },
+    abilities: { jog: false, origin: false, unlock: false, z: false, feed: false, power: false },
+  };
+  const box = (x0: number, y0: number, x1: number, y1: number) => [x0, y0, x1, y1] as [number, number, number, number];
+
+  /** Two squares above the origin (y goes down), the ids 7 and 8. */
+  async function twoSquares() {
+    await drawingWithOutlineOn();
+    await app.updateLayer(1, { plot: { enabled: true, tool: "knife", passes: 1, fill: null } });
+    app.document.update((state) => {
+      const one = state!.objects.get(7)!;
+      return { ...state!, order: [7, 8], objects: new Map([[7, { ...one, bounds: box(20, -40, 30, -30) }], [8, { ...one, id: 8, bounds: box(50, -40, 60, -30) }]]) };
+    });
+    app.selection.set([]);
+  }
+
+  it("is only what is selected, and without a selection there is nothing to start", async () => {
+    server.emit(ready);
+    await twoSquares();
+    app.setJobScope({ only: true });
+    expect(get(app.buttons).startNeeds).toBe("Select the objects to cut.");
+    expect(get(app.buttons).canStart).toBe(false);
+
+    app.selection.set([8]);
+    expect(get(app.jobCount)).toEqual({ cut: 1, all: 2 });
+    await app.askStart();
+    expect(last("cam.plan")?.args).toEqual({ only: [8], at: [0, 0] });
+    app.confirming.set(null);
+
+    // Another selection is another job.
+    await app.outline();
+    expect(get(app.outlined)).toBe(true);
+    app.selection.set([7]);
+    expect(get(app.prepared)).toBe(false);
+    expect(get(app.outlined)).toBe(false);
+  });
+
+  it("does not depend on the selection when all is cut", async () => {
+    server.emit(ready);
+    await twoSquares();
+    await app.askStart();
+    app.selection.set([7]);
+    expect(get(app.prepared)).toBe(true);
+    expect(last("cam.plan")?.args).toEqual({});
+  });
+
+  it("starts in the corner of what is cut, on a plotter in the one that it counts from", async () => {
+    server.emit(ready);
+    await twoSquares();
+    app.setJobScope({ corner: true });
+    expect(get(app.jobStart)).toEqual([20, -30]);
+    app.setJobScope({ only: true });
+    app.selection.set([8]);
+    expect(get(app.jobStart)).toEqual([50, -30]);
+    for (const [invert_x, invert_y, at] of [[false, false, [50, -40]], [true, false, [60, -40]], [false, true, [50, -30]], [true, true, [60, -30]]] as const) {
+      server.emit({ ...plotter, settings: { ...plotter.settings, invert_x, invert_y } });
+      expect(get(app.jobStart)).toEqual(at);
+    }
+    app.setWeeding({ on: true, margin: 5 });
+    expect(get(app.jobStart)).toEqual([65, -25]);
+    app.setWeeding({ on: false });
+    await app.askStart();
+    expect(last("cam.plan")?.args).toMatchObject({ only: [8], at: [60, -30], plotter: {} });
+  });
+
+  it("stays in its place of the whole drawing on a plotter that counts from the other side", async () => {
+    server.emit({ ...plotter, settings: { ...plotter.settings, invert_x: true, invert_y: true } });
+    await twoSquares();
+    app.setJobScope({ only: true });
+    app.selection.set([7]);
+    expect(get(app.jobStart)).toEqual([60, 0]);
+  });
+
+  it("is laid by the marks when it is cut around a print", async () => {
+    server.emit(plotter);
+    await twoSquares();
+    app.setJobScope({ only: true, corner: true });
+    app.selection.set([8]);
+    app.setPrinting({ on: true, margin: 10 });
+    const marks = get(app.printMarks)!;
+    expect(marks[0][0]).toBeLessThan(20);
+    app.setPrinting({ found: marks, of: JSON.stringify([marks, get(app.printFirst)]) });
+    expect(get(app.jobStart)).toEqual(get(app.printOrigin));
+    await app.askStart();
+    expect(last("cam.plan")?.args).toMatchObject({ only: [8] });
+    expect(last("cam.plan")?.args).not.toHaveProperty("at");
+    app.setPrinting({ on: false, found: [] });
+  });
+
+  it("holds the place of the head and of a broken-off job, whatever is selected meanwhile", async () => {
+    server.emit(ready);
+    await twoSquares();
+    app.setJobScope({ only: true, corner: true });
+    app.selection.set([8]);
+    await app.askStart();
+    server.emit({ ...ready, job: { type: "Running", acked: 1, total: 9, paused: false } });
+    app.selection.set([7]);
+    expect(get(app.headOrigin)).toEqual([50, -30]);
+
+    const broken = { at: 5, ended: 6, length: 20, x: 1, y: -2, chosen: true, tool: null, same_tool: true };
+    server.emit({ ...ready, broken });
+    expect(get(app.headOrigin)).toEqual([20, -30]);
+    expect(get(app.brokenPlace)).toEqual([51, -32]);
+    app.choosePlaceNear(55, -35);
+    expect(server.sent.at(-1)).toEqual({ type: "ChoosePlaceNear", x: 5, y: -5 });
+
+    // Another job that is made but not started does not move the place of the one that was broken off.
+    await app.askStart();
+    expect(get(app.brokenPlace)).toEqual([51, -32]);
+  });
+
+  it("is all of the drawing again in another project", async () => {
+    app.setJobScope({ only: true });
+    await app.newProject();
+    expect(get(app.jobScope).only).toBe(false);
   });
 });
 

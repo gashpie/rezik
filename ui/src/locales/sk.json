@@ -622,5 +622,15 @@
   "Rezik did not end well the last time, and there is work that was not saved:": "Rezik sa naposledy neukončil správne a ostala po ňom neuložená práca:",
   "Open it": "Otvoriť ju",
   "The project cannot be kept against a crash. Save it often.": "Projekt sa nedá priebežne zálohovať. Ukladajte ho často.",
-  "Change only for this layer": "Zmeniť len pre túto vrstvu"
+  "Change only for this layer": "Zmeniť len pre túto vrstvu",
+  "Select the objects to cut.": "Označte objekty, ktoré sa majú rezať.",
+  "Of the selected objects those are cut whose layer is on. The others are grey on the drawing": "Z označených objektov sa režú tie, ktorých vrstva je zapnutá. Ostatné sú na výkrese sivé",
+  "Only the selected objects": "Len označené objekty",
+  "Selected for the job:": "Vybraté do úlohy:",
+  "At the origin of the machine lies": "V počiatku stroja leží",
+  "The cross on the drawing shows the place. A mill and a lead-in of the laser reach a little past the corner": "Miesto ukazuje kríž na výkrese. Fréza a nábeh lasera siahajú trochu za roh",
+  "the origin of the drawing": "počiatok výkresu",
+  "the corner of what is cut": "roh toho, čo sa reže",
+  "Only the selected objects are cut:": "Režú sa len označené objekty:",
+  "The job starts in the corner of what is cut, not in the origin of the drawing.": "Úloha začína v rohu toho, čo sa reže, nie v počiatku výkresu."
 }

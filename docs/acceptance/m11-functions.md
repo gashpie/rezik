@@ -31,6 +31,13 @@ longer than about a millimetre. The time that was said at the start is near to t
 | The place where it went on | |
 | The small square in the hole: does it fit (the kerf in the project is 0.15 mm) | |
 
+**Do** Select only the small square, tick **Only the selected objects** and choose **the corner of what is cut**. Set the origin on a leftover of the material, run the **Outline** and start.
+**Expect** The cross on the drawing is in the corner of the square. Only the square is cut, with its bottom-left corner at the origin.
+
+| Record | |
+| --- | --- |
+| The outline and the cut at the corner of the leftover | |
+
 ## 3. The mill: why a pocket is too deep
 
 In milestone 7 a pocket of 1.5 mm came out 1.82 mm deep, and another program cuts too deep on this mill too. The program that Rezik sends is exact (it is

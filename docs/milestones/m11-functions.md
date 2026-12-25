@@ -9,7 +9,7 @@ the material, and a text, a DXF or a printed sheet can be cut without another pr
 
 ## Done when
 
-- P1 to P12 are ticked, each with its check, and CI is green for the last commit, and
+- P1 to P12 and P14 are ticked, each with its check, and CI is green for the last commit, and
 - the maintainer has gone through `docs/acceptance/m11-functions.md` on the three machines (P13), and
 - Rezik 0.7.0 is released.
 
@@ -134,6 +134,16 @@ prepared for a short measurement.
 - [x] `docs/acceptance/m11-functions.md`: a short list for each machine, the most important first, with the projects prepared. It also has what waits since 0.6.0: the estimate of time,
       dogbones, the offset fill, tabs, the direction, the kerf, changing the speed and the power of a running job.
 - Verified by: `scripts/check.sh sim`, CI, the tests of links and versions, the try of the packages.
+
+### P14: Only the selected objects, and the start of a job
+
+Added on 2026-12-25 on the maintainer's wish, before the release.
+
+- [x] **Only the selected objects** are cut, of the layers that are on. The choice stays on after a job and goes off with another project.
+- [x] The origin of the machine is **the origin of the drawing** or **the corner of what is cut**, the same on all three machines. The core moves a copy of the document
+      before the toolpath is made (`job_document`), so nothing changes in `cam`, `post`, the server or the protocol. Around a print the marks say the place.
+- [x] The ring of the head and the place to go on from hold while the selection changes, also after the application was started again.
+- Verified by: tests of the core for the three machines and of the logic of the UI, the fake machines in the real window.
 
 ### P13: The maintainer's check and the release
 

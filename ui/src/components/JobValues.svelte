@@ -1,6 +1,6 @@
-<!-- The values of the next job, and what is known about it. A laser has none. -->
+<!-- What of the drawing is cut and where, the values of the next job, and what is known about it. -->
 <script lang="ts">
-  import { millJob, setMillJob, setWeeding, snapshot, weeding } from "../lib/app";
+  import { jobCount, jobScope, millJob, printMarks, setJobScope, setMillJob, setWeeding, snapshot, weeding } from "../lib/app";
   import { t } from "../lib/i18n";
   import Field from "./Field.svelte";
   import MillFacts from "./MillFacts.svelte";
@@ -9,9 +9,21 @@
   const kind = $derived($snapshot.settings.kind);
 </script>
 
-{#if kind !== "grbl-laser"}
 <section data-test="job">
   <h2>{$t("Job")}</h2>
+  <label class="check" title={$t("Of the selected objects those are cut whose layer is on. The others are grey on the drawing")}>
+    <input type="checkbox" data-test="only-selected" checked={$jobScope.only} onchange={(e) => setJobScope({ only: e.currentTarget.checked })} />
+    {$t("Only the selected objects")}
+  </label>
+  {#if $jobScope.only}<p class="muted" data-test="job-count">{$t("Selected for the job:")} {$jobCount.cut} / {$jobCount.all}</p>{/if}
+  {#if $printMarks === null}
+    <Field label={$t("At the origin of the machine lies")} title={$t("The cross on the drawing shows the place. A mill and a lead-in of the laser reach a little past the corner")}>
+      <select data-test="job-start" value={$jobScope.corner ? "corner" : "origin"} onchange={(e) => setJobScope({ corner: e.currentTarget.value === "corner" })}>
+        <option value="origin">{$t("the origin of the drawing")}</option>
+        <option value="corner">{$t("the corner of what is cut")}</option>
+      </select>
+    </Field>
+  {/if}
   {#if kind === "hpgl-plotter"}
     <label class="check" title={$t("For the knife: a rectangle is cut around the shapes after them, so that the waste foil comes off easily")}>
       <input type="checkbox" data-test="weeding" checked={$weeding.on} onchange={(e) => setWeeding({ on: e.currentTarget.checked })} />
@@ -40,12 +52,14 @@
     <MillFacts />
   {/if}
 </section>
-{/if}
 
 <style>
   section {
     display: flex;
     flex-direction: column;
     gap: 10px;
+  }
+  p {
+    margin: 0;
   }
 </style>

@@ -2,6 +2,7 @@
 // millimetres, with y pointing down like in the SVG. What is drawn is in `canvas.ts`.
 
 import type { ObjectView } from "./document";
+import type { Box } from "./matrix";
 import type { Snapshot } from "./protocol";
 import type { Corner } from "./settings";
 
@@ -37,7 +38,7 @@ const MIN_SCALE = 0.01;
 const MAX_SCALE = 1000;
 
 /** The objects and the origin of the drawing, where the head stands when the job starts. */
-export function drawingBounds(objects: ObjectView[]): Bounds {
+export function drawingBounds(objects: Pick<ObjectView, "bounds">[]): Bounds {
   const bounds = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
   for (const object of objects) {
     if (object.bounds === null) continue;
@@ -56,6 +57,11 @@ export function drawingBounds(objects: ObjectView[]): Bounds {
  */
 export function headStart(job: Bounds, corner: Corner, plotter: boolean): [number, number] {
   return plotter ? [corner.right ? job.maxX : job.minX, corner.bottom ? job.maxY : job.minY] : [0, 0];
+}
+
+/** The corner of what is cut that lies at the origin, when the job starts in it. */
+export function cornerOf([x0, y0, x1, y1]: Box, corner: Corner): [number, number] {
+  return [corner.right ? x1 : x0, corner.bottom ? y1 : y0];
 }
 
 /**

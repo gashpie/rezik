@@ -10,6 +10,8 @@ import { onDark } from "./theme";
 export interface Scene {
   /** Per layer: its own, or grey when the layer is off for the machine that is worked with. */
   colors: string[];
+  /** The same for the objects that are not selected: all grey when only the selected ones are cut. */
+  baseColors: string[];
   /** Per layer, the objects that are not selected. Made again only when the document or the selection changes. */
   base: PathLike[];
   /** Per layer, the selected objects, drawn with the matrix of a gesture while the mouse is down. */
@@ -27,7 +29,7 @@ export interface SceneImage {
 }
 
 /** The two sets of paths, one path per layer in each, in the coordinates of the drawing. */
-export function buildScene(state: DocumentState, selection: number[], newPath: () => PathLike, machine: Kind = "grbl-laser", dark = false): Scene {
+export function buildScene(state: DocumentState, selection: number[], newPath: () => PathLike, machine: Kind = "grbl-laser", dark = false, only = false): Scene {
   const chosen = new Set(selection);
   const base = state.layers.map(() => newPath());
   const selected = state.layers.map(() => newPath());
@@ -57,7 +59,8 @@ export function buildScene(state: DocumentState, selection: number[], newPath: (
   }
   const shown = (color: string) => (dark ? onDark(color) : color);
   const off = dark ? "#52616a" : "#b0b0b0";
-  return { colors: state.layers.map((layer) => (enabledFor(layer, machine) ? shown(layer.color) : off)), base, selected, images };
+  const colors = state.layers.map((layer) => (enabledFor(layer, machine) ? shown(layer.color) : off));
+  return { colors, baseColors: only ? colors.map(() => off) : colors, base, selected, images };
 }
 
 /** The fewest px between two lines of the grid. */
@@ -133,7 +136,7 @@ export function drawObjects(
   // The others are most of the work of a frame, so the editor gives `base` a bitmap that keeps them.
   base((to) => {
     to.lineWidth = 1 / scale;
-    scene.colors.forEach((color, k) => {
+    scene.baseColors.forEach((color, k) => {
       to.strokeStyle = color;
       to.stroke(scene.base[k] as Path2D);
     });

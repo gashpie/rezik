@@ -41,9 +41,9 @@ export interface Controls {
 
 /**
  * `cutPossible` says that at least one layer is switched on and all such layers are valid, and `missing` that the
- * material has no values for one of them. `marks` says that the marks of a printed sheet are still to be found.
+ * material has no values for one of them. `unselected` says that only selected objects are cut and none is. `marks` says that the marks of a printed sheet are still to be found.
  */
-export function controls(snapshot: Snapshot, cutPossible: boolean, missing = false, marks = false): Controls {
+export function controls(snapshot: Snapshot, cutPossible: boolean, missing = false, marks = false, unselected = false): Controls {
   const connected = snapshot.connection.type === "Connected";
   const state = snapshot.status?.state ?? null;
   const running = snapshot.job.type === "Running";
@@ -59,6 +59,7 @@ export function controls(snapshot: Snapshot, cutPossible: boolean, missing = fal
   let startNeeds: string | null = null;
   if (!running && !changing) {
     if (!connected) startNeeds = "Connect the machine to start.";
+    else if (unselected) startNeeds = "Select the objects to cut.";
     else if (missing) startNeeds = "Fill in the values of the layers that are marked red.";
     else if (!cutPossible) startNeeds = "Switch on a layer with valid values.";
     else if (state !== "Idle") startNeeds = "The machine must be idle to start.";

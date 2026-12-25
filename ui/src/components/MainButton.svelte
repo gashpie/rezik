@@ -1,7 +1,7 @@
 <!-- The one button that takes the job a step further, and in its place the question before the machine moves. -->
 <script lang="ts">
   import {
-    askStart, buttons, cancelStart, confirming, confirmReady, confirmStart, connectPort, continueJob, pause, preparing, resume, selectedPort, snapshot,
+    askStart, buttons, cancelStart, confirming, confirmReady, confirmStart, connectPort, continueJob, jobCount, jobScope, pause, preparing, printMarks, resume, selectedPort, snapshot,
   } from "../lib/app";
   import { t } from "../lib/i18n";
   import { DANGERS, nextStep, type Step } from "../lib/next";
@@ -28,7 +28,11 @@
   <div class="foot confirm" role="alertdialog" aria-labelledby="question" aria-describedby="danger" data-test="confirm-box">
     <h2 id="question">{$t($confirming !== "Start" ? "Go on with the job?" : mill ? "Start milling?" : "Start cutting?")}</h2>
     <p id="danger">{$t(DANGERS[kind])}</p>
-    {#if $confirming === "Start"}<MillFacts />{/if}
+    {#if $confirming === "Start"}
+      {#if $jobScope.only}<p data-test="only-note">{$t("Only the selected objects are cut:")} {$jobCount.cut} / {$jobCount.all}.</p>{/if}
+      {#if $jobScope.corner && $printMarks === null}<p data-test="corner-note">{$t("The job starts in the corner of what is cut, not in the origin of the drawing.")}</p>{/if}
+      <MillFacts />
+    {/if}
     <Elsewhere />
     <div class="answers">
       <!-- svelte-ignore a11y_autofocus -->

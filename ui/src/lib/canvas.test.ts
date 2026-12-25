@@ -36,6 +36,14 @@ const state = applyChange(null, {
 });
 
 describe("buildScene", () => {
+  it("draws what is not selected grey when only the selected objects are cut", () => {
+    const all = buildScene(state, [11], () => new FakePath());
+    const only = buildScene(state, [11], () => new FakePath(), "grbl-laser", false, true);
+    expect(all.baseColors).toEqual(all.colors);
+    expect(only.colors).toEqual(all.colors);
+    expect(new Set(only.baseColors)).toEqual(new Set(["#b0b0b0"]));
+  });
+
   it("keeps the selected objects apart from the others, layer by layer", () => {
     const scene = buildScene(state, [11], () => new FakePath());
 

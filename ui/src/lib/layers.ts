@@ -1,5 +1,5 @@
 // Whether the settings of the layers make a job that can be cut.
-import type { Cut, Cutting, DocumentState, Kind, LayerView, Mill, Plot } from "./document";
+import type { Cut, Cutting, DocumentState, Kind, LayerView, Mill, ObjectView, Plot } from "./document";
 import type { Kind as MachineKind, Tool } from "./protocol";
 
 export type Field =
@@ -176,6 +176,18 @@ export function depthColor(depth: number, thickness: number, dark = false): stri
 }
 
 /**
+ * The objects that a job of this machine does: those on the layers that are on for it, images for an engraving and curves
+ * for everything else.
+ */
+export function workedObjects(state: DocumentState, machine: MachineKind): ObjectView[] {
+  const layers = new Map(state.layers.filter((layer) => enabledFor(layer, machine)).map((layer) => [layer.id, layer]));
+  return [...state.objects.values()].filter((object) => {
+    const layer = layers.get(object.layer);
+    return layer !== undefined && Boolean(object.image) === (machine === "grbl-laser" && kindOf(layer.cut).type === "engrave");
+  });
+}
+
+/**
  * Something would be done (a layer that is on and has objects of its kind: images for an
  * engraving, curves for a cut or a fill), and every layer that would do something is valid. A
  * plotter and a mill do the layers that are on for them, and only curves; a mill needs the tool of
@@ -183,21 +195,9 @@ export function depthColor(depth: number, thickness: number, dark = false): stri
  */
 export function cutIsPossible(state: DocumentState | null, machine: MachineKind = "grbl-laser", tools: Tool[] = []): boolean {
   if (state === null) return false;
-  if (machine !== "grbl-laser") {
-    const curves = new Set([...state.objects.values()].filter((object) => !object.image).map((object) => object.layer));
-    const mill = machine === "grbl-mill";
-    const working = state.layers.filter((layer) => (mill ? layer.mill.enabled : layer.plot.enabled) && curves.has(layer.id));
-    const valid = (layer: (typeof working)[number]) =>
-      (mill ? invalidMillFields(layer.mill, tools) : invalidPlotFields(layer.plot)).length === 0;
-    return working.length > 0 && working.every(valid);
-  }
-  const withImages = new Set<number>();
-  const withCurves = new Set<number>();
-  for (const object of state.objects.values()) {
-    (object.image ? withImages : withCurves).add(object.layer);
-  }
-  const working = state.layers.filter(
-    (layer) => layer.cut.enabled && (kindOf(layer.cut).type === "engrave" ? withImages : withCurves).has(layer.id),
-  );
-  return working.length > 0 && working.every((layer) => invalidFields(layer.cut).length === 0);
+  const used = new Set(workedObjects(state, machine).map((object) => object.layer));
+  const working = state.layers.filter((layer) => used.has(layer.id));
+  const invalid = (layer: LayerView) =>
+    machine === "grbl-mill" ? invalidMillFields(layer.mill, tools) : machine === "grbl-laser" ? invalidFields(layer.cut) : invalidPlotFields(layer.plot);
+  return working.length > 0 && working.every((layer) => invalid(layer).length === 0);
 }
