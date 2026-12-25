@@ -34,6 +34,7 @@ fn object(id: u64, paths: &[&str], transform: Affine) -> Object {
         .collect();
     Object {
         tabs: None,
+        text: None,
         id: ObjectId(id),
         layer: LayerId(1),
         paths,

@@ -393,6 +393,7 @@ fn layer(id: u64, kind: Kind, passes: u32) -> Layer {
 fn picture_on(id: u64, layer: u64) -> Object {
     Object {
         tabs: None,
+        text: None,
         id: ObjectId(id),
         layer: LayerId(layer),
         paths: Vec::new(),
@@ -404,6 +405,7 @@ fn picture_on(id: u64, layer: u64) -> Object {
 fn square_on(id: u64, layer: u64) -> Object {
     Object {
         tabs: None,
+        text: None,
         id: ObjectId(id),
         layer: LayerId(layer),
         paths: vec![geom::shapes::rectangle(10.0, 10.0)],

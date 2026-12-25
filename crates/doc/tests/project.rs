@@ -327,6 +327,14 @@ fn with_image() -> Document {
     let pixels: Vec<u8> = (0..=255).chain(0..44).collect();
     document.objects.push(Object {
         tabs: None,
+        text: Some(doc::Text {
+            content: "Dĺžka\n30 mm".to_string(),
+            font: "Noto Sans Bold".to_string(),
+            height: 7.1,
+            spacing: -2.5,
+            line_spacing: 90.0,
+            align: doc::TextAlign::Center,
+        }),
         id: ObjectId(901),
         layer: id,
         paths: Vec::new(),

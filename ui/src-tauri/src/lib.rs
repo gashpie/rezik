@@ -1,6 +1,7 @@
 mod backup;
 mod calibration;
 mod commands;
+mod fonts;
 mod graphics;
 mod material_test;
 mod nesting;

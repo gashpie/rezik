@@ -1,6 +1,8 @@
 // The document as the core shows it to the UI. The core holds the document and answers every
 // command with what changed; the UI keeps the latest state of it only to draw it.
 
+import type { TextView } from "./text";
+
 /** How the pixels of an image become power. */
 export type Shading = "grey" | "threshold" | "dither";
 
@@ -116,6 +118,8 @@ export interface ObjectView {
   image?: ImageView | null;
   /** The tabs placed by hand, on its curves before the matrix, or null for those that its layer places. */
   tabs?: [number, number][] | null;
+  /** What its curves were made of, if it is a text. */
+  text?: TextView | null;
 }
 
 export interface ImageView {

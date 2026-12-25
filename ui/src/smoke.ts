@@ -23,6 +23,9 @@ async function until<T>(what: string, look: () => T | null | undefined | false, 
 
 const find = <T extends Element>(selector: string) => document.querySelector<T>(`[data-test="${selector}"]`);
 
+/** Grows with every change of the drawing. */
+const revision = () => Number(find("title")?.getAttribute("data-revision"));
+
 /** A button that is there and not disabled. */
 const button = (name: string) => () => {
   const element = find<HTMLButtonElement>(name);
@@ -101,7 +104,7 @@ async function settingShown(what: string, name: string, wanted: (field: HTMLInpu
  * Three pieces of a plate with a hole are laid out on the material; then one step of
  * undo puts the plate back, and another one takes it away.
  */
-async function nestThree(revision: () => number): Promise<void> {
+async function nestThree(): Promise<void> {
   const count = () => find("selected-count")?.getAttribute("data-count");
   importFile("plate.svg", PLATE);
   await until("the plate with its hole", () => count() === "2" && find("layer-plate"));
@@ -140,7 +143,6 @@ async function nestThree(revision: () => number): Promise<void> {
 
 /** The test of a material: a small grid is cut, a square is clicked, and the material has its values. The drawing stays. */
 async function testMaterial(): Promise<void> {
-  const revision = () => find("preview")?.getAttribute("data-revision");
   const before = revision();
   (await until("the link to the test of a material", button("material-test-open"))).click();
   for (const [name, value] of [["powers", "2"], ["feeds", "2"], ["width", "30"], ["height", "30"], ["feedFrom", "3000"], ["feedTo", "6000"]]) {
@@ -155,6 +157,40 @@ async function testMaterial(): Promise<void> {
   (await until("the button that saves the values of the square", button("test-save"))).click();
   (await until("the end of the test", button("test-finish"))).click();
   if (revision() !== before) throw new Error("smoke test: the test of a material changed the drawing");
+}
+
+/** A text is written at a click and changed, and is taken back. A computer of the CI may have no fonts. */
+async function testText(): Promise<void> {
+  const start = revision();
+  (await until("the tool for a text", button("tool-text"))).click();
+  const canvas = await until("the canvas", () => find("preview"));
+  const { left, top } = canvas.getBoundingClientRect();
+  canvas.dispatchEvent(new PointerEvent("pointerdown", { clientX: left + 200, clientY: top + 200, button: 0, buttons: 1, bubbles: true }));
+  const fonts = await until("the list of the fonts", () => {
+    const list = find<HTMLSelectElement>("text-font");
+    return list?.disabled === false ? list : null;
+  });
+  if (fonts.options.length === 0) {
+    find<HTMLButtonElement>("text-cancel")!.click();
+    find<HTMLButtonElement>("tool-select")!.click();
+    return;
+  }
+  const write = async (content: string) => {
+    const field = await until("the field of the text", () => find<HTMLInputElement>("text-content"));
+    const before = revision();
+    field.value = content;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    (await until("the button that keeps the text", button("text-save"))).click();
+    await until("the text in the drawing", () => revision() > before && find("text") === null);
+  };
+  await write("Rezik\n30 mm");
+  (await until("the button that changes the text", button("text-change"))).click();
+  await write("Rezik");
+  for (let steps = revision() - start, k = 0; k < steps; k++) {
+    const before = revision();
+    (await until("Undo", button("undo"))).click();
+    await until("the undo of the text", () => revision() > before);
+  }
 }
 
 /** One run of the calibration guide on the fake machine: the pattern is cut, and the answer is that it lies upside down. */
@@ -207,7 +243,7 @@ export async function smoke(): Promise<void> {
 
   // The layer is there and is off. Switch it on.
   const row = await until("the layer outline", () => find("layer-outline"));
-  const imported = Number(find("title")?.getAttribute("data-revision"));
+  const imported = revision();
   row.querySelector<HTMLInputElement>('[data-test="enabled"]')!.click();
   await until("the layer switched on", () => Number(find("title")?.getAttribute("data-revision")) > imported);
 
@@ -251,7 +287,7 @@ export async function smoke(): Promise<void> {
   const before = x.value;
   // The value that the test types is in the field at once; the core has moved the selection only
   // when the revision of the document has grown.
-  const revision = () => Number(find("title")?.getAttribute("data-revision"));
+
   const unmoved = revision();
   x.value = "50";
   x.dispatchEvent(new Event("change", { bubbles: true }));
@@ -262,7 +298,7 @@ export async function smoke(): Promise<void> {
   await until("the move undone", () => find<HTMLInputElement>("frame-x")?.value === before).catch((failure) => {
     throw new Error(`${failure}: X is ${find<HTMLInputElement>("frame-x")?.value}, it was ${before}`);
   });
-  await nestThree(revision);
+  await nestThree();
   (await until("the rectangle tool", button("tool-rectangle"))).click();
   const preview = await until("the canvas", () => find<HTMLCanvasElement>("preview"));
   const area = preview.getBoundingClientRect();
@@ -350,6 +386,7 @@ export async function smoke(): Promise<void> {
   await settingShown("y as before after the second calibration", "invert-y", (field) => !field.checked);
 
   await testMaterial();
+  await testText();
   await until("the new values offered to the layers", () => find("material-changed"));
   (await until("the button that takes them", button("material-take"))).click();
   await until("the values of the square in the layer", () => find("material-changed") === null);
@@ -530,7 +567,7 @@ async function mill(): Promise<void> {
   if (find("alarm") !== null) throw new Error("smoke test: the probe ended in an alarm");
 
   // A job of two tools: the square cut out with the first, the line engraved with the second.
-  const revision = () => Number(find("title")?.getAttribute("data-revision"));
+
   const millLayer = async (name: string, operation: string, tool: string) => {
     const row = find(`layer-${name}`)!;
     const settings = await settingsOf(name);

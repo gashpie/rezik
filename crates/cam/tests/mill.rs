@@ -55,6 +55,7 @@ fn layer(id: u64, operation: MillOperation, tool: u32, depth: f64) -> Layer {
 fn object(id: u64, layer: u64, paths: Vec<BezPath>, x: f64, y: f64) -> Object {
     Object {
         tabs: None,
+        text: None,
         id: ObjectId(id),
         layer: LayerId(layer),
         paths,

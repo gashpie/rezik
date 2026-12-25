@@ -24,6 +24,7 @@ fn squares(count: u32, first: Option<Vec<Point>>) -> Document {
         image: None,
         transform: Affine::translate((x, 0.0)),
         tabs,
+        text: None,
     };
     Document {
         stock: Default::default(),

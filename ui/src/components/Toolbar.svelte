@@ -14,6 +14,7 @@
     ["rectangle", "Rectangle"],
     ["ellipse", "Ellipse"],
     ["line", "Line"],
+    ["text", "Text"],
   ];
   // A plotter leaves no tabs.
   const tools = $derived(withTabs ? [...drawing, ["tabs", "Place the tabs"] as [Tool, string]] : drawing);

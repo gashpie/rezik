@@ -315,6 +315,31 @@ pub struct Object {
     /// Where the tabs of its outline are, when they were placed by hand: points on its curves,
     /// before the matrix. `None` leaves them to the layer, an empty list is no tabs.
     pub tabs: Option<Vec<Point>>,
+    /// What its curves were made of, so that it can be changed. The curves are cut also without the font.
+    pub text: Option<Text>,
+}
+
+/// To where the lines of a text are aligned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TextAlign {
+    Left,
+    Center,
+    Right,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Text {
+    /// Its lines are divided by `\n`.
+    pub content: String,
+    /// The name of the font in the list of the computer, with its style.
+    pub font: String,
+    /// Of a capital letter, in mm.
+    pub height: f64,
+    /// Added between two letters, in percent of the height.
+    pub spacing: f64,
+    /// In percent of the distance that the font has.
+    pub line_spacing: f64,
+    pub align: TextAlign,
 }
 
 /// The material that lies on a machine of one kind.

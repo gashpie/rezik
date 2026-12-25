@@ -478,6 +478,7 @@ fn conventional_and_climb_milling_are_so_on_the_table_of_every_machine() {
                     image: None,
                     transform: doc::Affine::IDENTITY,
                     tabs: None,
+                    text: None,
                 });
                 let toolpath = cam::mill::plan_mill(&document, &mill).unwrap();
                 let programs = post::mill(&toolpath, &profile, &SPINDLES).unwrap();

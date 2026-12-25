@@ -1,7 +1,7 @@
 <!-- The place and the size of what is selected, and what can be done with it. -->
 <script lang="ts">
   import {
-    alignSelection, deleteSelection, distributeSelection, duplicateSelection, mirror, repeatSelection, selection, selectionAngle, selectionBox, setAngle, setFrame,
+    alignSelection, changeText, deleteSelection, distributeSelection, document, duplicateSelection, mirror, repeatSelection, selection, selectionAngle, selectionBox, setAngle, setFrame,
     snapshot, type Alignment,
   } from "../lib/app";
   import { t } from "../lib/i18n";
@@ -62,6 +62,9 @@
           <button class="quiet" data-test="distribute-h" disabled={$selection.length < 3} onclick={() => distributeSelection("horizontal")}><Icon name="distribute-h" />{$t("Spread out horizontally")}</button>
           <button class="quiet" data-test="distribute-v" disabled={$selection.length < 3} onclick={() => distributeSelection("vertical")}><Icon name="distribute-v" />{$t("Spread out vertically")}</button>
         </Menu>
+      {/if}
+      {#if $selection.length === 1 && $document?.objects.get($selection[0])?.text}
+        {@render action("text-change", $t("Change the text"), "text", () => changeText($selection[0]))}
       {/if}
       {@render action("duplicate", $t("Duplicate"), "copy", () => duplicateSelection())}
       <Menu end test="repeat">

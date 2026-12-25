@@ -32,6 +32,7 @@ fn drawing(cut: doc::Cut, shapes: &[Shape]) -> Document {
         image: None,
         transform: Affine::translate((x - size / 2.0, y - size / 2.0)),
         tabs: None,
+        text: None,
     };
     Document {
         stock: Default::default(),

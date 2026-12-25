@@ -24,6 +24,7 @@ fn drawing(kerf: f64, inside: bool, shapes: &[(&str, f64, f64)]) -> Document {
             image: None,
             transform: Affine::translate((middle, -size / 2.0)),
             tabs: None,
+            text: None,
         }
     });
     Document {

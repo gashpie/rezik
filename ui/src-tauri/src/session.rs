@@ -5,8 +5,10 @@
 use doc::{
     Affine, Align, Axis, Command, Cut, Cutting, Document, Editor, Engrave, Fill, Kind, LaserTabs,
     Layer, LayerId, Mill, MillOperation, Object, ObjectId, Plot, Point, Shading, Stock, Stocks,
-    Tabs, Tool, project,
+    Tabs, Text, Tool, project,
 };
+
+use crate::fonts::{self, TextArgs, text_view};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -493,6 +495,21 @@ struct ShapeArgs {
     height: f64,
 }
 
+/// A new text at a place, or another one in the place of a text that is there.
+#[derive(Deserialize)]
+struct SetTextArgs {
+    text: TextArgs,
+    #[serde(flatten)]
+    at: TextPlace,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum TextPlace {
+    Changed { id: u64 },
+    New { layer: u64, x: f64, y: f64 },
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum AlignArg {
@@ -637,6 +654,13 @@ fn stock_view(stock: &Stock) -> Value {
 /// What the UI draws of an object: its curves divided into segments in its own coordinates, its
 /// matrix, and its bounds after the matrix. Of an image only its size: the UI asks for the pixels
 /// once (`doc.image`), and not with every answer that has the object in it.
+/// How many times higher a matrix makes a text.
+fn scale_of(transform: Affine) -> f64 {
+    let [_, _, c, d, _, _] = transform.as_coeffs();
+    let scale = c.hypot(d);
+    if scale > 0.0 { scale } else { 1.0 }
+}
+
 fn object_view(object: &Object) -> Value {
     let paths: Vec<Value> = object
         .paths
@@ -659,6 +683,11 @@ fn object_view(object: &Object) -> Value {
             "height_mm": image.height_mm,
         })),
         "tabs": object.tabs.as_ref().map(|tabs| tabs.iter().map(|p| [p.x, p.y]).collect::<Vec<_>>()),
+        // As high as it is on the drawing.
+        "text": object.text.as_ref().map(|text| text_view(&Text {
+            height: text.height * scale_of(object.transform),
+            ..text.clone()
+        })),
     })
 }
 
@@ -1057,6 +1086,7 @@ impl Session {
                 )
             }),
             "doc.add_shape" => parse::<ShapeArgs>(args).and_then(|a| self.add_shape(a)),
+            "doc.set_text" => parse::<SetTextArgs>(args).and_then(|a| self.set_text(a)),
             "doc.align" => parse::<AlignArgs>(args).and_then(|a| {
                 let how = match a.how {
                     AlignArg::Left => Align::Left,
@@ -1185,6 +1215,7 @@ impl Session {
         let id = self.editor.new_object_id();
         let object = Object {
             tabs: None,
+            text: None,
             id,
             layer: LayerId(args.layer),
             paths: vec![path],
@@ -1193,6 +1224,49 @@ impl Session {
         };
         let len = self.document().objects.len();
         self.apply(Command::Insert(vec![(len, object)]), &[id])
+    }
+
+    fn set_text(&mut self, args: SetTextArgs) -> Result<Value, String> {
+        let text = Text::from(args.text);
+        let made = fonts::outlines(&text)?;
+        let (place, object) = match args.at {
+            TextPlace::New { layer, x, y } => {
+                self.layer(layer)?;
+                let object = Object {
+                    id: self.editor.new_object_id(),
+                    layer: LayerId(layer),
+                    paths: made.paths,
+                    image: None,
+                    transform: Affine::translate((x, y)),
+                    tabs: None,
+                    text: Some(text),
+                };
+                (self.document().objects.len(), object)
+            }
+            TextPlace::Changed { id } => {
+                let objects = &self.document().objects;
+                let place = objects
+                    .iter()
+                    .position(|object| object.id.0 == id && object.text.is_some())
+                    .ok_or_else(|| format!("there is no text {id}"))?;
+                let old = &objects[place];
+                let object = Object {
+                    paths: made.paths,
+                    // The height is the one that the user sees, so the matrix does not make it larger again.
+                    transform: old.transform * Affine::scale(1.0 / scale_of(old.transform)),
+                    tabs: None,
+                    text: Some(text),
+                    ..old.clone()
+                };
+                (place, object)
+            }
+        };
+        let id = object.id;
+        let mut steps = vec![Command::Insert(vec![(place, object)])];
+        if self.document().object(id).is_some() {
+            steps.insert(0, Command::Remove(vec![id]));
+        }
+        self.apply(Command::Batch(steps), &[id])
     }
 
     fn open(&mut self, args: FileArgs, dialogs: &dyn Dialogs) -> Result<Value, String> {
@@ -2235,5 +2309,80 @@ mod tests {
         assert_eq!(session.document().layers[0].cut.feed, 500.0);
         run(&mut session, &dialogs, "doc.undo", Value::Null);
         assert_eq!(session.document(), &before);
+    }
+
+    #[test]
+    fn a_text_is_made_and_changed_in_its_place() {
+        const FONT: &str = "Noto Sans";
+        let (mut session, dialogs) = imported();
+        let layer = session.document().layers[0].id.0;
+        let text = |content: &str, font: &str, height: f64| json!({ "content": content, "font": font, "height": height, "spacing": 0.0, "line_spacing": 100.0, "align": "left" });
+        let new = |text: Value| json!({ "text": text, "layer": layer, "x": 20.0, "y": 50.0 });
+        let height = |object: &Value| {
+            object["bounds"][3].as_f64().unwrap() - object["bounds"][1].as_f64().unwrap()
+        };
+        let before = session.document().clone();
+
+        let made = run(
+            &mut session,
+            &dialogs,
+            "doc.set_text",
+            new(text("H", FONT, 10.0)),
+        );
+        let id = made["created"][0].as_u64().unwrap();
+        let object = &made["changed"][0];
+        assert!((height(object) - 10.0).abs() < 1e-3);
+        assert!(
+            (object["bounds"][3].as_f64().unwrap() - 50.0).abs() < 1e-3,
+            "it stands on its place"
+        );
+        assert_eq!(object["text"]["content"], "H");
+
+        // Made twice as high by its corner, it is 20 mm high, and stays so when the letters change.
+        let twice = json!({ "ids": [id], "matrix": [2.0, 0.0, 0.0, 2.0, 0.0, 0.0] });
+        let larger = run(&mut session, &dialogs, "doc.transform", twice);
+        assert_eq!(larger["changed"][0]["text"]["height"], 20.0);
+        let scaled = session.document().clone();
+        let changed = json!({ "id": id, "text": text("HO", FONT, 20.0) });
+        let view = run(&mut session, &dialogs, "doc.set_text", changed.clone());
+        assert_eq!(view["changed"].as_array().unwrap().len(), 1);
+        assert_eq!(view["changed"][0]["text"]["height"], 20.0);
+        assert_eq!(view["order"], larger["order"]);
+        let h = json!({ "id": id, "text": text("H", FONT, 20.0) });
+        let view = run(&mut session, &dialogs, "doc.set_text", h);
+        assert!((height(&view["changed"][0]) - 20.0).abs() < 1e-3);
+        run(&mut session, &dialogs, "doc.undo", Value::Null);
+        run(&mut session, &dialogs, "doc.undo", Value::Null);
+        assert_eq!(session.document(), &scaled);
+
+        // A project from a computer with another font: its curves are there, it only cannot be changed.
+        let mut elsewhere = session.document().clone();
+        let place = elsewhere.objects.iter().position(|o| o.id.0 == id).unwrap();
+        elsewhere.objects[place].text.as_mut().unwrap().font = "Nowhere".to_string();
+        let opened = project::load(&project::save(&elsewhere)).unwrap();
+        assert_eq!(opened, elsewhere);
+        session.replace(opened, None);
+        let refused = json!({ "id": id, "text": text("HO", "Nowhere", 20.0) });
+        let answer = session.handle("doc.set_text", refused, &dialogs).unwrap();
+        assert_eq!(
+            answer.unwrap_err(),
+            "the font Nowhere is not on this computer"
+        );
+        assert_eq!(session.document(), &elsewhere);
+        run(&mut session, &dialogs, "doc.set_text", changed);
+
+        for bad in [
+            new(text(" ", FONT, 10.0)),
+            new(text("H", FONT, 0.0)),
+            json!({ "text": text("H", FONT, 10.0), "layer": 999, "x": 0.0, "y": 0.0 }),
+            json!({ "text": text("H", FONT, 10.0), "id": before.objects[0].id.0 }),
+        ] {
+            assert!(
+                session
+                    .handle("doc.set_text", bad, &dialogs)
+                    .unwrap()
+                    .is_err()
+            );
+        }
     }
 }

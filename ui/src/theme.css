@@ -103,7 +103,8 @@ h3 {
 
 button,
 input,
-select {
+select,
+textarea {
   box-sizing: border-box;
   border: 1px solid var(--edge);
   border-radius: var(--radius);
@@ -171,6 +172,10 @@ select {
   height: 32px;
   padding: 0 8px;
   font-variant-numeric: tabular-nums;
+}
+textarea {
+  padding: 6px 8px;
+  line-height: 1.4;
 }
 /* The system would draw it in colours of its own. The arrow is two triangles. */
 select {

@@ -130,6 +130,7 @@ pub fn command(random: &mut Random, editor: &mut Editor) -> Command {
                 index,
                 Object {
                     tabs: None,
+                    text: None,
                     id,
                     layer,
                     paths,

@@ -236,6 +236,15 @@ Without a material every layer has the values that you type into it.
 A library of version 0.6 or older is kept: each of its materials has one row now. Put rows of the same material together
 and give the cuts their thickness in **Edit the materials**.
 
+## Texts
+
+Press **T** beside the drawing, click where the text begins, and write it at the left: more lines too. The **height** is that of a capital letter.
+**Letters apart** adds space between the letters, or takes it away when it is less than 0; letters that touch are joined, so that no cut goes through
+them. With the alignment to the centre or to the right the place of the click is the middle or the end of the lines.
+
+A double click on a text, or **T** in the bar above the drawing, changes it. The project keeps the curves of the letters too, so it is cut the same on a
+computer that does not have the font; only to change the text there you have to choose another one. Tabs placed by hand are gone after a change.
+
 ## Laying parts out
 
 For a simple grid of the same part select it and press **Grid of copies** in the bar above the drawing: columns, rows and the gap

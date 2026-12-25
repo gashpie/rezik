@@ -78,6 +78,7 @@ pub fn dispatch(command: &str, args: Value, dialogs: &dyn Dialogs) -> Result<Val
         return Err(format!("unknown command {command}"));
     }
     match command {
+        _ if command.starts_with("text.") => crate::fonts::dispatch(command, args),
         _ if command.starts_with("backup.") => dispatch_backup(command, dialogs),
         // The cuts, the time and the idle layers of a job of the mill.
         // It is made after every change, so the next one does not wait for it.

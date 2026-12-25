@@ -121,6 +121,8 @@ class FakeCore {
     switch (command) {
       case "doc.state":
         return this.change(true);
+      case "text.fonts":
+        return ["Abc", "Noto Sans"];
       case "doc.import_svg":
         this.hasObject = true;
         break;
@@ -141,6 +143,7 @@ class FakeCore {
       }
       case "doc.add_layer":
       case "doc.add_shape":
+      case "doc.set_text":
       case "doc.undo":
         break;
       case "project.new":
@@ -211,6 +214,39 @@ async function drawingWithOutlineOn() {
 }
 
 const last = (command: string) => core.calls.filter((c) => c.command === command).at(-1);
+
+describe("a text", () => {
+  const text = { content: "Hi", font: "Noto Sans", height: 10, spacing: 0, line_spacing: 100, align: "left" as const };
+
+  it("is written at the place of the click, on the active layer", async () => {
+    expect(await app.loadFonts()).toBe("Noto Sans");
+    app.tool.set("text");
+    app.newText(3, 4);
+    app.newText(5, 6);
+    await app.saveText(get(app.textEdit)!, text);
+    expect(last("doc.set_text")?.args).toEqual({ text, layer: get(app.activeLayer), x: 5, y: 6 });
+    expect(get(app.textEdit)).toBeNull();
+    expect(get(app.tool)).toBe("select");
+  });
+
+  it("is opened again from its object, and stays open when the core refuses it", async () => {
+    await drawingWithOutlineOn();
+    app.changeText(7);
+    expect(get(app.textEdit)).toBeNull();
+    app.document.update((state) => {
+      const objects = new Map(state!.objects);
+      objects.set(7, { ...objects.get(7)!, text });
+      return { ...state!, objects };
+    });
+    app.changeText(7);
+    expect(get(app.textEdit)).toMatchObject({ id: 7, form: { content: "Hi", height: "10" } });
+    core.fail = "the font is not on this computer";
+    await app.saveText(get(app.textEdit)!, text);
+    expect(last("doc.set_text")?.args).toEqual({ text, id: 7 });
+    expect(get(app.textEdit)).not.toBeNull();
+    expect(get(app.notice)).toBe("the font is not on this computer");
+  });
+});
 
 describe("the document", () => {
   it("comes from the core at the start", () => {

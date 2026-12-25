@@ -1,8 +1,8 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import {
-    addShape, document, fitRequests, grid, nesting, nestingOpen, pickAt, pickInside, selection, selectionBox, shownBurned, shownMillPreview, tool,
-    previewMill, setTabs, snapshot, tabs, transformSelection, weeding,
+    addShape, changeText, document, fitRequests, grid, nesting, newText, nestingOpen, pickAt, pickInside, selection, selectionBox, shownBurned, shownMillPreview, tool,
+    previewMill, setTabs, snapshot, tabs, textEdit, transformSelection, weeding,
   } from "../lib/app";
   import { depthColor } from "../lib/layers";
   import { baseCache, buildScene, drawObjects, gridStep, rulerTicks } from "../lib/canvas";
@@ -390,6 +390,11 @@
       await downOnTabs(at);
       return;
     }
+    if ($tool === "text") {
+      const [x, y] = $grid.snap ? snapPoint(at, others, $grid, NEAR_PX / view.scale) : at;
+      newText(x, y);
+      return;
+    }
     if ($tool !== "select") {
       const start = $grid.snap ? snapPoint(at, others, $grid, NEAR_PX / view.scale) : at;
       gesture = { kind: "draw", from: start, to: start };
@@ -503,7 +508,7 @@
       }
     } else if (done.kind === "tab") {
       await setTabs(done.tab.object, done.remove ? done.others : [...done.others, done.tab.at]);
-    } else if (done.kind === "draw" && $tool !== "select" && $tool !== "tabs") {
+    } else if (done.kind === "draw" && $tool !== "select" && $tool !== "tabs" && $tool !== "text") {
       const [ax, ay] = done.from;
       const [bx, by] = done.to;
       if ($tool === "line") {
@@ -529,6 +534,7 @@
     onpointermove={move}
     onpointerup={up}
     onpointercancel={up}
+    ondblclick={() => $tool === "select" && $selection.length === 1 && changeText($selection[0])}
   ></canvas>
   <!-- Over the canvas, which is then not drawn again for every step of the head. -->
   {#if head !== null}
@@ -543,6 +549,9 @@
         ? "Tabs go on closed shapes that are cut out. Switch such a layer on and set its values."
         : "Click an outline to add a tab. Drag a tab to move it, click it to remove it.")}
     </p>
+  {/if}
+  {#if $tool === "text" && $textEdit === null}
+    <p class="how" data-test="text-how" style:top="{RULER + 8}px">{$t("Click where the text begins.")}</p>
   {/if}
   <p class="hint">{$t(head === null ? "The cross is where the head stands: the job starts there." : "The job starts at the cross. The ring is where the head is now.")}</p>
   <div class="view" bind:this={bar}>

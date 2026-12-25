@@ -24,6 +24,7 @@ fn ten_l() -> Document {
     let objects = (0..10)
         .map(|k| Object {
             tabs: None,
+            text: None,
             id: ObjectId(k + 1),
             layer: layer.id,
             paths: vec![l.clone()],

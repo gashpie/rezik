@@ -10,8 +10,9 @@
   import SelectionBar from "./components/SelectionBar.svelte";
   import Settings from "./components/Settings.svelte";
   import StatusBar from "./components/StatusBar.svelte";
+  import TextPanel from "./components/TextPanel.svelte";
   import Toolbar from "./components/Toolbar.svelte";
-  import { nestingOpen, runKey, sendDialogTexts, snapshot } from "./lib/app";
+  import { nestingOpen, runKey, sendDialogTexts, snapshot, textEdit } from "./lib/app";
   import { actionOf } from "./lib/keys";
   import { locale, t } from "./lib/i18n";
 
@@ -46,7 +47,7 @@
           {#if $snapshot.job.type === "Running" || $snapshot.job.type === "ToolChange"}
             <p class="later">{$t("A job runs. Changes come into the next one.")}</p>
           {/if}
-          {#if $nestingOpen}<NestPanel />{:else}<LayersPanel onmaterials={() => (view = "materials")} ontest={() => (view = "material-test")} />{/if}
+          {#if $textEdit !== null}{#key "id" in $textEdit ? $textEdit.id : null}<TextPanel edit={$textEdit} />{/key}{:else if $nestingOpen}<NestPanel />{:else}<LayersPanel onmaterials={() => (view = "materials")} ontest={() => (view = "material-test")} />{/if}
         </aside>
         <Toolbar />
         <div class="middle">

@@ -24,6 +24,7 @@ import { faultText } from "./faults";
 import type { Server } from "./server";
 import { elsewhere } from "./servers";
 import { allTabs } from "./tabs";
+import { firstFont, formOf, NEW_TEXT, type TextEdit, type TextOutline, type TextView } from "./text";
 
 const DISCONNECTED: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, feed_percent: 100, power_percent: 100, time: null, homing_allowed: false, ...DEFAULT_MACHINE };
 const NO_CONTROLS: Controls = {
@@ -51,7 +52,7 @@ const NO_CONTROLS: Controls = {
 /** The document as the core last showed it, or null before the first answer. */
 export const document = writable<DocumentState | null>(null);
 
-export type Tool = "select" | "rectangle" | "ellipse" | "line" | "tabs";
+export type Tool = "select" | "rectangle" | "ellipse" | "line" | "text" | "tabs";
 
 /** The ids of the selected objects, in the order they were selected. */
 export const selection = writable<number[]>([]);
@@ -360,6 +361,8 @@ export function reset(): void {
   document.set(null);
   selection.set([]);
   tool.set("select");
+  textEdit.set(null);
+  fonts.set(null);
   activeLayer.set(null);
   notice.set(null);
 }
@@ -1089,9 +1092,50 @@ export async function distributeSelection(axis: "horizontal" | "vertical"): Prom
 }
 
 /** A shape on the active layer, which is made first if the project has none. The new shape is selected. */
-export async function addShape(shape: Exclude<Tool, "select" | "tabs">, x: number, y: number, width: number, height: number): Promise<void> {
+export async function addShape(shape: "rectangle" | "ellipse" | "line", x: number, y: number, width: number, height: number): Promise<void> {
   if (get(activeLayer) === null && (await addLayer(`${get(t)("Layer")} 1`)) === null) return;
   await edit("doc.add_shape", { shape, layer: get(activeLayer), x, y, width, height });
+  tool.set("select");
+}
+
+/** The text that is being written, or null. */
+export const textEdit = writable<TextEdit | null>(null);
+/** The names of the fonts of this computer, or null until they are known. */
+export const fonts = writable<string[] | null>(null);
+const FONT = "rezik.font";
+
+/** Looks for the fonts once, and gives the one for a new text. */
+export async function loadFonts(): Promise<string> {
+  try {
+    if (get(fonts) === null) fonts.set(await call<string[]>("text.fonts"));
+  } catch (failure) {
+    notice.set(messageOf(failure));
+  }
+  return firstFont(get(fonts) ?? [], globalThis.localStorage?.getItem(FONT) ?? null);
+}
+
+/** A new text whose first line begins there, in mm. */
+export function newText(x: number, y: number): void {
+  const open = get(textEdit);
+  // Another click only moves the text that is being written.
+  textEdit.set({ form: open !== null && !("id" in open) ? open.form : NEW_TEXT, x, y });
+}
+
+/** Opens the text of an object; does nothing for another object. */
+export function changeText(id: number): void {
+  const text = get(document)?.objects.get(id)?.text;
+  if (text) textEdit.set({ form: formOf(text), id });
+}
+
+/** The curves of a text, or why there are none. */
+export const textOutline = (text: TextView) => call<TextOutline>("text.outline", text).catch(messageOf);
+
+export async function saveText(at: TextEdit, text: TextView): Promise<void> {
+  if (!("id" in at) && get(activeLayer) === null && (await addLayer(`${get(t)("Layer")} 1`)) === null) return;
+  const place = "id" in at ? { id: at.id } : { layer: get(activeLayer), x: at.x, y: at.y };
+  if ((await edit("doc.set_text", { text, ...place })) === null) return;
+  globalThis.localStorage?.setItem(FONT, text.font);
+  textEdit.set(null);
   tool.set("select");
 }
 
@@ -1122,6 +1166,7 @@ export async function runKey(action: Action): Promise<void> {
   else if (action === "select-all") selectAll();
   else if (action === "escape") {
     selection.set([]);
+    textEdit.set(null);
     tool.set("select");
   } else await nudge(action.nudge[0], action.nudge[1]);
 }

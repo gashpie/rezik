@@ -151,6 +151,7 @@ fn add(
         image,
         transform: Affine::scale_non_uniform(1.0, -1.0) * Affine::translate((at[0], at[1])),
         tabs: None,
+        text: None,
     });
 }
 

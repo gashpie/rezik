@@ -44,6 +44,7 @@ Names are working names.
 | --- | --- | --- |
 | `geom` | curves, offsets, booleans, spatial index | client |
 | `doc` | document model, commands with undo, project format | client |
+| `text` | the curves of a text in a font, overlapping letters joined | client |
 | `cam` | laser, plotter and mill operations | client, possibly server |
 | `nest` | nesting: the parts of a drawing, their layout, its check | client |
 | `toolpath` | common toolpath format | client and server |
@@ -251,6 +252,9 @@ Names are working names.
   one `PU x,y;` or `PD x,y;` per move, absolute, in units of 0.025 mm. A job is moved so that nothing
   of it lies below the origin of the plotter, so an inverted axis mirrors the job within itself. A
   raster, a tool change and a move off the plane are refused.
+- **A text is an object with curves** and, beside them, with what they were made of (`Object::text`). Everything that cuts knows only the
+  curves, so a project does not need the font. x = 0 of the curves is where the lines are aligned to and y = 0 is the first line, so
+  a changed text stays in its place. A change takes the scale of the matrix into the height: the user sees the height that will be cut.
 - **Work that is not saved is copied** (`ui/src-tauri/src/backup.rs`) 2 s after a change into the data directory of the
   application, into a directory that each window holds with a lock of the system. A copy in a directory that nobody
   holds was left by a crash, and the next start offers it. The core has no timer for it: the UI says when.
@@ -424,7 +428,8 @@ connected as printers, a homing and limits wizard.
 ## Libraries the plan counts on
 
 - Geometry: cavalier_contours, i_overlay, kurbo, rstar (Clipper2 does not run in a browser, see E2)
-- Import: usvg, dxf, rustybuzz
+- Import: usvg, dxf
+- Texts: ttf-parser for the outlines, fontdb for the fonts of the computer (only in the desktop shell)
 - Nesting: sparrow (MIT), jagua-rs (MPL-2.0)
 - Server: axum. A serial port is read in a thread of its own with `serialport` (milestone 2), not with `tokio-serial`.
 - Protocol types for TypeScript: ts-rs

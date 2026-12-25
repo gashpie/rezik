@@ -52,6 +52,7 @@ fn plot(tool: Tool) -> Plot {
 fn square(id: u64, layer: u64, x: f64, y: f64) -> Object {
     Object {
         tabs: None,
+        text: None,
         id: ObjectId(id),
         layer: LayerId(layer),
         paths: vec![geom::shapes::rectangle(10.0, 10.0)],
@@ -461,6 +462,7 @@ fn a_hole_goes_with_the_shape_around_it_and_the_feed_may_be_along_y() {
     // second panel: the hole must still be cut first.
     let big = Object {
         tabs: None,
+        text: None,
         id: ObjectId(1),
         layer: LayerId(1),
         paths: vec![geom::shapes::rectangle(180.0, 50.0)],

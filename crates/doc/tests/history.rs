@@ -25,6 +25,7 @@ fn add_object(editor: &mut Editor) -> doc::ObjectId {
             len,
             Object {
                 tabs: None,
+                text: None,
                 id,
                 layer,
                 paths,

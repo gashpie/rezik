@@ -50,6 +50,7 @@ fn piece() -> Document {
                 // y of a document goes down, and the piece lies above the origin.
                 transform: Affine::translate((x, -y - POCKET)),
                 tabs: None,
+                text: None,
             });
         }
     }

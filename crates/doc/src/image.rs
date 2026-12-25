@@ -90,6 +90,7 @@ pub fn import_image(editor: &mut Editor, bytes: &[u8]) -> Result<Command, ImageE
     };
     let object = Object {
         tabs: None,
+        text: None,
         id: editor.new_object_id(),
         layer,
         paths: Vec::new(),

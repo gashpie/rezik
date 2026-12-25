@@ -23,13 +23,13 @@
 //! (`plot`); a layer of an older file is off for the plotter. Version 4 added what the mill does with a
 //! layer (`mill`); a layer of an older file is off for the mill. Version 5 added the cutting values of a
 //! layer of the mill (`cutting`); without them, as in an older file, those of the tool are used. Version 6 added the materials (`stock`),
-//! which values of a layer are its `own`, and `through`, `dogbones`, `climb`, `ramp` and `finish` of the mill, `rings` of a fill, `tabs` of an object and of the laser, `kerf`, `inside`, `lead` and `air` of the laser; in an older file those values are its
+//! which values of a layer are its `own`, and `through`, `dogbones`, `climb`, `ramp` and `finish` of the mill, `rings` of a fill, `tabs` of an object and of the laser, `text` of an object, `kerf`, `inside`, `lead` and `air` of the laser; in an older file those values are its
 //! own that are not the ones of a new layer.
 
 use crate::base64;
 use crate::model::{
     Cut, Cutting, Document, Engrave, Fill, Image, Kind, LaserTabs, Layer, LayerId, Mill,
-    MillOperation, Object, ObjectId, Plot, Shading, Stock, Stocks, Tabs, Tool,
+    MillOperation, Object, ObjectId, Plot, Shading, Stock, Stocks, Tabs, Text, TextAlign, Tool,
 };
 use kurbo::{Affine, BezPath, Point};
 use serde::{Deserialize, Serialize};
@@ -455,6 +455,62 @@ struct ObjectFile {
     /// Since version 6: the tabs placed by hand.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     tabs: Option<Vec<[f64; 2]>>,
+    /// Since version 6: the text that its curves were made of.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    text: Option<TextFile>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TextFile {
+    content: String,
+    font: String,
+    height: f64,
+    spacing: f64,
+    line_spacing: f64,
+    align: TextAlignFile,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum TextAlignFile {
+    Left,
+    Center,
+    Right,
+}
+
+impl From<&Text> for TextFile {
+    fn from(text: &Text) -> Self {
+        TextFile {
+            content: text.content.clone(),
+            font: text.font.clone(),
+            height: text.height,
+            spacing: text.spacing,
+            line_spacing: text.line_spacing,
+            align: match text.align {
+                TextAlign::Left => TextAlignFile::Left,
+                TextAlign::Center => TextAlignFile::Center,
+                TextAlign::Right => TextAlignFile::Right,
+            },
+        }
+    }
+}
+
+impl From<TextFile> for Text {
+    fn from(file: TextFile) -> Self {
+        Text {
+            content: file.content,
+            font: file.font,
+            height: file.height,
+            spacing: file.spacing,
+            line_spacing: file.line_spacing,
+            align: match file.align {
+                TextAlignFile::Left => TextAlign::Left,
+                TextAlignFile::Center => TextAlign::Center,
+                TextAlignFile::Right => TextAlign::Right,
+            },
+        }
+    }
 }
 
 /// Only what says which format and version a file is, so that a newer file is told apart before
@@ -568,6 +624,7 @@ pub fn save(document: &Document) -> String {
                     .tabs
                     .as_ref()
                     .map(|tabs| tabs.iter().map(|p| [p.x, p.y]).collect()),
+                text: object.text.as_ref().map(TextFile::from),
             })
             .collect(),
         stock: StocksFile::from(&document.stock),
@@ -718,6 +775,7 @@ pub fn load(text: &str) -> Result<Document, ProjectError> {
             tabs: object
                 .tabs
                 .map(|tabs| tabs.into_iter().map(|[x, y]| Point::new(x, y)).collect()),
+            text: object.text.map(Text::from),
         });
     }
     Ok(Document {

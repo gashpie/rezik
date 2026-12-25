@@ -78,6 +78,7 @@ fn layer(id: u64, enabled: bool) -> Layer {
 fn square(id: u64, layer: u64, transform: Affine) -> Object {
     Object {
         tabs: None,
+        text: None,
         id: ObjectId(id),
         layer: LayerId(layer),
         paths: vec![geom::shapes::rectangle(10.0, 10.0)],

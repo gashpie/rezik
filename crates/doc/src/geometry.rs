@@ -55,6 +55,7 @@ pub fn import_svg(editor: &mut Editor, text: &str) -> Result<Command, SvgError> 
         let index = document.objects.len() + objects.len();
         let object = Object {
             tabs: None,
+            text: None,
             id: editor.new_object_id(),
             layer,
             paths: vec![curve.path],

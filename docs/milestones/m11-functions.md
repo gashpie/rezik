@@ -93,7 +93,7 @@ prepared for a short measurement.
 
 ### P7: Text
 
-- [ ] A tool for a text: the font, the height in mm, the spacing, the alignment, more lines, Slovak letters. It can be edited later. The project keeps its curves too, so it cuts
+- [x] A tool for a text: the font, the height in mm, the spacing, the alignment, more lines, Slovak letters. It can be edited later. The project keeps its curves too, so it cuts
       the same on a computer without the font. Letters that overlap are joined.
 - Verified by: tests with a free font in the test data (the size, the accents, holes of letters, a missing letter and a missing font); a project opened without the font; a
   look at the window.
@@ -142,4 +142,6 @@ prepared for a short measurement.
 
 ## Decided on the way
 
-Nothing yet.
+- P7: the height of a text is that of a capital letter, which can be measured with a ruler, and not the size of the font in points.
+- P7: the letters are placed by their widths and by the `kern` table of the font. Newer fonts keep that in `GPOS`, which is not read:
+  the letters then stand as wide as they are, and the spacing can be set.

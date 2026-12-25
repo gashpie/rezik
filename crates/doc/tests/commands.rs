@@ -20,6 +20,7 @@ fn square() -> BezPath {
 fn object(id: u64, layer: u64) -> Object {
     Object {
         tabs: None,
+        text: None,
         id: ObjectId(id),
         layer: LayerId(layer),
         paths: vec![square()],
