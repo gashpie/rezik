@@ -2,7 +2,7 @@ import { mount } from "svelte";
 import App from "./App.svelte";
 import { runEditorBench } from "./bench/editor";
 import { formatReport, runBenchFullWindow } from "./bench/run";
-import { loadDocument } from "./lib/app";
+import { findCopy, loadDocument } from "./lib/app";
 import { call } from "./lib/core";
 import { connectToServer } from "./lib/startup";
 import { smoke } from "./smoke";
@@ -52,6 +52,7 @@ call<string | null>("app.mode")
     // The canvas experiment draws over the whole window and has no use for the server.
     if (!mode?.startsWith("bench")) {
       await loadDocument();
+      await findCopy();
       await connectToServer();
     }
     if (mode === null) return;

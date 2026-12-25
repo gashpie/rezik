@@ -1,6 +1,6 @@
 <script lang="ts">
   import {
-    buttons, disconnectPort, document, importImage, importSvg, newProject, openProject, redo, saveProject, saveProjectAs, snapshot, undo,
+    buttons, disconnectPort, document, importImage, importSvg, newProject, openProject, openRecent, recent, redo, saveProject, saveProjectAs, snapshot, undo,
   } from "../lib/app";
   import { t } from "../lib/i18n";
   import { choose, chosen as chosenServer, elsewhere, nameOf, servers } from "../lib/servers";
@@ -36,6 +36,13 @@
     <button class="quiet" data-test="open" onclick={() => openProject()}>{$t("Open")}</button>
     <button class="quiet" data-test="save" onclick={() => saveProject()}>{$t("Save")}</button>
     <button class="quiet" data-test="save-as" onclick={() => saveProjectAs()}>{$t("Save as")}</button>
+    {#if $recent.length > 0}
+      <p>{$t("Last projects")}</p>
+      {#each $recent as path (path)}
+        <button class="quiet" data-test="recent" title={path} onclick={() => openRecent(path)}>{path.split(/[\\/]/).at(-1)}</button>
+      {/each}
+      <hr />
+    {/if}
     <button class="quiet" data-test="open-about" onclick={onabout}>{$t("About")}</button>
   </Menu>
   <button class="quiet" onclick={() => picker.click()}>{$t("Import")}</button>
@@ -89,6 +96,18 @@
     color: var(--muted);
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  p {
+    margin: 8px 12px 2px;
+    color: var(--muted);
+    font-family: var(--label);
+    font-size: 13px;
+  }
+  hr {
+    width: 100%;
+    margin: 6px 0;
+    border: 0;
+    border-top: 1px solid var(--line);
   }
   .lamp {
     width: 9px;

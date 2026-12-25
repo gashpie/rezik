@@ -87,6 +87,9 @@ class FakeCore {
   /** What the next project command answers: a dialog that the user cancels, or a failure. */
   cancel = false;
   fail: string | null = null;
+  /** The copy that a crash left, and where the project is saved. */
+  left: { name: string | null; time: number } | null = null;
+  path: string | null = null;
 
   change(reset = false): Change {
     const object = {
@@ -100,7 +103,7 @@ class FakeCore {
       reset,
       revision: this.revision,
       dirty: this.dirty,
-      path: null,
+      path: this.path,
       can_undo: this.revision > 0,
       can_redo: false,
       layers: [{ id: 1, name: "outline", color: "#1f77b4", cut: { ...this.cut }, plot: { ...this.plot }, mill: { ...this.mill } }],
@@ -151,6 +154,19 @@ class FakeCore {
         return new Uint8Array([7, 7, 7]).buffer;
       case "cam.mill_preview":
         return { cuts: [{ depth: 2, points: [[0, 0], [10, 0]] }], seconds: 150, idle: ["holes"], first_tool: 2, tabs: [{ object: 1, at: [5, 0] }] };
+      case "backup.last":
+        return this.left;
+      case "backup.write":
+        return null;
+      case "backup.forget":
+        this.left = null;
+        return null;
+      case "backup.restore":
+        this.left = null;
+        this.dirty = true;
+        this.hasObject = true;
+        this.revision++;
+        return this.change(true);
       case "cam.burned":
         return [{ kerf: 0.2, points: [[0, 0], [10, 0]] }];
       case "calibration.toolpath":
@@ -239,6 +255,44 @@ describe("the document", () => {
     await vi.waitFor(() => expect(get(app.shownBurned)).toHaveLength(1));
     await app.updateLayer(1, { cut: outlineOn });
     expect(get(app.shownBurned)).toEqual([]);
+  });
+
+  it("is copied against a crash a while after a change, and what a crash left can be opened", async () => {
+    vi.useFakeTimers();
+    try {
+      await drawingWithOutlineOn();
+      expect(last("backup.write")).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(core.calls.filter((c) => c.command === "backup.write")).toHaveLength(1);
+      // Without a rest between the changes it is copied too.
+      for (let k = 0; k < 20; k++) {
+        await app.updateLayer(1, { cut: { ...outlineOn, feed: 100 + k } });
+        await vi.advanceTimersByTimeAsync(1_000);
+      }
+      expect(core.calls.filter((c) => c.command === "backup.write")).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+    core.left = { name: "box.rezik", time: 1 };
+    await app.findCopy();
+    expect(get(app.leftCopy)?.name).toBe("box.rezik");
+    await app.restoreCopy();
+    expect(get(app.document)?.dirty).toBe(true);
+    expect(get(app.leftCopy)).toBeNull();
+  });
+
+  it("remembers the last projects, and forgets one that does not open", async () => {
+    app.recent.set([]);
+    for (const path of ["/a.rezik", "/b.rezik", "/a.rezik"]) {
+      core.path = path;
+      await app.openProject();
+    }
+    expect(get(app.recent)).toEqual(["/a.rezik", "/b.rezik"]);
+    await app.openRecent("/b.rezik");
+    expect(last("project.open")?.args).toEqual({ path: "/b.rezik" });
+    core.fail = "no such file";
+    await app.openRecent("/b.rezik");
+    expect(get(app.recent)).toEqual(["/a.rezik"]);
   });
 
   it("changes nothing when the user cancels a dialog", async () => {

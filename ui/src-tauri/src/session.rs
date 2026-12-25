@@ -726,6 +726,18 @@ impl Session {
         self.change(None, &[])
     }
 
+    /// A document that was not saved before the program ended.
+    pub(crate) fn restore(&mut self, document: Document, path: Option<PathBuf>) -> Value {
+        self.replace(document, path);
+        // No revision is the saved one.
+        self.saved = u64::MAX;
+        self.change(None, &[])
+    }
+
+    pub(crate) fn path(&self) -> Option<&PathBuf> {
+        self.path.as_ref()
+    }
+
     fn may_throw_away(&self, discard: bool, dialogs: &dyn Dialogs) -> bool {
         !self.is_dirty() || discard || dialogs.discard_changes()
     }

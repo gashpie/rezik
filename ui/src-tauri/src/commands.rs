@@ -1,10 +1,11 @@
 //! The commands of the desktop shell: they hand every call of the UI to the core.
 
+use crate::backup::Backup;
 use crate::session::{Dialogs, Session};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{LazyLock, Mutex};
+use std::sync::{LazyLock, Mutex, OnceLock};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 
 /// The editor of the one open project.
@@ -15,6 +16,43 @@ pub(crate) static SESSION: LazyLock<Mutex<Session>> =
 /// `app.texts`. A text that is not given is shown in English.
 static TEXTS: LazyLock<Mutex<HashMap<String, String>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// The copy of the project against a crash, or why there is none. A test mode has none.
+static BACKUP: OnceLock<Result<Backup, String>> = OnceLock::new();
+
+pub fn start_backup(dir: tauri::Result<PathBuf>) {
+    if mode().is_none() {
+        let backup = dir
+            .map_err(|e| e.to_string())
+            .and_then(|dir| Backup::start(&dir.join("unsaved")));
+        let _ = BACKUP.set(backup);
+    }
+}
+
+/// The program ends as it should, with the work saved or thrown away.
+pub fn end_backup() {
+    if let Some(Ok(backup)) = BACKUP.get() {
+        backup.end();
+    }
+}
+
+fn dispatch_backup(command: &str, dialogs: &dyn Dialogs) -> Result<Value, String> {
+    let Some(backup) = BACKUP.get() else {
+        return Ok(Value::Null);
+    };
+    let backup = backup.as_ref().map_err(Clone::clone)?;
+    match command {
+        "backup.last" => Ok(backup.last()),
+        "backup.write" => backup.write(&SESSION).map(|()| Value::Null),
+        // What was drawn since the start is not saved either.
+        "backup.restore" if is_dirty() && !dialogs.discard_changes() => {
+            Ok(json!({ "cancelled": true }))
+        }
+        "backup.restore" => backup.restore(&SESSION),
+        "backup.forget" => backup.forget().map(|()| Value::Null),
+        other => Err(format!("unknown command {other}")),
+    }
+}
 
 /// The open project has changes that are not saved.
 pub fn is_dirty() -> bool {
@@ -40,6 +78,7 @@ pub fn dispatch(command: &str, args: Value, dialogs: &dyn Dialogs) -> Result<Val
         return Err(format!("unknown command {command}"));
     }
     match command {
+        _ if command.starts_with("backup.") => dispatch_backup(command, dialogs),
         // The cuts, the time and the idle layers of a job of the mill.
         // It is made after every change, so the next one does not wait for it.
         "cam.mill_preview" => {

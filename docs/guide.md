@@ -10,6 +10,7 @@ English ones; the application also speaks Slovak (the gear at the top right, **L
 - At the **top**: the menu **File**, **Import**, undo and redo, and at the right the machine that is worked
   with (its lamp is green when it is connected) and the gear, which opens the **Settings**. The moon or the sun beside it changes between the light and the dark look;
   until you choose one, Rezik goes by the system.
+  After a crash or a power cut the next start offers the work that was not saved; **File** also has the last projects.
 - At the **left**: the layers, and under them the settings of the chosen one.
 - In the **middle**: the drawing, with the tools beside it and the size and the place of the selection above it.
 - At the **right**: the machine. The panel shows what can be done now, and the **big button** at its foot

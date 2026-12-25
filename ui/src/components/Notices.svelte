@@ -1,11 +1,20 @@
 <!-- What went wrong with the last thing that the user did, over the canvas. -->
 <script lang="ts">
-  import { notice, noticeDetail } from "../lib/app";
-  import { t } from "../lib/i18n";
+  import { forgetCopy, leftCopy, notice, noticeDetail, restoreCopy } from "../lib/app";
+  import { locale, t } from "../lib/i18n";
   import Icon from "./Icon.svelte";
 </script>
 
 <div class="notices">
+  {#if $leftCopy !== null}
+    {@const { name, time } = $leftCopy}
+    <div class="notice left" role="alert" data-test="left-copy">
+      <p>{$t("Rezik did not end well the last time, and there is work that was not saved:")}
+        {name ?? $t("New project")}{time === null ? "" : `, ${new Date(time).toLocaleString($locale, { dateStyle: "medium", timeStyle: "short" })}`}</p>
+      <button class="primary" data-test="copy-restore" onclick={() => void restoreCopy()}>{$t("Open it")}</button>
+      <button data-test="copy-forget" onclick={() => void forgetCopy()}>{$t("Throw away")}</button>
+    </div>
+  {/if}
   {#if $notice !== null}
     <div class="notice" role="alert">
       <p data-test="notice">{$t($notice)}
@@ -37,6 +46,10 @@
     border-radius: 6px;
     background: var(--error);
     pointer-events: auto;
+  }
+  .left {
+    align-items: center;
+    background: var(--notice);
   }
   p {
     flex: 1;

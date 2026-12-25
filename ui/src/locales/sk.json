@@ -514,5 +514,9 @@
   "Type the values": "Zadať hodnoty",
   "Of the project. The material has other values now:": "Z projektu. Iné hodnoty má teraz materiál",
   "Of the material": "Z materiálu",
+  "Last projects": "Naposledy otvorené",
+  "Rezik did not end well the last time, and there is work that was not saved:": "Rezik sa naposledy neukončil správne a ostala po ňom neuložená práca:",
+  "Open it": "Otvoriť ju",
+  "The project cannot be kept against a crash. Save it often.": "Projekt sa nedá priebežne zálohovať. Ukladajte ho často.",
   "Change only for this layer": "Zmeniť len pre túto vrstvu"
 }

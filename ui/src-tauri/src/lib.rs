@@ -1,3 +1,4 @@
+mod backup;
 mod calibration;
 mod commands;
 mod graphics;
@@ -31,7 +32,14 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         // Work that is not saved is not lost by closing the window: the user is asked first.
+        .setup(|app| {
+            commands::start_backup(app.path().app_data_dir());
+            Ok(())
+        })
         .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Destroyed = event {
+                commands::end_backup();
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event
                 && commands::mode().is_none()
                 && commands::is_dirty()

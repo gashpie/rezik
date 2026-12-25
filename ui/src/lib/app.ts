@@ -280,6 +280,79 @@ selection.subscribe((ids) => {
   if (on.size === 1 && layer !== undefined) activeLayer.set(layer);
 });
 
+/** A copy that a program before this one left when it crashed: the name of its project, if it was saved, and when it was made, in ms. */
+export const leftCopy = writable<{ name: string | null; time: number | null } | null>(null);
+export const findCopy = async () => leftCopy.set(await call<{ name: string | null; time: number | null } | null>("backup.last").catch(() => null));
+
+/** How long nothing changes before the project is copied against a crash, in ms, and how long a user who never stops waits for it. */
+const COPY_AFTER_MS = 2_000;
+const COPY_AT_MOST_MS = 15_000;
+let copyTimer: ReturnType<typeof setTimeout> | undefined;
+let copyWaits: number | null = null;
+/** A disk that is full says so once, and again only after a copy that went well. */
+let copyFails = false;
+
+async function writeCopy(): Promise<void> {
+  copyWaits = null;
+  try {
+    await call("backup.write");
+    copyFails = false;
+  } catch (failure) {
+    if (!copyFails) notice.set("The project cannot be kept against a crash. Save it often.", messageOf(failure));
+    copyFails = true;
+  }
+}
+
+let copied: number | undefined;
+document.subscribe((state) => {
+  // A save changes no revision, but the copy has to go.
+  const now = state === null ? undefined : state.revision * 2 + Number(state.dirty);
+  if (now === copied) return;
+  const first = copied === undefined;
+  copied = now;
+  if (first || now === undefined) return;
+  copyWaits ??= Date.now();
+  clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => void writeCopy(), Math.max(0, Math.min(COPY_AFTER_MS, copyWaits + COPY_AT_MOST_MS - Date.now())));
+});
+
+/** The work that was left comes back in the place of what is open; the last thing left is shown next. */
+export async function restoreCopy(): Promise<void> {
+  if (await editAndFit("backup.restore")) await findCopy();
+}
+
+export async function forgetCopy(): Promise<void> {
+  await call("backup.forget").catch((failure) => notice.set(messageOf(failure)));
+  await findCopy();
+}
+
+const RECENT = "rezik.recent";
+const RECENT_MOST = 8;
+
+function readRecent(text: string | null): string[] {
+  try {
+    return (JSON.parse(text ?? "") as unknown[]).filter((path): path is string => typeof path === "string").slice(0, RECENT_MOST);
+  } catch {
+    return [];
+  }
+}
+
+/** The paths of the projects that were opened or saved, the last one first. */
+export const recent = writable<string[]>(readRecent(globalThis.localStorage?.getItem(RECENT) ?? null));
+recent.subscribe((paths) => globalThis.localStorage?.setItem(RECENT, JSON.stringify(paths)));
+
+const withoutRecent = (path: string) => recent.update((paths) => paths.filter((other) => other !== path));
+document.subscribe((state) => {
+  const path = state?.path;
+  if (path && get(recent)[0] !== path) recent.update((paths) => [path, ...paths.filter((other) => other !== path)].slice(0, RECENT_MOST));
+});
+
+/** A project that cannot be opened any more leaves the list. */
+export async function openRecent(path: string): Promise<void> {
+  await editAndFit("project.open", { path });
+  if (get(notice) !== null) withoutRecent(path);
+}
+
 /** Forgets the server and all that was open, for the tests. */
 export function reset(): void {
   leave();

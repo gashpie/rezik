@@ -46,7 +46,7 @@ the material, and a text, a DXF or a printed sheet can be cut without another pr
 
 ### P1: Nothing is lost
 
-- [ ] The open project is kept in the data directory of the application a few seconds after a change. After a crash or a power cut the next start offers it;
+- [x] The open project is kept in the data directory of the application a few seconds after a change. After a crash or a power cut the next start offers it;
       a normal end takes it away. The menu File has the last eight projects. A copy that cannot be written or read is said in the window and never stops the start.
 - Verified by: tests of the session (a kill between two changes, a damaged copy, a full or read-only directory); the application is killed
   on the virtual screen and started again.

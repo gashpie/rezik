@@ -246,6 +246,9 @@ Names are working names.
   one `PU x,y;` or `PD x,y;` per move, absolute, in units of 0.025 mm. A job is moved so that nothing
   of it lies below the origin of the plotter, so an inverted axis mirrors the job within itself. A
   raster, a tool change and a move off the plane are refused.
+- **Work that is not saved is copied** (`ui/src-tauri/src/backup.rs`) 2 s after a change into the data directory of the
+  application, into a directory that each window holds with a lock of the system. A copy in a directory that nobody
+  holds was left by a crash, and the next start offers it. The core has no timer for it: the UI says when.
 - **A material is chosen once for a job** (`stock` of the document, project format 6), and not for a layer: one sheet lies on
   the machine. The values are still kept in every layer, so that a project cuts the same without the library and on
   another computer, and CAM knows no materials. `own` of a layer says that they were set by hand. The library is kept by the server for each
