@@ -6,6 +6,7 @@ import { setTransport } from "./core";
 import type { Change, Mill } from "./document";
 import type { ClientMessage, Fault, Snapshot } from "./protocol";
 import type { Server } from "./server";
+import { t } from "./i18n";
 import { chosen, servers, THIS_COMPUTER } from "./servers";
 
 const idle: Snapshot = { connection: { type: "Disconnected" }, status: null, job: { type: "None" }, origin_set: false, z_set: false, alarm: null, feed_percent: 100, power_percent: 100, time: null, homing_allowed: false, ...DEFAULT_MACHINE };
@@ -226,7 +227,7 @@ describe("a DXF", () => {
     await app.importDxf("dxf");
     expect(last("doc.import_dxf")?.args).toEqual({ dxf: "dxf", unit: null, corner: { right: false, bottom: true } });
     expect(get(app.notice)).toContain("left out");
-    expect(get(app.noticeDetail)).toBe("2× TEXT, 1× na skrytých vrstvách");
+    expect(get(app.noticeDetail)).toBe(`2× TEXT, 1× ${get(t)("on hidden layers")}`);
     core.dxf = { left_out: [] };
     await app.importDxf("dxf");
     expect(get(app.notice)).toBeNull();

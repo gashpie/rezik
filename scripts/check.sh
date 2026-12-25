@@ -31,7 +31,8 @@ shell=ui/src-tauri/Cargo.toml
 	run server cargo build -p server
 } &
 {
-	run ui-tests npm --prefix ui test
+	# In English as on GitHub, whatever the language of this computer is.
+	run ui-tests env LC_ALL=en_US.UTF-8 npm --prefix ui test
 	run ui-build npm --prefix ui run build
 	touch ui/src-tauri/build.rs # the page is built into the program
 	run shell-format cargo fmt --manifest-path "$shell" -- --check
