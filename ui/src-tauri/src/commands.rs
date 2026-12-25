@@ -90,10 +90,7 @@ pub fn dispatch(command: &str, args: Value, dialogs: &dyn Dialogs) -> Result<Val
         // What the beam of a laser burns on the layers that say how wide it is.
         "cam.burned" => {
             let document = SESSION.lock().unwrap().document().clone();
-            let lines = cam::burned(&document).into_iter();
-            Ok(lines
-                .map(|line| json!({ "kerf": line.kerf, "points": line.points }))
-                .collect())
+            crate::session::burned(&document, &args)
         }
         "nest.lay_out" => crate::nesting::lay_out(&SESSION, args),
         "nest.cancel" => {

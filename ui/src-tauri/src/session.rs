@@ -333,6 +333,41 @@ struct TabsArgs {
 struct PlanArgs {
     plotter: Option<PlotterArgs>,
     mill: Option<MillJobArgs>,
+    /// Only these objects are in the job; without it all of them.
+    only: Option<Vec<u64>>,
+    /// The place of the drawing, in mm, that lies at the origin of the machine; without it the origin of the drawing.
+    at: Option<[f64; 2]>,
+}
+
+/// The document that a job is made of: the objects that are in it, moved so that `at` lies at the origin.
+fn job_document(
+    document: &Document,
+    only: Option<&[u64]>,
+    at: Option<[f64; 2]>,
+) -> Result<Document, String> {
+    let mut job = document.clone();
+    if let Some(only) = only {
+        job.objects.retain(|object| only.contains(&object.id.0));
+    }
+    if let Some([x, y]) = at {
+        if !x.is_finite() || !y.is_finite() {
+            return Err("the start of the job is no place".to_string());
+        }
+        for object in &mut job.objects {
+            object.transform = Affine::translate((-x, -y)) * object.transform;
+        }
+    }
+    Ok(job)
+}
+
+/// What the beam of a laser burns, in the place of the drawing.
+pub fn burned(document: &Document, args: &Value) -> Result<Value, String> {
+    let args: PlanArgs = parse(args.clone())?;
+    let job = job_document(document, args.only.as_deref(), None)?;
+    Ok(cam::burned(&job)
+        .into_iter()
+        .map(|line| json!({ "kerf": line.kerf, "points": line.points }))
+        .collect())
 }
 
 /// The tools of the mill from its settings, and the safe height of this job.
@@ -351,6 +386,10 @@ pub(crate) struct MillJobArgs {
 pub fn mill_preview(document: &Document, args: &Value) -> Result<Value, String> {
     let args: PlanArgs = parse(args.clone())?;
     let mill = mill_of(args.mill.ok_or("bad arguments: mill is missing")?);
+    // The tabs are those of the whole drawing, also where only a part of it is cut.
+    let tabs = tabs_view(&cam::mill::automatic_tabs(document, &mill));
+    let some = args.only.is_some();
+    let document = &job_document(document, args.only.as_deref(), None)?;
     let (toolpath, straight) =
         cam::mill::plan_noting(document, &mill).map_err(|e| e.to_string())?;
     let straight: Vec<&str> = straight
@@ -362,6 +401,10 @@ pub fn mill_preview(document: &Document, args: &Value) -> Result<Value, String> 
     // ponytail: a layer is planned alone for this; a shape too small among others that fit is not found.
     let mut idle = Vec::new();
     for layer in document.layers.iter().filter(|layer| layer.mill.enabled) {
+        // A layer of which nothing was chosen cuts nothing, as it should.
+        if some && !document.objects.iter().any(|o| o.layer == layer.id) {
+            continue;
+        }
         let mut alone = document.clone();
         for other in &mut alone.layers {
             other.mill.enabled = other.id == layer.id;
@@ -375,7 +418,6 @@ pub fn mill_preview(document: &Document, args: &Value) -> Result<Value, String> 
             idle.push(layer.name.clone());
         }
     }
-    let tabs = tabs_view(&cam::mill::automatic_tabs(document, &mill));
     let cuts: Vec<Value> = preview
         .cuts
         .iter()
@@ -1029,10 +1071,11 @@ impl Session {
     /// for a plotter with its blade or a mill with its tools.
     pub fn plan(&self, args: &Value) -> Result<Vec<u8>, String> {
         let args: PlanArgs = parse(args.clone())?;
+        let document = &job_document(self.document(), args.only.as_deref(), args.at)?;
         let toolpath = match (args.plotter, args.mill) {
             (Some(_), Some(_)) => return Err("a job is for a plotter or for a mill".to_string()),
-            (None, Some(mill)) => cam::mill::plan_mill(self.document(), &mill_of(mill)),
-            (None, None) => cam::plan_document(self.document()),
+            (None, Some(mill)) => cam::mill::plan_mill(document, &mill_of(mill)),
+            (None, None) => cam::plan_document(document),
             (Some(plotter), None) => {
                 let positive = |v: f64| v.is_finite() && v >= 0.0;
                 if !positive(plotter.knife_offset) || !positive(plotter.overcut) {
@@ -1066,7 +1109,7 @@ impl Session {
                         from_end: p.from_end,
                     }),
                 };
-                let toolpath = cam::plan_plot(self.document(), &plotter);
+                let toolpath = cam::plan_plot(document, &plotter);
                 match sheet {
                     Some(SheetArgs { marks, found }) => toolpath.and_then(|toolpath| {
                         cam::sheet::lay(toolpath, &cam::sheet::Sheet { marks, found })
@@ -2335,6 +2378,113 @@ mod tests {
         assert!(session.plan(&bad).is_err());
         let bad = json!({ "plotter": { "knife_offset": 0.25, "overcut": 0.5, "frame": { "margin": -1.0, "divide": false } } });
         assert!(session.plan(&bad).is_err());
+    }
+
+    #[test]
+    fn a_job_may_be_only_of_some_objects_and_start_at_another_place() {
+        let mut session = Session::default();
+        let dialogs = FakeDialogs::default();
+        run(
+            &mut session,
+            &dialogs,
+            "doc.add_layer",
+            json!({ "name": "a" }),
+        );
+        let layer = session.document().layers[0].id.0;
+        for x in [20.0, 50.0] {
+            run(
+                &mut session,
+                &dialogs,
+                "doc.add_shape",
+                json!({ "shape": "rectangle", "layer": layer, "x": x, "y": -40.0, "width": 10.0, "height": 10.0 }),
+            );
+        }
+        let mut document = session.document().clone();
+        let mill = json!({ "safe_z": 5.0, "mirrored": true, "tools": [{
+            "number": 1, "name": "Flat", "shape": "flat", "diameter": 2.0, "angle": 0.0,
+            "feed": 600.0, "plunge": 200.0, "rpm": 10000, "pass_depth": 1.0
+        }] });
+        document.layers[0].cut.enabled = true;
+        document.layers[0].cut.feed = 600.0;
+        document.layers[0].cut.power_percent = 50.0;
+        document.layers[0].plot.enabled = true;
+        document.layers[0].mill.enabled = true;
+        document.layers[0].mill.tool = 1;
+        document.layers[0].mill.depth = 1.0;
+        let second = document.objects[1].id.0;
+        // An image goes with the job as the curves do: the matrix of every object is moved.
+        let moved = job_document(&document, Some(&[second, 999]), Some([50.0, -30.0])).unwrap();
+        assert_eq!(moved.objects.len(), 1);
+        assert_eq!(
+            moved.objects[0].transform,
+            Affine::translate((-50.0, 30.0)) * document.objects[1].transform
+        );
+        assert!(job_document(&document, None, Some([f64::NAN, 0.0])).is_err());
+
+        let session = Session::of(document);
+        let bounds = |args: &Value| {
+            let path = toolpath::from_bytes(&session.plan(args).unwrap()).unwrap();
+            let ends = path.ops.iter().filter_map(|op| match op {
+                toolpath::Op::Feed { to, .. } => Some([to.x, to.y]),
+                _ => None,
+            });
+            ends.fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, [x, y]| {
+                [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)]
+            })
+            .map(|v| v.round())
+        };
+        for machine in [
+            json!({}),
+            json!({ "plotter": { "knife_offset": 0.0, "overcut": 0.0 } }),
+            json!({ "mill": mill }),
+        ] {
+            let with = |more: Value| {
+                let mut args = machine.clone();
+                args.as_object_mut()
+                    .unwrap()
+                    .extend(more.as_object().unwrap().clone());
+                bounds(&args)
+            };
+            // The tool of the mill goes around the shape.
+            let r = if machine.get("mill").is_some() {
+                1.0
+            } else {
+                0.0
+            };
+            assert_eq!(
+                with(json!({})),
+                [20.0 - r, -40.0 - r, 60.0 + r, -30.0 + r],
+                "{machine}"
+            );
+            assert_eq!(
+                with(json!({ "only": [second] })),
+                [50.0 - r, -40.0 - r, 60.0 + r, -30.0 + r],
+                "{machine}"
+            );
+            assert_eq!(
+                with(json!({ "only": [second], "at": [50.0, -30.0] })),
+                [-r, -10.0 - r, 10.0 + r, r],
+                "{machine}"
+            );
+        }
+
+        // The preview of the mill stays in the place of the drawing, and a layer without a chosen object is no mistake.
+        let preview = |only: Value| {
+            mill_preview(
+                session.document(),
+                &json!({ "mill": mill, "only": only, "at": [50.0, -30.0] }),
+            )
+            .unwrap()
+        };
+        assert_eq!(preview(json!([]))["idle"], json!([]));
+        assert_eq!(preview(json!([]))["cuts"], json!([]));
+        let some = preview(json!([second]));
+        let xs = some["cuts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|cut| cut["points"].as_array().unwrap());
+        assert!(xs.map(|p| p[0].as_f64().unwrap()).all(|x| x > 48.0));
     }
 
     #[test]
