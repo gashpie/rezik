@@ -56,10 +56,11 @@ pub enum ClientMessage {
     },
     /// Stops the jogs at once, as when the button is let go.
     JogCancel,
-    /// Goes on with the job that was broken off, from the place that is shown. `holds` is the word of the user that the
+    /// Goes on with the job that was broken off, from the place `at` that was shown; refused when another one is chosen by now. `holds` is the word of the user that the
     /// origin, and on a mill the zero of Z, are still where they were, so they need not be set again. After another tool
     /// is needed than the one that was in, its zero of Z has to be set anyway.
     GoOn {
+        at: f64,
         holds: bool,
     },
     /// Chooses the place to go on from: after so many mm of the work of the job, or with `null` where it ended.

@@ -66,7 +66,8 @@ describe("Going on with a job that was broken off", () => {
     const mill = { abilities: { ...DEFAULT_MACHINE.abilities, z: true } };
     expect(can(mill)).toBe(true);
     expect(can({ ...mill, broken: { ...broken, same_tool: false } })).toBe(false);
-    expect(can({ ...mill, broken: { ...broken, same_tool: false }, z_set: true })).toBe(true);
+    // It was set for the tool of another place.
+    expect(can({ ...mill, broken: { ...broken, same_tool: false }, z_set: true })).toBe(false);
   });
 });
 

@@ -737,7 +737,7 @@ describe("the machine", () => {
     expect(get(app.confirming)).toBe("GoOn");
     app.confirmReady.set(true);
     app.confirmStart();
-    expect(server.sent).toEqual([{ type: "ChoosePlaceNear", x: 3, y: 4 }, { type: "ChoosePlace", at: null }, { type: "GoOn", holds: true }]);
+    expect(server.sent).toEqual([{ type: "ChoosePlaceNear", x: 3, y: 4 }, { type: "ChoosePlace", at: null }, { type: "GoOn", at: 5, holds: true }]);
     expect(get(app.prepared)).toBe(false);
     // It runs, so there is no place to choose any more.
     server.emit({ ...ready, broken: null });

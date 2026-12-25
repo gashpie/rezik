@@ -180,6 +180,13 @@ async fn broken(client: &mut Client) -> BrokenJob {
         .unwrap()
 }
 
+/// Goes on from the place that is shown.
+async fn go_on(client: &mut Client, holds: bool) {
+    let shown = client.state_until(|_| true).await.broken;
+    let at = shown.map_or(0.0, |broken| broken.at);
+    client.send(ClientMessage::GoOn { at, holds }).await;
+}
+
 /// How a job of a test ends too early.
 #[derive(Debug, Clone, Copy)]
 enum End {
@@ -233,7 +240,7 @@ async fn laser_in_two(name: String, end: End, after: u32) {
         }
         connect(&mut client, "fake:laser").await;
         // Nobody has said that the origin still holds.
-        client.send(ClientMessage::GoOn { holds: false }).await;
+        go_on(&mut client, false).await;
         assert!(client.error().await.contains("origin"));
     }
     if let End::Alarm = end {
@@ -243,7 +250,7 @@ async fn laser_in_two(name: String, end: End, after: u32) {
         .state_until(|s| s.status.as_ref().is_some_and(|s| s.state == "Idle"))
         .await;
     let holds = !matches!(end, End::Stop);
-    client.send(ClientMessage::GoOn { holds }).await;
+    go_on(&mut client, holds).await;
     client.state_until(|s| s.broken.is_none()).await;
     client.state_until(|s| s.job == Job::Finished).await;
     let second = folder.worked("laser.svg");
@@ -316,7 +323,7 @@ async fn mill_in_two(after: u32, second_tool: bool) {
     client
         .state_until(|s| s.status.as_ref().is_some_and(|s| s.state == "Idle"))
         .await;
-    client.send(ClientMessage::GoOn { holds: true }).await;
+    go_on(&mut client, true).await;
     client.state_until(|s| s.broken.is_none()).await;
     if !second_tool {
         // The next tool as in the whole job.
@@ -363,7 +370,7 @@ async fn another_tool_needs_its_own_zero_of_z() {
     client
         .state_until(|s| s.status.as_ref().is_some_and(|s| s.state == "Idle"))
         .await;
-    client.send(ClientMessage::GoOn { holds: true }).await;
+    go_on(&mut client, true).await;
     assert!(client.error().await.contains("zero of Z"));
 
     // A place that the first tool did.
@@ -379,7 +386,7 @@ async fn another_tool_needs_its_own_zero_of_z() {
         (chosen.x - 10.0).hypot(chosen.y - 16.0) < 0.05,
         "{chosen:?}"
     );
-    client.send(ClientMessage::GoOn { holds: true }).await;
+    go_on(&mut client, true).await;
     assert!(client.error().await.contains("zero of Z"));
 
     client
@@ -390,7 +397,7 @@ async fn another_tool_needs_its_own_zero_of_z() {
         .await;
     client.send(ClientMessage::SetZeroZ).await;
     client.state_until(|s| s.z_set).await;
-    client.send(ClientMessage::GoOn { holds: true }).await;
+    go_on(&mut client, true).await;
     client.state_until(|s| s.job == Job::Finished).await;
     covered(
         &folder.worked("mill.svg"),
@@ -411,7 +418,7 @@ async fn on_a_plotter_the_place_is_chosen_by_hand() {
         .await;
     client.send(ClientMessage::Stop).await;
     assert!(!broken(&mut client).await.chosen);
-    client.send(ClientMessage::GoOn { holds: true }).await;
+    go_on(&mut client, true).await;
     assert!(client.error().await.contains("choose the place"));
 
     client
@@ -426,7 +433,7 @@ async fn on_a_plotter_the_place_is_chosen_by_hand() {
         (chosen.x - 30.0).hypot(chosen.y - 16.0) < 0.05,
         "{chosen:?}"
     );
-    client.send(ClientMessage::GoOn { holds: false }).await;
+    go_on(&mut client, false).await;
     client.state_until(|s| s.job == Job::Finished).await;
     // A quarter of the second circle was cut before the chosen place.
     let rest = folder.worked("plotter.svg");
@@ -440,7 +447,7 @@ async fn a_broken_job_is_forgotten_when_it_is_not_wanted() {
     let mut client = folder.server(LASER).await;
     let (job, _) = circles(0.0, 0.0, false, 5_000.0);
     connect(&mut client, "fake:laser").await;
-    client.send(ClientMessage::GoOn { holds: true }).await;
+    go_on(&mut client, true).await;
     assert!(client.error().await.contains("no job was broken off"));
     start_job(&mut client, &job).await;
     client
@@ -474,4 +481,190 @@ async fn a_broken_job_is_forgotten_when_it_is_not_wanted() {
     client.state_until(|s| s.broken.is_none()).await;
     assert!(!folder.kept());
     assert!(!Path::new(&folder.0).join("last-job-place.json").exists());
+}
+
+/// A mill whose first tool is done, and that waits for the second one.
+async fn at_the_change(folder: &Folder) -> (Client, Vec<Line>) {
+    let mut client = folder.server(&mill()).await;
+    let (job, whole) = circles(5.0, -1.0, true, 6_000.0);
+    connect(&mut client, "fake:mill").await;
+    start_job(&mut client, &job).await;
+    client
+        .state_until(|s| matches!(s.job, Job::ToolChange { .. }))
+        .await;
+    (client, whole)
+}
+
+#[tokio::test]
+async fn continue_that_comes_twice_or_too_early_skips_no_tool() {
+    let folder = Folder::new("twice");
+    let (mut client, whole) = at_the_change(&folder).await;
+    client.send(ClientMessage::SetZeroZ).await;
+    client.state_until(|s| s.z_set).await;
+    // The machine moves still, so it refuses the program.
+    client.send(ClientMessage::Jog { dx: 200.0, dy: 0.0 }).await;
+    client
+        .state_until(|s| s.status.as_ref().is_some_and(|s| s.state == "Jog"))
+        .await;
+    client.send(ClientMessage::Continue).await;
+    assert!(client.error().await.contains("not idle"));
+    client.send(ClientMessage::JogCancel).await;
+    client
+        .state_until(|s| s.status.as_ref().is_some_and(|s| s.state == "Idle"))
+        .await;
+    client.send(ClientMessage::Continue).await;
+    client.send(ClientMessage::Continue).await;
+    assert!(client.error().await.contains("running"));
+    client.state_until(|s| s.job == Job::Finished).await;
+    covered(&whole, &folder.worked("mill.svg"), "left out");
+}
+
+#[tokio::test]
+async fn an_outline_and_a_start_at_once_are_not_mixed_up() {
+    let folder = Folder::new("mixed");
+    let mut client = folder.server(&mill()).await;
+    let (job, _) = circles(5.0, -1.0, true, 6_000.0);
+    connect(&mut client, "fake:mill").await;
+    client.upload(job).await;
+    client.uploaded().await;
+    client.set_origin().await;
+    client.send(ClientMessage::SetZeroZ).await;
+    client.state_until(|s| s.z_set).await;
+    client.send(ClientMessage::Outline).await;
+    client.send(ClientMessage::Start).await;
+    assert!(client.error().await.contains("running"));
+    client
+        .state_until(|s| matches!(s.job, Job::Running { .. }))
+        .await;
+    client
+        .state_until(|s| matches!(s.job, Job::Loaded { .. }))
+        .await;
+
+    client.send(ClientMessage::Start).await;
+    client.send(ClientMessage::Outline).await;
+    assert!(client.error().await.contains("running"));
+    client
+        .state_until(|s| matches!(s.job, Job::ToolChange { tool: 2, .. }))
+        .await;
+}
+
+#[tokio::test]
+async fn nothing_takes_the_job_away_during_a_change_of_the_tool() {
+    let folder = Folder::new("change");
+    let (mut client, _) = at_the_change(&folder).await;
+    let settings = client.state_until(|_| true).await.settings;
+    client.send(ClientMessage::SetSettings { settings }).await;
+    assert!(client.error().await.contains("tool change"));
+    client.upload(circles(5.0, -1.0, true, 6_000.0).0).await;
+    assert!(client.error().await.contains("tool change"));
+    client.send(ClientMessage::Stop).await;
+    assert_eq!(broken(&mut client).await.tool, Some(2));
+}
+
+#[tokio::test]
+async fn a_zero_of_z_is_that_of_the_tool_it_was_set_for() {
+    let folder = Folder::new("zero");
+    let (mut client, _) = at_the_change(&folder).await;
+    client.send(ClientMessage::Stop).await;
+    broken(&mut client).await;
+    client.send(ClientMessage::Unlock).await;
+    client
+        .state_until(|s| s.status.as_ref().is_some_and(|s| s.state == "Idle"))
+        .await;
+    client.send(ClientMessage::SetZeroZ).await;
+    client
+        .state_until(|s| s.broken.as_ref().is_some_and(|b| b.same_tool))
+        .await;
+    // Another client has chosen another place than the one that was seen.
+    client
+        .send(ClientMessage::GoOn {
+            at: 3.0,
+            holds: true,
+        })
+        .await;
+    assert!(client.error().await.contains("another place"));
+    // The first tool is needed there, and the zero is that of the second one.
+    client
+        .send(ClientMessage::ChoosePlaceNear { x: 10.0, y: 17.0 })
+        .await;
+    client
+        .state_until(|s| {
+            s.broken
+                .as_ref()
+                .is_some_and(|b| b.tool == Some(1) && !b.same_tool)
+        })
+        .await;
+    go_on(&mut client, true).await;
+    assert!(client.error().await.contains("zero of Z"));
+}
+
+#[tokio::test]
+async fn a_plotter_goes_on_at_the_speed_of_the_settings_and_from_where_it_stands() {
+    let folder = Folder::new("pace");
+    let machine = PLOTTER.replace("speed = 200.0", "speed = 100.0\nspeed_control = true");
+    let mut client = folder.server(&machine).await;
+    // Far along the roll, and then many short lines at its beginning.
+    let to = |x: f64, y: f64| Op::Feed {
+        to: Point { x, y, z: 0.0 },
+        power: 200,
+        feed: 600.0,
+    };
+    let mut ops = vec![Op::Rapid(Point {
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+    })];
+    ops.extend((1..200).map(|k| to(f64::from(k) * 0.5, f64::from(k % 2))));
+    ops.extend((0..20).map(|k| to(400.0 + f64::from(k) * 5.0, 0.0)));
+    let job = toolpath::to_bytes(&Toolpath { ops }).unwrap();
+    connect(&mut client, "fake:plotter?speed=200").await;
+    let mut settings = client.state_until(|_| true).await.settings;
+    settings.speed = 200.0;
+    start_job(&mut client, &job).await;
+    client
+        .state_until(|s| matches!(s.job, Job::Running { acked, .. } if acked >= 206))
+        .await;
+    client.send(ClientMessage::Stop).await;
+    broken(&mut client).await;
+    client.send(ClientMessage::SetSettings { settings }).await;
+    client.state_until(|s| s.settings.speed == 200.0).await;
+    client
+        .send(ClientMessage::ChoosePlaceNear { x: 1.0, y: 0.0 })
+        .await;
+    client
+        .state_until(|s| s.broken.as_ref().is_some_and(|b| b.chosen))
+        .await;
+    go_on(&mut client, true).await;
+    let ended = client
+        .state_until(|s| matches!(s.job, Job::Finished | Job::Failed { .. }))
+        .await;
+    assert_eq!(ended.job, Job::Finished);
+    let rest = folder.worked("plotter.svg");
+    let short = rest.iter().filter(|line| length(&[**line]) < 2.0).count();
+    assert_eq!(short, 197, "commands were lost");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_finished_job_is_not_offered_after_a_write_that_failed() {
+    use std::os::unix::fs::PermissionsExt;
+    let folder = Folder::new("unwritten");
+    let mut client = folder.server(LASER).await;
+    let (job, _) = circles(0.0, 0.0, false, 1_200.0);
+    let may = |mode| {
+        std::fs::set_permissions(&folder.0, std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    connect(&mut client, "fake:laser").await;
+    start_job(&mut client, &job).await;
+    client
+        .state_until(|s| matches!(s.job, Job::Running { .. }))
+        .await;
+    may(0o555);
+    // Root writes anywhere.
+    if std::fs::write(folder.0.join("try"), "").is_err() {
+        assert!(client.error().await.contains("cannot be kept"));
+    }
+    may(0o755);
+    client.state_until(|s| s.job == Job::Finished).await;
+    assert!(!folder.kept(), "the job is done");
 }

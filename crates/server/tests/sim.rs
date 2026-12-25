@@ -192,7 +192,12 @@ fn a_job_that_was_stopped_goes_on_to_its_end_on_grbl_sim() {
                 client.send(ClientMessage::Unlock).await;
                 client.state_until(|s| state(s, "Idle")).await;
             }
-            client.send(ClientMessage::GoOn { holds: true }).await;
+            client
+                .send(ClientMessage::GoOn {
+                    at: broken.at,
+                    holds: true,
+                })
+                .await;
             client.state_until(|s| s.broken.is_none()).await;
             let finished = client.state_until(|s| s.job == Job::Finished).await;
             let (x, y, _) = place(&finished).unwrap();

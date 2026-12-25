@@ -85,11 +85,11 @@ export function controls(snapshot: Snapshot, cutPossible: boolean, missing = fal
     canJog: able.jog && connected && !running && (state === "Idle" || state === "Jog"),
     canZ: able.z && connected && !running && state === "Idle",
     canContinue: changing && connected && state === "Idle" && snapshot.z_set,
-    // The tool that was in when the job ended has its zero of Z still, another one not.
-    canGoOn: broken !== null && broken.chosen && connected && state === "Idle" && !running && !changing && (!able.z || broken.same_tool || snapshot.z_set),
+    // The zero of Z is that of the tool which was in when the job ended, or of the one that it was set for since.
+    canGoOn: broken !== null && broken.chosen && connected && state === "Idle" && !running && !changing && (!able.z || broken.same_tool),
     canGoToOrigin: able.jog && connected && state === "Idle" && !running && snapshot.origin_set,
     canAim: snapshot.settings.kind === "hpgl-plotter" && connected && state === "Idle" && !running,
-    canSetSettings: !running,
+    canSetSettings: !running && !changing,
     canChangeMachines: !connected && !running,
   };
 }

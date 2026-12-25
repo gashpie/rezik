@@ -346,3 +346,28 @@ fn a_place_of_the_machine_is_found_in_the_drawing() {
         );
     }
 }
+
+#[test]
+fn a_mill_that_goes_on_never_plunges_at_the_feed_of_a_slope() {
+    let rest = |lines: &[&str], at: f64| {
+        let lines: Vec<String> = lines.iter().map(|line| line.to_string()).collect();
+        Way::of(&lines).rest(&lines, at).unwrap().lines
+    };
+    let job = [
+        "G21",
+        "M3 S1000",
+        "G0 Z5",
+        "G0 X0 Y0",
+        "G0 Z0",
+        "G1 X10 Z-1 F800",
+        "G1 X30",
+        "M5",
+    ];
+    let lines = rest(&job, 15.0);
+    // 1 mm down on a way of 10.05 mm.
+    assert!(lines.contains(&"G1 Z-1 F79.603".to_string()), "{lines:?}");
+    let mut straight = job.to_vec();
+    straight.splice(5..5, ["G1 Z-0.5 F100"]);
+    let lines = rest(&straight, 15.0);
+    assert!(lines.contains(&"G1 Z-1 F100".to_string()), "{lines:?}");
+}

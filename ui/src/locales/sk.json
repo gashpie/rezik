@@ -158,7 +158,7 @@
   "Speed of jogging mm/min": "Rýchlosť posunu mm/min",
   "Only for a machine with limit switches that work: without them homing runs it into its frame": "Len pre stroj s funkčnými koncovými spínačmi: bez nich ho hľadanie referencie naženie do rámu",
   "The machine has limit switches and may home": "Stroj má koncové spínače a smie hľadať referenciu",
-  "The settings cannot be changed while a job runs.": "Počas bežiacej úlohy sa nastavenia nedajú meniť.",
+  "The settings cannot be changed until the job ends.": "Nastavenia sa nedajú meniť, kým sa úloha neskončí.",
   "Calibrate": "Kalibrovať",
   "Calibration of the machine": "Kalibrácia stroja",
   "Put on eye protection and fix a piece of scrap on the table.": "Nasaďte si ochranu očí a upevnite na stôl kus odpadu.",

@@ -559,18 +559,22 @@ impl<P: Port> Runner<P> {
         Ok(())
     }
 
+    fn not_started(&mut self, reason: String) {
+        self.emit(Event::NotStarted { reason });
+    }
+
     fn start(&mut self, lines: Vec<String>) -> Run<()> {
         if self.job.is_some() {
-            self.reject("a job is running".to_string());
+            self.not_started("a job is running".to_string());
             return Ok(());
         }
         let state = self.status.as_ref().map(|status| status.state.clone());
         if state != Some(State::Idle) {
-            self.reject(format!("the machine is not idle ({state:?})"));
+            self.not_started(format!("the machine is not idle ({state:?})"));
             return Ok(());
         }
         if lines.is_empty() {
-            self.reject("the job has no lines".to_string());
+            self.not_started("the job has no lines".to_string());
             return Ok(());
         }
         let rx_buffer = self
@@ -578,7 +582,7 @@ impl<P: Port> Runner<P> {
             .as_ref()
             .map_or(DEFAULT_RX_BUFFER, |v| v.rx_buffer);
         match Streamer::new(lines, Window::Counting(rx_buffer)) {
-            Err(error) => self.reject(error.to_string()),
+            Err(error) => self.not_started(error.to_string()),
             Ok(streamer) => {
                 // What was changed in the job before must not be in this one.
                 self.write(&[0x90, 0x99])?;

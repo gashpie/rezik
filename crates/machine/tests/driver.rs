@@ -204,7 +204,7 @@ fn a_job_is_refused_while_the_machine_is_in_alarm_and_not_a_byte_of_it_is_sent()
     assert_eq!(state, State::Alarm);
 
     session.start(&job(10));
-    let refused = session.until(|e| matches!(e, Event::Rejected { .. }));
+    let refused = session.until(|e| matches!(e, Event::NotStarted { .. }));
 
     assert!(format!("{refused:?}").contains("Alarm"), "{refused:?}");
     assert_eq!(
@@ -225,7 +225,7 @@ fn nothing_is_unlocked_unless_it_is_asked_for_and_then_the_job_runs() {
     let mut session = Session::new(Profile::laser(), faults);
     session.connected();
     session.start(&job(5));
-    session.until(|e| matches!(e, Event::Rejected { .. }));
+    session.until(|e| matches!(e, Event::NotStarted { .. }));
     assert_eq!(session.stats.snapshot().resets, 0);
 
     assert!(session.driver.send(Command::Unlock));
@@ -428,7 +428,7 @@ fn a_line_that_cannot_fit_into_the_buffer_is_refused() {
 
     session.start(&["G".repeat(200)]);
 
-    session.until(|e| matches!(e, Event::Rejected { .. }));
+    session.until(|e| matches!(e, Event::NotStarted { .. }));
     assert_eq!(
         session.stats.snapshot().lines,
         3,
@@ -451,7 +451,7 @@ fn a_second_job_is_refused_while_one_runs() {
     session.until(|e| is(e, &Event::JobStarted { lines: 0 }));
 
     session.start(&job(5));
-    session.until(|e| matches!(e, Event::Rejected { .. }));
+    session.until(|e| matches!(e, Event::NotStarted { .. }));
     session.until(|e| matches!(e, Event::Finished));
 
     assert_eq!(session.acked(), first.len(), "only the first job ran");

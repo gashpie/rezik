@@ -256,7 +256,7 @@
       {#if blocked}
         <p class="problem">{$t("Correct the fields with a red frame.")}</p>
       {:else}
-        {#if !$buttons.canSetSettings}<p class="muted">{$t("The settings cannot be changed while a job runs.")}</p>{/if}
+        {#if !$buttons.canSetSettings}<p class="muted">{$t("The settings cannot be changed until the job ends.")}</p>{/if}
       {/if}
       <button data-test="settings-cancel" onclick={onclose}>{$t("Cancel")}</button>
       <button class="primary" data-test="settings-save" onclick={save} disabled={blocked || !$buttons.canSetSettings}>{$t("Save")}</button>

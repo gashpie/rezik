@@ -247,7 +247,7 @@ async fn handle(message: Message, shared: &Shared, peer: Peer) -> Option<ServerM
             Ok(ClientMessage::Connect { port }) => Action::Connect(port),
             Ok(ClientMessage::Disconnect) => Action::Disconnect,
             Ok(ClientMessage::Start) => Action::Start,
-            Ok(ClientMessage::GoOn { holds }) => Action::GoOn(holds),
+            Ok(ClientMessage::GoOn { at, holds }) => Action::GoOn(at, holds),
             Ok(ClientMessage::ChoosePlace { at }) => Action::ChoosePlace(at),
             Ok(ClientMessage::ChoosePlaceNear { x, y }) => Action::ChoosePlaceNear(x, y),
             Ok(ClientMessage::ForgetBroken) => Action::ForgetBroken,
@@ -307,7 +307,7 @@ async fn handle(message: Message, shared: &Shared, peer: Peer) -> Option<ServerM
 fn moves(action: &Action) -> bool {
     match action {
         Action::Start
-        | Action::GoOn(_)
+        | Action::GoOn(..)
         | Action::Resume
         | Action::Continue
         | Action::Outline

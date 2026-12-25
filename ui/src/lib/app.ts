@@ -912,11 +912,17 @@ export async function askStart(): Promise<void> {
 }
 
 /** The user has said that the origin holds and is asked as before every start. */
-export const askGoOn = () => ask("GoOn");
+export function askGoOn(): void {
+  goOnAt = get(snapshot).broken?.at ?? 0;
+  ask("GoOn");
+}
+
+/** The place that the user saw when they were asked. */
+let goOnAt = 0;
 
 function goOn(): void {
   if (server === null || !get(buttons).canGoOn) return;
-  server.send({ type: "GoOn", holds: true });
+  server.send({ type: "GoOn", at: goOnAt, holds: true });
   // The server has another job now than the one that was prepared of the drawing.
   sentKey.set(null);
 }

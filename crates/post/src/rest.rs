@@ -258,24 +258,32 @@ impl Way {
                 before: 0.0,
             });
         };
-        // The feed of the last way straight or slanting down, or that of the place.
+        // The feed of the last way straight down, or how fast a slanting one goes down.
         let index = self.moves.partition_point(|m| m.line <= this.line);
-        let down = self.moves[..index]
-            .iter()
-            .rev()
-            .find(|m| m.works && m.to[2] < m.from[2] - 1e-9);
-        let plunge = down.and_then(|m| {
-            lines[..=m.line]
+        let down = || {
+            let moves = self.moves[..index].iter().rev();
+            moves.filter(|m| m.works && m.to[2] < m.from[2] - 1e-9)
+        };
+        let steep = |m: &Move| (m.from[2] - m.to[2]) / m.length();
+        let straight = down().find(|m| steep(m) > 0.999).or_else(|| down().next());
+        let plunge = straight.and_then(|m| {
+            let feed = lines[..=m.line]
                 .iter()
                 .rev()
-                .find_map(|line| word(line, 'F').filter(|_| line.starts_with("G1")))
+                .find_map(|line| word(line, 'F').filter(|_| line.starts_with("G1")))?;
+            Some(feed.parse::<f64>().ok()? * steep(m))
         });
+        let plunge = plunge.map(|feed| mm((feed.max(1.0) * 1000.0).round() as i64));
         let top = self.top();
         rest.push(format!("G0 Z{}", mm((top * 1000.0).round() as i64)));
         rest.push(spindle.clone());
         rest.extend(lines.iter().find(|line| line.starts_with("G4 ")).cloned());
         rest.push(format!("G0 X{} Y{}", point[0], point[1]));
-        rest.push(format!("G1 Z{} F{}", point[2], plunge.unwrap_or(feed)));
+        rest.push(format!(
+            "G1 Z{} F{}",
+            point[2],
+            plunge.as_deref().unwrap_or(feed)
+        ));
         rest.push(format!("G1 X{} Y{} Z{} F{feed}", to[0], to[1], to[2]));
         rest.extend_from_slice(after);
         Some(Rest {

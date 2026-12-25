@@ -102,7 +102,11 @@ pub enum Event {
     Failed {
         reason: String,
     },
-    /// A command was not carried out, and why.
+    /// The job of a `Start` was not taken, and why.
+    NotStarted {
+        reason: String,
+    },
+    /// Another command was not carried out, and why.
     Rejected {
         reason: String,
     },

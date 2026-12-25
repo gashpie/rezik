@@ -30,7 +30,7 @@ pub enum Action {
     Upload(Vec<u8>),
     Start,
     /// Goes on with a job that was broken off; whether the origin and the zero of Z still hold.
-    GoOn(bool),
+    GoOn(f64, bool),
     ChoosePlace(Option<f64>),
     ChoosePlaceNear(f64, f64),
     ForgetBroken,
@@ -101,8 +101,8 @@ pub fn spawn(config: Arc<Config>) -> (Handle, impl Future<Output = ()>) {
         shift: (0.0, 0.0),
         runs: None,
         starting: None,
+        unkept: false,
         kept: Instant::now(),
-        z_since: false,
         machines: config.machines.clone(),
         selected: config.selected,
         config,
@@ -163,13 +163,14 @@ struct Hub {
     shift: (f64, f64),
     /// The job that runs, as it was sent and how far it has come, and when that was written to its files.
     runs: Option<(Sent, Reached)>,
-    /// The job that was sent and that the machine has not taken yet, with the program and the place that it begins at.
-    starting: Option<(Sent, usize, f64)>,
+    /// What was sent and what the machine has not taken yet. Until then nothing else is started.
+    starting: Option<Begin>,
     kept: Instant,
     files: Option<Files>,
-    /// The last job, when it did not come to its end, and whether the zero of Z was set since.
+    /// The place of this job could not be written, and is not tried again.
+    unkept: bool,
+    /// The last job, when it did not come to its end.
     broken: Option<Broken>,
-    z_since: bool,
     /// What runs is the outline, after which the job is ready again.
     outlining: bool,
     /// What the machine said last: its state and position, and where the work zero is.
@@ -183,6 +184,15 @@ struct Hub {
     counted_from: [f64; 3],
     /// The kind of the failure of the action that is carried out, when it has one.
     fault: Fault,
+}
+
+/// What begins when the machine takes the program that was sent.
+enum Begin {
+    /// A job, from this place of this program on.
+    Job(Sent, usize, f64),
+    Outline,
+    /// The program of the tool that was put in.
+    NextTool,
 }
 
 /// No jog is longer than this, in mm: a machine with no limit switches does not stop at its end.
@@ -223,7 +233,8 @@ impl Hub {
                         self.on_event(event);
                     }
                 }
-                _ = tick.tick() => {}
+                // Not at every step of the speed: it takes a while for a long job.
+                _ = tick.tick() => self.recount(),
             }
             let now = Instant::now();
             if now - self.kept >= KEEP_EVERY {
@@ -284,8 +295,18 @@ impl Hub {
         }
     }
 
+    /// A job runs, or was sent to the machine and is about to.
     fn running(&self) -> bool {
-        matches!(self.snapshot.job, Job::Running { .. })
+        self.starting.is_some() || matches!(self.snapshot.job, Job::Running { .. })
+    }
+
+    /// The job that waits for its tool would be lost.
+    fn without_tool_change(&self) -> Result<(), String> {
+        if matches!(self.snapshot.job, Job::ToolChange { .. }) {
+            Err("the job waits for a tool change: continue it or stop it".to_string())
+        } else {
+            Ok(())
+        }
     }
 
     fn driver(&self) -> Result<&Driver, String> {
@@ -319,6 +340,7 @@ impl Hub {
                 if self.running() {
                     return Err("a job is running".to_string());
                 }
+                self.without_tool_change()?;
                 let toolpath =
                     toolpath::from_bytes(&bytes).map_err(|e| format!("not a toolpath: {e}"))?;
                 let profile = &self.machine().profile;
@@ -329,13 +351,9 @@ impl Hub {
                     Kind::HpglPlotter => post::hpgl(&toolpath, profile)
                         .and_then(|lines| Ok((lines, post::hpgl_outline(&toolpath, profile)?)))
                         .map(|(mut lines, mut outline)| {
-                            if let Some(speed) = self.machine().told_speed() {
-                                // After `IN;`, which puts the speed back to that of the panel.
-                                for program in
-                                    [Some(&mut lines), outline.as_mut()].into_iter().flatten()
-                                {
-                                    program.insert(1, format!("VS{speed};"));
-                                }
+                            self.tell_speed(&mut lines);
+                            if let Some(outline) = &mut outline {
+                                self.tell_speed(outline);
                             }
                             (lines, outline)
                         })
@@ -392,11 +410,7 @@ impl Hub {
                 if self.running() {
                     return Err("a job is running".to_string());
                 }
-                if matches!(self.snapshot.job, Job::ToolChange { .. }) {
-                    return Err(
-                        "the job waits for a tool change: continue it or stop it".to_string()
-                    );
-                }
+                self.without_tool_change()?;
                 let lines = self.lines.clone().ok_or("no job is uploaded")?;
                 if self.uploaded_by != client {
                     return Err(
@@ -417,33 +431,29 @@ impl Hub {
                     work.clear();
                 }
                 self.send(Command::Start(lines.clone()))?;
-                if !outlining {
-                    self.keep_job(lines);
-                }
-                self.outlining = outlining;
-                self.queue = if outlining {
-                    Vec::new()
+                self.starting = Some(if outlining {
+                    Begin::Outline
                 } else {
-                    self.later.clone()
-                };
+                    Begin::Job(self.whole_job(lines), 0, 0.0)
+                });
                 Ok(None)
             }
             Action::Continue => {
                 if !matches!(self.snapshot.job, Job::ToolChange { .. }) {
                     return Err("no tool is being changed".to_string());
                 }
+                if self.running() {
+                    return Err("a job is running".to_string());
+                }
                 self.driver()?;
                 if !self.snapshot.z_set {
                     return Err("set the zero of Z of the new tool first".to_string());
                 }
-                let (_, lines) = self.queue.remove(0);
-                self.send(Command::Start(lines))?;
-                if let Some((_, reached)) = &mut self.runs {
-                    reached.tool_change = false;
-                }
+                self.send(Command::Start(self.queue[0].1.clone()))?;
+                self.starting = Some(Begin::NextTool);
                 Ok(None)
             }
-            Action::GoOn(holds) => self.go_on(holds),
+            Action::GoOn(at, holds) => self.go_on(at, holds),
             Action::ChoosePlace(at) => {
                 if at.is_some_and(|at| !at.is_finite()) {
                     return Err("this is not a place of the job".to_string());
@@ -580,6 +590,7 @@ impl Hub {
                 if self.running() {
                     return Err("a job is running".to_string());
                 }
+                self.without_tool_change()?;
                 let machine = MachineConfig {
                     materials: self.machine().materials.clone(),
                     ..MachineConfig::from(settings)
@@ -759,11 +770,14 @@ impl Hub {
     }
 
     /// Runs what is left of the job that was broken off, as [`Action::Start`] runs a whole one.
-    fn go_on(&mut self, holds: bool) -> Result<Option<u32>, String> {
-        let fresh = self.z_since;
+    /// `at` is the place that the user has seen: another client may have chosen another one since.
+    fn go_on(&mut self, at: f64, holds: bool) -> Result<Option<u32>, String> {
         let broken = self.broken_here()?;
         if !broken.chosen() {
             return Err("choose the place where the job goes on first".to_string());
+        }
+        if (broken.shown().at - at).abs() > 1e-6 {
+            return Err("another place was chosen meanwhile: look at it first".to_string());
         }
         let same_tool = broken.same_tool();
         let (program, from) = broken.place();
@@ -774,24 +788,26 @@ impl Hub {
             self.with_origin()?;
         }
         if self.snapshot.abilities.z {
-            if same_tool {
-                if !holds {
-                    self.with_zero_z()?;
-                }
-            } else if !fresh || !self.snapshot.z_set {
+            if !same_tool {
                 return Err("set the zero of Z of the tool that is needed there first".to_string());
+            }
+            if !holds {
+                self.with_zero_z()?;
             }
         }
         // From now on it is a job like any other, but not the one that a client has prepared.
-        let (_, lines) = programs.remove(0);
+        let (_, mut lines) = programs.remove(0);
+        if self.machine().kind == Kind::HpglPlotter {
+            // The commands are sent at the pace of the present settings.
+            lines.retain(|line| !line.starts_with("VS"));
+            self.tell_speed(&mut lines);
+        }
         self.later = programs
             .into_iter()
             .filter_map(|(tool, lines)| Some((tool?, lines)))
             .collect();
-        self.queue = self.later.clone();
         self.outline = None;
         self.uploaded_by = 0;
-        self.outlining = false;
         self.clock = Some(self.count(&lines));
         self.lines = Some(lines.clone());
         if let Some(work) = &self.work {
@@ -800,26 +816,25 @@ impl Hub {
         self.send(Command::Start(lines))?;
         self.snapshot.origin_set |= self.snapshot.abilities.origin;
         self.snapshot.z_set |= self.snapshot.abilities.z;
-        self.starting = Some((sent, program, from));
+        self.starting = Some(Begin::Job(sent, program, from));
         Ok(None)
     }
 
     /// The whole job that starts now, for the case that it is broken off.
-    fn keep_job(&mut self, first: Vec<String>) {
+    fn whole_job(&self, first: Vec<String>) -> Sent {
         let tool = self.first_tool;
         let later = self
             .later
             .iter()
             .map(|(tool, lines)| (Some(*tool), lines.clone()));
         let programs: Vec<Program> = std::iter::once((tool, first)).chain(later).collect();
-        let sent = Sent {
+        Sent {
             machine: self.machine().name.clone(),
             kind: self.machine().kind,
             programs,
             profile: self.machine().profile.clone(),
             shift: self.shift,
-        };
-        self.starting = Some((sent, 0, 0.0));
+        }
     }
 
     /// The machine has taken the job: it is kept until its end.
@@ -834,13 +849,13 @@ impl Hub {
             held,
             ..Reached::default()
         };
+        self.unkept = false;
         let written = self
             .files
             .as_ref()
             .map_or(Ok(()), |files| files.start(&sent, &reached));
         self.runs = Some((sent, reached));
         self.broken = None;
-        self.z_since = false;
         self.show_broken();
         self.tell_unkept(written);
     }
@@ -848,7 +863,7 @@ impl Hub {
     /// Writes how far the job has come.
     fn keep_place(&mut self) {
         self.kept = Instant::now();
-        if self.outlining {
+        if self.outlining || self.unkept {
             return;
         }
         let (Some(files), Some((_, reached))) = (&self.files, &self.runs) else {
@@ -861,7 +876,7 @@ impl Hub {
     /// The job runs also when its place cannot be written; the user is told.
     fn tell_unkept(&mut self, written: std::io::Result<()>) {
         if let Err(e) = written {
-            self.files = None;
+            self.unkept = true;
             let _ = self.errors.send(format!(
                 "the place of the job cannot be kept, so it could not go on after the application ends: {e}"
             ));
@@ -879,7 +894,6 @@ impl Hub {
         if self.broken.is_none() {
             self.forget_job();
         }
-        self.z_since = false;
         self.show_broken();
     }
 
@@ -947,6 +961,13 @@ impl Hub {
         }
     }
 
+    /// A plotter that takes its speed from the program is told it after `IN;`, which puts back that of the panel.
+    fn tell_speed(&self, lines: &mut Vec<String>) {
+        if let Some(speed) = self.machine().told_speed() {
+            lines.insert(1, format!("VS{speed};"));
+        }
+    }
+
     fn plotter_config(&self) -> hpgl::Config {
         let speed = self.machine().speed;
         let told = self.machine().told_speed();
@@ -985,7 +1006,8 @@ impl Hub {
     /// Counts the job anew when the feed is not the one that it was counted with. The outline is not the job.
     fn recount(&mut self) {
         let percent = self.snapshot.feed_percent;
-        if !self.outlining
+        if matches!(self.snapshot.job, Job::Running { .. })
+            && !self.outlining
             && self.clock.as_ref().is_some_and(|c| c.percent != percent)
             && let Some(lines) = &self.lines
         {
@@ -1120,26 +1142,39 @@ impl Hub {
             Event::OriginSet => self.snapshot.origin_set = true,
             Event::ZSet => {
                 self.snapshot.z_set = true;
-                self.z_since = true;
+                let machine = &self.machines[self.selected];
+                if let Some(broken) = self.broken.as_mut().filter(|b| b.is_of(machine)) {
+                    broken.tool_is_in();
+                    self.show_broken();
+                }
             }
             Event::Adjusted { feed, power } => {
                 self.snapshot.feed_percent = feed;
                 self.snapshot.power_percent = power;
-                if self.running() {
-                    self.recount();
-                }
             }
             Event::JobStarted { lines } => {
-                if let Some((sent, program, from)) = self.starting.take() {
-                    self.follow(sent, program, from);
+                match self.starting.take() {
+                    Some(Begin::Job(sent, program, from)) => {
+                        self.queue = self.later.clone();
+                        self.follow(sent, program, from);
+                    }
+                    Some(Begin::Outline) => self.outlining = true,
+                    Some(Begin::NextTool) => {
+                        self.queue.remove(0);
+                        if let Some((_, reached)) = &mut self.runs {
+                            reached.tool_change = false;
+                        }
+                    }
+                    // It was stopped before the machine took it: the driver stops it next.
+                    None => {}
                 }
-                self.recount();
-                self.tell_clock(Clock::start);
                 self.snapshot.job = Job::Running {
                     acked: 0,
                     total: lines as u32,
                     paused: false,
                 };
+                self.recount();
+                self.tell_clock(Clock::start);
             }
             Event::Progress { acked, total } => {
                 self.tell_clock(|clock, now| clock.answered(acked, now));
@@ -1199,6 +1234,7 @@ impl Hub {
             }
             Event::Stopped => {
                 self.tell_clock(Clock::end);
+                self.queue.clear();
                 self.break_off();
                 self.snapshot.job = Job::Stopped;
                 self.draw_work();
@@ -1210,7 +1246,8 @@ impl Hub {
                 self.snapshot.job = Job::Failed { reason };
                 self.draw_work();
             }
-            Event::Rejected { reason } if self.starting.take().is_some() => {
+            Event::NotStarted { reason } => {
+                self.starting = None;
                 let _ = self.errors.send(reason);
             }
             Event::Rejected { reason } | Event::UnlockFailed { reason } => {

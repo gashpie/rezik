@@ -283,7 +283,7 @@ impl<P: Port> Runner<P> {
         match command {
             Command::Start(lines) => {
                 if self.job.is_some() {
-                    self.emit(Event::Rejected {
+                    self.emit(Event::NotStarted {
                         reason: "a job is running".to_string(),
                     });
                     return Ok(true);
@@ -294,9 +294,15 @@ impl<P: Port> Runner<P> {
                     position: None,
                     probe: false,
                 }));
-                // The panel puts the head at the origin before a job, or the head was sent somewhere and may still be on the way.
+                // The head was sent somewhere and may still be on the way, or the panel puts it at the origin before a job,
+                // or it stands where the last job has left it: then the longer way is counted.
                 let aimed = self.aimed.take();
-                if aimed.is_none() {
+                let first = lines
+                    .iter()
+                    .find_map(|line| target(line))
+                    .unwrap_or_default();
+                let far = |from| move_time(from, first, self.config.speed);
+                if aimed.is_none() && far((0, 0)) >= far(self.pace.at) {
                     self.pace = Pace::default();
                 }
                 self.job = Some(Job {

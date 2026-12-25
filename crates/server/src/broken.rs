@@ -67,6 +67,9 @@ fn back(kind: Kind) -> f64 {
     }
 }
 
+/// Less than any way, in mm: what adding up the ways of a job may be off by.
+const NOTHING: f64 = 1e-6;
+
 impl Broken {
     /// `None` for a job that has not begun, or that has nothing left.
     pub fn new(sent: Sent, reached: &Reached) -> Option<Broken> {
@@ -95,7 +98,7 @@ impl Broken {
         let all: f64 = ways.iter().map(|w| w.length).sum();
         let ended = before + place;
         // Also a job of which it is not known that anything is done may have been worked on: the user chooses then.
-        if ended <= 0.0 && answered == 0 || ended >= all {
+        if ended <= 0.0 && answered == 0 || ended >= all - NOTHING {
             return None;
         }
         let at = before + way.back(place, back(sent.kind));
@@ -122,12 +125,12 @@ impl Broken {
     pub fn place(&self) -> (usize, f64) {
         let mut at = self.at;
         for (program, way) in self.ways.iter().enumerate() {
-            if at < way.length {
+            if at < way.length - NOTHING {
                 return (program, at);
             }
             at -= way.length;
         }
-        // A place is always before the end of the job.
+        // A place is always before the end of the job. At the end of one program it is the beginning of the next.
         (0, 0.0)
     }
 
@@ -138,6 +141,11 @@ impl Broken {
     /// Whether the zero of Z that was there when the job ended is that of the tool which is needed now.
     pub fn same_tool(&self) -> bool {
         self.tool_in == Some(self.place().0)
+    }
+
+    /// The zero of Z was set: for the tool that is needed at the chosen place, as the user was told.
+    pub fn tool_is_in(&mut self) {
+        self.tool_in = Some(self.place().0);
     }
 
     pub fn choose(&mut self, at: Option<f64>) {
