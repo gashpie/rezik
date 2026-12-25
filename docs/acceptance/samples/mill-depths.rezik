@@ -1,0 +1,555 @@
+{
+  "format": "rezik-project",
+  "version": 6,
+  "layers": [
+    {
+      "id": 1,
+      "name": "0.5 mm, one pass",
+      "color": "#1f77b4",
+      "cut": {
+        "enabled": false,
+        "power_percent": 10.0,
+        "feed": 600.0,
+        "passes": 1,
+        "kind": {
+          "type": "cut"
+        },
+        "tabs": {
+          "count": 0,
+          "width": 0.5
+        },
+        "kerf": 0.0,
+        "inside": false,
+        "lead": 0.0,
+        "air": false,
+        "own": false
+      },
+      "plot": {
+        "enabled": false,
+        "tool": "knife",
+        "passes": 1,
+        "own": false
+      },
+      "mill": {
+        "enabled": true,
+        "operation": "pocket",
+        "tool": 1,
+        "cutting": {
+          "feed": 400.0,
+          "plunge": 100.0,
+          "rpm": 1000,
+          "pass_depth": 0.5
+        },
+        "depth": 0.5,
+        "through": false,
+        "tabs": {
+          "count": 0,
+          "width": 4.0,
+          "height": 1.0
+        },
+        "dogbones": false,
+        "climb": false,
+        "ramp": 0.0,
+        "finish": 0.0,
+        "own": true
+      }
+    },
+    {
+      "id": 2,
+      "name": "1 mm, one pass",
+      "color": "#1f77b4",
+      "cut": {
+        "enabled": false,
+        "power_percent": 10.0,
+        "feed": 600.0,
+        "passes": 1,
+        "kind": {
+          "type": "cut"
+        },
+        "tabs": {
+          "count": 0,
+          "width": 0.5
+        },
+        "kerf": 0.0,
+        "inside": false,
+        "lead": 0.0,
+        "air": false,
+        "own": false
+      },
+      "plot": {
+        "enabled": false,
+        "tool": "knife",
+        "passes": 1,
+        "own": false
+      },
+      "mill": {
+        "enabled": true,
+        "operation": "pocket",
+        "tool": 1,
+        "cutting": {
+          "feed": 400.0,
+          "plunge": 100.0,
+          "rpm": 1000,
+          "pass_depth": 1.0
+        },
+        "depth": 1.0,
+        "through": false,
+        "tabs": {
+          "count": 0,
+          "width": 4.0,
+          "height": 1.0
+        },
+        "dogbones": false,
+        "climb": false,
+        "ramp": 0.0,
+        "finish": 0.0,
+        "own": true
+      }
+    },
+    {
+      "id": 3,
+      "name": "1.5 mm, one pass",
+      "color": "#1f77b4",
+      "cut": {
+        "enabled": false,
+        "power_percent": 10.0,
+        "feed": 600.0,
+        "passes": 1,
+        "kind": {
+          "type": "cut"
+        },
+        "tabs": {
+          "count": 0,
+          "width": 0.5
+        },
+        "kerf": 0.0,
+        "inside": false,
+        "lead": 0.0,
+        "air": false,
+        "own": false
+      },
+      "plot": {
+        "enabled": false,
+        "tool": "knife",
+        "passes": 1,
+        "own": false
+      },
+      "mill": {
+        "enabled": true,
+        "operation": "pocket",
+        "tool": 1,
+        "cutting": {
+          "feed": 400.0,
+          "plunge": 100.0,
+          "rpm": 1000,
+          "pass_depth": 1.5
+        },
+        "depth": 1.5,
+        "through": false,
+        "tabs": {
+          "count": 0,
+          "width": 4.0,
+          "height": 1.0
+        },
+        "dogbones": false,
+        "climb": false,
+        "ramp": 0.0,
+        "finish": 0.0,
+        "own": true
+      }
+    },
+    {
+      "id": 4,
+      "name": "3 mm, one pass",
+      "color": "#1f77b4",
+      "cut": {
+        "enabled": false,
+        "power_percent": 10.0,
+        "feed": 600.0,
+        "passes": 1,
+        "kind": {
+          "type": "cut"
+        },
+        "tabs": {
+          "count": 0,
+          "width": 0.5
+        },
+        "kerf": 0.0,
+        "inside": false,
+        "lead": 0.0,
+        "air": false,
+        "own": false
+      },
+      "plot": {
+        "enabled": false,
+        "tool": "knife",
+        "passes": 1,
+        "own": false
+      },
+      "mill": {
+        "enabled": true,
+        "operation": "pocket",
+        "tool": 1,
+        "cutting": {
+          "feed": 400.0,
+          "plunge": 100.0,
+          "rpm": 1000,
+          "pass_depth": 3.0
+        },
+        "depth": 3.0,
+        "through": false,
+        "tabs": {
+          "count": 0,
+          "width": 4.0,
+          "height": 1.0
+        },
+        "dogbones": false,
+        "climb": false,
+        "ramp": 0.0,
+        "finish": 0.0,
+        "own": true
+      }
+    },
+    {
+      "id": 5,
+      "name": "0.5 mm, passes of 0.25 mm",
+      "color": "#1f77b4",
+      "cut": {
+        "enabled": false,
+        "power_percent": 10.0,
+        "feed": 600.0,
+        "passes": 1,
+        "kind": {
+          "type": "cut"
+        },
+        "tabs": {
+          "count": 0,
+          "width": 0.5
+        },
+        "kerf": 0.0,
+        "inside": false,
+        "lead": 0.0,
+        "air": false,
+        "own": false
+      },
+      "plot": {
+        "enabled": false,
+        "tool": "knife",
+        "passes": 1,
+        "own": false
+      },
+      "mill": {
+        "enabled": true,
+        "operation": "pocket",
+        "tool": 1,
+        "cutting": {
+          "feed": 400.0,
+          "plunge": 100.0,
+          "rpm": 1000,
+          "pass_depth": 0.25
+        },
+        "depth": 0.5,
+        "through": false,
+        "tabs": {
+          "count": 0,
+          "width": 4.0,
+          "height": 1.0
+        },
+        "dogbones": false,
+        "climb": false,
+        "ramp": 0.0,
+        "finish": 0.0,
+        "own": true
+      }
+    },
+    {
+      "id": 6,
+      "name": "1 mm, passes of 0.25 mm",
+      "color": "#1f77b4",
+      "cut": {
+        "enabled": false,
+        "power_percent": 10.0,
+        "feed": 600.0,
+        "passes": 1,
+        "kind": {
+          "type": "cut"
+        },
+        "tabs": {
+          "count": 0,
+          "width": 0.5
+        },
+        "kerf": 0.0,
+        "inside": false,
+        "lead": 0.0,
+        "air": false,
+        "own": false
+      },
+      "plot": {
+        "enabled": false,
+        "tool": "knife",
+        "passes": 1,
+        "own": false
+      },
+      "mill": {
+        "enabled": true,
+        "operation": "pocket",
+        "tool": 1,
+        "cutting": {
+          "feed": 400.0,
+          "plunge": 100.0,
+          "rpm": 1000,
+          "pass_depth": 0.25
+        },
+        "depth": 1.0,
+        "through": false,
+        "tabs": {
+          "count": 0,
+          "width": 4.0,
+          "height": 1.0
+        },
+        "dogbones": false,
+        "climb": false,
+        "ramp": 0.0,
+        "finish": 0.0,
+        "own": true
+      }
+    },
+    {
+      "id": 7,
+      "name": "1.5 mm, passes of 0.25 mm",
+      "color": "#1f77b4",
+      "cut": {
+        "enabled": false,
+        "power_percent": 10.0,
+        "feed": 600.0,
+        "passes": 1,
+        "kind": {
+          "type": "cut"
+        },
+        "tabs": {
+          "count": 0,
+          "width": 0.5
+        },
+        "kerf": 0.0,
+        "inside": false,
+        "lead": 0.0,
+        "air": false,
+        "own": false
+      },
+      "plot": {
+        "enabled": false,
+        "tool": "knife",
+        "passes": 1,
+        "own": false
+      },
+      "mill": {
+        "enabled": true,
+        "operation": "pocket",
+        "tool": 1,
+        "cutting": {
+          "feed": 400.0,
+          "plunge": 100.0,
+          "rpm": 1000,
+          "pass_depth": 0.25
+        },
+        "depth": 1.5,
+        "through": false,
+        "tabs": {
+          "count": 0,
+          "width": 4.0,
+          "height": 1.0
+        },
+        "dogbones": false,
+        "climb": false,
+        "ramp": 0.0,
+        "finish": 0.0,
+        "own": true
+      }
+    },
+    {
+      "id": 8,
+      "name": "3 mm, passes of 0.25 mm",
+      "color": "#1f77b4",
+      "cut": {
+        "enabled": false,
+        "power_percent": 10.0,
+        "feed": 600.0,
+        "passes": 1,
+        "kind": {
+          "type": "cut"
+        },
+        "tabs": {
+          "count": 0,
+          "width": 0.5
+        },
+        "kerf": 0.0,
+        "inside": false,
+        "lead": 0.0,
+        "air": false,
+        "own": false
+      },
+      "plot": {
+        "enabled": false,
+        "tool": "knife",
+        "passes": 1,
+        "own": false
+      },
+      "mill": {
+        "enabled": true,
+        "operation": "pocket",
+        "tool": 1,
+        "cutting": {
+          "feed": 400.0,
+          "plunge": 100.0,
+          "rpm": 1000,
+          "pass_depth": 0.25
+        },
+        "depth": 3.0,
+        "through": false,
+        "tabs": {
+          "count": 0,
+          "width": 4.0,
+          "height": 1.0
+        },
+        "dogbones": false,
+        "climb": false,
+        "ramp": 0.0,
+        "finish": 0.0,
+        "own": true
+      }
+    }
+  ],
+  "objects": [
+    {
+      "id": 101,
+      "layer": 1,
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        4.0,
+        4.0
+      ],
+      "paths": [
+        "M0,0 L12,0 L12,12 L0,12 Z"
+      ]
+    },
+    {
+      "id": 102,
+      "layer": 2,
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        20.0,
+        4.0
+      ],
+      "paths": [
+        "M0,0 L12,0 L12,12 L0,12 Z"
+      ]
+    },
+    {
+      "id": 103,
+      "layer": 3,
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        36.0,
+        4.0
+      ],
+      "paths": [
+        "M0,0 L12,0 L12,12 L0,12 Z"
+      ]
+    },
+    {
+      "id": 104,
+      "layer": 4,
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        52.0,
+        4.0
+      ],
+      "paths": [
+        "M0,0 L12,0 L12,12 L0,12 Z"
+      ]
+    },
+    {
+      "id": 105,
+      "layer": 5,
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        4.0,
+        20.0
+      ],
+      "paths": [
+        "M0,0 L12,0 L12,12 L0,12 Z"
+      ]
+    },
+    {
+      "id": 106,
+      "layer": 6,
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        20.0,
+        20.0
+      ],
+      "paths": [
+        "M0,0 L12,0 L12,12 L0,12 Z"
+      ]
+    },
+    {
+      "id": 107,
+      "layer": 7,
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        36.0,
+        20.0
+      ],
+      "paths": [
+        "M0,0 L12,0 L12,12 L0,12 Z"
+      ]
+    },
+    {
+      "id": 108,
+      "layer": 8,
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        52.0,
+        20.0
+      ],
+      "paths": [
+        "M0,0 L12,0 L12,12 L0,12 Z"
+      ]
+    }
+  ],
+  "stock": {
+    "cut": {
+      "thickness": 3.0
+    },
+    "plot": {
+      "thickness": 0.0
+    },
+    "mill": {
+      "thickness": 6.0
+    }
+  }
+}

@@ -85,10 +85,10 @@ the material, and a text, a DXF or a printed sheet can be cut without another pr
 The cause is not known: the toolpath was exact, Z measured right, and another program cuts too deep too. It cannot be repaired without the mill, so it is
 prepared for a short measurement.
 
-- [ ] A test piece in `docs/acceptance/samples/`: pockets 0.5, 1, 1.5 and 3 mm deep in one and in more passes, and a table that says what the measures mean: the same
+- [x] A test piece in `docs/acceptance/samples/`: pockets 0.5, 1, 1.5 and 3 mm deep in one and in more passes, and a table that says what the measures mean: the same
       error everywhere is the zero or the tool pulled out of the collet, a growing one is the scale of Z, one that grows with the passes is
       lost steps.
-- [ ] No correction is added blindly.
+- [x] No correction is added blindly.
 - Verified by: the grid of heights shows the asked depths for the test piece, through the G-code and grbl-sim.
 
 ### P7: Text

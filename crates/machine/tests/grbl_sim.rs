@@ -558,6 +558,79 @@ fn the_g_code_of_a_mill_runs_on_grbl_sim_and_ends_with_the_tool_up() {
     });
 }
 
+/// The test piece of `docs/acceptance/m11-functions.md`: in every pocket the tool stands as deep as was asked.
+#[test]
+#[ignore = "needs socat and grbl-sim: run scripts/build-grbl-sim.sh and set GRBL_SIM"]
+fn the_pockets_of_the_test_piece_are_as_deep_on_grbl_sim() {
+    twice("depths", || {
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../docs/acceptance/samples/mill-depths.rezik");
+        let document = doc::project::load(&std::fs::read_to_string(file).unwrap()).unwrap();
+        let mill = cam::mill::Mill {
+            tools: vec![cam::mill::MillTool {
+                number: 1,
+                shape: cam::mill::ToolShape::Flat,
+                diameter: 3.175,
+                feed: 600.0,
+                plunge: 200.0,
+                pass_depth: 1.0,
+            }],
+            safe_z: 5.0,
+            mirrored: false,
+        };
+        let (mut conn, _socat) = start("grbl-sim-depths");
+        for layer in &document.layers {
+            // The way down to the floor of one pocket, faster than on the mill, and the simulator says where the tool is.
+            let mut alone = document.clone();
+            for other in &mut alone.layers {
+                other.mill.enabled = other.id == layer.id;
+                if let Some(cutting) = &mut other.mill.cutting {
+                    (cutting.feed, cutting.plunge) = (6000.0, 3000.0);
+                }
+            }
+            let toolpath = cam::mill::plan_mill(&alone, &mill).unwrap();
+            let spindle = post::Spindle { tool: 1, rpm: 1000 };
+            let programs = post::mill(&toolpath, &post::Profile::default(), &[spindle]).unwrap();
+            let deep = format!("G1 Z{} ", -layer.mill.depth);
+            let floor = programs[0]
+                .iter()
+                .position(|line| format!("{line} ").starts_with(&deep));
+            // Only the ways down and over: the cuts sideways and the wait for the spindle take long on the clock of the simulator.
+            let lines: Vec<String> = programs[0][..=floor.expect("a way down to the floor")]
+                .iter()
+                .filter(|line| {
+                    !line.starts_with("G4")
+                        && !(line.starts_with("G1") && line.contains(['X', 'Y']))
+                })
+                .cloned()
+                .collect();
+            let report = stream(&mut conn.port, &lines, Window::Counting(RX_BUFFER)).unwrap();
+            assert_eq!(report.oks, lines.len());
+            let status = after_the_move(&mut conn);
+            let position = status
+                .split("MPos:")
+                .nth(1)
+                .unwrap()
+                .split(['|', '>'])
+                .next()
+                .unwrap();
+            let z: f64 = position.split(',').nth(2).unwrap().parse().unwrap();
+            // The simulator has 250 steps per millimetre.
+            assert!(
+                (z + layer.mill.depth).abs() < 0.005,
+                "{}: {status}",
+                layer.name
+            );
+            stream(
+                &mut conn.port,
+                &["M5".to_string(), "G0 Z5".to_string()],
+                Window::Counting(RX_BUFFER),
+            )
+            .unwrap();
+        }
+    });
+}
+
 /// The time that is counted for a job is what GRBL needs for it. The simulator runs GRBL itself, on a clock that is
 /// slower than a real one, so ways with corners are compared with a straight one. It cannot follow short moves; for
 /// those there are the times of a real laser (`crates/machine/src/time.rs`).
